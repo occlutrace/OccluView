@@ -314,7 +314,7 @@ impl SceneContext<'_> {
                             format::format_length(
                                 f64::from(probe.thickness_mm),
                                 self.persistence.settings.unit_display,
-                                self.ui.locale.number_format(),
+                                &self.ui.locale,
                             )
                             .as_str(),
                         )],

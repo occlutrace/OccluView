@@ -265,16 +265,7 @@ fn render_or_join_file_thumbnail(
     progress: std::sync::mpsc::SyncSender<ThumbnailJobProgress<ThumbnailAttempt>>,
 ) -> ThumbnailAttempt {
     let Some(content_key) = cache_keys.content.clone() else {
-        return render_file_thumbnail_mesh_job(
-            file,
-            FileThumbnailCacheKeys {
-                path: None,
-                content: None,
-            },
-            spec,
-            request,
-            Some(progress),
-        );
+        return render_file_thumbnail_mesh_job(file, cache_keys, spec, request, Some(progress));
     };
     let inflight_key = ThumbnailRequestKey::FileContent {
         cache_key: content_key,

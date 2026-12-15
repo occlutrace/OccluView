@@ -207,14 +207,22 @@ impl OccluViewApp {
             message_id!("workspace-scene-name"),
             &[("number", &key.id.get().to_string())],
         );
-        let scene = self.make_scene_session(key, pane, name)?;
+        let scene = self.make_scene_session(key, pane, name).map_err(|error| {
+            self.ui.locale.tr_with(
+                message_id!("workspace-scene-create-failed"),
+                &[("detail", &error)],
+            )
+        })?;
         let target = scene.target();
         let (left, right) = match side {
             SplitSide::Left => (pane, anchor_pane),
             SplitSide::Right => (anchor_pane, pane),
         };
-        let layout = WorkspaceLayout::side_by_side(left, right, 0.5)
-            .map_err(|_| "The new scene needs a separate viewport.".to_owned())?;
+        let layout = WorkspaceLayout::side_by_side(left, right, 0.5).map_err(|_| {
+            self.ui
+                .locale
+                .tr(message_id!("workspace-scene-separate-viewport"))
+        })?;
         self.workspace.scenes.push(scene);
         self.workspace.layout = layout;
         self.workspace.saved_split = Some(self.workspace.layout);

@@ -28,14 +28,16 @@ pub(crate) fn desired_render_extent_px(
 }
 
 fn fitted_render_extent_px(width_px: f32, height_px: f32) -> [u16; 2] {
-    let ceiling = f32::from(MAX_RENDER_EXTENT_PX);
-    let floor = f32::from(MIN_RENDER_EXTENT_PX);
-    let shrink = (ceiling / width_px).min(ceiling / height_px).min(1.0);
-    let grow = (floor / width_px).max(floor / height_px).max(1.0);
+    let width = f64::from(width_px);
+    let height = f64::from(height_px);
+    let ceiling = f64::from(MAX_RENDER_EXTENT_PX);
+    let floor = f64::from(MIN_RENDER_EXTENT_PX);
+    let shrink = (ceiling / width).min(ceiling / height).min(1.0);
+    let grow = (floor / width).max(floor / height).max(1.0);
     let scale = if grow > 1.0 { grow } else { shrink };
     [
-        clamped_render_dimension_px(width_px * scale),
-        clamped_render_dimension_px(height_px * scale),
+        clamped_render_dimension_px(width * scale),
+        clamped_render_dimension_px(height * scale),
     ]
 }
 
@@ -44,10 +46,10 @@ fn fitted_render_extent_px(width_px: f32, height_px: f32) -> [u16; 2] {
     clippy::cast_sign_loss,
     reason = "the rounded value is clamped to 256..=2560 before the cast"
 )]
-fn clamped_render_dimension_px(px: f32) -> u16 {
+fn clamped_render_dimension_px(px: f64) -> u16 {
     px.round().clamp(
-        f32::from(MIN_RENDER_EXTENT_PX),
-        f32::from(MAX_RENDER_EXTENT_PX),
+        f64::from(MIN_RENDER_EXTENT_PX),
+        f64::from(MAX_RENDER_EXTENT_PX),
     ) as u16
 }
 

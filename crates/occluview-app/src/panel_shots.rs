@@ -1,6 +1,9 @@
 //! Headless PNG wireframes of the operator panels, written to target/i18n-shots.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "Panel wireframe shots assert fixed fixture setup."
+)]
 
 use eframe::egui;
 use glam::Vec3;

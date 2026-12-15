@@ -62,7 +62,10 @@ fn section_panel_never_collides_with_chrome_across_window_sizes() {
     let mut shown = 0usize;
     for w in (320..=2000).step_by(20) {
         for h in (240..=1200).step_by(20) {
-            #[allow(clippy::cast_precision_loss)]
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "Sweep window sizes are small test integers converted to f32."
+            )]
             let vp =
                 egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(w as f32, h as f32));
             let Some(panel) = section_panel_rect(vp) else {

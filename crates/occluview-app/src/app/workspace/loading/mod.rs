@@ -6,6 +6,7 @@ use std::sync::mpsc::TryRecvError;
 use std::time::Instant;
 
 use crate::app::workspace::id::SceneKey;
+use crate::i18n::LocaleManager;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
 
 /// Decode queue shared by every open scene: at most one load runs, one result waits.
@@ -157,7 +158,11 @@ impl LoadCoordinator {
     }
 
     /// Poll the active decoder only when it belongs to `scene_key`. A superseded result releases the slot.
-    pub(in crate::app) fn poll_decoder(&mut self, scene_key: SceneKey) -> DecoderPoll {
+    pub(in crate::app) fn poll_decoder(
+        &mut self,
+        scene_key: SceneKey,
+        locale: &LocaleManager,
+    ) -> DecoderPoll {
         if !self.active_for(scene_key) {
             return DecoderPoll::Idle;
         }
@@ -171,8 +176,8 @@ impl LoadCoordinator {
         let result = match received {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return DecoderPoll::Pending,
-            Err(TryRecvError::Disconnected) => Err(anyhow::anyhow!(
-                "scene loader stopped before returning a result"
+            Err(TryRecvError::Disconnected) => Err(anyhow::Error::msg(
+                locale.tr(crate::i18n::message_id!("load-loader-stopped")),
             )),
         };
         let Some(pending) = self.take_active_for(scene_key) else {

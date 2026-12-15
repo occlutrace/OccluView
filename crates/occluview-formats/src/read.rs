@@ -4,6 +4,7 @@ mod batch;
 mod bytes;
 
 pub use batch::{read_files, read_files_with_memory_budget};
+pub(crate) use bytes::read_file_bytes_any_extension;
 pub use bytes::{
     read_file_bytes, read_file_bytes_with_limit, read_opened_file_bytes_with_limit, FileBytes,
     OpenedFileBytes,

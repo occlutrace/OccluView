@@ -448,7 +448,10 @@ fn paint_load(
                             .speed(0.01)
                             .range(LOAD_MIN_MM..=LOAD_MAX_MM)
                             .fixed_decimals(2)
-                            .suffix(locale.tr(crate::i18n::message_id!("contact-load-suffix"))),
+                            .suffix(format!(
+                                " {}",
+                                locale.tr(crate::i18n::message_id!("unit-mm-suffix"))
+                            )),
                     )
                     .labelled_by(label_response.id);
                 crate::ui::accessibility::spin_button(&value, &label, true);

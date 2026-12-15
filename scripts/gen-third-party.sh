@@ -97,6 +97,10 @@ grep -q "UBUNTU FONT LICENCE" THIRD-PARTY-NOTICES.md || {
   echo "Ubuntu font licence text missing from THIRD-PARTY-NOTICES.md" >&2
   exit 1
 }
+grep -q "Copyright (c) 2014 John Slegers" THIRD-PARTY-NOTICES.md || {
+  echo "emoji-icon-font license text missing from THIRD-PARTY-NOTICES.md" >&2
+  exit 1
+}
 if grep -q "^- occluview" THIRD-PARTY-NOTICES.md; then
   echo "first-party crate leaked into THIRD-PARTY-NOTICES.md" >&2
   exit 1

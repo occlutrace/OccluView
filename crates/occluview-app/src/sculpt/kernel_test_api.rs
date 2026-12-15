@@ -40,7 +40,10 @@ impl DabDose {
 }
 
 impl BrushSession {
-    #[expect(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The test API mirrors the sculpt dab parameters."
+    )]
     pub(in crate::sculpt) fn apply_dab(
         &mut self,
         stroke: BrushStroke,
@@ -53,7 +56,10 @@ impl BrushSession {
     }
 
     /// Cancellable point dab; discard the session on `None`.
-    #[expect(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The test API mirrors the sculpt dab parameters."
+    )]
     pub(in crate::sculpt) fn apply_dab_cancellable(
         &mut self,
         stroke: BrushStroke,
@@ -73,7 +79,10 @@ impl BrushSession {
         Some(outcome)
     }
 
-    #[expect(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The dab helper takes the stroke, mode, tip, axis, and dose."
+    )]
     fn apply_dab_uncancellable(
         &mut self,
         stroke: BrushStroke,

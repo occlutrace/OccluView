@@ -62,7 +62,10 @@ impl Observability {
     #[must_use]
     pub fn hidden_displacement_mm(&self, reported_rms_mm: f64) -> f64 {
         let worst = self.worst_sensitivity();
-        if worst <= NEGLIGIBLE_SENSITIVITY || reported_rms_mm < 0.0 || !reported_rms_mm.is_finite()
+        if !worst.is_finite()
+            || worst <= NEGLIGIBLE_SENSITIVITY
+            || reported_rms_mm < 0.0
+            || !reported_rms_mm.is_finite()
         {
             return f64::INFINITY;
         }

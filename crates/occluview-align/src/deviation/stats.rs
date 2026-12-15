@@ -16,10 +16,10 @@ pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats 
         |mut count, (vertex, state)| {
             match state {
                 Validity::Measured => {
-                    if map
+                    if !map
                         .signed_mm
                         .get(vertex)
-                        .is_some_and(|value| !value.is_finite())
+                        .is_some_and(|value| value.is_finite())
                     {
                         count.unusable = count.unusable.saturating_add(1);
                     }

@@ -2,6 +2,7 @@
 # Builds OccluView.app and packs it into an unsigned disk image.
 # Usage: build-dmg.sh [--no-build]
 set -euo pipefail
+umask 022
 
 build_app=1
 for arg in "$@"; do

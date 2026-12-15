@@ -466,18 +466,14 @@ fn harvest_one(
     }
 }
 
-fn harvest_quiet(
-    worker: &super::AlignWorker,
-    repaint_rx: &std::sync::mpsc::Receiver<()>,
-) -> Vec<super::AlignCompletion> {
-    let mut out = Vec::new();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    loop {
-        out.extend(worker.drain());
-        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        if remaining.is_zero() || repaint_rx.recv_timeout(remaining).is_err() {
-            return out;
-        }
+fn wait_until_worker_idle(worker: &super::AlignWorker) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(6);
+    while worker.is_busy() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the align worker did not become idle"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 
@@ -602,6 +598,23 @@ fn a_worker_lock_failure_is_observable() {
 }
 
 #[test]
+fn a_poisoned_queue_lock_marks_the_worker_failed_on_busy_check() {
+    let worker = super::AlignWorker::spawn();
+    let queue = Arc::clone(&worker.queue);
+    let _ = std::thread::spawn(move || {
+        let _guard = queue.state.lock().expect("queue lock before poisoning");
+        panic!("poison the align worker queue");
+    })
+    .join();
+
+    assert!(!worker.is_busy());
+    assert!(
+        worker.has_failed(),
+        "a queue lock failure must latch visibly even when checked through is_busy"
+    );
+}
+
+#[test]
 fn a_poisoned_completion_lock_ends_the_poll() {
     let worker = super::AlignWorker::spawn();
     let completions = Arc::clone(&worker.completions);
@@ -619,13 +632,14 @@ fn a_poisoned_completion_lock_ends_the_poll() {
 
 #[test]
 fn a_result_from_an_abandoned_generation_is_dropped() {
-    let (worker, repaint_rx) = worker_with_repaint();
+    let (worker, _repaint_rx) = worker_with_repaint();
     let generation = worker.generation();
     worker.submit(measure_job(generation));
     let next = worker.bump_generation();
     assert!(next > generation, "the generation has to move");
+    wait_until_worker_idle(&worker);
     assert!(
-        harvest_quiet(&worker, &repaint_rx).is_empty(),
+        worker.drain().is_empty(),
         "a measurement of a pose the operator has left must not be applied"
     );
 }
@@ -638,7 +652,8 @@ fn abandoning_clears_work_that_had_not_started() {
         worker.submit(measure_job(generation));
     }
     worker.bump_generation();
-    assert!(harvest_quiet(&worker, &repaint_rx).is_empty());
+    wait_until_worker_idle(&worker);
+    assert!(worker.drain().is_empty());
 
     let fresh = worker.generation();
     worker.submit(measure_job(fresh));
@@ -656,7 +671,7 @@ fn a_second_job_of_the_same_kind_replaces_the_one_still_queued() {
     for _ in 0..5 {
         worker.submit(measure_job(generation));
     }
-    let completions = harvest_quiet(&worker, &repaint_rx);
+    let completions = harvest_one(&worker, &repaint_rx);
     assert!(
         !completions.is_empty() && completions.len() <= 2,
         "five submissions produced {} results: the queue is not collapsing",
@@ -671,7 +686,7 @@ fn an_older_same_generation_completion_is_not_applied() {
     worker.submit(measure_job(generation));
     worker.submit(measure_job(generation));
 
-    let completions = harvest_quiet(&worker, &repaint_rx);
+    let completions = harvest_one(&worker, &repaint_rx);
     assert_eq!(
         completions.len(),
         1,

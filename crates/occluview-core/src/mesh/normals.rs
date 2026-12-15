@@ -11,6 +11,10 @@ fn normal_is_usable(normal: [f32; 3]) -> bool {
     n.is_finite() && n.length_squared() > f32::EPSILON
 }
 
+fn smooth_normal_is_usable(normal: Vec3) -> bool {
+    normal.is_finite() && normal.length_squared() > f32::EPSILON
+}
+
 pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     if vertices
         .iter()
@@ -41,7 +45,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
             let mut disagree = 0usize;
             let mut total = 0usize;
             for (vertex, s) in vertices.iter().zip(&smooth) {
-                if s.length_squared() > f32::EPSILON {
+                if smooth_normal_is_usable(*s) {
                     let a = Vec3::from_array(vertex.normal).normalize_or_zero();
                     let b = s.normalize_or_zero();
                     if a.length_squared() > f32::EPSILON && b.length_squared() > f32::EPSILON {
@@ -54,7 +58,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
             }
             if total > 0 && disagree * 4 > total {
                 for (vertex, s) in vertices.iter_mut().zip(smooth) {
-                    if s.length_squared() > f32::EPSILON {
+                    if smooth_normal_is_usable(s) {
                         vertex.normal = s.normalize().to_array();
                     }
                 }
@@ -66,8 +70,12 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
 
     let normals = smooth_normals(vertices, indices);
     for (vertex, normal) in vertices.iter_mut().zip(normals) {
-        if !normal_is_usable(vertex.normal) && normal.length_squared() > f32::EPSILON {
-            vertex.normal = normal.normalize().to_array();
+        if !normal_is_usable(vertex.normal) {
+            vertex.normal = if smooth_normal_is_usable(normal) {
+                normal.normalize().to_array()
+            } else {
+                Vec3::Z.to_array()
+            };
         }
     }
     smooth_duplicate_position_normals(vertices);
@@ -76,7 +84,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
 fn write_smoothed_normals(vertices: &mut [Vertex], indices: &[u32]) {
     let normals = smooth_normals(vertices, indices);
     for (vertex, normal) in vertices.iter_mut().zip(normals) {
-        vertex.normal = if normal.length_squared() > f32::EPSILON {
+        vertex.normal = if smooth_normal_is_usable(normal) {
             normal.normalize().to_array()
         } else {
             Vec3::Z.to_array()
@@ -167,7 +175,7 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     }
 
     for (vertex, normal) in vertices.iter_mut().zip(source_normals) {
-        if normal.length_squared() > f32::EPSILON {
+        if smooth_normal_is_usable(normal) {
             vertex.normal = normal.to_array();
         }
     }

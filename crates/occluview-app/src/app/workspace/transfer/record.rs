@@ -13,6 +13,7 @@ use crate::app::workspace::commands::LayerIds;
 use crate::app::workspace::history::{AutoCreatedDestination, TransferRecord, TransferredLayer};
 use crate::app::workspace::id::SceneKey;
 use crate::app::OccluViewApp;
+use crate::i18n::message_id;
 
 /// Direction a transfer record is replayed in; `Apply` and `Redo` both move layers forward.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,6 +100,10 @@ impl OccluViewApp {
     /// Builds the record for `intent` from the live documents; fails when either scene is
     /// gone, the source has no document, or a selected layer is missing, listed twice, or
     /// already in the destination.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "validates both scenes and builds the transfer record in one pass"
+    )]
     pub(super) fn make_transfer_record(
         &self,
         intent: TransferIntent<'_>,
@@ -115,20 +120,28 @@ impl OccluViewApp {
             .scenes
             .iter()
             .position(|scene| scene.key == source)
-            .ok_or_else(|| "The source scene is no longer open.".to_owned())?;
+            .ok_or_else(|| {
+                self.ui
+                    .locale
+                    .tr(message_id!("workspace-transfer-source-closed"))
+            })?;
         let destination_index = self
             .workspace
             .scenes
             .iter()
             .position(|scene| scene.key == destination)
-            .ok_or_else(|| "The destination scene is no longer open.".to_owned())?;
+            .ok_or_else(|| {
+                self.ui
+                    .locale
+                    .tr(message_id!("workspace-transfer-destination-closed"))
+            })?;
         let source_session = &self.workspace.scenes[source_index];
         let destination_session = &self.workspace.scenes[destination_index];
-        let source_scene = source_session
-            .document
-            .scene
-            .as_deref()
-            .ok_or_else(|| "The source scene has no layers to move.".to_owned())?;
+        let source_scene = source_session.document.scene.as_deref().ok_or_else(|| {
+            self.ui
+                .locale
+                .tr(message_id!("workspace-transfer-source-empty"))
+        })?;
         let source_paths = reconcile_scene_paths(
             source_scene,
             &source_session.document.current_paths,
@@ -138,7 +151,10 @@ impl OccluViewApp {
         let destination_count = destination_scene.map_or(0, |scene| scene.meshes().len());
         let requested_ids: BTreeSet<_> = requested.as_slice().iter().copied().collect();
         if requested_ids.len() != requested.as_slice().len() {
-            return Err("A layer was selected more than once.".to_owned());
+            return Err(self
+                .ui
+                .locale
+                .tr(message_id!("workspace-transfer-duplicate-layer")));
         }
         let source_rows = source_scene
             .meshes()
@@ -148,7 +164,10 @@ impl OccluViewApp {
             .map(|(index, layer)| (index, layer.clone()))
             .collect::<Vec<_>>();
         if source_rows.len() != requested_ids.len() {
-            return Err("One of the selected layers is no longer in the source scene.".to_owned());
+            return Err(self
+                .ui
+                .locale
+                .tr(message_id!("workspace-transfer-layer-missing")));
         }
 
         let mut destination_hidden_index = destination_session.document.hidden_layer_stack.len();
@@ -160,9 +179,10 @@ impl OccluViewApp {
                     .iter()
                     .any(|existing| existing.id() == layer.id())
             }) {
-                return Err(
-                    "The destination already contains one of the selected layers.".to_owned(),
-                );
+                return Err(self
+                    .ui
+                    .locale
+                    .tr(message_id!("workspace-transfer-destination-contains-layer")));
             }
             let source_hidden_stack_position = source_session
                 .document

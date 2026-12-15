@@ -427,3 +427,32 @@ fn replacing_an_overridden_status_ends_the_override() {
     state.close();
     assert!(!state.has_status_override());
 }
+
+#[test]
+fn opening_and_closing_a_reading_release_a_stale_hand_drag_hold() {
+    let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    let pair = ContactPair {
+        subject: ids[0],
+        antagonist: ids[1],
+    };
+    let keys = contact_job_keys(&scene, pair, false).expect("a pair in the scene");
+    let mut state = ContactState::default();
+    state.open(pair);
+    state.hold_for_drag();
+    assert!(!state.needs_measurement(keys));
+
+    state.open(pair);
+    assert!(
+        state.needs_measurement(keys),
+        "a fresh reading must not inherit a previous drag hold"
+    );
+
+    state.hold_for_drag();
+    state.close();
+    state.open(pair);
+    assert!(
+        state.needs_measurement(keys),
+        "reopening after close must measure even if a drag held the old reading"
+    );
+}

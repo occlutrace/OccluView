@@ -32,7 +32,10 @@ fn marked(markings: &Markings, side: AlignSide, vertices: usize, vertex: usize) 
 /// A flat grid of vertices 1 mm apart, centered on the origin.
 fn grid(side_vertices: usize) -> Vec<f32> {
     let mut positions = Vec::with_capacity(side_vertices * side_vertices * 3);
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "Grid coordinates are small test integers converted to f32."
+    )]
     for row in 0..side_vertices {
         for column in 0..side_vertices {
             positions.push(column as f32 - side_vertices as f32 / 2.0);

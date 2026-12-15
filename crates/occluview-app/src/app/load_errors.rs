@@ -16,10 +16,10 @@ pub(super) enum LoadAction {
 }
 
 impl LoadAction {
-    fn label(self) -> &'static str {
+    fn failed_heading_key(self) -> crate::i18n::MessageId {
         match self {
-            LoadAction::Open => "Open",
-            LoadAction::Add => "Add",
+            LoadAction::Open => crate::i18n::message_id!("load-error-open-failed"),
+            LoadAction::Add => crate::i18n::message_id!("load-error-add-failed"),
         }
     }
 }
@@ -71,10 +71,11 @@ pub(super) fn load_error_dialog(
     AppErrorDialog {
         title,
         summary,
-        // Support payload stays verbatim for `AppErrorDialog.details`.
         details: format!(
-            "{} failed\n\nFiles:\n{files}\n\nError:\n{error:#}",
-            action.label()
+            "{}\n\n{}\n{files}\n\n{}\n{error:#}",
+            locale.tr(action.failed_heading_key()),
+            locale.tr(crate::i18n::message_id!("detail-files-label")),
+            locale.tr(crate::i18n::message_id!("detail-error-label")),
         ),
         action: AppErrorAction::None,
     }
@@ -226,17 +227,17 @@ mod tests {
 
     #[test]
     fn a_failed_load_reaches_the_log_without_the_path_it_failed_on() {
-        let path = PathBuf::from("/mnt/cases/Ivanov 2026-08-23/upper.stl");
+        let path = PathBuf::from("/cases/sample-case/upper.stl");
         let error = anyhow::anyhow!("{}: {}", path.display(), "unexpected end of file");
 
         let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
 
         assert!(
-            !logged.contains("Ivanov"),
+            !logged.contains("sample-case"),
             "the case name must not survive into the log: {logged}"
         );
         assert!(
-            !logged.contains("/mnt/cases"),
+            !logged.contains("/cases"),
             "no part of the path may survive: {logged}"
         );
         assert!(
@@ -251,36 +252,36 @@ mod tests {
 
     #[test]
     fn a_path_that_prefixes_another_does_not_leave_its_tail_behind() {
-        let folder = PathBuf::from("/mnt/cases/Ivanov 2026");
+        let folder = PathBuf::from("/cases/sample-case");
         let scan = folder.join("upper.stl");
         let error = anyhow::anyhow!("{}: {}", scan.display(), "unexpected end of file");
 
         let logged = redact_paths_from_failure(&error, &[folder, scan]);
 
-        assert!(!logged.contains("Ivanov"), "{logged}");
+        assert!(!logged.contains("sample-case"), "{logged}");
         assert!(!logged.contains("upper"), "{logged}");
         assert!(logged.contains("unexpected end of file"), "{logged}");
     }
 
     #[test]
     fn an_extension_that_is_really_part_of_the_name_is_not_echoed_back() {
-        let path = PathBuf::from("/mnt/cases/scan.Ivanov");
+        let path = PathBuf::from("/cases/scan.sample-case");
         let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
 
         let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
 
-        assert!(!logged.to_lowercase().contains("ivanov"), "{logged}");
+        assert!(!logged.to_lowercase().contains("sample-case"), "{logged}");
         assert!(logged.contains("<file>"), "{logged}");
     }
 
     #[test]
     fn a_file_with_no_extension_is_still_redacted() {
-        let path = PathBuf::from("/mnt/cases/Ivanov/scan");
+        let path = PathBuf::from("/cases/sample-case/scan");
         let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
 
         let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
 
-        assert!(!logged.contains("Ivanov"), "{logged}");
+        assert!(!logged.contains("sample-case"), "{logged}");
         assert!(logged.contains("<file>"), "{logged}");
     }
 }

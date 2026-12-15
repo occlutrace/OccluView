@@ -10,6 +10,7 @@ CARGO = ROOT / "Cargo.toml"
 DEPENDABOT = ROOT / ".github" / "dependabot.yml"
 ABOUT = ROOT / "about.toml"
 DENY = ROOT / "deny.toml"
+NOTICES = ROOT / "THIRD-PARTY-NOTICES.md"
 
 
 def image_lock_versions(lock_path: Path) -> list[str]:
@@ -52,6 +53,32 @@ class DependencyPolicyTests(unittest.TestCase):
         about = tomllib.loads(ABOUT.read_text(encoding="utf-8"))
         deny = tomllib.loads(DENY.read_text(encoding="utf-8"))
         self.assertEqual(set(about["accepted"]), set(deny["licenses"]["allow"]))
+
+    def test_about_pins_every_bundled_font_license_file(self):
+        about = tomllib.loads(ABOUT.read_text(encoding="utf-8"))
+        pinned = {
+            entry["path"]
+            for entry in about["epaint_default_fonts"]["clarify"]["files"]
+        }
+        self.assertEqual(
+            pinned,
+            {
+                "fonts/Hack-Regular.txt",
+                "fonts/emoji-icon-font-mit-license.txt",
+                "fonts/OFL.txt",
+                "fonts/UFL.txt",
+            },
+        )
+
+    def test_committed_notices_include_bundled_font_licenses(self):
+        notices = NOTICES.read_text(encoding="utf-8")
+        for text in (
+            "SIL OPEN FONT LICENSE",
+            "UBUNTU FONT LICENCE",
+            "Copyright (c) 2014 John Slegers",
+        ):
+            self.assertIn(text, notices)
+        self.assertNotIn("\n- occluview", notices)
 
     def test_fuzz_lock_image_satisfies_workspace_requirement(self):
         workspace_versions = image_lock_versions(ROOT / "Cargo.lock")

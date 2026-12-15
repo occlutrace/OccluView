@@ -283,3 +283,51 @@ fn live_geometry_is_unavailable_while_a_geometry_update_is_open() {
     worker.state.finish_geometry_update();
     assert!(worker.live_geometry().is_some());
 }
+
+#[test]
+fn a_topology_delta_with_a_mismatched_vertex_append_is_rejected() {
+    let worker = test_worker();
+    let before = worker.live_geometry().expect("base live geometry");
+    worker.state.record_topology(SculptTopologyDelta {
+        base_vertex_count: before.0.len(),
+        appended_vertices: vec![Vertex::at(Vec3::new(0.0, 0.0, 1.0))],
+        updated_vertices: Vec::new(),
+        base_index_count: before.1.len(),
+        live_index_count: before.1.len(),
+        face_updates: Vec::new(),
+        dirty_triangles: Vec::new(),
+    });
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::ShadowShapeMismatch)
+    );
+    assert_eq!(
+        worker.live_geometry().expect("geometry stays valid"),
+        before
+    );
+    assert!(!worker.has_pending_topology_delta());
+}
+
+#[test]
+fn a_topology_delta_with_partial_triangles_is_rejected() {
+    let worker = test_worker();
+    let before = worker.live_geometry().expect("base live geometry");
+    worker.state.record_topology(SculptTopologyDelta {
+        base_vertex_count: before.0.len(),
+        appended_vertices: Vec::new(),
+        updated_vertices: Vec::new(),
+        base_index_count: before.1.len(),
+        live_index_count: before.1.len() + 1,
+        face_updates: Vec::new(),
+        dirty_triangles: Vec::new(),
+    });
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::ShadowShapeMismatch)
+    );
+    assert_eq!(
+        worker.live_geometry().expect("geometry stays valid"),
+        before
+    );
+    assert!(!worker.has_pending_topology_delta());
+}

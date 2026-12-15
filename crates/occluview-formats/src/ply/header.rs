@@ -166,23 +166,17 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     }
 
     // Find the header terminator before slicing: the data section may contain arbitrary bytes.
-    let header_end_line = match end_header_offset(bytes) {
-        Some(at) => at,
-        None => {
-            if bytes.starts_with(b"ply\nend_header") {
-                "ply\n".len()
-            } else {
-                return Err(FormatError::Truncated {
-                    format: "PLY",
-                    expected: bytes.len() + 1,
-                    got: bytes.len(),
-                });
-            }
-        }
-    };
+    let header_end_line = end_header_offset(bytes).ok_or(FormatError::Truncated {
+        format: "PLY",
+        expected: bytes.len() + 1,
+        got: bytes.len(),
+    })?;
 
     let after = header_end_line + "end_header".len();
     let mut data_start = after;
+    while matches!(bytes.get(data_start), Some(b' ' | b'\t')) {
+        data_start += 1;
+    }
     if bytes.get(data_start) == Some(&b'\r') {
         data_start += 1;
     }
@@ -254,7 +248,10 @@ fn end_header_offset(bytes: &[u8]) -> Option<usize> {
     while let Some(idx) = first_subslice(&bytes[search_from..], needle) {
         let abs = search_from + idx;
         let line_start = abs + 1;
-        let after_kw = line_start + "end_header".len();
+        let mut after_kw = line_start + "end_header".len();
+        while matches!(bytes.get(after_kw), Some(b' ' | b'\t')) {
+            after_kw += 1;
+        }
         let terminator_ok = matches!(bytes.get(after_kw).copied(), None | Some(b'\n' | b'\r'));
         if terminator_ok {
             return Some(line_start);

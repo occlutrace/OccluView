@@ -89,7 +89,10 @@ impl WorkerState {
             return;
         }
         for update in &delta.face_updates {
-            let start = update.triangle as usize * 3;
+            let Some(start) = (update.triangle as usize).checked_mul(3) else {
+                self.set_error(SculptFailure::ShadowShapeMismatch);
+                return;
+            };
             let Some(end) = start.checked_add(3) else {
                 self.set_error(SculptFailure::ShadowShapeMismatch);
                 return;
@@ -105,6 +108,16 @@ impl WorkerState {
         };
         let shadow_len = shadow.len();
         drop(shadow);
+        if delta
+            .base_vertex_count
+            .checked_add(delta.appended_vertices.len())
+            != Some(shadow_len)
+            || !delta.base_index_count.is_multiple_of(3)
+            || !delta.live_index_count.is_multiple_of(3)
+        {
+            self.set_error(SculptFailure::ShadowShapeMismatch);
+            return;
+        }
         if pick
             .indices
             .iter()

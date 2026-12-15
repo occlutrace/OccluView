@@ -270,7 +270,13 @@ pub(in crate::app) fn report_selection_edit_failure(
     *app_error = Some(AppErrorDialog {
         title: locale.tr(crate::i18n::message_id!("edit-apply-failed-title")),
         summary,
-        details: format!("Multi-layer selection edit failed\n\nError:\n{error:#}"),
+        details: format!(
+            "{}\n\n{}\n{error:#}",
+            locale.tr(crate::i18n::message_id!(
+                "edit-apply-failed-details-heading"
+            )),
+            locale.tr(crate::i18n::message_id!("detail-error-label")),
+        ),
         action: AppErrorAction::None,
     });
 }
@@ -319,7 +325,14 @@ fn commit_layer_edit(
             *app_error = Some(AppErrorDialog {
                 title,
                 summary,
-                details: format!("Layer edit failed\n\nLayer:\n{layer_label}\n\nError:\n{error:#}"),
+                details: format!(
+                    "{}\n\n{}\n{layer_label}\n\n{}\n{error:#}",
+                    locale.tr(crate::i18n::message_id!(
+                        "repair-edit-failed-details-heading"
+                    )),
+                    locale.tr(crate::i18n::message_id!("detail-layer-label")),
+                    locale.tr(crate::i18n::message_id!("detail-error-label")),
+                ),
                 action: AppErrorAction::None,
             });
         }

@@ -570,6 +570,22 @@ end_header
 }
 
 #[test]
+fn ply_extra_element_fast_path_defers_to_the_full_reader() {
+    let bytes = b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nelement edge 1\nproperty int vertex1\nend_header\n0 0 0\n0\n";
+    assert!(matches!(
+        fast_ply_thumbnail_mesh(bytes),
+        Err(FormatError::Deferred { .. })
+    ));
+    assert!(
+        try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, bytes).is_none(),
+        "extra elements must not be dropped from the preview point cloud"
+    );
+    let mesh = occluview_formats::ply::read(bytes).expect("full PLY reader");
+    assert!(mesh.is_point_cloud());
+    assert_eq!(mesh.vertices().len(), 1);
+}
+
+#[test]
 fn try_read_fast_thumbnail_mesh_from_file_handles_real_file_extensions() {
     let dir = std::env::temp_dir().join(format!(
         "occluview-fast-thumb-{}-{}",

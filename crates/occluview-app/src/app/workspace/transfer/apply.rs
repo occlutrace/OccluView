@@ -8,6 +8,7 @@ use super::record::{DocumentDraft, MoveDirection};
 use crate::app::workspace::history::TransferRecord;
 use crate::app::workspace::state::{SceneSession, WorkspaceState};
 use crate::app::OccluViewApp;
+use crate::i18n::{message_id, LocaleManager};
 use crate::viewer::home_camera_for_scene;
 
 impl OccluViewApp {
@@ -24,15 +25,23 @@ impl OccluViewApp {
             .scenes
             .iter()
             .position(|scene| scene.key == record.source)
-            .ok_or_else(|| "The source scene is no longer open.".to_owned())?;
+            .ok_or_else(|| {
+                self.ui
+                    .locale
+                    .tr(message_id!("workspace-transfer-source-closed"))
+            })?;
         let destination_index = self
             .workspace
             .scenes
             .iter()
             .position(|scene| scene.key == record.destination)
-            .ok_or_else(|| "The destination scene is no longer open.".to_owned())?;
+            .ok_or_else(|| {
+                self.ui
+                    .locale
+                    .tr(message_id!("workspace-transfer-destination-closed"))
+            })?;
         if source_index == destination_index {
-            return Err("A scene cannot receive its own layer.".to_owned());
+            return Err(self.ui.locale.tr(message_id!("workspace-transfer-self")));
         }
 
         let (source_session, destination_session) =
@@ -42,10 +51,10 @@ impl OccluViewApp {
 
         match direction {
             MoveDirection::Apply | MoveDirection::Redo => {
-                move_forward(&mut source, &mut destination, record)?;
+                move_forward(&mut source, &mut destination, record, &self.ui.locale)?;
             }
             MoveDirection::Undo => {
-                move_backward(&mut source, &mut destination, record)?;
+                move_backward(&mut source, &mut destination, record, &self.ui.locale)?;
             }
         }
 
@@ -117,6 +126,7 @@ fn move_forward(
     source: &mut DocumentDraft,
     destination: &mut DocumentDraft,
     record: &TransferRecord,
+    locale: &LocaleManager,
 ) -> Result<(), String> {
     // Keep live layer state so saves and material changes survive replay.
     let mut positions = record
@@ -129,7 +139,7 @@ fn move_forward(
                 .iter()
                 .position(|layer| layer.id() == item.layer_id)
                 .map(|index| (index, item.layer_id))
-                .ok_or_else(|| "A layer changed scenes before transfer history applied.".to_owned())
+                .ok_or_else(|| locale.tr(message_id!("workspace-transfer-layer-changed-scenes")))
         })
         .collect::<Result<Vec<_>, _>>()?;
     if record.layers.iter().any(|item| {
@@ -139,7 +149,7 @@ fn move_forward(
             .iter()
             .any(|layer| layer.id() == item.layer_id)
     }) {
-        return Err("A transferred layer already exists in the destination.".to_owned());
+        return Err(locale.tr(message_id!("workspace-transfer-already-in-destination")));
     }
     positions.sort_by_key(|(index, _)| std::cmp::Reverse(*index));
 
@@ -148,7 +158,7 @@ fn move_forward(
         let layer = source
             .scene
             .remove(index)
-            .ok_or_else(|| "The source layer disappeared during transfer.".to_owned())?;
+            .ok_or_else(|| locale.tr(message_id!("workspace-transfer-source-layer-gone")))?;
         let current_path = source.current_paths.remove(index);
         let source_hidden_position = source
             .hidden_layer_stack
@@ -173,7 +183,7 @@ fn move_forward(
         let Some((layer, path, was_dirty, source_hidden, translucent)) =
             moved.remove(&item.layer_id)
         else {
-            return Err("The transfer payload lost a selected layer.".to_owned());
+            return Err(locale.tr(message_id!("workspace-transfer-payload-missing-layer")));
         };
         let destination_index = item.destination_index.min(destination.scene.meshes().len());
         destination.scene.insert(destination_index, layer.clone());
@@ -201,6 +211,7 @@ fn move_backward(
     source: &mut DocumentDraft,
     destination: &mut DocumentDraft,
     record: &TransferRecord,
+    locale: &LocaleManager,
 ) -> Result<(), String> {
     // Return live destination state to the source; the layer may have changed since transfer.
     let mut positions = record
@@ -213,7 +224,9 @@ fn move_backward(
                 .iter()
                 .position(|layer| layer.id() == item.layer_id)
                 .map(|index| (index, item.layer_id))
-                .ok_or_else(|| "A transferred layer is no longer in the destination.".to_owned())
+                .ok_or_else(|| {
+                    locale.tr(message_id!("workspace-transfer-layer-not-in-destination"))
+                })
         })
         .collect::<Result<Vec<_>, _>>()?;
     if record.layers.iter().any(|item| {
@@ -223,7 +236,7 @@ fn move_backward(
             .iter()
             .any(|layer| layer.id() == item.layer_id)
     }) {
-        return Err("A transferred layer already exists in the source.".to_owned());
+        return Err(locale.tr(message_id!("workspace-transfer-already-in-source")));
     }
     positions.sort_by_key(|(index, _)| std::cmp::Reverse(*index));
 
@@ -232,7 +245,7 @@ fn move_backward(
         let layer = destination
             .scene
             .remove(index)
-            .ok_or_else(|| "The destination layer disappeared during undo.".to_owned())?;
+            .ok_or_else(|| locale.tr(message_id!("workspace-transfer-destination-layer-gone")))?;
         let current_path = destination.current_paths.remove(index);
         let destination_hidden_position = destination
             .hidden_layer_stack
@@ -260,7 +273,7 @@ fn move_backward(
         let Some((layer, path, was_dirty, destination_hidden, translucent)) =
             moved.remove(&item.layer_id)
         else {
-            return Err("The transfer payload lost a selected layer.".to_owned());
+            return Err(locale.tr(message_id!("workspace-transfer-payload-missing-layer")));
         };
         let source_index = item.source_index.min(source.scene.meshes().len());
         source.scene.insert(source_index, layer.clone());

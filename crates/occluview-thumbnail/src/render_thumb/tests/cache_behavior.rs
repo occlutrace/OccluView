@@ -215,7 +215,7 @@ fn an_unchanged_path_serves_cached_pixels_without_reading_the_file() {
         );
 
     assert_eq!(
-        // A private lane keeps the seeded entry from eviction while other tests render.
+        // The private gate keeps other render jobs from delaying the seeded lookup.
         render_file_worker_with_private_gate(&path, spec, Duration::from_secs(2)),
         ThumbnailAttempt::Bitmap(seeded),
         "an unchanged path must be answered from the path cache, not read and rendered again"
@@ -225,7 +225,8 @@ fn an_unchanged_path_serves_cached_pixels_without_reading_the_file() {
 
 #[test]
 fn an_identical_copy_serves_content_cached_pixels() {
-    let bytes = fixtures::binary_stl_cube();
+    let mut bytes = fixtures::binary_stl_cube();
+    fixtures::tag_stl_header(&mut bytes, b"OccluView content cache fixture");
     let source = fixtures::write_temp_fixture("content-share-source.stl", &bytes);
     let copy = fixtures::write_temp_fixture("content-share-copy.stl", &bytes);
     let spec = ThumbnailSpec {
@@ -244,7 +245,7 @@ fn an_identical_copy_serves_content_cached_pixels() {
         );
 
     assert_eq!(
-        // A private lane keeps the seeded entry from eviction while other tests render.
+        // Unique bytes keep this content key independent of other tests' fixtures.
         render_file_worker_with_private_gate(&source, spec, Duration::from_secs(2)),
         ThumbnailAttempt::Bitmap(seeded),
         "an identical copy must be answered from the content cache"

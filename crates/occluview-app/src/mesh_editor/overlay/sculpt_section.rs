@@ -104,7 +104,11 @@ fn sculpt_settings_row(
     let mut radius = super::sculpt_radius_mm(&ctx, scene_key, tip);
     let mut strength = super::sculpt_strength(&ctx, scene_key, kind);
     let number_format = locale.number_format();
-    let radius_label = format!("{} mm", number_format.decimal(f64::from(radius), 2));
+    let radius_label = format!(
+        "{} {}",
+        number_format.decimal(f64::from(radius), 2),
+        locale.tr(message_id!("unit-mm-suffix"))
+    );
     let strength_label = format!("{}%", number_format.decimal(f64::from(strength * 100.0), 0));
     let radius_changed = sculpt_slider_row(
         ui,

@@ -102,6 +102,15 @@ fn an_overflowing_product_is_refused_rather_than_a_zero_size_target() {
 }
 
 #[test]
+fn a_tiny_finite_viewport_keeps_its_aspect_without_an_overflowing_scale() {
+    let [width, height] = desired_render_extent_px(egui::vec2(1.0e-30, 1.0), 1.0).unwrap_or([0, 0]);
+    assert_eq!(
+        [width, height],
+        [MIN_RENDER_EXTENT_PX, MAX_RENDER_EXTENT_PX]
+    );
+}
+
+#[test]
 fn render_extent_change_uses_threshold() {
     assert!(!render_extent_change_requires_rerender(
         [512, 384],

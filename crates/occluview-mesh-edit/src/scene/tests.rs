@@ -254,3 +254,13 @@ fn cache_clear_forces_recomputation() {
     assert!(!Arc::ptr_eq(&first, &second));
     assert_eq!(*second, *first);
 }
+
+#[test]
+fn non_finite_layer_transform_is_skipped() {
+    let mut transform = Affine3A::IDENTITY;
+    transform.matrix3.y_axis.y = f32::NAN;
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(cube()).with_transform(transform));
+    let section = SceneSection::compute(&scene, xplane(0.5));
+    assert!(section.per_layer.is_empty());
+}

@@ -64,7 +64,7 @@ impl SurfaceIndex {
             .checked_mul(1024)
             .and_then(|n| vertices.checked_mul(256).and_then(|v| n.checked_add(v)))
             .and_then(|n| n.checked_add(4096))
-            .ok_or(GeometryStop::ResourceLimit)?;
+            .ok_or_else(|| control.stop(GeometryStop::ResourceLimit))?;
         let mut allocation = control.reserve(bytes)?;
         let mut corners = allocated_vec(triangles, control)?;
         let mut facet_bounds = allocated_vec(triangles, control)?;
@@ -145,7 +145,9 @@ impl SurfaceIndex {
                 points[0].max(points[1]).max(points[2]),
             ));
             normals.push(normal);
-            sources.push(u32::try_from(source).map_err(|_| GeometryStop::ResourceLimit)?);
+            sources.push(
+                u32::try_from(source).map_err(|_| control.stop(GeometryStop::ResourceLimit))?,
+            );
             edge_total += edge;
             area += length * 0.5;
         }
@@ -212,7 +214,7 @@ impl SurfaceIndex {
         let bytes = cells
             .checked_add(1)
             .and_then(|n| n.checked_mul(12))
-            .ok_or(GeometryStop::ResourceLimit)?;
+            .ok_or_else(|| control.stop(GeometryStop::ResourceLimit))?;
         let temporary = control.reserve(bytes)?;
         let mut counts = allocated_vec(cells + 1, control)?;
         for _ in 0..=cells {
@@ -223,7 +225,7 @@ impl SurfaceIndex {
             self.for_each_cell(bounds, control, |cell| {
                 counts[cell + 1] = counts[cell + 1]
                     .checked_add(1)
-                    .ok_or(GeometryStop::ResourceLimit)?;
+                    .ok_or_else(|| control.stop(GeometryStop::ResourceLimit))?;
                 Ok(())
             })?;
         }
@@ -231,14 +233,14 @@ impl SurfaceIndex {
             control.charge_operations(1)?;
             counts[slot] = counts[slot]
                 .checked_add(counts[slot - 1])
-                .ok_or(GeometryStop::ResourceLimit)?;
+                .ok_or_else(|| control.stop(GeometryStop::ResourceLimit))?;
         }
         let total = counts.last().copied().unwrap_or(0) as usize;
         let resident = control.reserve(
             total
                 .checked_add(cells + 1)
                 .and_then(|n| n.checked_mul(4))
-                .ok_or(GeometryStop::ResourceLimit)?,
+                .ok_or_else(|| control.stop(GeometryStop::ResourceLimit))?,
         )?;
         let mut items = allocated_vec(total, control)?;
         for _ in 0..total {
@@ -251,7 +253,8 @@ impl SurfaceIndex {
             cursor.push(count);
         }
         for (triangle, &bounds) in self.facet_bounds.iter().enumerate() {
-            let triangle = u32::try_from(triangle).map_err(|_| GeometryStop::ResourceLimit)?;
+            let triangle =
+                u32::try_from(triangle).map_err(|_| control.stop(GeometryStop::ResourceLimit))?;
             self.for_each_cell(bounds, control, |cell| {
                 let slot = cursor[cell] as usize;
                 if let Some(item) = items.get_mut(slot) {
@@ -259,7 +262,7 @@ impl SurfaceIndex {
                 }
                 cursor[cell] = cursor[cell]
                     .checked_add(1)
-                    .ok_or(GeometryStop::ResourceLimit)?;
+                    .ok_or_else(|| control.stop(GeometryStop::ResourceLimit))?;
                 Ok(())
             })?;
         }

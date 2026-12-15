@@ -224,6 +224,18 @@ fn the_reasons_survive_a_measurement_too_small_to_summarise() {
 }
 
 #[test]
+fn a_measured_vertex_without_a_signed_value_is_unusable() {
+    let map = DeviationMap {
+        signed_mm: Vec::new(),
+        validity: vec![Validity::Measured],
+    };
+    let stats = deviation_stats(&map, 0.2);
+    assert_eq!(stats.measured, 0);
+    assert_eq!(stats.unmeasured.unusable, 1);
+    assert_eq!(stats.unmeasured.total(), 1);
+}
+
+#[test]
 fn the_95th_percentile_is_the_nearest_rank_of_absolute_deviation() {
     let map = DeviationMap {
         signed_mm: (1_u8..=40).map(f32::from).collect(),

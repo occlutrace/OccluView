@@ -200,6 +200,7 @@ impl ContactState {
         self.drop_fields();
         self.in_flight = None;
         self.failed = None;
+        self.held = false;
         self.status = Some(ContactStatus::Measuring);
         self.override_active = false;
     }
@@ -210,6 +211,7 @@ impl ContactState {
         self.failed = None;
         self.status = None;
         self.override_active = false;
+        self.held = false;
         self.details_open = false;
         self.pair.take()
     }

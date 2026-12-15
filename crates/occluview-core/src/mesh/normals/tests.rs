@@ -5,6 +5,17 @@ use occluview_geometry::{DUPLICATE_NORMAL_DOT, MAX_PAIRWISE_DUPLICATE_GROUP};
 use super::*;
 
 #[test]
+fn unusable_normals_without_a_smooth_normal_fall_back_to_z() {
+    let mut vertices = vec![
+        Vertex::at(Vec3::ZERO).with_normal(Vec3::X),
+        Vertex::at(Vec3::X).with_normal(Vec3::new(f32::NAN, 0.0, 0.0)),
+    ];
+    repair_vertex_normals(&mut vertices, &[]);
+    assert_eq!(vertices[0].normal, Vec3::X.to_array());
+    assert_eq!(vertices[1].normal, Vec3::Z.to_array());
+}
+
+#[test]
 fn a_crease_survives_a_group_past_the_pairwise_threshold() {
     let group = MAX_PAIRWISE_DUPLICATE_GROUP + 144;
     let mut vertices = Vec::with_capacity(group);

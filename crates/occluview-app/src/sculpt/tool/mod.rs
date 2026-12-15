@@ -68,8 +68,17 @@ struct PendingSculptPreparation {
     layer_id: SceneMeshId,
     topology_id: u64,
     cancel: Arc<AtomicBool>,
-    receiver: mpsc::Receiver<Result<SculptSession, String>>,
+    receiver: mpsc::Receiver<Result<SculptSession, SculptPreparationError>>,
     thread: thread::JoinHandle<()>,
+}
+
+/// Why a background sculpt session could not be prepared.
+#[derive(Debug)]
+pub(crate) enum SculptPreparationError {
+    /// Mesh preparation rejected the layer.
+    Prepare(String),
+    /// The preparation thread disconnected before sending a result.
+    WorkerStopped,
 }
 
 pub(crate) fn is_sculptable(entry: &SceneMesh) -> bool {
@@ -186,7 +195,8 @@ impl SculptTool {
                 }
                 let prepared = {
                     let buffers = mesh_edit_buffers_from_mesh(&mesh);
-                    BrushSession::prepare(&buffers).map_err(|error| error.to_string())
+                    BrushSession::prepare(&buffers)
+                        .map_err(|error| SculptPreparationError::Prepare(error.to_string()))
                 };
                 let result = prepared.map(move |session| {
                     let scale = uniform_scale_factor(&transform).unwrap_or(1.0);
@@ -223,7 +233,9 @@ impl SculptTool {
         false
     }
 
-    pub(crate) fn poll_preparation(&mut self) -> Option<Result<SculptSession, String>> {
+    pub(crate) fn poll_preparation(
+        &mut self,
+    ) -> Option<Result<SculptSession, SculptPreparationError>> {
         self.reap_finished_preparations();
         let pending = self.pending_preparation.take()?;
         match pending.receiver.try_recv() {
@@ -237,9 +249,7 @@ impl SculptTool {
             }
             Err(mpsc::TryRecvError::Disconnected) => {
                 let _ = pending.thread.join();
-                Some(Err(
-                    "sculpt preparation worker stopped unexpectedly".to_string()
-                ))
+                Some(Err(SculptPreparationError::WorkerStopped))
             }
         }
     }

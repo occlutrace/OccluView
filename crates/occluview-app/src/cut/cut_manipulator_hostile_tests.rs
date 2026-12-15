@@ -571,3 +571,20 @@ fn handles_edit_the_disc_regardless_of_camera() {
         "an edit must not snap back: {edited} -> {settled}"
     );
 }
+
+#[test]
+fn a_non_finite_surface_hit_never_becomes_a_poisoned_follow_pose() {
+    let mut m = CutManipulator::default();
+    m.arm();
+    let out = m.update(&CutFrameInput {
+        surface_hit: Some(SurfaceSample {
+            point: Vec3::NAN,
+            normal: Vec3::Y,
+            arch_frame: None,
+        }),
+        ..base()
+    });
+    assert!(!out.planted);
+    assert!(m.pose().is_none());
+    assert!(!m.is_planted());
+}

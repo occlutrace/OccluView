@@ -456,7 +456,11 @@ fn gutter_icon(ui: &mut egui::Ui, icon: LineIcon) {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
+    #![allow(
+        clippy::expect_used,
+        clippy::unwrap_used,
+        reason = "Repair report tests unwrap fixed fixture setup and expected output."
+    )]
     use super::*;
     use occluview_mesh_edit::MeshEditWarning;
 
@@ -473,7 +477,10 @@ mod tests {
 
     #[test]
     fn repair_card_wireframes_for_visual_review() {
-        #![allow(clippy::expect_used)]
+        #![allow(
+            clippy::expect_used,
+            reason = "Repair card wireframes assert fixed fixture setup."
+        )]
         use crate::i18n::catalog::EMBEDDED_TAGS;
         use crate::i18n::preference::UiLanguagePreference;
 

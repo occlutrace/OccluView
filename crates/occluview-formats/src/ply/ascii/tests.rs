@@ -379,3 +379,20 @@ fn ascii_float_declared_list_counts_accept_integral_values() {
     let mesh = read(&parse_ascii_fixture(vertex)).expect("integral float vertex list count");
     assert_eq!(mesh.vertices()[0].position, [1.0, 2.0, 3.0]);
 }
+
+#[test]
+fn ascii_float_declared_face_indices_accept_integral_values() {
+    let ply = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar float vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0.0 1.0 2.0\n";
+    let mesh = read(&parse_ascii_fixture(ply)).expect("integral float face indices");
+    assert_eq!(mesh.triangle_count(), 1);
+    assert_eq!(mesh.indices(), [0, 1, 2]);
+}
+
+#[test]
+fn ascii_fractional_float_face_indices_are_rejected() {
+    let ply = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar float vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0.5 1.0 2.0\n";
+    assert!(matches!(
+        read(&parse_ascii_fixture(ply)),
+        Err(FormatError::Malformed { .. })
+    ));
+}

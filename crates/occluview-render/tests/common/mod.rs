@@ -28,14 +28,13 @@ fn ensure_test_runtime_dir() {
         static RUNTIME_DIR: OnceLock<PathBuf> = OnceLock::new();
         let dir = std::env::temp_dir().join("occluview-wgpu-runtime");
         refuse_symlinked_runtime_dir(&dir);
-        let runtime_dir = RUNTIME_DIR.get_or_init(|| {
+        let _ = RUNTIME_DIR.get_or_init(|| {
             create_private_runtime_dir(&dir);
+            if std::env::var_os("XDG_RUNTIME_DIR").is_none() {
+                std::env::set_var("XDG_RUNTIME_DIR", &dir);
+            }
             dir
         });
-
-        if std::env::var_os("XDG_RUNTIME_DIR").is_none() {
-            std::env::set_var("XDG_RUNTIME_DIR", runtime_dir);
-        }
     }
 }
 

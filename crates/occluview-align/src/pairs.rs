@@ -193,6 +193,9 @@ pub fn fit_pairs(
     }
 
     let unit_ratio = distance_ratio(moving, fixed);
+    if !unit_ratio.is_finite() {
+        return Err(FitRejection::NonFinite);
+    }
     if !(UNIT_RATIO_LOW..=UNIT_RATIO_HIGH).contains(&unit_ratio) {
         return Err(FitRejection::UnitMismatch { ratio: unit_ratio });
     }
@@ -241,11 +244,21 @@ fn complete_fit(
         reason = "a click set has at most MAX_PAIRS pairs"
     )]
     let count = residuals.len().max(1) as f64;
+    if residuals.iter().any(|value| !value.is_finite()) {
+        return Err(FitRejection::NonFinite);
+    }
     let sum_squares: f64 = residuals.iter().map(|value| value * value).sum();
+    if !sum_squares.is_finite() {
+        return Err(FitRejection::NonFinite);
+    }
     let max_pair_err = residuals.iter().copied().fold(0.0, f64::max);
+    let pair_rms = (sum_squares / count).sqrt();
+    if !pair_rms.is_finite() {
+        return Err(FitRejection::NonFinite);
+    }
     Ok(PairFit {
         rigid,
-        pair_rms: (sum_squares / count).sqrt(),
+        pair_rms,
         max_pair_err,
         rejected,
         unit_ratio,
@@ -268,6 +281,13 @@ fn horn_fit(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Result<Rigid, 
             fixed[index] - fixed_centroid,
         );
     }
+    if covariance
+        .to_cols_array()
+        .iter()
+        .any(|value| !value.is_finite())
+    {
+        return Err(FitRejection::NonFinite);
+    }
     let rotation = horn_quaternion(&covariance);
     Ok(Rigid::new(
         rotation,
@@ -284,10 +304,16 @@ fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<
         spread += outer(offset, offset);
         total += offset.length_squared();
     }
+    if !total.is_finite() {
+        return Some(FitRejection::NonFinite);
+    }
     if total <= f64::MIN_POSITIVE {
         return Some(ALL_AXES_WEAK);
     }
     let direction = dominant_direction(&spread);
+    if !direction.is_finite() {
+        return Some(FitRejection::NonFinite);
+    }
     if direction.length_squared() <= 0.0 {
         return Some(ALL_AXES_WEAK);
     }
@@ -479,10 +505,17 @@ fn distance_ratio(moving: &[DVec3], fixed: &[DVec3]) -> f64 {
         }
     }
     let moving_median = upper_median(&mut moving_gaps);
+    if !moving_median.is_finite() {
+        return f64::NAN;
+    }
     if moving_median <= f64::EPSILON {
         return 1.0;
     }
-    upper_median(&mut fixed_gaps) / moving_median
+    let fixed_median = upper_median(&mut fixed_gaps);
+    if !fixed_median.is_finite() {
+        return f64::NAN;
+    }
+    fixed_median / moving_median
 }
 
 /// Upper median: the middle value, or the upper middle for an even count; 0.0 when empty.

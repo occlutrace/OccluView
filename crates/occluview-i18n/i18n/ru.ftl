@@ -1012,7 +1012,10 @@ contact-mode-approach = Сближение
 contact-mode-approach-hint = Насколько близко встречный скан везде, включая глубину контакта
 
 contact-load-label = красный при
-contact-load-suffix = мм
+unit-mm-suffix = мм
+unit-inches-suffix = дюйм
+measure-not-available = н/д
+sculpt-prepare-worker-stopped = Процесс подготовки скульптуры неожиданно остановился.
 contact-load-hint = Глубина, при которой шкала достигает красного. Сдвиг перекрашивает уже измеренную карту — без повторного измерения.
 contact-flatten = Один цвет на контакт
 contact-flatten-hint = Свести каждый отпечаток контакта к его самой глубокой точке. Выключено — сохраняется распределение глубины внутри отпечатка.
@@ -1118,3 +1121,94 @@ layer-units-confirmed = Единицы слоя подтверждены. Отм
 measure-units-unverified = Единицы не подтверждены: проверьте отмеченный слой перед использованием измерений.
 layer-units-source-scope = Применяется ко всем частям этого источника в текущей сцене. В других сценах решение по единицам сохраняется отдельно.
 load-units-multiple = Единицы нескольких слоёв не подтверждены. Проверьте меню каждого отмеченного слоя.
+
+## Startup notices, transfer and export diagnostics.
+
+startup-failure-heading = Сбой запуска
+startup-fatal-title = OccluView не удалось запустить
+startup-fatal-heading = OccluView не удалось продолжить работу.
+startup-fatal-report-saved = Отчёт о сбое сохранён в:
+startup-diagnostics-title = Диагностика графики OccluView
+startup-diagnostics-saved = Диагностика графики сохранена как:
+startup-diagnostics-none = Не удалось записать отчёт о диагностике.
+startup-diagnostic-report-label = Отчёт о диагностике:
+startup-native-path-peer-unsupported = Запущенная копия OccluView не может принять нативные пути к файлам. Закройте её и снова откройте обновлённую копию.
+startup-native-path-handoff-unconfirmed = OccluView не подтвердила запрос нативных путей к файлам. Возможно, он уже в очереди; проверьте запущенную копию, прежде чем закрывать её и снова открывать обновлённую копию.
+crash-report-title = Отчёт о сбое OccluView
+crash-report-version-label = версия
+crash-report-thread-label = поток
+crash-report-location-label = расположение
+crash-report-non-string-payload = аварийное сообщение не является строкой
+crash-report-unknown-location = расположение неизвестно
+crash-report-unnamed-thread = без имени
+
+load-error-open-failed = Не удалось открыть
+load-error-add-failed = Не удалось добавить
+detail-files-label = Файлы:
+detail-error-label = Ошибка:
+detail-layer-label = Слой:
+detail-path-label = Путь:
+load-format-reader-failed = ошибка чтения формата
+load-loader-start-failed-heading = Не удалось запустить поток загрузки
+load-scene-start-failed-heading = Не удалось запустить сцену
+load-loader-stopped = загрузчик сцен остановился до возврата результата
+edit-apply-failed-details-heading = Не удалось применить правку выбранных слоёв
+repair-edit-failed-details-heading = Не удалось изменить слой
+
+mesh-export-failed-details-heading = Не удалось экспортировать слой
+mesh-export-unsupported-format-none = неподдерживаемый формат экспорта; выберите файл с расширением .ply, .stl или .obj
+mesh-export-unsupported-format = неподдерживаемый формат экспорта .{ $extension }; используйте .ply, .stl или .obj
+mesh-export-invalid-action = экспорт слоя получил действие, не являющееся экспортом
+mesh-export-layer-unavailable = слой { $index } больше недоступен
+mesh-export-identity-changed = идентификатор слоя изменился перед экспортом
+dialog-filter-stl-mesh = Сетка STL
+dialog-filter-ply-mesh = Сетка PLY
+dialog-filter-obj-mesh = Сетка OBJ
+export-scene-error-mixed = экспорт сцены не может объединять треугольные сетки и облака точек; экспортируйте эти слои по отдельности
+export-scene-error-too-many-vertices = в объединённой сцене слишком много вершин для одной сетки
+export-scene-error-invalid = объединённая сцена не прошла проверку сетки
+export-scene-failed-details-heading = Не удалось сохранить сцену
+export-layers-failed-summary = { $failed ->
+    [one] Не удалось экспортировать { $failed } слой
+    [few] Не удалось экспортировать { $failed } слоя
+    [many] Не удалось экспортировать { $failed } слоёв
+   *[other] Не удалось экспортировать { $failed } слоёв
+}
+export-layers-failed-details-heading = Не удалось выполнить пакетный экспорт слоёв
+export-too-many-collisions = слишком много одновременных совпадений имён при экспорте
+
+workspace-scene-fallback = Сцена
+workspace-scene-create-failed = Не удалось создать сцену: { $detail }
+workspace-scene-separate-viewport = Новой сцене нужна отдельная область просмотра.
+workspace-transfer-same-scene = Выберите другую сцену для слоя.
+workspace-transfer-viewport-in-use = Эта область просмотра уже используется.
+workspace-transfer-scene-id-in-use = Этот идентификатор сцены уже используется.
+workspace-transfer-commit-failed = Не удалось зафиксировать историю переноса ({ $detail }); откат: { $rollback }
+workspace-transfer-rollback-complete = завершён
+workspace-transfer-empty = Выберите хотя бы один слой для переноса.
+workspace-transfer-source-closed = Исходная сцена больше не открыта.
+workspace-transfer-destination-closed = Целевая сцена больше не открыта.
+workspace-transfer-self = Сцена не может принять собственный слой.
+workspace-transfer-layer-changed-scenes = Слой сменил сцену до применения истории переноса.
+workspace-transfer-already-in-destination = Перенесённый слой уже существует в целевой сцене.
+workspace-transfer-source-layer-gone = Исходный слой исчез во время переноса.
+workspace-transfer-payload-missing-layer = В данных переноса потерян выбранный слой.
+workspace-transfer-layer-not-in-destination = Перенесённого слоя больше нет в целевой сцене.
+workspace-transfer-already-in-source = Перенесённый слой уже существует в исходной сцене.
+workspace-transfer-destination-layer-gone = Целевой слой исчез при откате.
+workspace-transfer-source-empty = В исходной сцене нет слоёв для переноса.
+workspace-transfer-duplicate-layer = Слой выбран более одного раза.
+workspace-transfer-layer-missing = Одного из выбранных слоёв больше нет в исходной сцене.
+workspace-transfer-destination-contains-layer = В целевой сцене уже есть один из выбранных слоёв.
+workspace-transfer-destination-metadata-missing = Метаданные созданной целевой сцены недоступны.
+workspace-transfer-restore-failed = Не удалось восстановить целевую сцену: { $detail }
+workspace-transfer-history-changed = Запись истории переноса изменилась во время навигации.
+workspace-transfer-rekey-failed = { $detail }; откат: { $rollback }
+
+render-failed-details-heading = Отрисовка не удалась
+gpu-failed-details-heading = необработанная ошибка wgpu
+
+update-check-worker-stopped = Процесс проверки обновлений неожиданно остановился.
+update-download-worker-stopped = Процесс загрузки обновления неожиданно остановился.
+update-no-download-dir = Нет приватного каталога для загрузки.
+update-download-start-failed = Не удалось запустить загрузку обновления: { $detail }

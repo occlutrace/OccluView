@@ -447,3 +447,25 @@ fn closest_param_clamps_to_the_segment_ends() {
     let (t_near, _) = closest_param_on_segment(pos2(-5.0, 0.0), pos2(0.0, 0.0), pos2(10.0, 0.0));
     assert!(t_near.abs() < 1e-6);
 }
+
+#[test]
+fn non_finite_drag_inputs_preserve_the_pose_and_return_identity() {
+    let center = Vec3::new(1.0, 2.0, 3.0);
+    assert_eq!(
+        translate_in_plane(center, Vec3::ZERO, Vec3::NAN, Vec3::Z),
+        center
+    );
+    assert_eq!(push_pull(center, Vec3::Z, Vec3::ZERO, Vec3::NAN), center);
+    assert_eq!(
+        arcball_rotation(
+            pos2(100.0, 100.0),
+            pos2(100.0, 100.0),
+            pos2(120.0, 90.0),
+            40.0,
+            Vec3::NAN,
+            Vec3::Y,
+            Vec3::NEG_Z,
+        ),
+        Quat::IDENTITY
+    );
+}

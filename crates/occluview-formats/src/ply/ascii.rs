@@ -209,7 +209,7 @@ where
             if i == indices_prop_idx {
                 // Read every corner before fan-triangulating: `FaceTexCoords` needs them all.
                 for _ in 0..n {
-                    corners.push(read_u32_token(tokens, data_len)?);
+                    corners.push(read_u32_token(tokens, *elem_ty, data_len)?);
                 }
                 if n >= 3 {
                     let f0 = corners[0];
@@ -261,18 +261,33 @@ where
         .and_then(|value| crate::finite_coordinate(value, "PLY (ascii)", 0))
 }
 
-fn read_u32_token<'a, I>(tokens: &mut I, data_len: usize) -> Result<u32, FormatError>
+fn read_u32_token<'a, I>(
+    tokens: &mut I,
+    ty: ScalarType,
+    data_len: usize,
+) -> Result<u32, FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
-    let tok = tokens.next().ok_or(truncated(data_len))?;
-    parse_index(tok)
+    read_integral_token(tokens, ty, data_len, "list index")
 }
 
 fn read_count_token<'a, I>(
     tokens: &mut I,
     ty: ScalarType,
     data_len: usize,
+) -> Result<u32, FormatError>
+where
+    I: Iterator<Item = &'a str>,
+{
+    read_integral_token(tokens, ty, data_len, "list count")
+}
+
+fn read_integral_token<'a, I>(
+    tokens: &mut I,
+    ty: ScalarType,
+    data_len: usize,
+    what: &str,
 ) -> Result<u32, FormatError>
 where
     I: Iterator<Item = &'a str>,
@@ -284,7 +299,7 @@ where
     let value: f32 = tok.parse().map_err(|_| FormatError::Malformed {
         format: "PLY (ascii)",
         offset: 0,
-        reason: format!("bad list count: {tok:?}"),
+        reason: format!("bad {what}: {tok:?}"),
     })?;
     if value >= 0.0 && f64::from(value) <= f64::from(u32::MAX) && value.fract() == 0.0 {
         Ok(value as u32)
@@ -292,7 +307,7 @@ where
         Err(FormatError::Malformed {
             format: "PLY (ascii)",
             offset: 0,
-            reason: format!("list count must be a non-negative integer, got {tok:?}"),
+            reason: format!("{what} must be a non-negative integer, got {tok:?}"),
         })
     }
 }

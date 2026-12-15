@@ -6,6 +6,7 @@ use glam::Vec3;
 
 use super::adjacency::vertex_index;
 use super::{MeshEditBuffers, MeshEditError};
+use crate::topology::canonical_position_key;
 
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
@@ -159,7 +160,7 @@ fn first_valid_coincident_pair(
     let mut keyed: Vec<([u32; 3], usize)> = Vec::with_capacity(len);
     for (slot, &vertex) in boundary_loop.iter().enumerate() {
         let position = mesh.vertices.get(vertex)?.position;
-        keyed.push((position.map(f32::to_bits), slot));
+        keyed.push((canonical_position_key(position), slot));
     }
     keyed.sort_unstable();
     let mut best: Option<(usize, usize)> = None;
@@ -327,6 +328,26 @@ mod tests {
                 EditVertex::at([0.0, 0.0, 0.0]),
                 EditVertex::at([1.0, 0.0, 0.0]),
                 EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([4.0, 0.0, 0.0]),
+                EditVertex::at([5.0, 0.0, 0.0]),
+            ],
+            ..MeshEditBuffers::default()
+        };
+        let boundary_loop = vec![0, 1, 2, 3, 4, 5];
+        assert_eq!(
+            first_valid_coincident_pair(&mesh, &boundary_loop),
+            Some((0, 3))
+        );
+    }
+
+    #[test]
+    fn coincident_pair_folds_signed_zero_positions() {
+        let mesh = MeshEditBuffers {
+            vertices: vec![
+                EditVertex::at([-0.0, 0.0, 0.0]),
+                EditVertex::at([1.0, 0.0, 0.0]),
+                EditVertex::at([2.0, 0.0, 0.0]),
                 EditVertex::at([0.0, 0.0, 0.0]),
                 EditVertex::at([4.0, 0.0, 0.0]),
                 EditVertex::at([5.0, 0.0, 0.0]),

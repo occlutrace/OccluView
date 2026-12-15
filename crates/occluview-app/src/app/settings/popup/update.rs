@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use super::SettingsAction;
-use crate::desktop::update_notice::UpdateCheckStatus;
+use crate::desktop::update_notice::{update_failure_text, UpdateCheckStatus};
 use crate::i18n::message_id;
 use crate::i18n::LocaleManager;
 use crate::ui::theme;
@@ -48,11 +48,11 @@ pub(super) fn update_row(
     );
 }
 
-fn update_status_text<'a>(
-    status: &'a UpdateCheckStatus,
+fn update_status_text(
+    status: &UpdateCheckStatus,
     locale: &LocaleManager,
     theme: theme::ThemeTokens,
-) -> (String, egui::Color32, Option<&'a str>) {
+) -> (String, egui::Color32, Option<String>) {
     match status {
         UpdateCheckStatus::Idle => (String::new(), theme.text_weak(), None),
         UpdateCheckStatus::Disabled => (
@@ -73,17 +73,17 @@ fn update_status_text<'a>(
         UpdateCheckStatus::Available(version) => (
             locale.tr(message_id!("update-available-title")),
             theme.text(),
-            Some(version.as_str()),
+            Some(version.clone()),
         ),
         UpdateCheckStatus::Skipped(version) => (
             locale.tr(message_id!("settings-update-skipped")),
             theme.text_muted(),
-            Some(version.as_str()),
+            Some(version.clone()),
         ),
         UpdateCheckStatus::Failed(error) => (
             locale.tr(message_id!("settings-update-failed")),
             theme.danger(),
-            Some(error.as_str()),
+            Some(update_failure_text(error, locale)),
         ),
     }
 }

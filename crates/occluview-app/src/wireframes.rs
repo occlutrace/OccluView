@@ -1,4 +1,7 @@
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "Headless wireframe screenshots assert fixed fixture setup."
+)]
 
 //! Headless UI wireframe screenshots for visual review.
 //!

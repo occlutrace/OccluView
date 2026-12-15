@@ -605,9 +605,16 @@ fn publishing_releases_the_completion_lock_before_the_queue_wake() {
     let queue_guard = worker.queue.state.lock().expect("queue lock");
     let _ = release_tx.send(());
     let mut blocked = false;
-    let deadline = Instant::now() + Duration::from_secs(1);
+    let mut published = false;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let lock_deadline = Instant::now() + Duration::from_secs(1);
     loop {
-        if worker.completions.try_lock().is_err() {
+        if let Ok(completions) = worker.completions.try_lock() {
+            if !completions.is_empty() {
+                published = true;
+                break;
+            }
+        } else if Instant::now() >= lock_deadline {
             blocked = true;
             break;
         }
@@ -620,5 +627,9 @@ fn publishing_releases_the_completion_lock_before_the_queue_wake() {
     assert!(
         !blocked,
         "completion publication must drop the completion lock before taking the queue lock"
+    );
+    assert!(
+        published,
+        "the worker must publish its completion before waiting on the queue wake"
     );
 }

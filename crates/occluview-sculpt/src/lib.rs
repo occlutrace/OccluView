@@ -63,17 +63,41 @@ pub use tip_stamp::segment_stamp_weight;
 /// Triangle quality: 1 for equilateral, 0 for degenerate.
 #[must_use]
 pub fn triangle_quality_3d(a: DVec3, b: DVec3, c: DVec3) -> f64 {
+    if !a.is_finite() || !b.is_finite() || !c.is_finite() {
+        return 0.0;
+    }
     let ab = (b - a).length();
     let bc = (c - b).length();
     let ca = (a - c).length();
     let area = (b - a).cross(c - a).length() / 2.0;
     let denom = ab * ab + bc * bc + ca * ca;
-    if denom <= 1e-18 {
+    let quality = 4.0 * 3.0f64.sqrt() * area / denom;
+    if denom <= 1e-18 || !quality.is_finite() {
         0.0
     } else {
-        (4.0 * 3.0f64.sqrt() * area / denom).clamp(0.0, 1.0)
+        quality.clamp(0.0, 1.0)
     }
 }
 
 /// Split-child quality floor, capped by the parent's quality.
 pub const SLIVER_QUALITY_FLOOR: f64 = 0.25;
+
+#[cfg(test)]
+mod tests {
+    use super::triangle_quality_3d;
+    use glam::DVec3;
+
+    #[test]
+    fn triangle_quality_is_zero_for_non_finite_or_overflowing_points() {
+        let equilateral = DVec3::new(0.5, 0.75_f64.sqrt(), 0.0);
+        assert!(triangle_quality_3d(DVec3::ZERO, DVec3::X, equilateral) > 0.999);
+        assert_eq!(
+            triangle_quality_3d(DVec3::new(f64::NAN, 0.0, 0.0), DVec3::X, DVec3::Y),
+            0.0
+        );
+        assert_eq!(
+            triangle_quality_3d(DVec3::ZERO, DVec3::splat(f64::MAX), DVec3::splat(0.5)),
+            0.0
+        );
+    }
+}

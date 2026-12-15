@@ -156,7 +156,7 @@ pub(crate) fn show_panel(
     let overlay_rect = layout::layer_overlay_rect_for_state(viewport_rect, layer_count, expanded);
     ui.scope_builder(egui::UiBuilder::new().max_rect(overlay_rect), |ui| {
         theme::overlay_frame(theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
-            let overlay_inner_width = overlay_rect.width() - 20.0;
+            let overlay_inner_width = (overlay_rect.width() - 20.0).max(0.0);
             ui.set_min_width(overlay_inner_width);
             ui.set_max_width(overlay_inner_width);
             let title = locale.tr(message_id!("layers-title"));

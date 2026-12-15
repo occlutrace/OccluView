@@ -93,6 +93,28 @@ pub fn read_opened_file_bytes_with_limit(
     limit: u64,
 ) -> Result<OpenedFileBytes, FormatError> {
     let extension = normalized_extension(path)?;
+    let (file, initial_metadata, bytes) = open_bounded_file(path, limit)?;
+    Ok(OpenedFileBytes {
+        file,
+        initial_metadata,
+        bytes: FileBytes { extension, bytes },
+    })
+}
+
+/// Read a file into a bounded buffer without requiring its name to carry a UTF-8 extension.
+/// # Errors
+/// [`FormatError::TooLarge`] over `limit` or [`FormatError::Io`].
+pub(crate) fn read_file_bytes_any_extension(
+    path: &Path,
+    limit: u64,
+) -> Result<Vec<u8>, FormatError> {
+    open_bounded_file(path, limit).map(|(_, _, bytes)| bytes)
+}
+
+fn open_bounded_file(
+    path: &Path,
+    limit: u64,
+) -> Result<(std::fs::File, std::fs::Metadata, Vec<u8>), FormatError> {
     let mut file = std::fs::File::open(path).map_err(FormatError::Io)?;
     let metadata = file.metadata().map_err(FormatError::Io)?;
     if metadata.len() > limit {
@@ -109,11 +131,7 @@ pub fn read_opened_file_bytes_with_limit(
             "file changed during bounded read",
         )));
     }
-    Ok(OpenedFileBytes {
-        file,
-        initial_metadata: metadata,
-        bytes: FileBytes { extension, bytes },
-    })
+    Ok((file, metadata, bytes))
 }
 
 fn read_bounded_file_bytes(

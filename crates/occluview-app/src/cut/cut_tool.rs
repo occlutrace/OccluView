@@ -158,13 +158,21 @@ impl CutTool {
         self.section
             .zoom_at_cursor_with_frame(viewport_rect, pointer, notches, |before, after| {
                 let pose = manipulator.pose()?;
+                let frame = frame?;
                 let wanted = crate::cut::cut_manipulator::radius_after_slice_zoom(
                     pose.radius_mm,
                     before,
                     after,
                 );
+                let next = SectionViewFrame::new(
+                    DiscPose {
+                        radius_mm: wanted,
+                        ..pose
+                    },
+                    frame.normal(),
+                )?;
                 manipulator.set_radius_mm(wanted);
-                SectionViewFrame::new(manipulator.pose()?, frame?.normal())
+                Some(next)
             })
     }
 

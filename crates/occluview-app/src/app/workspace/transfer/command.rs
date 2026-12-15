@@ -28,7 +28,10 @@ impl OccluViewApp {
         let (destination_key, auto_created) = match destination {
             TransferDestination::Existing(key) => {
                 if key == source {
-                    return Err("Choose another scene for the layer.".to_owned());
+                    return Err(self
+                        .ui
+                        .locale
+                        .tr(message_id!("workspace-transfer-same-scene")));
                 }
                 if !self.workspace.scenes.iter().any(|scene| scene.key == key) {
                     return Err(self.ui.locale.tr(message_id!("workspace-stale-target")));
@@ -44,7 +47,10 @@ impl OccluViewApp {
                     return Err(self.ui.locale.tr(message_id!("workspace-two-scene-limit")));
                 }
                 if self.workspace.scenes.iter().any(|scene| scene.pane == pane) {
-                    return Err("That viewport is already in use.".to_owned());
+                    return Err(self
+                        .ui
+                        .locale
+                        .tr(message_id!("workspace-transfer-viewport-in-use")));
                 }
                 if self
                     .workspace
@@ -52,17 +58,29 @@ impl OccluViewApp {
                     .iter()
                     .any(|scene| scene.key.id == destination.id)
                 {
-                    return Err("That scene identity is already in use.".to_owned());
+                    return Err(self
+                        .ui
+                        .locale
+                        .tr(message_id!("workspace-transfer-scene-id-in-use")));
                 }
                 let name = self.ui.locale.tr_with(
                     message_id!("workspace-scene-name"),
                     &[("number", &destination.id.get().to_string())],
                 );
-                let session = self.make_scene_session(destination, pane, name.clone())?;
-                self.workspace
-                    .scenes
-                    .try_reserve(1)
-                    .map_err(|error| format!("Could not create a scene: {error}"))?;
+                let session = self
+                    .make_scene_session(destination, pane, name.clone())
+                    .map_err(|error| {
+                        self.ui.locale.tr_with(
+                            message_id!("workspace-scene-create-failed"),
+                            &[("detail", &error)],
+                        )
+                    })?;
+                self.workspace.scenes.try_reserve(1).map_err(|error| {
+                    self.ui.locale.tr_with(
+                        message_id!("workspace-scene-create-failed"),
+                        &[("detail", &error.to_string())],
+                    )
+                })?;
                 self.workspace.scenes.push(session);
                 let anchor_pane = self.workspace.scenes[source_index].pane;
                 let (left, right) = match side {
@@ -169,27 +187,28 @@ impl OccluViewApp {
                 self.remove_auto_created_destination(Some(auto), record.destination);
             }
             let _ = self.activate_scene(record.active_scene_before);
-            return Err(format!(
-                "Transfer history could not be committed ({error:?}); rollback: {}",
-                rollback.err().unwrap_or_else(|| "complete".to_owned())
+            let rollback = rollback.err().unwrap_or_else(|| {
+                self.ui
+                    .locale
+                    .tr(message_id!("workspace-transfer-rollback-complete"))
+            });
+            return Err(self.ui.locale.tr_with(
+                message_id!("workspace-transfer-commit-failed"),
+                &[("detail", &format!("{error:?}")), ("rollback", &rollback)],
             ));
         }
 
         // The destination was validated before the commit, so activation holds.
         self.activate_scene(destination_key)?;
         self.resync_scenes_after_transfer(source, destination_key, source, layers.as_slice());
-        self.workspace_status(
-            destination_key,
-            self.ui.locale.tr_with(
-                message_id!("workspace-layer-move-scene"),
-                &[(
-                    "scene",
-                    self.scene_name(destination_key)
-                        .as_deref()
-                        .unwrap_or("Scene"),
-                )],
-            ),
+        let scene_name = self
+            .scene_name(destination_key)
+            .unwrap_or_else(|| self.ui.locale.tr(message_id!("workspace-scene-fallback")));
+        let message = self.ui.locale.tr_with(
+            message_id!("workspace-layer-move-scene"),
+            &[("scene", &scene_name)],
         );
+        self.workspace_status(destination_key, message);
         Ok(())
     }
 
@@ -305,8 +324,10 @@ fn history_error_text(error: HistoryRecordError, locale: &LocaleManager) -> Stri
     match error {
         HistoryRecordError::EditSessionActive(_) => locale.tr(message_id!("workspace-wait-edit")),
         HistoryRecordError::BudgetExceeded => locale.tr(message_id!("workspace-history-budget")),
-        HistoryRecordError::EmptyTransfer => "Choose at least one layer to move.".to_owned(),
-        HistoryRecordError::SameSceneTransfer => "Choose another scene for the layer.".to_owned(),
+        HistoryRecordError::EmptyTransfer => locale.tr(message_id!("workspace-transfer-empty")),
+        HistoryRecordError::SameSceneTransfer => {
+            locale.tr(message_id!("workspace-transfer-same-scene"))
+        }
         HistoryRecordError::UnknownCommand(_) => locale.tr(message_id!("workspace-stale-target")),
     }
 }

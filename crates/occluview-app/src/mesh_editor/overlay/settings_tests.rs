@@ -12,7 +12,7 @@ use super::{
     close_holes_limit_mm, close_holes_limit_value_mm, sculpt_radius_mm, sculpt_strength,
     sculpt_strength_id, sculpt_tip, set_close_holes_limit_enabled, set_close_holes_limit_mm,
     set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
-    CLOSE_HOLES_LIMIT_DEFAULT_MM,
+    CLOSE_HOLES_LIMIT_DEFAULT_MM, CLOSE_HOLES_LIMIT_MAX_MM, CLOSE_HOLES_LIMIT_MIN_MM,
 };
 
 #[test]
@@ -87,6 +87,36 @@ fn disabling_the_close_holes_limit_keeps_the_stored_value() {
     set_close_holes_limit_enabled(&ctx, key, false);
     assert_eq!(close_holes_limit_mm(&ctx, key), None);
     assert_eq!(close_holes_limit_value_mm(&ctx, key), 42.0);
+}
+
+#[test]
+fn close_holes_limit_keeps_live_values_finite_and_in_range() {
+    let ctx = egui::Context::default();
+    let key = SceneKey::INITIAL;
+    for invalid in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        set_close_holes_limit_mm(&ctx, key, invalid);
+        assert_eq!(
+            close_holes_limit_value_mm(&ctx, key),
+            CLOSE_HOLES_LIMIT_DEFAULT_MM
+        );
+        ctx.data_mut(|data| {
+            data.insert_temp(super::close_holes_limit_value_id(key), invalid);
+        });
+        assert_eq!(
+            close_holes_limit_value_mm(&ctx, key),
+            CLOSE_HOLES_LIMIT_DEFAULT_MM
+        );
+    }
+    set_close_holes_limit_mm(&ctx, key, f32::MAX);
+    assert_eq!(
+        close_holes_limit_value_mm(&ctx, key),
+        CLOSE_HOLES_LIMIT_MAX_MM
+    );
+    set_close_holes_limit_mm(&ctx, key, -1.0);
+    assert_eq!(
+        close_holes_limit_value_mm(&ctx, key),
+        CLOSE_HOLES_LIMIT_MIN_MM
+    );
 }
 
 #[test]

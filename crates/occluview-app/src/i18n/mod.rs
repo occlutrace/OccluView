@@ -188,6 +188,12 @@ impl LocaleManager {
         Self::startup(None, &tests::Fixed(Vec::new())).0
     }
 
+    /// Manager for a fixed preferred language list without a state directory.
+    #[cfg(test)]
+    pub(crate) fn for_tests_in(languages: &[&'static str]) -> Self {
+        Self::startup(None, &tests::Fixed(languages.to_vec())).0
+    }
+
     pub(crate) fn snapshot(&self) -> &StartupSnapshot {
         &self.snapshot
     }

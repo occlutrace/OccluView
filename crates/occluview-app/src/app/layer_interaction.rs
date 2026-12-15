@@ -340,6 +340,7 @@ impl SceneContext<'_> {
             return;
         };
         let mut hidden: Vec<occluview_core::SceneMeshId> = Vec::new();
+        let mut shown: Vec<occluview_core::SceneMeshId> = Vec::new();
         let mut visibility_changed = Vec::new();
         let mut changed = false;
         for edit in edits {
@@ -348,9 +349,11 @@ impl SceneContext<'_> {
             };
             if entry.visible != edit.visible {
                 visibility_changed.push(entry.id());
-            }
-            if entry.visible && !edit.visible {
-                hidden.push(entry.id());
+                if edit.visible {
+                    shown.push(entry.id());
+                } else {
+                    hidden.push(entry.id());
+                }
             }
             entry.visible = edit.visible;
             entry.opacity = edit.opacity;
@@ -361,6 +364,9 @@ impl SceneContext<'_> {
             return;
         }
         *self.preserve_on_transfer_undo = true;
+        for layer in shown {
+            self.document.hidden_layer_stack.retain(|id| *id != layer);
+        }
         for layer in hidden {
             self.document.hidden_layer_stack.retain(|id| *id != layer);
             self.document.hidden_layer_stack.push(layer);
@@ -715,6 +721,7 @@ mod tests {
     use occluview_core::Scene;
 
     use super::{discard_lasso_outline, MeshSelectionDrag};
+    use crate::layers_overlay::{LayerOverlayChanges, LayerRowChange};
 
     #[test]
     fn a_reading_marks_both_of_its_arches() {
@@ -768,5 +775,48 @@ mod tests {
         });
         assert!(!discard_lasso_outline(&mut marquee));
         assert!(matches!(marquee, Some(MeshSelectionDrag::Rect { .. })));
+    }
+
+    #[test]
+    fn showing_a_layer_from_the_panel_clears_its_hidden_stack_entry() {
+        use crate::app::app_test_support::{named_scene, test_app};
+
+        let mut app = test_app("hidden-stack-show-panel");
+        let scene = named_scene("scan", 0.0);
+        let layer_id = scene.meshes()[0].id();
+        app.workspace.scenes[0].document.scene = Some(super::Arc::new(scene));
+        let ctx = egui::Context::default();
+        let edit = |visible| LayerRowChange {
+            index: 0,
+            visible,
+            opacity: 1.0,
+            tint: [0.0; 4],
+            tint_clicked: false,
+        };
+
+        for visible in [false, true] {
+            let scene = app.workspace.scenes[0]
+                .document
+                .scene
+                .clone()
+                .expect("scene");
+            let mut context = app.active_context().expect("live test scene");
+            context.apply_layer_overlay_changes(
+                scene,
+                &[],
+                LayerOverlayChanges {
+                    layer_edits: vec![edit(visible)],
+                    ..LayerOverlayChanges::default()
+                },
+                &ctx,
+            );
+        }
+
+        let document = &app.workspace.scenes[0].document;
+        assert!(document.scene.as_ref().expect("scene").meshes()[0].visible);
+        assert!(
+            !document.hidden_layer_stack.contains(&layer_id),
+            "a layer shown again must not stay queued as hidden"
+        );
     }
 }

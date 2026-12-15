@@ -91,7 +91,10 @@ pub(crate) fn load_status_message(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
+    #![allow(
+        clippy::expect_used,
+        reason = "Scene loading tests assert fixture setup and expected load results."
+    )]
     use super::*;
     use occluview_core::{Mesh, SceneMesh};
     use std::path::Path;

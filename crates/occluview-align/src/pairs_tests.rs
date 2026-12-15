@@ -557,6 +557,26 @@ fn overflowing_bounds_are_refused_before_overlap_can_be_claimed() {
 }
 
 #[test]
+fn overflowing_pair_distances_are_refused_as_non_finite() {
+    let moving = vec![
+        DVec3::new(1e308, 0.0, 0.0),
+        DVec3::new(-1e308, 0.0, 0.0),
+        DVec3::new(0.0, 1e308, 0.0),
+        DVec3::new(0.0, -1e308, 0.0),
+    ];
+    let bounds = FitBounds {
+        moving_center: DVec3::ZERO,
+        moving_extent: 1e300,
+        fixed_center: DVec3::ZERO,
+        fixed_extent: 1e300,
+    };
+    assert_eq!(
+        fit_pairs(&moving, &moving, None, &bounds),
+        Err(FitRejection::NonFinite)
+    );
+}
+
+#[test]
 fn mismatched_lengths_are_refused_rather_than_truncated() {
     let outcome = fit(&spread(), &spread()[..2], None, 40.0);
     assert!(

@@ -80,7 +80,12 @@ impl SceneContext<'_> {
                             .ui
                             .locale
                             .tr(crate::i18n::message_id!("render-failed-summary")),
-                        details: format!("Render failed\n\n{e:#}"),
+                        details: format!(
+                            "{}\n\n{e:#}",
+                            self.ui
+                                .locale
+                                .tr(crate::i18n::message_id!("render-failed-details-heading"))
+                        ),
                         action: AppErrorAction::RetryGraphics,
                     });
                 }

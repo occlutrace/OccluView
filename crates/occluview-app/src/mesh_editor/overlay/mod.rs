@@ -101,9 +101,10 @@ fn window_bounds(viewport: egui::Rect) -> egui::Rect {
 fn default_pos(viewport: egui::Rect) -> egui::Pos2 {
     let width = window_width(viewport);
     let estimated_height = 380.0;
-    let x = viewport.min.x + 16.0;
+    let max_x = (viewport.max.x - width - 16.0).max(viewport.min.x);
+    let x = (viewport.min.x + 16.0).min(max_x).max(viewport.min.x);
     let y = (window_bounds(viewport).max.y - estimated_height).max(viewport.min.y + 16.0);
-    egui::pos2(x.min(viewport.max.x - width - 16.0), y)
+    egui::pos2(x, y)
 }
 
 /// Show the movable mesh editor window; returns the requested action, if any.

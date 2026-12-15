@@ -3,7 +3,7 @@
 #![allow(clippy::expect_used)]
 
 use super::*;
-use crate::i18n::catalog::NumberFormat;
+use crate::i18n::LocaleManager;
 use crate::measure::format::format_mm;
 
 #[test]
@@ -28,7 +28,7 @@ fn clicking_the_same_point_twice_reads_zero_not_nan() {
     let p = Vec3::new(7.5, -2.0, 1.0);
     tool.place_ruler_point(p);
     let distance = tool.place_ruler_point(p).expect("completed pair");
-    assert_eq!(format_mm(distance, NumberFormat::for_tag("en")), "0.00 mm");
+    assert_eq!(format_mm(distance, &LocaleManager::for_tests()), "0.00 mm");
 }
 
 #[test]

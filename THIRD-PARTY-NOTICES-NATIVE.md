@@ -548,7 +548,7 @@ SPDX-License-Identifier: MIT
 
 | Component | Version | License | How it gets here |
 | --- | --- | --- | --- |
-| Lucide icons | 0.544.0 | ISC | 52 SVG files vendored under `crates/occluview-app/assets/icons/`, rasterized at draw time by `src/ui/icons.rs`; their full ISC and Feather MIT license texts are included below and in the About license view |
+| Lucide icons | 0.544.0 | ISC | 52 Lucide SVG files vendored under `crates/occluview-app/assets/icons/` alongside seven OccluView-drawn glyphs, rasterized at draw time by `src/ui/icons.rs`; their full ISC and Feather MIT license texts are included below and in the About license view |
 
 ```text
 ISC License

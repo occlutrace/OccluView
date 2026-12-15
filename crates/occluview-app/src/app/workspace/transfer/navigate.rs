@@ -103,14 +103,34 @@ impl OccluViewApp {
         let plan = self.plan_transfer_navigation(&record, history_id, direction)?;
 
         let mut staged = if plan.recreate_destination {
-            let auto =
-                auto.ok_or_else(|| "The created destination metadata is unavailable.".to_owned())?;
+            let auto = auto.ok_or_else(|| {
+                self.ui.locale.tr(message_id!(
+                    "workspace-transfer-destination-metadata-missing"
+                ))
+            })?;
+            self.workspace
+                .history
+                .borrow()
+                .validate_destination_rekey_preconditions(history_id, record.destination)
+                .map_err(|error| navigation_error_text(error, &self.ui.locale))?;
             let new_key = self
                 .workspace
                 .ids
                 .allocate_scene_key(record.destination.id)
-                .map_err(|error| error.to_string())?;
-            let scene = self.make_scene_session(new_key, auto.pane_id, auto.name.clone())?;
+                .map_err(|error| {
+                    self.ui.locale.tr_with(
+                        message_id!("workspace-transfer-restore-failed"),
+                        &[("detail", &error.to_string())],
+                    )
+                })?;
+            let scene = self
+                .make_scene_session(new_key, auto.pane_id, auto.name.clone())
+                .map_err(|error| {
+                    self.ui.locale.tr_with(
+                        message_id!("workspace-transfer-restore-failed"),
+                        &[("detail", &error)],
+                    )
+                })?;
             self.workspace
                 .history
                 .borrow()
@@ -136,10 +156,12 @@ impl OccluViewApp {
         }
 
         if let Some(scene) = staged.take() {
-            self.workspace
-                .scenes
-                .try_reserve(1)
-                .map_err(|error| format!("Could not restore the destination scene: {error}"))?;
+            self.workspace.scenes.try_reserve(1).map_err(|error| {
+                self.ui.locale.tr_with(
+                    message_id!("workspace-transfer-restore-failed"),
+                    &[("detail", &error.to_string())],
+                )
+            })?;
             self.workspace.scenes.push(scene);
         }
 
@@ -180,10 +202,15 @@ impl OccluViewApp {
                 self.workspace
                     .scenes
                     .retain(|scene| scene.key != applied_record.destination);
-                return Err(format!(
-                    "{}; rollback: {}",
-                    navigation_error_text(error, &self.ui.locale),
-                    rollback.err().unwrap_or_else(|| "complete".to_owned())
+                let detail = navigation_error_text(error, &self.ui.locale);
+                let rollback = rollback.err().unwrap_or_else(|| {
+                    self.ui
+                        .locale
+                        .tr(message_id!("workspace-transfer-rollback-complete"))
+                });
+                return Err(self.ui.locale.tr_with(
+                    message_id!("workspace-transfer-rekey-failed"),
+                    &[("detail", &detail), ("rollback", &rollback)],
                 ));
             }
         }
@@ -201,7 +228,10 @@ impl OccluViewApp {
             .update_transfer_record(history_id, |stored| *stored = record_with_flags.clone());
         if !history_updated {
             self.rollback_history_navigation(rollback);
-            return Err("The transfer history entry changed during navigation.".to_owned());
+            return Err(self
+                .ui
+                .locale
+                .tr(message_id!("workspace-transfer-history-changed")));
         }
         let navigation_commit = self
             .workspace

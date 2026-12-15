@@ -59,6 +59,19 @@ fn data_slice_starts_after_end_header() {
 }
 
 #[test]
+fn trailing_spaces_after_end_header_still_terminate_the_header() {
+    let header = "ply\nformat ascii 1.0\nelement vertex 0\nend_header  \t\nDATA\n";
+    let parsed = parse(header.as_bytes()).expect("valid");
+    assert_eq!(parsed.data, b"DATA\n");
+}
+
+#[test]
+fn a_malformed_end_header_line_is_truncated_not_silently_accepted() {
+    let header = b"ply\nend_header trailing";
+    assert!(matches!(parse(header), Err(FormatError::Truncated { .. })));
+}
+
+#[test]
 fn handles_crlf_line_endings() {
     let header = "ply\r\nformat ascii 1.0\r\nelement vertex 0\r\nend_header\r\nDATA\r\n";
     let parsed = parse(header.as_bytes()).expect("valid");

@@ -61,16 +61,18 @@ pub(super) fn layer_overlay_rect_for_state(
     layer_count: usize,
     expanded: bool,
 ) -> egui::Rect {
+    let offset = LAYER_OVERLAY_TOP_OFFSET_PX
+        .min(viewport_rect.width().max(0.0))
+        .min(viewport_rect.height().max(0.0));
     let max_width = (viewport_rect.width() - 28.0).max(180.0);
     let width = (viewport_rect.width() * 0.22)
         .clamp(280.0, 320.0)
         .min(max_width)
         // On a tiny window the viewport wins so the panel stays inside it.
-        .min((viewport_rect.width() - LAYER_OVERLAY_TOP_OFFSET_PX).max(0.0));
+        .min((viewport_rect.width() - offset).max(0.0));
     let min_height = LAYER_OVERLAY_CHROME_HEIGHT_PX;
     let max_height =
-        (viewport_rect.height() - LAYER_OVERLAY_TOP_OFFSET_PX - LAYER_OVERLAY_BOTTOM_RESERVE_PX)
-            .max(min_height);
+        (viewport_rect.height() - offset - LAYER_OVERLAY_BOTTOM_RESERVE_PX).max(min_height);
     let desired_height = if expanded {
         layer_overlay_desired_height(layer_count)
     } else {
@@ -78,9 +80,9 @@ pub(super) fn layer_overlay_rect_for_state(
     };
     let height = desired_height
         .clamp(min_height, max_height)
-        .min((viewport_rect.height() - LAYER_OVERLAY_TOP_OFFSET_PX).max(0.0));
+        .min((viewport_rect.height() - offset).max(0.0));
     egui::Rect::from_min_size(
-        viewport_rect.min + egui::vec2(LAYER_OVERLAY_TOP_OFFSET_PX, LAYER_OVERLAY_TOP_OFFSET_PX),
+        viewport_rect.min + egui::vec2(offset, offset),
         egui::vec2(width, height),
     )
 }
@@ -181,6 +183,10 @@ mod tests {
         let rect = layer_overlay_rect(viewport, 30);
 
         assert!(viewport.contains_rect(rect));
+
+        let smaller = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(8.0, 8.0));
+        let small_rect = layer_overlay_rect(smaller, 30);
+        assert!(smaller.contains_rect(small_rect));
     }
 
     #[test]

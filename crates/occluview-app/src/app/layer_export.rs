@@ -11,6 +11,7 @@ use occluview_formats::write::{
 
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::SceneContext;
+use crate::i18n::{message_id, LocaleManager};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 mod naming;
@@ -57,7 +58,7 @@ impl SceneContext<'_> {
             ),
             _ => MeshWriteFormat::PlyBinaryLittleEndian,
         };
-        let mut dialog = layer_export_file_dialog(default_format).set_file_name(
+        let mut dialog = layer_export_file_dialog(default_format, &self.ui.locale).set_file_name(
             default_layer_export_name(paths, scene, request.index, default_format),
         );
         if let Some(directory) = default_layer_export_directory(
@@ -73,7 +74,7 @@ impl SceneContext<'_> {
         };
         let path = normalize_layer_export_path(selected_path, default_format);
 
-        match write_layer_export_to_path(scene, request, &path) {
+        match write_layer_export_to_path(scene, request, &path, &self.ui.locale) {
             Ok(report) => {
                 self.document.forget_unsaved_edits(&[request.layer_id]);
                 self.remember_export_directory(&path);
@@ -118,14 +119,16 @@ impl SceneContext<'_> {
                 );
                 self.scene_ui.status_message = Some(summary.clone());
                 self.ui.app_error = Some(AppErrorDialog {
-                    title: self
-                        .ui
-                        .locale
-                        .tr(crate::i18n::message_id!("mesh-export-failed-title")),
+                    title: self.ui.locale.tr(message_id!("mesh-export-failed-title")),
                     summary,
                     details: format!(
-                        "Layer export failed\n\nPath:\n{}\n\nError:\n{error:#}",
-                        path.display()
+                        "{}\n\n{}\n{}\n\n{}\n{error:#}",
+                        self.ui
+                            .locale
+                            .tr(message_id!("mesh-export-failed-details-heading")),
+                        self.ui.locale.tr(message_id!("detail-path-label")),
+                        path.display(),
+                        self.ui.locale.tr(message_id!("detail-error-label")),
                     ),
                     action: AppErrorAction::None,
                 });
@@ -234,19 +237,26 @@ fn write_layer_export_to_path(
     scene: &Scene,
     request: LayerContextRequest,
     path: &Path,
+    locale: &LocaleManager,
 ) -> Result<MeshWriteReport> {
     if request.action != LayerContextAction::ExportLayer {
-        bail!("layer export received a non-export action");
+        bail!("{}", locale.tr(message_id!("mesh-export-invalid-action")));
     }
 
     let Some(entry) = scene.meshes().get(request.index) else {
-        bail!("layer index {} is no longer available", request.index + 1);
+        bail!(
+            "{}",
+            locale.tr_with(
+                message_id!("mesh-export-layer-unavailable"),
+                &[("index", &(request.index + 1).to_string())],
+            )
+        );
     };
     if entry.id() != request.layer_id {
-        bail!("layer identity changed before export");
+        bail!("{}", locale.tr(message_id!("mesh-export-identity-changed")));
     }
 
-    let format = mesh_export_format_from_path(path)?;
+    let format = mesh_export_format_from_path(path, locale)?;
     write_mesh_overwrite(
         path,
         &posed_mesh(entry),
@@ -318,16 +328,28 @@ fn double_vec(value: [f32; 3]) -> DVec3 {
     )
 }
 
-pub(in crate::app) fn mesh_export_format_from_path(path: &Path) -> Result<MeshWriteFormat> {
+pub(in crate::app) fn mesh_export_format_from_path(
+    path: &Path,
+    locale: &LocaleManager,
+) -> Result<MeshWriteFormat> {
     let Some(extension) = path.extension().and_then(|extension| extension.to_str()) else {
-        bail!("unsupported export format; choose an output file ending in .ply, .stl, or .obj");
+        bail!(
+            "{}",
+            locale.tr(message_id!("mesh-export-unsupported-format-none"))
+        );
     };
 
     match extension.to_ascii_lowercase().as_str() {
         "ply" => Ok(MeshWriteFormat::PlyBinaryLittleEndian),
         "stl" => Ok(MeshWriteFormat::StlBinary),
         "obj" => Ok(MeshWriteFormat::Obj),
-        other => bail!("unsupported export format .{other}; use .ply, .stl, or .obj"),
+        other => bail!(
+            "{}",
+            locale.tr_with(
+                message_id!("mesh-export-unsupported-format"),
+                &[("extension", other)],
+            )
+        ),
     }
 }
 
@@ -339,7 +361,10 @@ fn mesh_export_format_label(format: MeshWriteFormat) -> &'static str {
     }
 }
 
-pub(in crate::app) fn layer_export_file_dialog(default_format: MeshWriteFormat) -> rfd::FileDialog {
+pub(in crate::app) fn layer_export_file_dialog(
+    default_format: MeshWriteFormat,
+    locale: &LocaleManager,
+) -> rfd::FileDialog {
     let formats = match default_format {
         MeshWriteFormat::StlBinary => [
             MeshWriteFormat::StlBinary,
@@ -361,9 +386,15 @@ pub(in crate::app) fn layer_export_file_dialog(default_format: MeshWriteFormat) 
     formats
         .into_iter()
         .fold(rfd::FileDialog::new(), |dialog, format| match format {
-            MeshWriteFormat::StlBinary => dialog.add_filter("STL mesh", &["stl"]),
-            MeshWriteFormat::PlyBinaryLittleEndian => dialog.add_filter("PLY mesh", &["ply"]),
-            MeshWriteFormat::Obj => dialog.add_filter("OBJ mesh", &["obj"]),
+            MeshWriteFormat::StlBinary => {
+                dialog.add_filter(locale.tr(message_id!("dialog-filter-stl-mesh")), &["stl"])
+            }
+            MeshWriteFormat::PlyBinaryLittleEndian => {
+                dialog.add_filter(locale.tr(message_id!("dialog-filter-ply-mesh")), &["ply"])
+            }
+            MeshWriteFormat::Obj => {
+                dialog.add_filter(locale.tr(message_id!("dialog-filter-obj-mesh")), &["obj"])
+            }
         })
 }
 
@@ -500,7 +531,7 @@ pub(in crate::app) fn mesh_write_extension(format: MeshWriteFormat) -> &'static 
 pub(in crate::app) fn append_mesh_export_warnings(
     mut status: String,
     warnings: Option<&str>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> String {
     let Some(warnings) = warnings else {
         return status;
@@ -516,7 +547,7 @@ pub(in crate::app) fn append_mesh_export_warnings(
 
 pub(in crate::app) fn mesh_export_warning_summary(
     warnings: &[MeshWriteWarning],
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> Option<String> {
     let labels: Vec<String> = warnings
         .iter()

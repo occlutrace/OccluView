@@ -10,10 +10,12 @@ use std::path::Path;
 #[cfg(not(windows))]
 use std::time::Instant;
 
-pub(super) fn show_fatal_notice(report_path: Option<&Path>, details: &str) {
+use super::StartupText;
+
+pub(super) fn show_fatal_notice(report_path: Option<&Path>, details: &str, text: &StartupText) {
     #[cfg(windows)]
     {
-        show_fatal_message_box(report_path, details);
+        show_fatal_message_box(report_path, details, text);
     }
 
     #[cfg(all(not(windows), not(target_os = "macos")))]
@@ -21,7 +23,8 @@ pub(super) fn show_fatal_notice(report_path: Option<&Path>, details: &str) {
         let report =
             report_path.map_or_else(|| "none".to_owned(), |path| path.display().to_string());
         tracing::error!(report, details, "OccluView could not continue");
-        notify_desktop("OccluView could not start", &report, "critical");
+        let body = notice_report_body(text, &report);
+        notify_desktop(&text.fatal_title, &body, "critical");
     }
 
     #[cfg(target_os = "macos")]
@@ -29,11 +32,12 @@ pub(super) fn show_fatal_notice(report_path: Option<&Path>, details: &str) {
         let report =
             report_path.map_or_else(|| "none".to_owned(), |path| path.display().to_string());
         tracing::error!(report, details, "OccluView could not continue");
-        notify_macos_dialog("OccluView could not start", &report);
+        let body = notice_report_body(text, &report);
+        notify_macos_dialog(&text.fatal_title, &body);
     }
 }
 
-pub(super) fn show_diagnostics_message(report_path: Option<&Path>) {
+pub(super) fn show_diagnostics_message(report_path: Option<&Path>, text: &StartupText) {
     let report = report_path.map_or_else(|| "none".to_owned(), |path| path.display().to_string());
 
     #[cfg(windows)]
@@ -42,11 +46,11 @@ pub(super) fn show_diagnostics_message(report_path: Option<&Path>) {
         use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONINFORMATION, MB_OK};
 
         let message = if report == "none" {
-            "No diagnostic report could be written.".to_string()
+            text.diagnostics_none.clone()
         } else {
-            format!("Graphics diagnostics were saved as:\n{report}")
+            format!("{}\n{report}", text.diagnostics_saved)
         };
-        let title = HSTRING::from("OccluView graphics diagnostics");
+        let title = HSTRING::from(text.diagnostics_title.as_str());
         let message = HSTRING::from(message);
         // SAFETY: HSTRINGs are live NUL-terminated wide strings; null owner has no parent.
         unsafe {
@@ -57,21 +61,27 @@ pub(super) fn show_diagnostics_message(report_path: Option<&Path>) {
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
         tracing::info!(report, "graphics diagnostics written");
-        notify_desktop("OccluView graphics diagnostics", &report, "normal");
+        let body = notice_report_body(text, &report);
+        notify_desktop(&text.diagnostics_title, &body, "normal");
     }
 
     #[cfg(target_os = "macos")]
     {
         tracing::info!(report, "graphics diagnostics written");
-        notify_macos_dialog("OccluView graphics diagnostics", &report);
+        let body = notice_report_body(text, &report);
+        notify_macos_dialog(&text.diagnostics_title, &body);
     }
 }
 
+#[cfg(not(windows))]
+fn notice_report_body(text: &StartupText, report: &str) -> String {
+    format!("{} {report}", text.diagnostic_report_label)
+}
+
 #[cfg(all(not(windows), not(target_os = "macos")))]
-fn notify_desktop(title: &str, report: &str, urgency: &str) -> &'static str {
-    let body = format!("Diagnostic report: {report}");
+fn notify_desktop(title: &str, body: &str, urgency: &str) -> &'static str {
     for channel in NOTIFICATION_CHANNELS {
-        let Some((program, args)) = notification_command(channel, title, &body, urgency) else {
+        let Some((program, args)) = notification_command(channel, title, body, urgency) else {
             continue;
         };
         match run_notification(&program, &args) {
@@ -110,9 +120,8 @@ pub(super) fn macos_dialog_command(title: &str, body: &str) -> Vec<String> {
 }
 
 #[cfg(target_os = "macos")]
-fn notify_macos_dialog(title: &str, report: &str) {
-    let body = format!("Diagnostic report: {report}");
-    let args = macos_dialog_command(title, &body);
+fn notify_macos_dialog(title: &str, body: &str) {
+    let args = macos_dialog_command(title, body);
     match run_notification("osascript", &args) {
         Ok(true) => tracing::info!(
             channel = "osascript",
@@ -201,20 +210,22 @@ pub(super) fn notification_command(
 }
 
 #[cfg(windows)]
-fn show_fatal_message_box(report_path: Option<&Path>, details: &str) {
+fn show_fatal_message_box(report_path: Option<&Path>, details: &str, text: &StartupText) {
     use windows::core::HSTRING;
     use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
 
     let message = if let Some(path) = report_path {
         format!(
-            "OccluView could not continue.\n\nA crash report was saved to:\n{}\n\n{}",
+            "{}\n\n{}\n{}\n\n{}",
+            text.fatal_heading,
+            text.fatal_report_saved,
             path.display(),
             details
         )
     } else {
-        format!("OccluView could not continue.\n\n{details}")
+        format!("{}\n\n{details}", text.fatal_heading)
     };
-    let title = HSTRING::from("OccluView 3D Viewer");
+    let title = HSTRING::from(text.window_title.as_str());
     let message = HSTRING::from(message);
     // SAFETY: HSTRINGs are live NUL-terminated wide strings; null owner has no parent.
     unsafe {

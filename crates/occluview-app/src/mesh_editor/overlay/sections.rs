@@ -386,7 +386,7 @@ fn close_holes_limit_control(
         egui::DragValue::new(&mut limit)
             .range(CLOSE_HOLES_LIMIT_MIN_MM..=CLOSE_HOLES_LIMIT_MAX_MM)
             .speed(0.5)
-            .suffix(" mm"),
+            .suffix(format!(" {}", locale.tr(message_id!("unit-mm-suffix")))),
     );
     spin_button(
         &drag_value,

@@ -29,7 +29,7 @@ fn ray_triangle(origin: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Opti
         return None;
     }
     let t = e2.dot(qv) * inv;
-    if t > 1e-9 {
+    if t.is_finite() && t > 1e-9 {
         Some(t)
     } else {
         None
@@ -63,9 +63,13 @@ impl RayTest<'_, '_, '_> {
         let Some(hit_t) = ray_triangle(self.origin, self.dir, a, b, c) else {
             return;
         };
+        let hit = self.origin + self.dir * hit_t;
+        if !hit.is_finite() {
+            return;
+        }
         if hit_t < self.constraints.near
             || hit_t > self.constraints.far
-            || !self.constraints.contains(self.origin + self.dir * hit_t)
+            || !self.constraints.contains(hit)
         {
             return;
         }

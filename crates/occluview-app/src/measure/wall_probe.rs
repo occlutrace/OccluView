@@ -52,6 +52,12 @@ fn surface_normal_at(
     world: &[Vec3; 3],
     point: Vec3,
 ) -> Option<Vec3> {
+    let face = (world[1] - world[0])
+        .cross(world[2] - world[0])
+        .normalize_or_zero();
+    if !face.is_finite() || face.length_squared() <= 0.5 {
+        return None;
+    }
     let vertices = entry.mesh.vertices();
     let weights = barycentric_weights(point, world[0], world[1], world[2]);
     let mut local = Vec3::ZERO;
@@ -63,10 +69,7 @@ fn surface_normal_at(
     if interpolated.is_finite() && interpolated.length_squared() > 0.5 {
         return Some(interpolated);
     }
-    let face = (world[1] - world[0])
-        .cross(world[2] - world[0])
-        .normalize_or_zero();
-    (face.is_finite() && face.length_squared() > 0.5).then_some(face)
+    Some(face)
 }
 
 /// Barycentric weights of `point`, clamped and renormalized; equal thirds if degenerate.

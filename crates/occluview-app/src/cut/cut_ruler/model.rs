@@ -282,7 +282,7 @@ impl CutRuler {
         &self,
         painter: &egui::Painter,
         map: &SlicePlaneMap,
-        number_format: crate::i18n::catalog::NumberFormat,
+        locale: &crate::i18n::LocaleManager,
     ) {
         if let Some(mark) = self.thickness {
             let entry = map.world_to_panel(mark.entry);
@@ -291,7 +291,7 @@ impl CutRuler {
                 painter,
                 entry,
                 exit,
-                &measure_format::format_mm(f64::from(mark.thickness_mm), number_format),
+                &measure_format::format_mm(f64::from(mark.thickness_mm), locale),
             );
             return;
         }
@@ -317,7 +317,7 @@ impl CutRuler {
                     measure_draw::label_chip(
                         painter,
                         mid,
-                        &measure_format::format_mm(distance, number_format),
+                        &measure_format::format_mm(distance, locale),
                         theme::ThemeTokens::from_painter(painter).text(),
                     );
                 }

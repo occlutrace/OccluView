@@ -35,12 +35,13 @@ pub(super) fn matching(
                 settings.influence_radius_mm,
             );
             slider.on_hover_text(locale.tr(crate::i18n::message_id!("align-max-influence-hint")));
+            let mm_suffix = format!(" {}", locale.tr(crate::i18n::message_id!("unit-mm-suffix")));
             let value = ui.add_enabled(
                 enabled,
                 egui::DragValue::new(&mut settings.influence_radius_mm)
                     .range(range)
                     .speed(0.1)
-                    .suffix(" mm"),
+                    .suffix(mm_suffix),
             );
             crate::ui::accessibility::spin_button(
                 &value,

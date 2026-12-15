@@ -2,19 +2,20 @@ use super::*;
 
 #[test]
 fn layer_export_format_is_selected_from_output_extension() -> Result<()> {
+    let locale = LocaleManager::for_tests();
     assert_eq!(
-        mesh_export_format_from_path(Path::new("edited.stl")).ok(),
+        mesh_export_format_from_path(Path::new("edited.stl"), &locale).ok(),
         Some(MeshWriteFormat::StlBinary)
     );
     assert_eq!(
-        mesh_export_format_from_path(Path::new("edited.ply")).ok(),
+        mesh_export_format_from_path(Path::new("edited.ply"), &locale).ok(),
         Some(MeshWriteFormat::PlyBinaryLittleEndian)
     );
     assert_eq!(
-        mesh_export_format_from_path(Path::new("edited.obj")).ok(),
+        mesh_export_format_from_path(Path::new("edited.obj"), &locale).ok(),
         Some(MeshWriteFormat::Obj)
     );
-    let error = match mesh_export_format_from_path(Path::new("edited.glb")) {
+    let error = match mesh_export_format_from_path(Path::new("edited.glb"), &locale) {
         Ok(format) => {
             return Err(anyhow::anyhow!(
                 "glb should not be an edit export target, got {format:?}"

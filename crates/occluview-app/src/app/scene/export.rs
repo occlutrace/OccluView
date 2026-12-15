@@ -1,6 +1,5 @@
 //! Whole-scene export with each visible layer's pose baked into its geometry.
 
-use std::fmt;
 use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
 
@@ -20,7 +19,7 @@ use crate::app::layer_export::{
 };
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::SceneContext;
-use crate::i18n::{message_id, LocaleManager};
+use crate::i18n::{message_id, LocaleManager, MessageId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SceneMergeError {
@@ -29,23 +28,15 @@ enum SceneMergeError {
     InvalidGeometry,
 }
 
-impl fmt::Display for SceneMergeError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl SceneMergeError {
+    fn message_key(self) -> MessageId {
         match self {
-            Self::MixedGeometryKinds => formatter.write_str(
-                "a scene export cannot combine triangle meshes and point clouds; export those layers separately",
-            ),
-            Self::VertexCountOverflow => {
-                formatter.write_str("the merged scene has too many vertices for one mesh")
-            }
-            Self::InvalidGeometry => {
-                formatter.write_str("the merged scene failed mesh validation")
-            }
+            Self::MixedGeometryKinds => message_id!("export-scene-error-mixed"),
+            Self::VertexCountOverflow => message_id!("export-scene-error-too-many-vertices"),
+            Self::InvalidGeometry => message_id!("export-scene-error-invalid"),
         }
     }
 }
-
-impl std::error::Error for SceneMergeError {}
 
 fn merge_drops_visible_texture(scene: &Scene) -> bool {
     scene.meshes().iter().filter(|entry| entry.visible).count() > 1
@@ -73,11 +64,15 @@ impl SceneContext<'_> {
                 return;
             }
             Err(error) => {
-                let detail = error.to_string();
-                self.report_scene_export_failure(
-                    &detail,
-                    format!("Scene export failed\n\nError:\n{detail}"),
+                let detail = self.ui.locale.tr(error.message_key());
+                let details = format!(
+                    "{}\n\n{}\n{detail}",
+                    self.ui
+                        .locale
+                        .tr(message_id!("export-scene-failed-details-heading")),
+                    self.ui.locale.tr(message_id!("detail-error-label")),
                 );
+                self.report_scene_export_failure(&detail, details);
                 return;
             }
         };
@@ -85,8 +80,8 @@ impl SceneContext<'_> {
 
         let default_format = format_for_mesh_payload(&mesh);
         let extension = mesh_write_extension(default_format);
-        let mut dialog =
-            layer_export_file_dialog(default_format).set_file_name(format!("scene.{extension}"));
+        let mut dialog = layer_export_file_dialog(default_format, &self.ui.locale)
+            .set_file_name(format!("scene.{extension}"));
         if let Some(directory) = default_layer_export_directory(
             &self.document.current_paths,
             0,
@@ -98,7 +93,7 @@ impl SceneContext<'_> {
             return;
         };
         let path = normalize_layer_export_path(selected, default_format);
-        let Ok(format) = mesh_export_format_from_path(&path) else {
+        let Ok(format) = mesh_export_format_from_path(&path, &self.ui.locale) else {
             self.scene_ui.status_message =
                 Some(self.ui.locale.tr(message_id!("export-unsupported-format")));
             return;
@@ -133,13 +128,19 @@ impl SceneContext<'_> {
                     &self.ui.locale,
                 ));
             }
-            Err(error) => self.report_scene_export_failure(
-                &error.to_string(),
-                format!(
-                    "Scene export failed\n\nPath:\n{}\n\nError:\n{error:#}",
-                    path.display()
-                ),
-            ),
+            Err(error) => {
+                let detail = error.to_string();
+                let details = format!(
+                    "{}\n\n{}\n{}\n\n{}\n{error:#}",
+                    self.ui
+                        .locale
+                        .tr(message_id!("export-scene-failed-details-heading")),
+                    self.ui.locale.tr(message_id!("detail-path-label")),
+                    path.display(),
+                    self.ui.locale.tr(message_id!("detail-error-label")),
+                );
+                self.report_scene_export_failure(&detail, details);
+            }
         }
     }
 
@@ -200,7 +201,14 @@ impl SceneContext<'_> {
         for ((_, entry), (path, (stem, format))) in
             visible.iter().zip(destinations.iter().zip(&specs))
         {
-            match write_layer_export_new_with_retry(path, &directory, stem, *format, entry) {
+            match write_layer_export_new_with_retry(
+                path,
+                &directory,
+                stem,
+                *format,
+                entry,
+                &self.ui.locale,
+            ) {
                 Ok((actual_path, report)) => {
                     written += 1;
                     if actual_path != *path {
@@ -318,27 +326,37 @@ fn layer_export_failure_dialog(
 ) -> AppErrorDialog {
     AppErrorDialog {
         title: locale.tr(message_id!("mesh-export-failed-title")),
-        summary: locale.tr_with(
-            message_id!("mesh-export-failed-summary"),
-            &[("detail", &format!("{failed} layer export(s) failed"))],
+        summary: locale.tr_plural(
+            message_id!("export-layers-failed-summary"),
+            &[],
+            &[("failed", failed)],
         ),
-        details: format!("Batch layer export failed\n\n{}", failures.join("\n")),
+        details: format!(
+            "{}\n\n{}",
+            locale.tr(message_id!("export-layers-failed-details-heading")),
+            failures.join("\n"),
+        ),
         action: AppErrorAction::None,
     }
 }
 
 /// Write one batch layer without replacing an existing file; a collision advances the name.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "collision retry needs the destination path, folder, stem, format, layer, and locale"
+)]
 fn write_layer_export_new_with_retry(
     initial_path: &Path,
     directory: &Path,
     stem: &str,
     format: MeshWriteFormat,
     entry: &SceneMesh,
+    locale: &LocaleManager,
 ) -> Result<(PathBuf, MeshWriteReport), FormatError> {
     let posed = posed_mesh(entry);
     let extension = mesh_write_extension(format);
     let mut candidate = initial_path.to_path_buf();
-    let mut ordinal = 2_usize;
+    let mut ordinal = initial_collision_ordinal(initial_path, stem, extension);
     for _ in 0..1024 {
         match write_mesh_to_new_file(&candidate, &posed, format, MeshWriteOptions::default()) {
             Ok(report) => return Ok((candidate, report)),
@@ -351,8 +369,28 @@ fn write_layer_export_new_with_retry(
     }
     Err(FormatError::Io(Error::new(
         ErrorKind::AlreadyExists,
-        "too many concurrent export name collisions",
+        locale.tr(message_id!("export-too-many-collisions")),
     )))
+}
+
+/// Next suffix ordinal after the one already carried by `initial_path`, if any.
+fn initial_collision_ordinal(initial_path: &Path, stem: &str, extension: &str) -> usize {
+    let Some(file_name) = initial_path.file_name().and_then(|name| name.to_str()) else {
+        return 2;
+    };
+    let prefix = format!("{stem} (");
+    let suffix = format!(").{extension}");
+    let Some(middle) = file_name
+        .strip_prefix(&prefix)
+        .and_then(|rest| rest.strip_suffix(&suffix))
+    else {
+        return 2;
+    };
+    middle
+        .parse::<usize>()
+        .ok()
+        .and_then(|ordinal| ordinal.checked_add(1))
+        .unwrap_or(2)
 }
 
 fn export_path_already_exists(error: &FormatError) -> bool {

@@ -45,6 +45,10 @@ pub fn average_duplicate_normal_group(
     source_normal: impl Fn(usize) -> Vec3 + Copy,
     out: &mut [Vec3],
 ) {
+    fn usable(normal: Vec3) -> bool {
+        normal.is_finite() && normal.length_squared() > f32::EPSILON
+    }
+
     if member_count > MAX_PAIRWISE_DUPLICATE_GROUP {
         average_duplicate_normal_clusters(member_count, source_normal, out);
         return;
@@ -52,19 +56,17 @@ pub fn average_duplicate_normal_group(
 
     for (slot, output) in out.iter_mut().take(member_count).enumerate() {
         let current = source_normal(slot);
-        if current.length_squared() <= f32::EPSILON {
+        if !usable(current) {
             continue;
         }
         let mut normal = Vec3::ZERO;
         for neighbor in 0..member_count {
             let candidate = source_normal(neighbor);
-            if candidate.length_squared() > f32::EPSILON
-                && candidate.dot(current) >= DUPLICATE_NORMAL_DOT
-            {
+            if usable(candidate) && candidate.dot(current) >= DUPLICATE_NORMAL_DOT {
                 normal += candidate;
             }
         }
-        if normal.length_squared() > f32::EPSILON {
+        if usable(normal) {
             *output = normal.normalize();
         }
     }
@@ -80,7 +82,7 @@ fn average_duplicate_normal_clusters(
 
     for (slot, assignment) in assigned.iter_mut().enumerate() {
         let current = source_normal(slot);
-        if current.length_squared() <= f32::EPSILON {
+        if !current.is_finite() || current.length_squared() <= f32::EPSILON {
             continue;
         }
         let existing = sums
@@ -101,7 +103,7 @@ fn average_duplicate_normal_clusters(
     for (slot, cluster) in assigned.iter().enumerate() {
         let Some(cluster) = *cluster else { continue };
         let mean = sums[cluster].normalize_or_zero();
-        if mean.length_squared() > f32::EPSILON {
+        if mean.is_finite() && mean.length_squared() > f32::EPSILON {
             if let Some(output) = out.get_mut(slot) {
                 *output = mean;
             }
@@ -355,6 +357,40 @@ mod tests {
         );
         assert_eq!(out[0], Vec3::Z);
         assert!(out[1].dot(Vec3::X) > 0.99);
+    }
+
+    #[test]
+    fn duplicate_normal_group_ignores_non_finite_sources_and_sums() {
+        let mut pairwise = [Vec3::Y; 3];
+        average_duplicate_normal_group(
+            3,
+            |slot| match slot {
+                0 => Vec3::new(f32::NAN, 0.0, 0.0),
+                1 => Vec3::X,
+                _ => Vec3::new(f32::INFINITY, 0.0, 0.0),
+            },
+            &mut pairwise,
+        );
+        assert_eq!(pairwise, [Vec3::Y, Vec3::X, Vec3::Y]);
+
+        let mut overflow = [Vec3::Y; 2];
+        average_duplicate_normal_group(2, |_| Vec3::splat(3e38), &mut overflow);
+        assert_eq!(overflow, [Vec3::Y; 2]);
+
+        let count = MAX_PAIRWISE_DUPLICATE_GROUP + 1;
+        let mut clustered = vec![Vec3::Y; count];
+        average_duplicate_normal_group(
+            count,
+            |slot| match slot {
+                0 => Vec3::new(f32::NAN, 0.0, 0.0),
+                1 => Vec3::new(f32::INFINITY, 0.0, 0.0),
+                _ => Vec3::X,
+            },
+            &mut clustered,
+        );
+        assert_eq!(clustered[0], Vec3::Y);
+        assert_eq!(clustered[1], Vec3::Y);
+        assert!(clustered[2..].iter().all(|normal| *normal == Vec3::X));
     }
 
     #[test]

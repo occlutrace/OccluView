@@ -918,7 +918,10 @@ contact-mode-approach = Approche
 contact-mode-approach-hint = À quelle distance se trouve l’autre scan partout, y compris la profondeur de contact
 
 contact-load-label = rouge à
-contact-load-suffix = mm
+unit-mm-suffix = mm
+unit-inches-suffix = in
+measure-not-available = n/d
+sculpt-prepare-worker-stopped = Le processus de préparation de sculpture s’est arrêté de façon inattendue.
 contact-load-hint = La profondeur à laquelle cette échelle atteint le rouge. La déplacer recolore la carte déjà mesurée, sans remesurer.
 contact-flatten = Une couleur par contact
 contact-flatten-hint = Réduire chaque zone de contact à son point le plus profond. Désactivé conserve la répartition des profondeurs dans chaque marque.
@@ -1024,3 +1027,92 @@ layer-units-confirmed = Unités du calque confirmées. Annuler restaure l’inte
 measure-units-unverified = Unités non confirmées : vérifiez le calque marqué avant d’utiliser les mesures.
 layer-units-source-scope = S’applique à toutes les parties de cette source dans cette scène. Les autres scènes conservent leurs propres choix d’unités.
 load-units-multiple = Les unités de plusieurs calques ne sont pas confirmées. Consultez le menu de chaque calque marqué.
+
+## Startup notices, transfer and export diagnostics.
+
+startup-failure-heading = Échec du démarrage
+startup-fatal-title = OccluView n’a pas pu démarrer
+startup-fatal-heading = OccluView n’a pas pu continuer.
+startup-fatal-report-saved = Un rapport d’erreur a été enregistré dans :
+startup-diagnostics-title = Diagnostic graphique d’OccluView
+startup-diagnostics-saved = Le diagnostic graphique a été enregistré sous :
+startup-diagnostics-none = Aucun rapport de diagnostic n’a pu être écrit.
+startup-diagnostic-report-label = Rapport de diagnostic :
+startup-native-path-peer-unsupported = La copie d’OccluView en cours d’exécution ne peut pas accepter les chemins de fichiers natifs. Fermez-la et rouvrez la copie mise à jour.
+startup-native-path-handoff-unconfirmed = OccluView n’a pas confirmé la demande de fichiers natifs. Elle est peut-être déjà en file d’attente ; vérifiez la copie en cours avant de la fermer et de rouvrir la copie mise à jour.
+crash-report-title = Rapport d’erreur OccluView
+crash-report-version-label = version
+crash-report-thread-label = thread
+crash-report-location-label = emplacement
+crash-report-non-string-payload = données de panique non textuelles
+crash-report-unknown-location = emplacement inconnu
+crash-report-unnamed-thread = sans nom
+
+load-error-open-failed = Échec de l’ouverture
+load-error-add-failed = Échec de l’ajout
+detail-files-label = Fichiers :
+detail-error-label = Erreur :
+detail-layer-label = Calque :
+detail-path-label = Chemin :
+load-format-reader-failed = échec du lecteur de format
+load-loader-start-failed-heading = Échec du démarrage du thread de chargement
+load-scene-start-failed-heading = Impossible de démarrer la scène
+load-loader-stopped = le chargeur de scènes s’est arrêté avant de renvoyer un résultat
+edit-apply-failed-details-heading = Échec de la modification de la sélection multi-calques
+repair-edit-failed-details-heading = Échec de la modification du calque
+
+mesh-export-failed-details-heading = Échec de l’export du calque
+mesh-export-unsupported-format-none = format d’export non pris en charge ; choisissez un fichier de sortie se terminant par .ply, .stl ou .obj
+mesh-export-unsupported-format = format d’export non pris en charge .{ $extension } ; utilisez .ply, .stl ou .obj
+mesh-export-invalid-action = l’export de calque a reçu une action qui n’est pas un export
+mesh-export-layer-unavailable = le calque { $index } n’est plus disponible
+mesh-export-identity-changed = l’identité du calque a changé avant l’export
+dialog-filter-stl-mesh = Maillage STL
+dialog-filter-ply-mesh = Maillage PLY
+dialog-filter-obj-mesh = Maillage OBJ
+export-scene-error-mixed = un export de scène ne peut pas combiner des maillages triangulaires et des nuages de points ; exportez ces calques séparément
+export-scene-error-too-many-vertices = la scène fusionnée a trop de sommets pour un seul maillage
+export-scene-error-invalid = la scène fusionnée a échoué la validation du maillage
+export-scene-failed-details-heading = Échec de l’export de la scène
+export-layers-failed-summary = { $failed ->
+    [one] Échec de l’export d’un calque
+   *[other] Échec de { $failed } exports de calques
+}
+export-layers-failed-details-heading = Échec de l’export par lots des calques
+export-too-many-collisions = trop de collisions de noms simultanées lors de l’export
+
+workspace-scene-fallback = Scène
+workspace-scene-create-failed = Impossible de créer une scène : { $detail }
+workspace-scene-separate-viewport = La nouvelle scène nécessite une vue séparée.
+workspace-transfer-same-scene = Choisissez une autre scène pour le calque.
+workspace-transfer-viewport-in-use = Cette vue est déjà utilisée.
+workspace-transfer-scene-id-in-use = Cette identité de scène est déjà utilisée.
+workspace-transfer-commit-failed = L’historique de transfert n’a pas pu être validé ({ $detail }) ; annulation : { $rollback }
+workspace-transfer-rollback-complete = terminée
+workspace-transfer-empty = Choisissez au moins un calque à déplacer.
+workspace-transfer-source-closed = La scène source n’est plus ouverte.
+workspace-transfer-destination-closed = La scène cible n’est plus ouverte.
+workspace-transfer-self = Une scène ne peut pas recevoir son propre calque.
+workspace-transfer-layer-changed-scenes = Un calque a changé de scène avant l’application de l’historique de transfert.
+workspace-transfer-already-in-destination = Un calque transféré existe déjà dans la destination.
+workspace-transfer-source-layer-gone = Le calque source a disparu pendant le transfert.
+workspace-transfer-payload-missing-layer = Le transfert a perdu un calque sélectionné.
+workspace-transfer-layer-not-in-destination = Un calque transféré n’est plus dans la destination.
+workspace-transfer-already-in-source = Un calque transféré existe déjà dans la source.
+workspace-transfer-destination-layer-gone = Le calque de destination a disparu pendant l’annulation.
+workspace-transfer-source-empty = La scène source n’a aucun calque à déplacer.
+workspace-transfer-duplicate-layer = Un calque a été sélectionné plusieurs fois.
+workspace-transfer-layer-missing = Un des calques sélectionnés n’est plus dans la scène source.
+workspace-transfer-destination-contains-layer = La destination contient déjà un des calques sélectionnés.
+workspace-transfer-destination-metadata-missing = Les métadonnées de la destination créée ne sont pas disponibles.
+workspace-transfer-restore-failed = Impossible de restaurer la scène de destination : { $detail }
+workspace-transfer-history-changed = L’entrée d’historique de transfert a changé pendant la navigation.
+workspace-transfer-rekey-failed = { $detail } ; annulation : { $rollback }
+
+render-failed-details-heading = Échec du rendu
+gpu-failed-details-heading = erreur wgpu non capturée
+
+update-check-worker-stopped = Le processus de vérification des mises à jour s’est arrêté inopinément.
+update-download-worker-stopped = Le processus de téléchargement de la mise à jour s’est arrêté inopinément.
+update-no-download-dir = Aucun dossier privé n’est disponible pour le téléchargement.
+update-download-start-failed = Impossible de lancer le téléchargement de la mise à jour : { $detail }

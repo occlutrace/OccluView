@@ -919,7 +919,10 @@ contact-mode-approach = Aproximação
 contact-mode-approach-hint = Quão perto o outro escaneamento está em toda parte, incluindo a profundidade do contato
 
 contact-load-label = vermelho em
-contact-load-suffix = mm
+unit-mm-suffix = mm
+unit-inches-suffix = in
+measure-not-available = n/d
+sculpt-prepare-worker-stopped = O processo de preparação da escultura parou inesperadamente.
 contact-load-hint = A profundidade em que esta escala atinge o vermelho. Movê-la recolore o mapa já medido, sem medir de novo.
 contact-flatten = Uma cor por contato
 contact-flatten-hint = Reduzir cada área de contato ao seu ponto mais profundo. Desligado mantém a distribuição da profundidade dentro de cada marca.
@@ -1025,3 +1028,92 @@ layer-units-confirmed = Unidades da camada confirmadas. Desfazer restaura a inte
 measure-units-unverified = Unidades não confirmadas: confira a camada marcada antes de usar as medições.
 layer-units-source-scope = Aplica-se a todas as partes desta origem nesta cena. As outras cenas mantêm suas próprias decisões de unidades.
 load-units-multiple = As unidades de várias camadas não estão confirmadas. Confira o menu de cada camada marcada.
+
+## Startup notices, transfer and export diagnostics.
+
+startup-failure-heading = Falha na inicialização
+startup-fatal-title = O OccluView não conseguiu iniciar
+startup-fatal-heading = O OccluView não conseguiu continuar.
+startup-fatal-report-saved = Um relatório de erro foi salvo em:
+startup-diagnostics-title = Diagnóstico de gráficos do OccluView
+startup-diagnostics-saved = O diagnóstico de gráficos foi salvo como:
+startup-diagnostics-none = Não foi possível gravar um relatório de diagnóstico.
+startup-diagnostic-report-label = Relatório de diagnóstico:
+startup-native-path-peer-unsupported = A cópia do OccluView em execução não pode aceitar caminhos de arquivo nativos. Feche-a e reabra a cópia atualizada.
+startup-native-path-handoff-unconfirmed = O OccluView não confirmou a solicitação de arquivos nativos. Ela pode já estar na fila; verifique a cópia em execução antes de fechá-la e reabrir a cópia atualizada.
+crash-report-title = Relatório de erro do OccluView
+crash-report-version-label = versão
+crash-report-thread-label = thread
+crash-report-location-label = local
+crash-report-non-string-payload = conteúdo de pânico não textual
+crash-report-unknown-location = local desconhecido
+crash-report-unnamed-thread = sem nome
+
+load-error-open-failed = Falha ao abrir
+load-error-add-failed = Falha ao adicionar
+detail-files-label = Arquivos:
+detail-error-label = Erro:
+detail-layer-label = Camada:
+detail-path-label = Caminho:
+load-format-reader-failed = falha do leitor de formato
+load-loader-start-failed-heading = Falha ao iniciar a thread do carregador
+load-scene-start-failed-heading = Não foi possível iniciar a cena
+load-loader-stopped = o carregador de cenas parou antes de retornar um resultado
+edit-apply-failed-details-heading = Falha na edição da seleção multicamada
+repair-edit-failed-details-heading = Falha na edição da camada
+
+mesh-export-failed-details-heading = Falha ao exportar a camada
+mesh-export-unsupported-format-none = formato de exportação não suportado; escolha um arquivo de saída terminado em .ply, .stl ou .obj
+mesh-export-unsupported-format = formato de exportação não suportado .{ $extension }; use .ply, .stl ou .obj
+mesh-export-invalid-action = a exportação de camada recebeu uma ação que não é de exportação
+mesh-export-layer-unavailable = a camada { $index } não está mais disponível
+mesh-export-identity-changed = a identidade da camada mudou antes da exportação
+dialog-filter-stl-mesh = Malha STL
+dialog-filter-ply-mesh = Malha PLY
+dialog-filter-obj-mesh = Malha OBJ
+export-scene-error-mixed = uma exportação de cena não pode combinar malhas triangulares e nuvens de pontos; exporte essas camadas separadamente
+export-scene-error-too-many-vertices = a cena combinada tem vértices demais para uma única malha
+export-scene-error-invalid = a cena combinada falhou na validação da malha
+export-scene-failed-details-heading = Falha ao exportar a cena
+export-layers-failed-summary = { $failed ->
+    [one] Falha ao exportar { $failed } camada
+   *[other] Falha ao exportar { $failed } camadas
+}
+export-layers-failed-details-heading = Falha na exportação em lote das camadas
+export-too-many-collisions = colisões de nomes simultâneas demais na exportação
+
+workspace-scene-fallback = Cena
+workspace-scene-create-failed = Não foi possível criar uma cena: { $detail }
+workspace-scene-separate-viewport = A nova cena precisa de uma viewport separada.
+workspace-transfer-same-scene = Escolha outra cena para a camada.
+workspace-transfer-viewport-in-use = Essa viewport já está em uso.
+workspace-transfer-scene-id-in-use = Essa identidade de cena já está em uso.
+workspace-transfer-commit-failed = Não foi possível confirmar o histórico de transferência ({ $detail }); reversão: { $rollback }
+workspace-transfer-rollback-complete = concluída
+workspace-transfer-empty = Escolha pelo menos uma camada para mover.
+workspace-transfer-source-closed = A cena de origem não está mais aberta.
+workspace-transfer-destination-closed = A cena de destino não está mais aberta.
+workspace-transfer-self = Uma cena não pode receber a própria camada.
+workspace-transfer-layer-changed-scenes = Uma camada mudou de cena antes de o histórico de transferência ser aplicado.
+workspace-transfer-already-in-destination = Uma camada transferida já existe no destino.
+workspace-transfer-source-layer-gone = A camada de origem desapareceu durante a transferência.
+workspace-transfer-payload-missing-layer = A transferência perdeu uma camada selecionada.
+workspace-transfer-layer-not-in-destination = Uma camada transferida não está mais no destino.
+workspace-transfer-already-in-source = Uma camada transferida já existe na origem.
+workspace-transfer-destination-layer-gone = A camada de destino desapareceu durante a reversão.
+workspace-transfer-source-empty = A cena de origem não tem camadas para mover.
+workspace-transfer-duplicate-layer = Uma camada foi selecionada mais de uma vez.
+workspace-transfer-layer-missing = Uma das camadas selecionadas não está mais na cena de origem.
+workspace-transfer-destination-contains-layer = O destino já contém uma das camadas selecionadas.
+workspace-transfer-destination-metadata-missing = Os metadados do destino criado não estão disponíveis.
+workspace-transfer-restore-failed = Não foi possível restaurar a cena de destino: { $detail }
+workspace-transfer-history-changed = A entrada do histórico de transferência mudou durante a navegação.
+workspace-transfer-rekey-failed = { $detail }; reversão: { $rollback }
+
+render-failed-details-heading = Falha na renderização
+gpu-failed-details-heading = erro wgpu não capturado
+
+update-check-worker-stopped = O processo de verificação de atualizações parou inesperadamente.
+update-download-worker-stopped = O processo de download da atualização parou inesperadamente.
+update-no-download-dir = Nenhum diretório privado disponível para o download.
+update-download-start-failed = Não foi possível iniciar o download da atualização: { $detail }

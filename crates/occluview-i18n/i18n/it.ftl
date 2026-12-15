@@ -918,7 +918,10 @@ contact-mode-approach = Avvicinamento
 contact-mode-approach-hint = Quanto è vicina l’altra scansione ovunque, compresa la profondità del contatto
 
 contact-load-label = rosso a
-contact-load-suffix = mm
+unit-mm-suffix = mm
+unit-inches-suffix = in
+measure-not-available = n/d
+sculpt-prepare-worker-stopped = Il processo di preparazione della scultura si è interrotto inaspettatamente.
 contact-load-hint = La profondità a cui questa scala raggiunge il rosso. Spostarla ricolora la mappa già misurata, senza rimisurare.
 contact-flatten = Un colore per contatto
 contact-flatten-hint = Riduci ogni area di contatto al suo punto più profondo. Disattivato conserva la distribuzione della profondità dentro ogni segno.
@@ -1024,3 +1027,92 @@ layer-units-confirmed = Unità del livello confermate. Annulla ripristina l’in
 measure-units-unverified = Unità non confermate: controlla il livello contrassegnato prima di utilizzare le misure.
 layer-units-source-scope = Si applica a tutte le parti di questa sorgente nella scena attuale. Le altre scene mantengono le proprie scelte di unità.
 load-units-multiple = Le unità di più livelli non sono confermate. Controlla il menu di ogni livello contrassegnato.
+
+## Startup notices, transfer and export diagnostics.
+
+startup-failure-heading = Errore di avvio
+startup-fatal-title = OccluView non è riuscito ad avviarsi
+startup-fatal-heading = OccluView non è riuscito a continuare.
+startup-fatal-report-saved = È stato salvato un rapporto di arresto in:
+startup-diagnostics-title = Diagnostica grafica di OccluView
+startup-diagnostics-saved = La diagnostica grafica è stata salvata come:
+startup-diagnostics-none = Non è stato possibile scrivere alcun rapporto di diagnostica.
+startup-diagnostic-report-label = Rapporto di diagnostica:
+startup-native-path-peer-unsupported = La copia di OccluView in esecuzione non può accettare percorsi di file nativi. Chiudila e riapri la copia aggiornata.
+startup-native-path-handoff-unconfirmed = OccluView non ha confermato la richiesta di file nativi. Potrebbe essere già in coda; controlla la copia in esecuzione prima di chiuderla e riaprire la copia aggiornata.
+crash-report-title = Rapporto di arresto di OccluView
+crash-report-version-label = versione
+crash-report-thread-label = thread
+crash-report-location-label = posizione
+crash-report-non-string-payload = payload di panico non testuale
+crash-report-unknown-location = posizione sconosciuta
+crash-report-unnamed-thread = senza nome
+
+load-error-open-failed = Apertura non riuscita
+load-error-add-failed = Aggiunta non riuscita
+detail-files-label = File:
+detail-error-label = Errore:
+detail-layer-label = Livello:
+detail-path-label = Percorso:
+load-format-reader-failed = lettore di formato non riuscito
+load-loader-start-failed-heading = Avvio del thread di caricamento non riuscito
+load-scene-start-failed-heading = Impossibile avviare la scena
+load-loader-stopped = il caricatore di scene si è fermato prima di restituire un risultato
+edit-apply-failed-details-heading = Modifica della selezione multi-livello non riuscita
+repair-edit-failed-details-heading = Modifica del livello non riuscita
+
+mesh-export-failed-details-heading = Esportazione del livello non riuscita
+mesh-export-unsupported-format-none = formato di esportazione non supportato; scegli un file di output che termini in .ply, .stl o .obj
+mesh-export-unsupported-format = formato di esportazione non supportato .{ $extension }; usa .ply, .stl o .obj
+mesh-export-invalid-action = l’esportazione del livello ha ricevuto un’azione non di esportazione
+mesh-export-layer-unavailable = il livello { $index } non è più disponibile
+mesh-export-identity-changed = l’identità del livello è cambiata prima dell’esportazione
+dialog-filter-stl-mesh = Mesh STL
+dialog-filter-ply-mesh = Mesh PLY
+dialog-filter-obj-mesh = Mesh OBJ
+export-scene-error-mixed = un’esportazione di scena non può combinare mesh triangolari e nuvole di punti; esporta quei livelli separatamente
+export-scene-error-too-many-vertices = la scena unita ha troppi vertici per una sola mesh
+export-scene-error-invalid = la scena unita non ha superato la validazione della mesh
+export-scene-failed-details-heading = Esportazione della scena non riuscita
+export-layers-failed-summary = { $failed ->
+    [one] Esportazione di { $failed } livello non riuscita
+   *[other] Esportazione di { $failed } livelli non riuscita
+}
+export-layers-failed-details-heading = Esportazione in blocco dei livelli non riuscita
+export-too-many-collisions = troppe collisioni di nomi simultanee durante l’esportazione
+
+workspace-scene-fallback = Scena
+workspace-scene-create-failed = Impossibile creare una scena: { $detail }
+workspace-scene-separate-viewport = La nuova scena richiede una vista separata.
+workspace-transfer-same-scene = Scegli un’altra scena per il livello.
+workspace-transfer-viewport-in-use = Quella vista è già in uso.
+workspace-transfer-scene-id-in-use = Quell’identità di scena è già in uso.
+workspace-transfer-commit-failed = Impossibile confermare la cronologia di trasferimento ({ $detail }); ripristino: { $rollback }
+workspace-transfer-rollback-complete = completato
+workspace-transfer-empty = Scegli almeno un livello da spostare.
+workspace-transfer-source-closed = La scena di origine non è più aperta.
+workspace-transfer-destination-closed = La scena di destinazione non è più aperta.
+workspace-transfer-self = Una scena non può ricevere il proprio livello.
+workspace-transfer-layer-changed-scenes = Un livello ha cambiato scena prima di applicare la cronologia di trasferimento.
+workspace-transfer-already-in-destination = Un livello trasferito esiste già nella destinazione.
+workspace-transfer-source-layer-gone = Il livello di origine è scomparso durante il trasferimento.
+workspace-transfer-payload-missing-layer = Il trasferimento ha perso un livello selezionato.
+workspace-transfer-layer-not-in-destination = Un livello trasferito non è più nella destinazione.
+workspace-transfer-already-in-source = Un livello trasferito esiste già nell’origine.
+workspace-transfer-destination-layer-gone = Il livello di destinazione è scomparso durante il ripristino.
+workspace-transfer-source-empty = La scena di origine non ha livelli da spostare.
+workspace-transfer-duplicate-layer = Un livello è stato selezionato più di una volta.
+workspace-transfer-layer-missing = Uno dei livelli selezionati non è più nella scena di origine.
+workspace-transfer-destination-contains-layer = La destinazione contiene già uno dei livelli selezionati.
+workspace-transfer-destination-metadata-missing = I metadati della destinazione creata non sono disponibili.
+workspace-transfer-restore-failed = Impossibile ripristinare la scena di destinazione: { $detail }
+workspace-transfer-history-changed = La voce della cronologia di trasferimento è cambiata durante la navigazione.
+workspace-transfer-rekey-failed = { $detail }; ripristino: { $rollback }
+
+render-failed-details-heading = Rendering non riuscito
+gpu-failed-details-heading = errore wgpu non intercettato
+
+update-check-worker-stopped = Il processo di controllo aggiornamenti si è fermato inaspettatamente.
+update-download-worker-stopped = Il processo di download dell’aggiornamento si è fermato inaspettatamente.
+update-no-download-dir = Nessuna cartella privata disponibile per il download.
+update-download-start-failed = Impossibile avviare il download dell’aggiornamento: { $detail }

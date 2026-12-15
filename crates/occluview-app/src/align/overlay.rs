@@ -173,21 +173,31 @@ pub(in crate::align) fn legend_value_mm(
     }
 }
 
-fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> (String, String) {
+fn legend_bounds_with_suffix(
+    mode: RampMode,
+    scale_mm: f64,
+    number_format: NumberFormat,
+    mm_suffix: &str,
+) -> (String, String) {
     match mode {
         RampMode::Magnitude if scale_mm <= 0.0 => (
-            format!("{} mm", number_format.decimal(0.0, 3)),
-            format!("> {} mm", number_format.decimal(0.0, 3)),
+            format!("{}{mm_suffix}", number_format.decimal(0.0, 3)),
+            format!("> {}{mm_suffix}", number_format.decimal(0.0, 3)),
         ),
         RampMode::Magnitude => (
-            format!("{} mm", number_format.decimal(0.0, 3)),
-            format!("≥ {} mm", number_format.decimal(scale_mm, 3)),
+            format!("{}{mm_suffix}", number_format.decimal(0.0, 3)),
+            format!("≥ {}{mm_suffix}", number_format.decimal(scale_mm, 3)),
         ),
         RampMode::Signed => (
-            format!("−{} mm", number_format.decimal(scale_mm, 3)),
-            format!("+{} mm", number_format.decimal(scale_mm, 3)),
+            format!("−{}{mm_suffix}", number_format.decimal(scale_mm, 3)),
+            format!("+{}{mm_suffix}", number_format.decimal(scale_mm, 3)),
         ),
     }
+}
+
+#[cfg(test)]
+fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> (String, String) {
+    legend_bounds_with_suffix(mode, scale_mm, number_format, " mm")
 }
 
 /// Color of one legend step; a non-positive scale maps to the unbounded stops.
@@ -268,10 +278,12 @@ pub(in crate::align) fn paint_legend(
             );
         };
         let number_format = locale.number_format();
-        let (mut low, high) = legend_bounds(ramp.mode, ramp.scale_mm, number_format);
+        let mm_suffix = format!(" {}", locale.tr(crate::i18n::message_id!("unit-mm-suffix")));
+        let (mut low, high) =
+            legend_bounds_with_suffix(ramp.mode, ramp.scale_mm, number_format, &mm_suffix);
         // The painted bar starts at the lower display bound, not at zero.
         if ramp.mode == RampMode::Magnitude {
-            low = format!("≤ {} mm", number_format.decimal(ramp.min_mm, 3));
+            low = format!("≤ {}{mm_suffix}", number_format.decimal(ramp.min_mm, 3));
         }
         label(ui, low);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

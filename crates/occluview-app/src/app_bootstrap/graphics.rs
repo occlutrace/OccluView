@@ -37,7 +37,10 @@ impl Default for GraphicsPreflight {
     }
 }
 
-pub(super) fn native_options(preflight: &GraphicsPreflight) -> eframe::NativeOptions {
+pub(super) fn native_options(
+    preflight: &GraphicsPreflight,
+    window_title: &str,
+) -> eframe::NativeOptions {
     let mut wgpu_setup = preflight
         .shared_setup
         .clone()
@@ -52,7 +55,7 @@ pub(super) fn native_options(preflight: &GraphicsPreflight) -> eframe::NativeOpt
     }
 
     eframe::NativeOptions {
-        viewport: root_viewport_builder(),
+        viewport: root_viewport_builder(window_title),
         renderer: eframe::Renderer::Wgpu,
         depth_buffer: 24,
         stencil_buffer: 8,
@@ -253,7 +256,7 @@ pub(super) fn select_live_sample_count(selected_adapter_supports_msaa_4: bool) -
     }
 }
 
-/// Environment switch for live multisampling: `1` single-sample, `4` multisampled.
+/// Environment switch for live multisampling: `1`, `off`, or `false` single-sample; `4` multisampled.
 const LIVE_MSAA_ENV: &str = "OCCLUVIEW_LIVE_MSAA";
 
 pub(super) fn live_msaa_override(value: Option<&str>) -> Option<u16> {
@@ -491,10 +494,10 @@ fn device_descriptor_for_adapter(adapter: &wgpu::Adapter) -> wgpu::DeviceDescrip
     }
 }
 
-pub(super) fn root_viewport_builder() -> egui::ViewportBuilder {
+pub(super) fn root_viewport_builder(window_title: &str) -> egui::ViewportBuilder {
     let builder = egui::ViewportBuilder::default()
         .with_inner_size([1024.0, 768.0])
-        .with_title("OccluView 3D Viewer")
+        .with_title(window_title)
         .with_icon(load_window_icon());
 
     #[cfg(target_os = "linux")]

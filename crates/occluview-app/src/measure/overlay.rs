@@ -8,7 +8,6 @@ use occluview_core::Camera;
 use occluview_geometry::closest_param_on_segment_2d;
 
 use crate::app_settings::{RulerLineAngle, UnitDisplay};
-use crate::i18n::catalog::NumberFormat;
 use crate::i18n::{LocaleManager, MessageId};
 use crate::measure::draw::{self, LABEL_LIFT_PX};
 use crate::measure::format::{format_angle, format_length};
@@ -58,7 +57,7 @@ pub(crate) fn paint_measurements(
         project: |point| project_world_to_viewport(camera, viewport_rect, point).map(|(p, _)| p),
         segments: &segments,
         unit,
-        number_format: locale.number_format(),
+        locale,
     };
     let preview = hover
         .and_then(|pointer| ruler_line_target(camera, viewport_rect, tool, pointer, line_angle))
@@ -197,13 +196,13 @@ struct ProjectedLineRuler {
     base_b: egui::Pos2,
 }
 
-/// Everything a ruler needs to paint: painter, projection, segments, unit, number format.
+/// Everything a ruler needs to paint: painter, projection, segments, unit, locale.
 struct RulerPainter<'a, P> {
     painter: &'a egui::Painter,
     project: P,
     segments: &'a [RulerSegment],
     unit: UnitDisplay,
-    number_format: NumberFormat,
+    locale: &'a LocaleManager,
 }
 
 impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
@@ -219,7 +218,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
         draw::segment(self.painter, a, b);
         draw::anchor_dot(self.painter, a);
         draw::anchor_dot(self.painter, b);
-        let label = format_length(segment.distance_mm(), self.unit, self.number_format);
+        let label = format_length(segment.distance_mm(), self.unit, self.locale);
         if crossing.is_some() {
             draw::label_chip_beside(self.painter, a, b, &label, crossing);
             return;
@@ -277,7 +276,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
             painter,
             start,
             end,
-            &format_length(ruler.distance_mm(), self.unit, self.number_format),
+            &format_length(ruler.distance_mm(), self.unit, self.locale),
             angle_label,
         );
     }
@@ -324,7 +323,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
         draw::label_chip(
             painter,
             label_at,
-            &format_angle(angle, self.number_format),
+            &format_angle(angle, self.locale),
             theme::ThemeTokens::from_painter(painter).text(),
         );
         Some(label_at)
@@ -350,7 +349,7 @@ fn paint_probe(
     let label_anchor = egui::pos2(entry.x, entry.y - LABEL_LIFT_PX);
     match probe.reading {
         ThicknessReading::Wall { exit, thickness_mm } => {
-            let label = format_length(f64::from(thickness_mm), unit, locale.number_format());
+            let label = format_length(f64::from(thickness_mm), unit, locale);
             if let Some((exit_px, _)) = project_world_to_viewport(camera, viewport_rect, exit) {
                 draw::thickness_ray(painter, entry, exit_px, &label);
             } else {

@@ -5,8 +5,8 @@ use occluview_formats::FormatError;
 use super::cluster::{sample_stride, FAST_POINT_CLOUD_TARGET};
 use super::push_finite_point;
 
-/// Read a PLY point cloud; surface PLYs and unsupported vertex layouts return
-/// `Err(Deferred)`.
+/// Read a single-element vertex PLY point cloud; surface PLYs, extra elements,
+/// and unsupported vertex layouts return `Err(Deferred)`.
 pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let parsed = header::parse(bytes)?;
     let Some(vertex_element) = parsed.elements.first() else {
@@ -22,12 +22,10 @@ pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
             reason: "fast thumbnail path requires vertex element first".to_string(),
         });
     }
-    if parsed.elements.iter().any(|element| element.name == "face") {
+    if parsed.elements.len() > 1 {
         return Err(FormatError::Deferred {
             format: "PLY",
-            reason: "surface PLY (declares faces); defer to the full reader for a real surface \
-                     thumbnail instead of a point splat"
-                .to_string(),
+            reason: "PLY declares elements beyond vertex; defer to the full reader".to_string(),
         });
     }
     let layout = PlyVertexLayout::from_properties(&vertex_element.properties)?;

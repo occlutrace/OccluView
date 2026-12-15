@@ -295,11 +295,12 @@ impl AlignWorker {
         if self.has_failed() {
             return false;
         }
-        let queued = self
-            .queue
-            .state
-            .lock()
-            .is_ok_and(|state| !state.jobs.is_empty());
+        let queued = if let Ok(state) = self.queue.state.lock() {
+            !state.jobs.is_empty()
+        } else {
+            mark_failed(&self.failed, "queue lock poisoned", None);
+            false
+        };
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
 

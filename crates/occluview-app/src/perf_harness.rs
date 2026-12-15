@@ -6,7 +6,8 @@
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     clippy::expect_used,
-    clippy::print_stdout
+    clippy::print_stdout,
+    reason = "Performance harnesses assert fixture setup and print timing output."
 )]
 
 use std::mem::size_of_val;

@@ -175,7 +175,10 @@ impl SceneContext<'_> {
             self.ui.app_error = Some(AppErrorDialog {
                 title: self.ui.locale.tr(message_id!("gpu-failed-title")),
                 summary: self.ui.locale.tr(message_id!("gpu-failed-summary")),
-                details: format!("wgpu uncaptured error\n\n{error}"),
+                details: format!(
+                    "{}\n\n{error}",
+                    self.ui.locale.tr(message_id!("gpu-failed-details-heading"))
+                ),
                 action: AppErrorAction::RetryGraphics,
             });
         }

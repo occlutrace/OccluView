@@ -265,3 +265,16 @@ fn fit_view_rejects_bounds_whose_framing_overflows() {
     assert!(!state.fit_view());
     assert_eq!(state.camera, before);
 }
+
+#[test]
+fn focus_pointer_reports_only_a_camera_change() {
+    let mut state = loaded_stl(
+        &binary_stl_triangle(),
+        "preview state should load a simple STL",
+    );
+    state.camera.orbit_pivot = Vec3::new(999.0, 999.0, 999.0);
+    assert!(state.focus_pointer(Vec2::new(160.0, 90.0), [320, 180]));
+    let focused = state.camera;
+    assert!(!state.focus_pointer(Vec2::new(160.0, 90.0), [320, 180]));
+    assert_eq!(state.camera, focused);
+}

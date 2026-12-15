@@ -107,6 +107,7 @@ fn display_range(
     let (min_mm, scale_mm) = settings.display_limits();
     settings.scale_mm = scale_mm.max(0.001);
     settings.min_display_mm = min_mm.min(settings.scale_mm - 0.001);
+    let mm_suffix = format!(" {}", locale.tr(crate::i18n::message_id!("unit-mm-suffix")));
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.label(locale.tr(crate::i18n::message_id!("align-map-min")));
@@ -116,7 +117,7 @@ fn display_range(
                 .range(WORKING_SCALE_MIN_MM..=settings.scale_mm - 0.001)
                 .speed(0.005)
                 .fixed_decimals(3)
-                .suffix(" mm"),
+                .suffix(mm_suffix.clone()),
         );
         crate::ui::accessibility::spin_button(
             &minimum,
@@ -134,7 +135,7 @@ fn display_range(
                 .range(settings.min_display_mm + 0.001..=DISPLAY_MAX_MM)
                 .speed(0.005)
                 .fixed_decimals(3)
-                .suffix(" mm"),
+                .suffix(mm_suffix),
         );
         crate::ui::accessibility::spin_button(
             &maximum,

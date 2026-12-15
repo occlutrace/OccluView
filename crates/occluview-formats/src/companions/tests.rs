@@ -117,6 +117,24 @@ fn a_material_library_bom_does_not_hide_its_first_texture() {
     );
 }
 
+#[test]
+fn extensionless_material_and_image_companions_are_read() {
+    let directory = tempfile::tempdir().expect("directory");
+    let path = directory.path().join("scan.obj");
+    let obj = b"mtllib material\nusemtl scan\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 1\nvt 1 1\nvt 0 0\nf 1/1 2/2 3/3\n";
+    std::fs::write(&path, obj).expect("OBJ");
+    std::fs::write(
+        directory.path().join("material"),
+        "newmtl scan\nmap_Kd atlas\n",
+    )
+    .expect("MTL");
+    std::fs::write(directory.path().join("atlas"), textured_png()).expect("image");
+    let mesh = crate::dispatch::read_file(&path).expect("extensionless companions");
+    let texture = mesh.texture().expect("texture from extensionless image");
+    assert_eq!((texture.width, texture.height), (2, 1));
+    assert_eq!(texture.rgba, vec![255, 0, 0, 255, 0, 0, 255, 255]);
+}
+
 #[cfg(unix)]
 #[test]
 fn same_stem_images_cannot_escape_through_a_symlink() {

@@ -30,11 +30,24 @@ pub(crate) fn close_holes_limit_mm(ctx: &egui::Context, scene_key: SceneKey) -> 
 /// Close Holes rim-perimeter limit in millimeters, or the default; ignores the enabled flag.
 pub(super) fn close_holes_limit_value_mm(ctx: &egui::Context, scene_key: SceneKey) -> f32 {
     ctx.data(|data| data.get_temp::<f32>(close_holes_limit_value_id(scene_key)))
-        .unwrap_or(CLOSE_HOLES_LIMIT_DEFAULT_MM)
+        .map_or(CLOSE_HOLES_LIMIT_DEFAULT_MM, clamp_close_holes_limit_mm)
 }
 
 pub(super) fn set_close_holes_limit_mm(ctx: &egui::Context, scene_key: SceneKey, limit_mm: f32) {
-    ctx.data_mut(|data| data.insert_temp(close_holes_limit_value_id(scene_key), limit_mm));
+    ctx.data_mut(|data| {
+        data.insert_temp(
+            close_holes_limit_value_id(scene_key),
+            clamp_close_holes_limit_mm(limit_mm),
+        );
+    });
+}
+
+fn clamp_close_holes_limit_mm(limit_mm: f32) -> f32 {
+    if limit_mm.is_finite() {
+        limit_mm.clamp(CLOSE_HOLES_LIMIT_MIN_MM, CLOSE_HOLES_LIMIT_MAX_MM)
+    } else {
+        CLOSE_HOLES_LIMIT_DEFAULT_MM
+    }
 }
 
 pub(super) fn set_close_holes_limit_enabled(

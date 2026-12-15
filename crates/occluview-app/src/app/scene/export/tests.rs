@@ -159,16 +159,48 @@ fn a_batch_collision_retries_with_a_new_file_without_overwriting() -> Result<()>
     std::fs::write(&initial, b"previous export")?;
     let scene = exportable_scene()?;
 
+    let locale = crate::i18n::LocaleManager::for_tests();
     let (written, _) = write_layer_export_new_with_retry(
         &initial,
         &directory,
         "scan",
         MeshWriteFormat::StlBinary,
         &scene.meshes()[0],
+        &locale,
     )?;
 
     assert_eq!(written, directory.join("scan (2).stl"));
     assert_eq!(std::fs::read(&initial)?, b"previous export");
+    std::fs::remove_dir_all(directory)?;
+    Ok(())
+}
+
+#[test]
+fn a_collision_after_a_numbered_name_advances_past_that_suffix() -> Result<()> {
+    let directory = std::env::temp_dir().join(format!(
+        "occluview-batch-numbered-collision-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos())
+    ));
+    std::fs::create_dir(&directory)?;
+    let taken = directory.join("scan (2).stl");
+    std::fs::write(&taken, b"previous export")?;
+    let scene = exportable_scene()?;
+    let locale = crate::i18n::LocaleManager::for_tests();
+
+    let (written, _) = write_layer_export_new_with_retry(
+        &taken,
+        &directory,
+        "scan",
+        MeshWriteFormat::StlBinary,
+        &scene.meshes()[0],
+        &locale,
+    )?;
+
+    assert_eq!(written, directory.join("scan (3).stl"));
+    assert_eq!(std::fs::read(&taken)?, b"previous export");
     std::fs::remove_dir_all(directory)?;
     Ok(())
 }

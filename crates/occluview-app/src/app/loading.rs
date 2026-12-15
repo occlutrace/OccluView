@@ -25,10 +25,14 @@ struct LoadAuthorization {
     dirty_at_request: bool,
 }
 
-fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
+fn load_scene(
+    paths: &[PathBuf],
+    retained_scene_bytes: u64,
+    format_reader_failed: &str,
+) -> Result<Scene> {
     occluview_formats::dispatch::read_files_with_memory_budget(paths, retained_scene_bytes).map_err(
         |(path, error)| {
-            anyhow::Error::new(error).context(format!("{}: format reader failed", path.display()))
+            anyhow::Error::new(error).context(format!("{}: {format_reader_failed}", path.display()))
         },
     )
 }
@@ -235,7 +239,7 @@ impl SceneContext<'_> {
             return;
         }
 
-        match self.loader.poll_decoder(self.scene_key) {
+        match self.loader.poll_decoder(self.scene_key, &self.ui.locale) {
             DecoderPoll::Idle | DecoderPoll::Superseded => self.start_next_queued_load(),
             DecoderPoll::Pending => {}
             DecoderPoll::Decoded(decoded) => {
@@ -381,10 +385,14 @@ impl SceneContext<'_> {
         let started_at = Instant::now();
         let (sender, receiver) = mpsc::channel();
         let repaint_ctx = self.ui.repaint_ctx.clone();
+        let format_reader_failed = self
+            .ui
+            .locale
+            .tr(crate::i18n::message_id!("load-format-reader-failed"));
         let spawn_result = std::thread::Builder::new()
             .name("scene-load".to_owned())
             .spawn(move || {
-                let result = load_scene(&load_paths, retained_scene_bytes);
+                let result = load_scene(&load_paths, retained_scene_bytes, &format_reader_failed);
                 let _ = sender.send(result);
                 repaint_ctx.request_repaint();
             });
@@ -395,11 +403,12 @@ impl SceneContext<'_> {
             } else {
                 crate::i18n::message_id!("load-open-failed-start")
             }));
+            let heading = self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("load-loader-start-failed-heading"));
             self.ui.app_error =
-                Some(self.loader_error_dialog(
-                    append,
-                    format!("Loader thread start failed\n\n{error:#}"),
-                ));
+                Some(self.loader_error_dialog(append, format!("{heading}\n\n{error:#}")));
             tracing::error!(?error, source, "scene loader thread spawn failed");
             return;
         }
@@ -522,9 +531,13 @@ impl SceneContext<'_> {
             scene.estimated_memory_bytes(),
             pending.mode,
         ) {
+            let format_reader_failed = self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("load-format-reader-failed"));
             let error = match pending.paths.first() {
                 Some(path) => anyhow::Error::new(memory_error)
-                    .context(format!("{}: format reader failed", path.display())),
+                    .context(format!("{}: {format_reader_failed}", path.display())),
                 None => anyhow::Error::new(memory_error),
             };
             self.report_scene_load_failure(&pending, error);
@@ -536,7 +549,23 @@ impl SceneContext<'_> {
             match self.ids.allocate_scene_epoch() {
                 Ok(epoch) => Some(epoch),
                 Err(error) => {
-                    self.ui.app_error = Some(self.loader_error_dialog(append, error.to_string()));
+                    let detail = error.to_string();
+                    let heading = self
+                        .ui
+                        .locale
+                        .tr(crate::i18n::message_id!("load-scene-start-failed-heading"));
+                    self.ui.app_error = Some(AppErrorDialog {
+                        title: self
+                            .ui
+                            .locale
+                            .tr(crate::i18n::message_id!("error-open-title")),
+                        summary: self.ui.locale.tr_with(
+                            crate::i18n::message_id!("load-action-failed-open"),
+                            &[("detail", &detail)],
+                        ),
+                        details: format!("{heading}\n\n{detail}"),
+                        action: AppErrorAction::None,
+                    });
                     return;
                 }
             }

@@ -218,11 +218,12 @@ fn brush_size(
     locale: &crate::i18n::LocaleManager,
 ) {
     let mut radius = brush.radius_mm();
+    let mm_suffix = format!(" {}", locale.tr(crate::i18n::message_id!("unit-mm-suffix")));
     if ui
         .add_enabled(
             enabled,
             egui::Slider::new(&mut radius, MIN_RADIUS_MM..=MAX_RADIUS_MM)
-                .suffix(" mm")
+                .suffix(mm_suffix)
                 .text(
                     locale
                         .tr(crate::i18n::message_id!("align-brush-size"))
@@ -259,11 +260,12 @@ fn auto_radius(
 ) {
     ui.add_space(2.0);
     let mut radius = brush.auto_radius_mm();
+    let mm_suffix = format!(" {}", locale.tr(crate::i18n::message_id!("unit-mm-suffix")));
     if ui
         .add_enabled(
             enabled,
             egui::Slider::new(&mut radius, MIN_RADIUS_MM..=MAX_RADIUS_MM)
-                .suffix(" mm")
+                .suffix(mm_suffix)
                 .text(
                     locale
                         .tr(crate::i18n::message_id!("align-brush-auto-radius"))

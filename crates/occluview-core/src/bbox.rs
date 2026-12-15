@@ -111,7 +111,11 @@ impl Aabb {
     #[inline]
     #[must_use]
     pub fn center(self) -> Vec3 {
-        (self.min + self.max) * 0.5
+        Vec3::new(
+            self.min.x.midpoint(self.max.x),
+            self.min.y.midpoint(self.max.y),
+            self.min.z.midpoint(self.max.z),
+        )
     }
 
     /// Extent along each axis, in millimeters; non-finite for [`Aabb::EMPTY`].
@@ -137,7 +141,7 @@ impl Aabb {
     #[inline]
     #[must_use]
     pub fn half_diagonal(self) -> f32 {
-        ((self.max - self.min) * 0.5).length()
+        (self.max * 0.5 - self.min * 0.5).length()
     }
 }
 
@@ -200,6 +204,17 @@ mod tests {
             "got {} expected {expected}",
             b.half_diagonal()
         );
+    }
+
+    #[test]
+    fn center_stays_finite_for_large_finite_coordinates() {
+        let b = Aabb::from_min_max(Vec3::splat(2e38), Vec3::splat(3e38));
+        let center = b.center();
+        assert!(center.is_finite(), "got {center:?}");
+        assert!((center.x - 2.5e38).abs() < 1e31, "got {center:?}");
+
+        let symmetric = Aabb::from_min_max(Vec3::splat(-3e38), Vec3::splat(3e38));
+        assert_eq!(symmetric.center(), Vec3::ZERO);
     }
 
     #[test]

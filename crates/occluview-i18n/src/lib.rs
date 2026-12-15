@@ -40,7 +40,7 @@ impl NumberFormat {
     /// Separators for `tag`; unrecognized tags use the English pair.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
-        match tag {
+        match tags::resolve(&[tag]) {
             "ru" => Self {
                 decimal: ',',
                 grouping: '\u{00A0}',
@@ -300,6 +300,13 @@ mod tests {
         assert_eq!(NumberFormat::for_tag("fr").grouped(1_240), "1\u{202F}240");
         assert_eq!(NumberFormat::for_tag("pt-BR").grouped(1_240), "1.240");
         assert_eq!(NumberFormat::for_tag("en").grouped(86), "86");
+    }
+
+    #[test]
+    fn regional_tags_keep_their_language_separators() {
+        assert_eq!(NumberFormat::for_tag("de-DE"), NumberFormat::for_tag("de"));
+        assert_eq!(NumberFormat::for_tag("fr-CA"), NumberFormat::for_tag("fr"));
+        assert_eq!(NumberFormat::for_tag("ru-RU"), NumberFormat::for_tag("ru"));
     }
 
     #[test]

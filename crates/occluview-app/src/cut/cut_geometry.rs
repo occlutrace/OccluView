@@ -12,7 +12,7 @@ const FOLLOW_BLEND_START: f32 = 0.015;
 
 const FOLLOW_BLEND_END: f32 = 0.12;
 
-pub(crate) fn follow_plane_normal(
+pub(super) fn follow_plane_normal(
     arch_frame: Option<ArchFrame>,
     point: Vec3,
     surface_normal: Vec3,
@@ -58,7 +58,7 @@ fn local_arch_normal(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     (normalized.length_squared() > f32::EPSILON).then_some(normalized)
 }
 
-pub(crate) fn smooth_normal(prev: Option<Vec3>, raw: Vec3, blend: f32) -> Vec3 {
+pub(super) fn smooth_normal(prev: Option<Vec3>, raw: Vec3, blend: f32) -> Vec3 {
     let mut raw = raw.normalize_or_zero();
     match prev {
         Some(prev) if prev.length_squared() > f32::EPSILON => {
@@ -76,7 +76,7 @@ pub(crate) fn camera_keep_side(pose: &DiscPose, eye: Vec3) -> bool {
     pose.plane_normal.dot(eye - pose.center) >= 0.0
 }
 
-pub(crate) fn scale_radius(radius: f32, notches: f32) -> f32 {
+pub(super) fn scale_radius(radius: f32, notches: f32) -> f32 {
     if !notches.is_finite() {
         return radius.clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM);
     }
@@ -84,7 +84,7 @@ pub(crate) fn scale_radius(radius: f32, notches: f32) -> f32 {
 }
 
 /// Classify a press: Ctrl tilts, the body translates, the rim halo pushes or pulls.
-pub(crate) fn begin_drag(pose: &DiscPose, input: &CutFrameInput) -> Option<DiscDrag> {
+pub(super) fn begin_drag(pose: &DiscPose, input: &CutFrameInput) -> Option<DiscDrag> {
     let center = input.disc_center_screen?;
     let pointer = input.pointer?;
     let distance = (pointer - center).length();
@@ -113,7 +113,7 @@ pub(crate) fn begin_drag(pose: &DiscPose, input: &CutFrameInput) -> Option<DiscD
     None
 }
 
-pub(crate) fn hover_cursor(pose: &DiscPose, input: &CutFrameInput) -> CutCursor {
+pub(super) fn hover_cursor(pose: &DiscPose, input: &CutFrameInput) -> CutCursor {
     let probe = CutFrameInput {
         ctrl: false,
         ..*input
@@ -125,7 +125,7 @@ pub(crate) fn hover_cursor(pose: &DiscPose, input: &CutFrameInput) -> CutCursor 
     }
 }
 
-pub(crate) fn apply_drag(pose: &mut DiscPose, drag: DiscDrag, input: &CutFrameInput) {
+pub(super) fn apply_drag(pose: &mut DiscPose, drag: DiscDrag, input: &CutFrameInput) {
     match drag {
         DiscDrag::Translate {
             center0,
@@ -151,13 +151,17 @@ pub(crate) fn apply_drag(pose: &mut DiscPose, drag: DiscDrag, input: &CutFrameIn
                     input.camera_up,
                     input.view_dir,
                 );
-                pose.plane_normal = (rotation * normal0).normalize_or(normal0);
+                if let Some(normal) = (rotation * normal0).try_normalize() {
+                    if normal.is_finite() {
+                        pose.plane_normal = normal;
+                    }
+                }
             }
         }
     }
 }
 
-pub(crate) fn translate_in_plane(
+fn translate_in_plane(
     center0: Vec3,
     ray_origin0: Vec3,
     ray_origin_now: Vec3,
@@ -166,25 +170,30 @@ pub(crate) fn translate_in_plane(
     let delta = ray_origin_now - ray_origin0;
     let view = view_dir.normalize_or_zero();
     let planar = delta - view * delta.dot(view);
-    center0 + planar
+    let moved = center0 + planar;
+    if moved.is_finite() {
+        moved
+    } else {
+        center0
+    }
 }
 
-pub(crate) fn push_pull(
-    center0: Vec3,
-    plane_normal: Vec3,
-    ray_origin0: Vec3,
-    ray_origin_now: Vec3,
-) -> Vec3 {
+fn push_pull(center0: Vec3, plane_normal: Vec3, ray_origin0: Vec3, ray_origin_now: Vec3) -> Vec3 {
     let normal = plane_normal.normalize_or_zero();
     let along = (ray_origin_now - ray_origin0).dot(normal);
-    center0 + normal * along
+    let moved = center0 + normal * along;
+    if moved.is_finite() {
+        moved
+    } else {
+        center0
+    }
 }
 
 #[expect(
     clippy::too_many_arguments,
     reason = "Arcball rotation takes the drag endpoints, radius, and camera basis."
 )]
-pub(crate) fn arcball_rotation(
+fn arcball_rotation(
     center: Pos2,
     pointer0: Pos2,
     pointer1: Pos2,
@@ -193,6 +202,17 @@ pub(crate) fn arcball_rotation(
     camera_up: Vec3,
     view_dir: Vec3,
 ) -> Quat {
+    if !center.is_finite()
+        || !pointer0.is_finite()
+        || !pointer1.is_finite()
+        || !radius_px.is_finite()
+        || radius_px <= f32::EPSILON
+        || !camera_right.is_finite()
+        || !camera_up.is_finite()
+        || !view_dir.is_finite()
+    {
+        return Quat::IDENTITY;
+    }
     let s0 = arcball_sphere_vec(
         center,
         pointer0,
@@ -212,7 +232,12 @@ pub(crate) fn arcball_rotation(
     if s0.length_squared() <= f32::EPSILON || s1.length_squared() <= f32::EPSILON {
         return Quat::IDENTITY;
     }
-    Quat::from_rotation_arc(s0.normalize(), s1.normalize())
+    let rotation = Quat::from_rotation_arc(s0.normalize(), s1.normalize());
+    if rotation.is_finite() {
+        rotation
+    } else {
+        Quat::IDENTITY
+    }
 }
 
 #[expect(
@@ -241,7 +266,7 @@ fn arcball_sphere_vec(
 }
 
 /// Closest parameter on the segment `a` to `b` to `point` and squared pixel distance; a degenerate segment yields `t = 0`.
-pub(crate) fn closest_param_on_segment(point: Pos2, a: Pos2, b: Pos2) -> (f32, f32) {
+fn closest_param_on_segment(point: Pos2, a: Pos2, b: Pos2) -> (f32, f32) {
     occluview_geometry::closest_param_on_segment_2d(
         Vec2::new(point.x, point.y),
         Vec2::new(a.x, a.y),
@@ -249,7 +274,7 @@ pub(crate) fn closest_param_on_segment(point: Pos2, a: Pos2, b: Pos2) -> (f32, f
     )
 }
 
-pub(crate) fn snap_to_contour<I>(
+pub(super) fn snap_to_contour<I>(
     click: Pos2,
     segments: I,
     project: impl Fn(Vec3) -> Pos2,

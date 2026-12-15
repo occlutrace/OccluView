@@ -97,7 +97,10 @@ impl SculptWorker {
     }
 
     /// Test-only: poison the publication boundary.
-    #[allow(clippy::expect_used)]
+    #[allow(
+        clippy::expect_used,
+        reason = "The test helper poisons a lock with a deliberate panic."
+    )]
     pub(crate) fn poison_publication_for_tests(&self) {
         let state = Arc::clone(&self.state);
         let _ = thread::spawn(move || {

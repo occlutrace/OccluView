@@ -1,4 +1,8 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "Bootstrap tests expect fixed fixture setup and panic on unreachable states."
+)]
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -67,11 +71,16 @@ fn preflight_candidates_handle_software_only_and_empty_lists() {
 
 #[test]
 fn native_options_use_the_low_latency_surface_contract() {
-    let options = native_options(&GraphicsPreflight::default());
+    let options = native_options(&GraphicsPreflight::default(), "Fenêtre localisée");
 
     assert_eq!(
         options.wgpu_options.surface,
         eframe::egui_wgpu::SurfaceConfig::LOW_LATENCY
+    );
+    assert_eq!(
+        options.viewport.title.as_deref(),
+        Some("Fenêtre localisée"),
+        "the first window frame must use the localized window title"
     );
     let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = options.wgpu_options.wgpu_setup else {
         panic!("OccluView must create its own wgpu setup");
@@ -384,7 +393,7 @@ fn the_live_window_options_match_the_render_contract() {
         live_sample_count: 4,
         shared_setup: None,
     };
-    let options = native_options(&preflight);
+    let options = native_options(&preflight, "OccluView 3D Viewer");
 
     assert_eq!(
         options.multisampling, preflight.live_sample_count,
@@ -570,7 +579,7 @@ fn crash_report_includes_recent_log_lines() {
 
 #[test]
 fn the_window_loop_must_return_fatal_errors_instead_of_exiting_silently() {
-    let options = native_options(&GraphicsPreflight::default());
+    let options = native_options(&GraphicsPreflight::default(), "OccluView 3D Viewer");
     assert!(
         options.run_and_return,
         "a fatal startup failure must reach main_entry as an error, not exit 0"
@@ -680,7 +689,7 @@ fn desktop_entry_value<'a>(desktop: &'a str, key: &str) -> Option<&'a str> {
 #[cfg(target_os = "linux")]
 #[test]
 fn linux_window_identity_matches_desktop_metadata() {
-    let app_id = root_viewport_builder()
+    let app_id = root_viewport_builder("OccluView 3D Viewer")
         .app_id
         .expect("a Linux window must declare an app id, or nothing can match it to an entry");
 
@@ -697,7 +706,7 @@ fn linux_window_identity_matches_desktop_metadata() {
 #[cfg(target_os = "linux")]
 #[test]
 fn linux_window_identity_matches_the_installed_appstream_entry() {
-    let app_id = root_viewport_builder()
+    let app_id = root_viewport_builder("OccluView 3D Viewer")
         .app_id
         .expect("a Linux window must declare an app id, or nothing can match it to an entry");
 

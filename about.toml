@@ -36,10 +36,11 @@ workarounds = ["ring"]
 # attribute themselves.
 private = { ignore = true }
 
-# eframe ships Hack (MIT), Ubuntu-Light (Ubuntu-font-1.0) and Noto Emoji
-# (OFL-1.1) with texts under fonts/, outside default discovery; each file is
-# pinned by checksum to epaint_default_fonts 0.36.1. MIT is picked from the
-# crate's `(MIT OR Apache-2.0)` so every license has a hashed file.
+# epaint_default_fonts ships Hack (MIT), Ubuntu-Light (Ubuntu-font-1.0),
+# Noto Emoji (OFL-1.1), and emoji-icon-font (MIT) with texts under fonts/,
+# outside default discovery; each file is pinned by checksum to
+# epaint_default_fonts 0.36.1. MIT is picked from the crate's `(MIT OR
+# Apache-2.0)` so every license has a hashed file.
 [epaint_default_fonts]
 accepted = ["OFL-1.1", "Ubuntu-font-1.0"]
 
@@ -50,6 +51,11 @@ license = "MIT AND OFL-1.1 AND Ubuntu-font-1.0"
 path = "fonts/Hack-Regular.txt"
 license = "MIT"
 checksum = "47c0cccbeec7e8614548cc485588b28149e7874188df5f41b36efebcee285c87"
+
+[[epaint_default_fonts.clarify.files]]
+path = "fonts/emoji-icon-font-mit-license.txt"
+license = "MIT"
+checksum = "b9d2c1d909aa149996fd4c91dcb92b2362a04431640c1d200959da94caf8cde1"
 
 [[epaint_default_fonts.clarify.files]]
 path = "fonts/OFL.txt"

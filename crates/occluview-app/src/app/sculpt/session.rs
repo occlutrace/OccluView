@@ -5,7 +5,7 @@ use std::sync::Arc;
 use eframe::egui;
 use occluview_core::{Scene, SceneMeshId};
 
-use crate::sculpt::tool::{is_sculptable, uniform_scale_factor};
+use crate::sculpt::tool::{is_sculptable, uniform_scale_factor, SculptPreparationError};
 use crate::sculpt::worker::SculptWorker;
 
 use super::super::SceneContext;
@@ -117,9 +117,16 @@ impl SceneContext<'_> {
             }
             Err(error) => {
                 self.tools.sculpt.pending_presses.clear();
+                let detail = match error {
+                    SculptPreparationError::Prepare(detail) => detail,
+                    SculptPreparationError::WorkerStopped => self
+                        .ui
+                        .locale
+                        .tr(crate::i18n::message_id!("sculpt-prepare-worker-stopped")),
+                };
                 self.scene_ui.status_message = Some(self.ui.locale.tr_with(
                     crate::i18n::message_id!("sculpt-failed"),
-                    &[("detail", error.as_str())],
+                    &[("detail", detail.as_str())],
                 ));
                 ctx.request_repaint();
             }

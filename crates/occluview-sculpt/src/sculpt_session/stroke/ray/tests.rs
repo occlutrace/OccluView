@@ -307,3 +307,13 @@ fn a_back_facing_face_is_hit_with_its_winding_normal() {
         "the winding normal must face -Z: {normal:?}"
     );
 }
+
+#[test]
+fn a_hit_beyond_the_f64_range_is_not_reported() {
+    let origin = DVec3::splat(f64::MAX);
+    let direction = -DVec3::ONE.normalize();
+    assert_eq!(
+        ray_triangle(origin, direction, DVec3::ZERO, DVec3::X, DVec3::Y),
+        None
+    );
+}

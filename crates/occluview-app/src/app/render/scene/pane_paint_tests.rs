@@ -58,7 +58,7 @@ fn inactive_scene_keeps_its_ruler_visible_without_consuming_escape() {
     let expected = crate::measure::format::format_length(
         1.0,
         app.persistence.settings.unit_display,
-        crate::i18n::catalog::NumberFormat::for_tag("en"),
+        &crate::i18n::LocaleManager::for_tests(),
     );
     assert!(
         output.shapes.iter().any(|shape| matches!(&shape.shape,

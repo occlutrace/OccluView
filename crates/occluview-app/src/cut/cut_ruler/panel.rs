@@ -211,7 +211,7 @@ where
     out.pan_delta = gesture.pan_delta;
     out.panned = gesture.panned;
 
-    // Lines pans the vector view now; Mesh re-renders next frame, so its map stays unshifted.
+    // Lines pans the vector view immediately; Mesh re-renders next frame, so its map stays unshifted.
     let draw_cam = if matches!(render.mode, SectionDisplay::Lines) {
         SliceCam {
             focus: cam.focus + gesture.pan_delta,
@@ -235,8 +235,7 @@ where
     if !has_content {
         draw_empty_state(ui.painter(), image_rect, locale);
     }
-    let number_format = locale.number_format();
-    ruler.draw(&ui.painter_at(image_rect), &draw_map, number_format);
+    ruler.draw(&ui.painter_at(image_rect), &draw_map, locale);
     draw_section_footer(ui.painter(), panel_rect, render.measure_mode, locale);
 
     out.consumed =

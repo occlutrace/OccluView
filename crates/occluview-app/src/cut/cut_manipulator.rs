@@ -15,13 +15,13 @@ pub(crate) const MIN_DISC_RADIUS_MM: f32 = 2.0;
 
 pub(crate) const MAX_DISC_RADIUS_MM: f32 = 60.0;
 
-pub(crate) const RADIUS_WHEEL_STEP: f32 = 1.1;
+pub(super) const RADIUS_WHEEL_STEP: f32 = 1.1;
 
 const NORMAL_SMOOTH_BLEND: f32 = 0.68;
 
-pub(crate) const CENTER_GRAB_RADIUS_PX: f32 = 14.0;
+pub(super) const CENTER_GRAB_RADIUS_PX: f32 = 14.0;
 
-pub(crate) const RIM_GRAB_RADIUS_PX: f32 = 11.0;
+pub(super) const RIM_GRAB_RADIUS_PX: f32 = 11.0;
 
 /// Adjust the disc radius for a section-window zoom change.
 pub(crate) fn radius_after_slice_zoom(radius_mm: f32, zoom_before: f32, zoom_after: f32) -> f32 {
@@ -297,7 +297,7 @@ impl CutManipulator {
             self.radius_mm = scale_radius(self.radius_mm, input.wheel_notches);
             out.pose_changed = true;
         }
-        let Some(sample) = input.surface_hit else {
+        let Some(sample) = input.surface_hit.filter(|sample| sample.point.is_finite()) else {
             out.pose_changed |= pose.is_some();
             return CutMode::Follow {
                 pose: None,
@@ -405,6 +405,11 @@ pub(crate) fn pose_moved(a: &DiscPose, b: &DiscPose) -> bool {
     const POS_EPS: f32 = 1.0e-4;
 
     const NORMAL_EPS: f32 = 1.0e-5;
+    let a_finite = a.center.is_finite() && a.plane_normal.is_finite() && a.radius_mm.is_finite();
+    let b_finite = b.center.is_finite() && b.plane_normal.is_finite() && b.radius_mm.is_finite();
+    if !(a_finite && b_finite) {
+        return a_finite != b_finite;
+    }
     a.center.distance_squared(b.center) > POS_EPS * POS_EPS
         || a.plane_normal.dot(b.plane_normal) < 1.0 - NORMAL_EPS
         || (a.radius_mm - b.radius_mm).abs() > POS_EPS

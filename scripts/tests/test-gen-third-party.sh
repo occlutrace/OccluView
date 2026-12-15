@@ -58,7 +58,7 @@ done
   printf -- '- ocrate\r\n'
   printf -- '- bcrate\r\n'
   printf '\r\n'
-  printf '%s\r\n' "${STUB_LICENCES:-SIL OPEN FONT LICENSE and UBUNTU FONT LICENCE sample.}"
+  printf '%s\r\n' "${STUB_LICENCES:-SIL OPEN FONT LICENSE, UBUNTU FONT LICENCE and Copyright (c) 2014 John Slegers sample.}"
 } > "$out"
 CARGO
 chmod +x "$work/bin/cargo"
@@ -188,6 +188,22 @@ test_missing_ubuntu_text_is_rejected() {
   fi
 }
 
+test_missing_emoji_icon_font_text_is_rejected() {
+  set +e
+  (cd "$fixture" && STUB_LICENCES="SIL OPEN FONT LICENSE and UBUNTU FONT LICENCE sample." PATH="$work/bin:$PATH" \
+    bash scripts/gen-third-party.sh) \
+    > "$work/emoji-stdout" 2> "$work/emoji-stderr"
+  status=$?
+  set -e
+
+  [[ $status -eq 1 ]] || fail "a notice without emoji-icon-font text exited $status, expected 1"
+  grep -q "emoji-icon-font license text missing" "$work/emoji-stderr" \
+    || fail "a notice without emoji-icon-font text did not report the missing license"
+  if grep -q "Traceback" "$work/emoji-stderr"; then
+    fail "a notice without emoji-icon-font text raised a traceback"
+  fi
+}
+
 test_first_party_crate_is_rejected() {
   set +e
   (cd "$fixture" && STUB_EXTRA_CRATE="- occluview-core" PATH="$work/bin:$PATH" \
@@ -292,6 +308,7 @@ test_cargo_about_version_mismatch_is_rejected
 test_cargo_about_longer_version_is_rejected
 test_missing_ofl_text_is_rejected
 test_missing_ubuntu_text_is_rejected
+test_missing_emoji_icon_font_text_is_rejected
 test_first_party_crate_is_rejected
 test_notice_without_license_sections_is_rejected
 test_license_section_without_used_by_is_rejected

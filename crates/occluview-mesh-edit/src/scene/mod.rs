@@ -62,6 +62,9 @@ fn layer_positions(entry: &SceneMesh) -> Vec<[f32; 3]> {
 fn world_plane_to_local(plane: SectionPlane, transform: &Affine3A) -> Option<(DVec3, f64)> {
     let normal = plane.normal.as_dvec3();
     let matrix = matrix_f64(transform);
+    if !matrix.is_finite() || !transform.translation.is_finite() {
+        return None;
+    }
     let local_normal = matrix.transpose() * normal;
     let local_distance = f64::from(plane.distance) - normal.dot(transform.translation.as_dvec3());
     let length = local_normal.length();

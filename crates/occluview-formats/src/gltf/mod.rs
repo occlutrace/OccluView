@@ -29,7 +29,11 @@ pub(crate) use admission::estimate_peak_bytes;
 /// # Errors
 /// Returns [`FormatError`] when the GLB is rejected or exceeds the memory budget.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
-    estimate_peak_bytes(bytes, 0)?;
+    crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
+        crate::probe::FormatKind::Gltf,
+        bytes,
+        0,
+    )?)?;
     read_admitted(bytes)
 }
 

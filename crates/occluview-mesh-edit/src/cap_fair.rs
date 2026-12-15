@@ -294,7 +294,12 @@ fn cap_scale(positions: &[Vec3]) -> f32 {
     }
     let diagonal = (hi - lo).length();
     if diagonal.is_finite() && diagonal > 0.0 {
-        diagonal * 0.5
+        let half = diagonal * 0.5;
+        if half.is_finite() && half > 0.0 {
+            half
+        } else {
+            1.0
+        }
     } else {
         1.0
     }

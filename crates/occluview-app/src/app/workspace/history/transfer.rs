@@ -131,16 +131,12 @@ impl WorkspaceHistory {
         true
     }
 
-    /// Check the auto-created-pane Redo case before the caller mutates its workspace.
-    pub(in crate::app::workspace) fn validate_destination_rekey(
+    /// Check the auto-created-pane Redo case that does not depend on the replacement key.
+    pub(in crate::app::workspace) fn validate_destination_rekey_preconditions(
         &self,
         id: HistoryCommandId,
         old_key: SceneKey,
-        new_key: SceneKey,
     ) -> Result<(), HistoryNavigateError> {
-        if old_key == new_key || old_key.id != new_key.id {
-            return Err(HistoryNavigateError::CommandNotAtHead(id));
-        }
         self.validate_navigation(id, HistoryDirection::Redo)?;
         let entry = self
             .entries
@@ -167,6 +163,20 @@ impl WorkspaceHistory {
         {
             return Err(HistoryNavigateError::CommandNotAtHead(id));
         }
+        Ok(())
+    }
+
+    /// Check the auto-created-pane Redo case before the caller mutates its workspace.
+    pub(in crate::app::workspace) fn validate_destination_rekey(
+        &self,
+        id: HistoryCommandId,
+        old_key: SceneKey,
+        new_key: SceneKey,
+    ) -> Result<(), HistoryNavigateError> {
+        if old_key == new_key || old_key.id != new_key.id {
+            return Err(HistoryNavigateError::CommandNotAtHead(id));
+        }
+        self.validate_destination_rekey_preconditions(id, old_key)?;
         if self.timelines.contains_key(&Some(new_key)) {
             return Err(HistoryNavigateError::CommandNotAtHead(id));
         }

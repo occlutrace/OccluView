@@ -77,8 +77,9 @@ impl PreviewSceneState {
         else {
             return false;
         };
+        let before = self.camera;
         self.camera.focus_on(target);
-        true
+        self.camera != before
     }
 }
 

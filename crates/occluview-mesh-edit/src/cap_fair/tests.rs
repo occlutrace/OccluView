@@ -141,3 +141,9 @@ fn the_shape_is_the_same_far_from_the_origin_and_at_any_size() {
         }
     }
 }
+
+#[test]
+fn cap_scale_never_underflows_the_smallest_diagonal_to_zero() {
+    let smallest = f32::from_bits(1);
+    assert_eq!(cap_scale(&[Vec3::ZERO, Vec3::new(smallest, 0.0, 0.0)]), 1.0);
+}

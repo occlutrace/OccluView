@@ -258,8 +258,9 @@ fn superseded_decoder_result_frees_the_slot_and_is_reported() {
     });
 
     assert!(sender.send(Ok(Scene::new())).is_ok());
+    let locale = crate::i18n::LocaleManager::for_tests();
     assert!(matches!(
-        coordinator.poll_decoder(key),
+        coordinator.poll_decoder(key, &locale),
         DecoderPoll::Superseded
     ));
     assert!(!coordinator.is_busy(), "the slot is free again");
@@ -285,11 +286,12 @@ fn disconnected_decoder_releases_slot_with_loader_error() {
         requested_at: Instant::now(),
     });
     assert!(matches!(
-        coordinator.poll_decoder(key),
+        coordinator.poll_decoder(key, &crate::i18n::LocaleManager::for_tests()),
         DecoderPoll::Pending
     ));
     drop(sender);
-    let DecoderPoll::Decoded(decoded) = coordinator.poll_decoder(key) else {
+    let locale = crate::i18n::LocaleManager::for_tests();
+    let DecoderPoll::Decoded(decoded) = coordinator.poll_decoder(key, &locale) else {
         panic!("a disconnected decoder should return a decoded error");
     };
     assert_eq!(

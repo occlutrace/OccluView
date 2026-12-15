@@ -185,7 +185,8 @@ fn viewport_ray_for_scene(
     let mut fitted_camera = *camera;
     fitted_camera.fit_clip_planes_to_bbox(bbox);
     // Orthographic rendering includes the fitted depth range behind the eye.
-    Some((origin + direction * fitted_camera.near, direction))
+    let origin = origin + direction * fitted_camera.near;
+    origin.is_finite().then_some((origin, direction))
 }
 
 pub(crate) fn viewport_ray(

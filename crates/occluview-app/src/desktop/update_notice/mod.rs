@@ -18,6 +18,31 @@ use crate::ui::theme;
 
 const WORKER_POLL_INTERVAL: Duration = Duration::from_millis(120);
 
+const CHECK_WORKER_STOPPED: &str = "update-check-worker-stopped";
+const DOWNLOAD_WORKER_STOPPED: &str = "update-download-worker-stopped";
+const NO_DOWNLOAD_DIR: &str = "update-no-download-dir";
+const DOWNLOAD_START_FAILED_PREFIX: &str = "update-download-start-failed:";
+
+/// Localize an internal update failure; backend error text passes through unchanged.
+pub(crate) fn update_failure_text(message: &str, locale: &LocaleManager) -> String {
+    match message {
+        CHECK_WORKER_STOPPED => locale.tr(message_id!("update-check-worker-stopped")),
+        DOWNLOAD_WORKER_STOPPED => locale.tr(message_id!("update-download-worker-stopped")),
+        NO_DOWNLOAD_DIR => locale.tr(message_id!("update-no-download-dir")),
+        _ => message
+            .strip_prefix(DOWNLOAD_START_FAILED_PREFIX)
+            .map_or_else(
+                || message.to_owned(),
+                |detail| {
+                    locale.tr_with(
+                        message_id!("update-download-start-failed"),
+                        &[("detail", detail)],
+                    )
+                },
+            ),
+    }
+}
+
 fn schedule_worker_poll(ctx: &egui::Context) {
     ctx.request_repaint_after(WORKER_POLL_INTERVAL);
 }
@@ -225,9 +250,7 @@ impl UpdateNotice {
                 }
                 Err(TryRecvError::Disconnected) => {
                     self.check_rx = None;
-                    self.check_status = UpdateCheckStatus::Failed(
-                        "the update-check worker stopped unexpectedly".to_string(),
-                    );
+                    self.check_status = UpdateCheckStatus::Failed(CHECK_WORKER_STOPPED.to_string());
                     ctx.request_repaint();
                 }
                 Err(TryRecvError::Empty) => {}
@@ -321,9 +344,7 @@ impl UpdateNotice {
             .name("occluview-update-download".to_string())
             .spawn(move || {
                 let Some(dest) = update_download_dir() else {
-                    let _ = tx.send(DownloadEvent::Failed(
-                        "no private directory to download into".to_string(),
-                    ));
+                    let _ = tx.send(DownloadEvent::Failed(NO_DOWNLOAD_DIR.to_string()));
                     return;
                 };
                 let mut report = |received, total| {
@@ -347,7 +368,7 @@ impl UpdateNotice {
                     total: None,
                 }
             }
-            Err(error) => Phase::Failed(format!("could not start update download: {error}")),
+            Err(error) => Phase::Failed(format!("{DOWNLOAD_START_FAILED_PREFIX}{error}")),
         }
     }
 }
@@ -390,7 +411,7 @@ fn drain_download_events(
             }
             Err(TryRecvError::Empty) => break,
             Err(TryRecvError::Disconnected) => {
-                *phase = Phase::Failed("the update-download worker stopped unexpectedly".into());
+                *phase = Phase::Failed(DOWNLOAD_WORKER_STOPPED.into());
                 outcome.finished = true;
                 outcome.repaint = true;
                 break;
@@ -571,7 +592,7 @@ fn draw_failed(
 ) {
     ui.label(egui::RichText::new(locale.tr(message_id!("update-failed-title"))).strong());
     ui.label(
-        egui::RichText::new(message)
+        egui::RichText::new(update_failure_text(message, locale))
             .color(theme::ThemeTokens::from_ui(ui).text_weak())
             .size(12.0),
     );

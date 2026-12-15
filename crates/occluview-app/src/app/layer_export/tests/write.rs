@@ -15,7 +15,7 @@ fn write_layer_export_writes_requested_layer_without_mutating_scene() -> Result<
         action: LayerContextAction::ExportLayer,
     };
 
-    let report = write_layer_export_to_path(&scene, request, &path)?;
+    let report = write_layer_export_to_path(&scene, request, &path, &LocaleManager::for_tests())?;
 
     assert_eq!(report.format, MeshWriteFormat::PlyBinaryLittleEndian);
     assert!(path.exists());
@@ -34,14 +34,15 @@ fn write_layer_export_rejects_stale_layer_identity() -> Result<()> {
         action: LayerContextAction::ExportLayer,
     };
 
-    let error = match write_layer_export_to_path(&scene, request, &path) {
-        Ok(report) => {
-            return Err(anyhow::anyhow!(
-                "stale layer export unexpectedly succeeded: {report:?}"
-            ));
-        }
-        Err(error) => error,
-    };
+    let error =
+        match write_layer_export_to_path(&scene, request, &path, &LocaleManager::for_tests()) {
+            Ok(report) => {
+                return Err(anyhow::anyhow!(
+                    "stale layer export unexpectedly succeeded: {report:?}"
+                ));
+            }
+            Err(error) => error,
+        };
 
     assert!(error
         .to_string()
@@ -69,7 +70,7 @@ fn write_layer_export_uses_current_edited_mesh_snapshot() -> Result<()> {
         action: LayerContextAction::ExportLayer,
     };
 
-    let report = write_layer_export_to_path(&scene, request, &path)?;
+    let report = write_layer_export_to_path(&scene, request, &path, &LocaleManager::for_tests())?;
 
     assert_eq!(report.format, MeshWriteFormat::StlBinary);
     assert!(path.exists());
@@ -106,7 +107,7 @@ fn an_exported_layer_lands_on_disk_in_the_pose_the_operator_sees() -> Result<()>
             layer_id: scene.meshes()[0].id(),
             action: LayerContextAction::ExportLayer,
         };
-        write_layer_export_to_path(&scene, request, &path)?;
+        write_layer_export_to_path(&scene, request, &path, &LocaleManager::for_tests())?;
 
         let read_back = occluview_formats::dispatch::read_file(&path)
             .map_err(|error| anyhow::anyhow!("reading back {extension}: {error}"))?;

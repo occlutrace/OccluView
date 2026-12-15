@@ -351,6 +351,7 @@ fn sensitivity_boundaries_are_inclusive_as_documented() {
     assert!(seen(2.0 * NEGLIGIBLE_SENSITIVITY)
         .hidden_displacement_mm(1.0)
         .is_finite());
+    assert_eq!(seen(f64::NAN).hidden_displacement_mm(1.0), f64::INFINITY);
     assert!(!seen(0.1).has_blind_direction());
     assert!(seen(0.099).has_blind_direction());
 }

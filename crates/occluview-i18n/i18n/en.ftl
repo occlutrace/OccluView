@@ -920,7 +920,10 @@ contact-mode-approach = Approach
 contact-mode-approach-hint = How close the other scan is everywhere, including contact depth
 
 contact-load-label = red at
-contact-load-suffix = mm
+unit-mm-suffix = mm
+unit-inches-suffix = in
+measure-not-available = n/a
+sculpt-prepare-worker-stopped = Sculpt preparation worker stopped unexpectedly.
 contact-load-hint = The depth at which this ramp reaches red. Moving it recolours the map already measured, without measuring again.
 contact-flatten = One colour per contact
 contact-flatten-hint = Flatten every contact patch to its deepest point. Off keeps the depth distribution inside each mark.
@@ -1026,3 +1029,92 @@ layer-units-confirmed = Layer units confirmed. Undo restores the previous interp
 measure-units-unverified = Units not confirmed: check the marked layer before using measurements.
 layer-units-source-scope = Applies to all pieces of this source in this scene. Other scenes keep their own unit decisions.
 load-units-multiple = Units are not confirmed for multiple layers. Review each marked layer’s menu.
+
+## Startup notices, transfer and export diagnostics.
+
+startup-failure-heading = Startup failure
+startup-fatal-title = OccluView could not start
+startup-fatal-heading = OccluView could not continue.
+startup-fatal-report-saved = A crash report was saved to:
+startup-diagnostics-title = OccluView graphics diagnostics
+startup-diagnostics-saved = Graphics diagnostics were saved as:
+startup-diagnostics-none = No diagnostic report could be written.
+startup-diagnostic-report-label = Diagnostic report:
+startup-native-path-peer-unsupported = The running OccluView copy cannot accept native file paths. Close it and reopen the updated copy.
+startup-native-path-handoff-unconfirmed = OccluView did not confirm the native file request. It may already be queued; check the running copy before closing it and reopening the updated copy.
+crash-report-title = OccluView crash report
+crash-report-version-label = version
+crash-report-thread-label = thread
+crash-report-location-label = location
+crash-report-non-string-payload = non-string panic payload
+crash-report-unknown-location = unknown location
+crash-report-unnamed-thread = unnamed
+
+load-error-open-failed = Open failed
+load-error-add-failed = Add failed
+detail-files-label = Files:
+detail-error-label = Error:
+detail-layer-label = Layer:
+detail-path-label = Path:
+load-format-reader-failed = format reader failed
+load-loader-start-failed-heading = Loader thread start failed
+load-scene-start-failed-heading = Could not start the scene
+load-loader-stopped = scene loader stopped before returning a result
+edit-apply-failed-details-heading = Multi-layer selection edit failed
+repair-edit-failed-details-heading = Layer edit failed
+
+mesh-export-failed-details-heading = Layer export failed
+mesh-export-unsupported-format-none = unsupported export format; choose an output file ending in .ply, .stl, or .obj
+mesh-export-unsupported-format = unsupported export format .{ $extension }; use .ply, .stl, or .obj
+mesh-export-invalid-action = layer export received a non-export action
+mesh-export-layer-unavailable = layer { $index } is no longer available
+mesh-export-identity-changed = layer identity changed before export
+dialog-filter-stl-mesh = STL mesh
+dialog-filter-ply-mesh = PLY mesh
+dialog-filter-obj-mesh = OBJ mesh
+export-scene-error-mixed = a scene export cannot combine triangle meshes and point clouds; export those layers separately
+export-scene-error-too-many-vertices = the merged scene has too many vertices for one mesh
+export-scene-error-invalid = the merged scene failed mesh validation
+export-scene-failed-details-heading = Scene export failed
+export-layers-failed-summary = { $failed ->
+    [one] { $failed } layer export failed
+   *[other] { $failed } layer exports failed
+}
+export-layers-failed-details-heading = Batch layer export failed
+export-too-many-collisions = too many concurrent export name collisions
+
+workspace-scene-fallback = Scene
+workspace-scene-create-failed = Could not create a scene: { $detail }
+workspace-scene-separate-viewport = The new scene needs a separate viewport.
+workspace-transfer-same-scene = Choose another scene for the layer.
+workspace-transfer-viewport-in-use = That viewport is already in use.
+workspace-transfer-scene-id-in-use = That scene identity is already in use.
+workspace-transfer-commit-failed = Transfer history could not be committed ({ $detail }); rollback: { $rollback }
+workspace-transfer-rollback-complete = complete
+workspace-transfer-empty = Choose at least one layer to move.
+workspace-transfer-source-closed = The source scene is no longer open.
+workspace-transfer-destination-closed = The destination scene is no longer open.
+workspace-transfer-self = A scene cannot receive its own layer.
+workspace-transfer-layer-changed-scenes = A layer changed scenes before transfer history applied.
+workspace-transfer-already-in-destination = A transferred layer already exists in the destination.
+workspace-transfer-source-layer-gone = The source layer disappeared during transfer.
+workspace-transfer-payload-missing-layer = The transfer payload lost a selected layer.
+workspace-transfer-layer-not-in-destination = A transferred layer is no longer in the destination.
+workspace-transfer-already-in-source = A transferred layer already exists in the source.
+workspace-transfer-destination-layer-gone = The destination layer disappeared during undo.
+workspace-transfer-source-empty = The source scene has no layers to move.
+workspace-transfer-duplicate-layer = A layer was selected more than once.
+workspace-transfer-layer-missing = One of the selected layers is no longer in the source scene.
+workspace-transfer-destination-contains-layer = The destination already contains one of the selected layers.
+workspace-transfer-destination-metadata-missing = The created destination metadata is unavailable.
+workspace-transfer-restore-failed = Could not restore the destination scene: { $detail }
+workspace-transfer-history-changed = The transfer history entry changed during navigation.
+workspace-transfer-rekey-failed = { $detail }; rollback: { $rollback }
+
+render-failed-details-heading = Render failed
+gpu-failed-details-heading = wgpu uncaptured error
+
+update-check-worker-stopped = The update-check worker stopped unexpectedly.
+update-download-worker-stopped = The update-download worker stopped unexpectedly.
+update-no-download-dir = No private directory is available for the download.
+update-download-start-failed = Could not start update download: { $detail }

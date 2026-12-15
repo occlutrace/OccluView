@@ -36,6 +36,9 @@ pub(crate) fn field_value_at(
 }
 
 fn barycentric(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)> {
+    if !point.is_finite() {
+        return None;
+    }
     let v0 = b - a;
     let v1 = c - a;
     let v2 = point - a;
@@ -51,7 +54,8 @@ fn barycentric(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)
     let along_b = (d11 * d20 - d01 * d21) / denominator;
     let along_c = (d00 * d21 - d01 * d20) / denominator;
     let at_a = 1.0 - along_b - along_c;
-    Some((at_a, along_b, along_c))
+    (at_a.is_finite() && along_b.is_finite() && along_c.is_finite())
+        .then_some((at_a, along_b, along_c))
 }
 
 pub(crate) fn reading_of(signed_mm: f32) -> Option<ContactReading> {

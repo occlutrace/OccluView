@@ -1,33 +1,41 @@
 use crate::app_settings::UnitDisplay;
-use crate::i18n::catalog::NumberFormat;
+use crate::i18n::{message_id, LocaleManager};
 
-/// `73.4°`: the angle to one decimal; non-finite reads `n/a`.
-pub(crate) fn format_angle(degrees: f64, number_format: NumberFormat) -> String {
+/// `73.4°`: the angle to one decimal; non-finite reads the catalog's not-available label.
+pub(crate) fn format_angle(degrees: f64, locale: &LocaleManager) -> String {
     if degrees.is_finite() {
-        format!("{}°", number_format.decimal(degrees, 1))
+        format!("{}°", locale.number_format().decimal(degrees, 1))
     } else {
-        "n/a".to_string()
+        locale.tr(message_id!("measure-not-available"))
     }
 }
 
-/// `12.34 mm`, two decimals; non-finite reads `n/a`.
-pub(crate) fn format_mm(mm: f64, number_format: NumberFormat) -> String {
+/// `12.34 mm`, two decimals; non-finite reads the catalog's not-available label.
+pub(crate) fn format_mm(mm: f64, locale: &LocaleManager) -> String {
     if mm.is_finite() {
-        format!("{} mm", number_format.decimal(mm, 2))
+        format!(
+            "{} {}",
+            locale.number_format().decimal(mm, 2),
+            locale.tr(message_id!("unit-mm-suffix"))
+        )
     } else {
-        "n/a".to_string()
+        locale.tr(message_id!("measure-not-available"))
     }
 }
 
-/// A length in the operator's chosen unit; non-finite reads `n/a`.
-pub(crate) fn format_length(mm: f64, unit: UnitDisplay, number_format: NumberFormat) -> String {
+/// A length in the operator's chosen unit; non-finite reads the catalog's not-available label.
+pub(crate) fn format_length(mm: f64, unit: UnitDisplay, locale: &LocaleManager) -> String {
     match unit {
-        UnitDisplay::Millimeters => format_mm(mm, number_format),
+        UnitDisplay::Millimeters => format_mm(mm, locale),
         UnitDisplay::Inches => {
             if mm.is_finite() {
-                format!("{} in", number_format.decimal(mm / 25.4, 3))
+                format!(
+                    "{} {}",
+                    locale.number_format().decimal(mm / 25.4, 3),
+                    locale.tr(message_id!("unit-inches-suffix"))
+                )
             } else {
-                "n/a".to_string()
+                locale.tr(message_id!("measure-not-available"))
             }
         }
     }

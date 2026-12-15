@@ -59,12 +59,6 @@ const OPEN_REQUEST_DIR: &str = "open-requests";
 
 const FALLBACK_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
-const NATIVE_PATH_PEER_UNSUPPORTED: &str =
-    "The running OccluView copy cannot accept native file paths. Close it and reopen the updated copy.";
-
-const NATIVE_PATH_HANDOFF_UNCONFIRMED: &str =
-    "OccluView did not confirm the native file request. It may already be queued; check the running copy before closing it and reopening the updated copy.";
-
 #[cfg(not(windows))]
 const OPEN_REQUEST_WAKE_BURST_INTERVAL: Duration = Duration::from_millis(25);
 
@@ -116,9 +110,13 @@ impl Drop for SingleInstance {
     }
 }
 
-pub(crate) fn write_open_request(request: &OpenRequest) -> Result<()> {
+pub(crate) fn write_open_request(
+    request: &OpenRequest,
+    peer_unsupported: &str,
+    handoff_unconfirmed: &str,
+) -> Result<()> {
     if protocol::request_needs_native_encoding(request) {
-        return write_native_path_open_request(request);
+        return write_native_path_open_request(request, peer_unsupported, handoff_unconfirmed);
     }
 
     #[cfg(windows)]
@@ -134,7 +132,11 @@ pub(crate) fn write_open_request(request: &OpenRequest) -> Result<()> {
     fallback::write_disk_open_request(request)
 }
 
-fn write_native_path_open_request(request: &OpenRequest) -> Result<()> {
+fn write_native_path_open_request(
+    request: &OpenRequest,
+    peer_unsupported: &str,
+    handoff_unconfirmed: &str,
+) -> Result<()> {
     let payload = protocol::serialize_request(request)
         .context("encoding native file paths for the single-instance handoff")?;
 
@@ -143,7 +145,7 @@ fn write_native_path_open_request(request: &OpenRequest) -> Result<()> {
     match unix::send_native_socket_open_request(&payload) {
         unix::NativeSocketOutcome::Accepted => return Ok(()),
         unix::NativeSocketOutcome::Unconfirmed => {
-            anyhow::bail!("{NATIVE_PATH_HANDOFF_UNCONFIRMED}");
+            anyhow::bail!("{handoff_unconfirmed}");
         }
         unix::NativeSocketOutcome::Unavailable => {}
     }
@@ -151,10 +153,10 @@ fn write_native_path_open_request(request: &OpenRequest) -> Result<()> {
     match fallback::write_native_disk_open_request(&payload)? {
         fallback::NativeDiskOutcome::Accepted => Ok(()),
         fallback::NativeDiskOutcome::Unsupported => {
-            anyhow::bail!("{NATIVE_PATH_PEER_UNSUPPORTED}");
+            anyhow::bail!("{peer_unsupported}");
         }
         fallback::NativeDiskOutcome::Unconfirmed => {
-            anyhow::bail!("{NATIVE_PATH_HANDOFF_UNCONFIRMED}");
+            anyhow::bail!("{handoff_unconfirmed}");
         }
     }
 }

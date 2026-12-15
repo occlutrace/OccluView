@@ -917,7 +917,10 @@ contact-mode-approach = Annäherung
 contact-mode-approach-hint = Wie nah der Gegenscan überall ist, einschließlich Kontakttiefe
 
 contact-load-label = rot bei
-contact-load-suffix = mm
+unit-mm-suffix = mm
+unit-inches-suffix = in
+measure-not-available = k. A.
+sculpt-prepare-worker-stopped = Der Vorbereitungs-Worker für das Modellieren wurde unerwartet beendet.
 contact-load-hint = Die Tiefe, bei der diese Skala Rot erreicht. Verschieben färbt die bereits gemessene Karte neu ein, ohne neue Messung.
 contact-flatten = Eine Farbe je Kontakt
 contact-flatten-hint = Jede Kontaktfläche auf ihren tiefsten Punkt reduzieren. Aus behält die Tiefenverteilung innerhalb jeder Marke.
@@ -1023,3 +1026,92 @@ layer-units-confirmed = Einheiten der Ebene bestätigt. Rückgängig stellt die 
 measure-units-unverified = Einheiten nicht bestätigt: Die markierte Ebene vor der Verwendung von Messungen prüfen.
 layer-units-source-scope = Gilt für alle Teile dieser Quelle in dieser Szene. Andere Szenen behalten ihre eigenen Einheitenentscheidungen.
 load-units-multiple = Die Einheiten mehrerer Ebenen sind nicht bestätigt. Das Menü jeder markierten Ebene prüfen.
+
+## Startup notices, transfer and export diagnostics.
+
+startup-failure-heading = Startfehler
+startup-fatal-title = OccluView konnte nicht starten
+startup-fatal-heading = OccluView konnte nicht fortfahren.
+startup-fatal-report-saved = Ein Absturzbericht wurde gespeichert unter:
+startup-diagnostics-title = OccluView Grafikdiagnose
+startup-diagnostics-saved = Grafikdiagnose wurde gespeichert unter:
+startup-diagnostics-none = Es konnte kein Diagnosebericht geschrieben werden.
+startup-diagnostic-report-label = Diagnosebericht:
+startup-native-path-peer-unsupported = Die laufende OccluView-Kopie kann keine nativen Dateipfade annehmen. Schließen und die aktualisierte Kopie erneut öffnen.
+startup-native-path-handoff-unconfirmed = OccluView hat die native Dateianfrage nicht bestätigt. Sie ist möglicherweise bereits in der Warteschlange; vor dem Schließen die laufende Kopie prüfen und die aktualisierte Kopie erneut öffnen.
+crash-report-title = OccluView Absturzbericht
+crash-report-version-label = Version
+crash-report-thread-label = Thread
+crash-report-location-label = Ort
+crash-report-non-string-payload = Absturz ohne Textmeldung
+crash-report-unknown-location = unbekannter Ort
+crash-report-unnamed-thread = unbenannt
+
+load-error-open-failed = Öffnen fehlgeschlagen
+load-error-add-failed = Hinzufügen fehlgeschlagen
+detail-files-label = Dateien:
+detail-error-label = Fehler:
+detail-layer-label = Ebene:
+detail-path-label = Pfad:
+load-format-reader-failed = Formatleser fehlgeschlagen
+load-loader-start-failed-heading = Ladethread konnte nicht gestartet werden
+load-scene-start-failed-heading = Szene konnte nicht gestartet werden
+load-loader-stopped = Szenenlader wurde beendet, ohne ein Ergebnis zu liefern
+edit-apply-failed-details-heading = Mehrschichtige Auswahlbearbeitung fehlgeschlagen
+repair-edit-failed-details-heading = Ebenenbearbeitung fehlgeschlagen
+
+mesh-export-failed-details-heading = Ebenenexport fehlgeschlagen
+mesh-export-unsupported-format-none = Nicht unterstütztes Exportformat; wähle eine Ausgabedatei mit der Endung .ply, .stl oder .obj
+mesh-export-unsupported-format = Nicht unterstütztes Exportformat .{ $extension }; verwende .ply, .stl oder .obj
+mesh-export-invalid-action = Ebenenexport erhielt eine Nicht-Export-Aktion
+mesh-export-layer-unavailable = Ebene { $index } ist nicht mehr verfügbar
+mesh-export-identity-changed = Ebenenidentität hat sich vor dem Export geändert
+dialog-filter-stl-mesh = STL-Netz
+dialog-filter-ply-mesh = PLY-Netz
+dialog-filter-obj-mesh = OBJ-Netz
+export-scene-error-mixed = Ein Szenenexport kann Dreiecksnetze und Punktwolken nicht mischen; exportiere diese Ebenen einzeln
+export-scene-error-too-many-vertices = Die zusammengeführte Szene hat zu viele Scheitelpunkte für ein Netz
+export-scene-error-invalid = Die zusammengeführte Szene hat die Netzprüfung nicht bestanden
+export-scene-failed-details-heading = Szenenexport fehlgeschlagen
+export-layers-failed-summary = { $failed ->
+    [one] { $failed } Ebenenexport fehlgeschlagen
+   *[other] { $failed } Ebenenexporte fehlgeschlagen
+}
+export-layers-failed-details-heading = Stapel-Ebenenexport fehlgeschlagen
+export-too-many-collisions = zu viele gleichzeitige Namenskollisionen beim Export
+
+workspace-scene-fallback = Szene
+workspace-scene-create-failed = Szene konnte nicht erstellt werden: { $detail }
+workspace-scene-separate-viewport = Die neue Szene braucht einen eigenen Ansichtsbereich.
+workspace-transfer-same-scene = Wähle eine andere Szene für die Ebene.
+workspace-transfer-viewport-in-use = Dieser Ansichtsbereich wird bereits verwendet.
+workspace-transfer-scene-id-in-use = Diese Szenenidentität wird bereits verwendet.
+workspace-transfer-commit-failed = Transferverlauf konnte nicht übernommen werden ({ $detail }); Rollback: { $rollback }
+workspace-transfer-rollback-complete = abgeschlossen
+workspace-transfer-empty = Wähle mindestens eine Ebene zum Verschieben.
+workspace-transfer-source-closed = Die Quellszene ist nicht mehr geöffnet.
+workspace-transfer-destination-closed = Die Zielszene ist nicht mehr geöffnet.
+workspace-transfer-self = Eine Szene kann keine eigene Ebene aufnehmen.
+workspace-transfer-layer-changed-scenes = Eine Ebene hat die Szene gewechselt, bevor der Transferverlauf angewendet wurde.
+workspace-transfer-already-in-destination = Eine übertragene Ebene existiert bereits in der Zielszene.
+workspace-transfer-source-layer-gone = Die Quellebene ist während des Transfers verschwunden.
+workspace-transfer-payload-missing-layer = Der Transferinhalt hat eine ausgewählte Ebene verloren.
+workspace-transfer-layer-not-in-destination = Eine übertragene Ebene ist nicht mehr in der Zielszene.
+workspace-transfer-already-in-source = Eine übertragene Ebene existiert bereits in der Quellszene.
+workspace-transfer-destination-layer-gone = Die Zielebene ist während des Rückgängigmachens verschwunden.
+workspace-transfer-source-empty = Die Quellszene hat keine Ebenen zum Verschieben.
+workspace-transfer-duplicate-layer = Eine Ebene wurde mehrfach ausgewählt.
+workspace-transfer-layer-missing = Eine der ausgewählten Ebenen ist nicht mehr in der Quellszene.
+workspace-transfer-destination-contains-layer = Die Zielszene enthält bereits eine der ausgewählten Ebenen.
+workspace-transfer-destination-metadata-missing = Die Metadaten der erstellten Zielszene sind nicht verfügbar.
+workspace-transfer-restore-failed = Die Zielszene konnte nicht wiederhergestellt werden: { $detail }
+workspace-transfer-history-changed = Der Transferverlaufseintrag hat sich während der Navigation geändert.
+workspace-transfer-rekey-failed = { $detail }; Rollback: { $rollback }
+
+render-failed-details-heading = Rendern fehlgeschlagen
+gpu-failed-details-heading = nicht abgefangener wgpu-Fehler
+
+update-check-worker-stopped = Der Update-Prüf-Worker wurde unerwartet beendet.
+update-download-worker-stopped = Der Update-Download-Worker wurde unerwartet beendet.
+update-no-download-dir = Kein privates Verzeichnis für den Download verfügbar.
+update-download-start-failed = Update-Download konnte nicht gestartet werden: { $detail }

@@ -139,3 +139,11 @@ fn a_sliver_triangle_still_yields_a_reading() {
         "a sliver is thin, not degenerate"
     );
 }
+
+#[test]
+fn a_non_finite_readout_point_has_no_barycentric_coordinates() {
+    assert!(barycentric(Vec3::NAN, Vec3::ZERO, Vec3::X, Vec3::Y).is_none());
+    let scene = scene_of(vec![slab(0.0, 0.0)]);
+    let entry = &scene.meshes()[0];
+    assert!(field_value_at(&[0.0, 0.1, 0.2], entry, 0, Vec3::INFINITY).is_none());
+}

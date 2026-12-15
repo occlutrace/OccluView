@@ -13,6 +13,7 @@ use tracing_subscriber::EnvFilter;
 
 use crate::app;
 use crate::desktop::single_instance;
+use crate::i18n::{message_id, LocaleManager};
 use crate::live_viewport;
 
 mod crash;
@@ -28,6 +29,64 @@ use graphics::{
 };
 use notice::{show_diagnostics_message, show_fatal_notice};
 
+/// Localized operator-facing text captured before logging and the panic hook are installed.
+#[derive(Clone)]
+#[allow(
+    dead_code,
+    reason = "Platform-specific notice paths read different StartupText fields."
+)]
+struct StartupText {
+    window_title: String,
+    startup_failure_heading: String,
+    fatal_title: String,
+    fatal_heading: String,
+    fatal_report_saved: String,
+    diagnostics_title: String,
+    diagnostics_saved: String,
+    diagnostics_none: String,
+    diagnostic_report_label: String,
+    native_path_peer_unsupported: String,
+    native_path_handoff_unconfirmed: String,
+    crash_report_title: String,
+    crash_report_version_label: String,
+    crash_report_thread_label: String,
+    crash_report_location_label: String,
+    crash_report_non_string_payload: String,
+    crash_report_unknown_location: String,
+    crash_report_unnamed_thread: String,
+}
+
+impl StartupText {
+    fn load() -> Self {
+        let state_dir = crate::desktop::app_paths::app_state_dir();
+        let (locale, _) =
+            LocaleManager::startup(state_dir.as_deref(), &crate::i18n::os::SystemLocaleSource);
+        Self {
+            window_title: locale.window_title(),
+            startup_failure_heading: locale.tr(message_id!("startup-failure-heading")),
+            fatal_title: locale.tr(message_id!("startup-fatal-title")),
+            fatal_heading: locale.tr(message_id!("startup-fatal-heading")),
+            fatal_report_saved: locale.tr(message_id!("startup-fatal-report-saved")),
+            diagnostics_title: locale.tr(message_id!("startup-diagnostics-title")),
+            diagnostics_saved: locale.tr(message_id!("startup-diagnostics-saved")),
+            diagnostics_none: locale.tr(message_id!("startup-diagnostics-none")),
+            diagnostic_report_label: locale.tr(message_id!("startup-diagnostic-report-label")),
+            native_path_peer_unsupported: locale
+                .tr(message_id!("startup-native-path-peer-unsupported")),
+            native_path_handoff_unconfirmed: locale
+                .tr(message_id!("startup-native-path-handoff-unconfirmed")),
+            crash_report_title: locale.tr(message_id!("crash-report-title")),
+            crash_report_version_label: locale.tr(message_id!("crash-report-version-label")),
+            crash_report_thread_label: locale.tr(message_id!("crash-report-thread-label")),
+            crash_report_location_label: locale.tr(message_id!("crash-report-location-label")),
+            crash_report_non_string_payload: locale
+                .tr(message_id!("crash-report-non-string-payload")),
+            crash_report_unknown_location: locale.tr(message_id!("crash-report-unknown-location")),
+            crash_report_unnamed_thread: locale.tr(message_id!("crash-report-unnamed-thread")),
+        }
+    }
+}
+
 /// Ceiling for the 2D texture side requested from a device; also the layout
 /// fallback when no device handle is available.
 pub(crate) const MAX_RENDER_TEXTURE_DIMENSION: u32 = 8192;
@@ -37,14 +96,15 @@ pub(crate) const MAX_RENDER_TEXTURE_DIMENSION: u32 = 8192;
 /// exits with status 1. A panic reaches the hook, which writes a report and
 /// shows a fatal notice.
 pub fn main_entry() {
+    let text = StartupText::load();
     append_startup_stage("entry");
-    install_panic_hook();
+    install_panic_hook(text.clone());
     append_startup_stage("panic-hook-installed");
-    if let Err(error) = run_startup() {
+    if let Err(error) = run_startup(&text) {
         append_startup_stage("startup-failure");
-        let details = format!("Startup failure\n\n{error:#}");
+        let details = format!("{}\n\n{error:#}", text.startup_failure_heading);
         let report_path = write_report("startup-failure", &details);
-        show_fatal_notice(report_path.as_deref(), &details);
+        show_fatal_notice(report_path.as_deref(), &details, &text);
         std::process::exit(1);
     }
     append_startup_stage("clean-exit");
@@ -64,7 +124,7 @@ fn initialize_logging() {
         .init();
 }
 
-fn handle_early_exit_args(args: &crate::StartupArgs) -> Result<bool> {
+fn handle_early_exit_args(args: &crate::StartupArgs, text: &StartupText) -> Result<bool> {
     if args.version {
         print_version_line();
         return Ok(true);
@@ -92,7 +152,7 @@ fn handle_early_exit_args(args: &crate::StartupArgs) -> Result<bool> {
         // error and diagnostics still attempts to write.
         let details = graphics_diagnostics_details(validate_graphics_environment());
         let report_path = require_report_path(write_report("graphics-diagnostics", &details))?;
-        show_diagnostics_message(Some(&report_path));
+        show_diagnostics_message(Some(&report_path), text);
         return Ok(true);
     }
     Ok(false)
@@ -101,14 +161,14 @@ fn handle_early_exit_args(args: &crate::StartupArgs) -> Result<bool> {
 /// Initialize logging, handle early-exit flags, validate graphics, acquire the
 /// single-instance lock and run the eframe event loop. A startup failure returns
 /// `Err`; a secondary instance forwards its paths and returns `Ok`.
-fn run_startup() -> Result<()> {
+fn run_startup(text: &StartupText) -> Result<()> {
     initialize_logging();
     append_startup_stage("logging-ready");
 
     set_process_app_user_model_id();
 
     let args = crate::parse_args();
-    if handle_early_exit_args(&args)? {
+    if handle_early_exit_args(&args, text)? {
         return Ok(());
     }
     validate_graphics_environment()?;
@@ -120,7 +180,7 @@ fn run_startup() -> Result<()> {
         "OccluView starting"
     );
     let single_instance = single_instance::SingleInstance::acquire()?;
-    if forward_to_running_instance(&single_instance, &args.files)? {
+    if forward_to_running_instance(&single_instance, &args.files, text)? {
         return Ok(());
     }
 
@@ -132,13 +192,13 @@ fn run_startup() -> Result<()> {
     append_startup_stage("graphics-preflight-ok");
     append_startup_stage("graphics-init");
     let live_sample_count = graphics_preflight.live_sample_count;
-    let native_options = native_options(&graphics_preflight);
+    let native_options = native_options(&graphics_preflight, &text.window_title);
 
     // Finder delivers cold-launch documents before the app creator runs.
     single_instance::install_open_files_at_launch();
 
     eframe::run_native(
-        "OccluView 3D Viewer",
+        &text.window_title,
         native_options,
         Box::new(move |cc| {
             single_instance::install_open_files();
@@ -184,6 +244,7 @@ fn run_startup() -> Result<()> {
 fn forward_to_running_instance(
     single_instance: &single_instance::SingleInstance,
     files: &[PathBuf],
+    text: &StartupText,
 ) -> Result<bool> {
     if !single_instance.is_secondary() {
         return Ok(false);
@@ -194,7 +255,11 @@ fn forward_to_running_instance(
             paths: files.to_vec(),
             activation_token: single_instance::capture_activation_token(),
         };
-        single_instance::write_open_request(&request)?;
+        single_instance::write_open_request(
+            &request,
+            &text.native_path_peer_unsupported,
+            &text.native_path_handoff_unconfirmed,
+        )?;
     }
     Ok(true)
 }
@@ -214,27 +279,27 @@ fn print_help() {
     );
 }
 
-fn install_panic_hook() {
-    std::panic::set_hook(Box::new(|panic_info| {
+fn install_panic_hook(text: StartupText) {
+    std::panic::set_hook(Box::new(move |panic_info| {
         append_startup_stage("panic");
-        let details = format_panic_details(panic_info);
+        let details = format_panic_details(panic_info, &text);
         let report_path = write_report("panic", &details);
-        show_fatal_notice(report_path.as_deref(), &details);
+        show_fatal_notice(report_path.as_deref(), &details, &text);
     }));
 }
 
-fn format_panic_details(panic_info: &std::panic::PanicHookInfo<'_>) -> String {
+fn format_panic_details(panic_info: &std::panic::PanicHookInfo<'_>, text: &StartupText) -> String {
     let payload = panic_info.payload().downcast_ref::<&str>().map_or_else(
         || {
-            panic_info
-                .payload()
-                .downcast_ref::<String>()
-                .map_or("non-string panic payload".to_string(), Clone::clone)
+            panic_info.payload().downcast_ref::<String>().map_or_else(
+                || text.crash_report_non_string_payload.clone(),
+                Clone::clone,
+            )
         },
         |message| (*message).to_string(),
     );
     let location = panic_info.location().map_or_else(
-        || "unknown location".to_string(),
+        || text.crash_report_unknown_location.clone(),
         |location| {
             format!(
                 "{}:{}:{}",
@@ -245,10 +310,16 @@ fn format_panic_details(panic_info: &std::panic::PanicHookInfo<'_>) -> String {
         },
     );
     let thread = std::thread::current();
-    let thread_name = thread.name().unwrap_or("unnamed");
+    let thread_name = thread
+        .name()
+        .unwrap_or(text.crash_report_unnamed_thread.as_str());
     format!(
-        "OccluView crash report\nversion: {}\nthread: {thread_name}\nlocation: {location}\n\n{payload}",
-        env!("CARGO_PKG_VERSION")
+        "{}\n{}: {}\n{}: {thread_name}\n{}: {location}\n\n{payload}",
+        text.crash_report_title,
+        text.crash_report_version_label,
+        env!("CARGO_PKG_VERSION"),
+        text.crash_report_thread_label,
+        text.crash_report_location_label,
     )
 }
 
