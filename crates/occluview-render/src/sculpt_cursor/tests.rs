@@ -4,13 +4,35 @@
 
 use std::mem::{offset_of, size_of};
 
-use occluview_geometry::TipStamp;
+use glam::DVec3;
+use occluview_geometry::{stamp_weight, TipStamp, KNIFE_AXIS_MIN_LENGTH};
 
 use super::{
-    unit_tube_geometry, sculpt_footprint_field, sculpt_surface_light_intensity, sculpt_tool_length,
+    unit_tube_geometry, sculpt_surface_light_intensity, sculpt_tool_length,
     tool_vertex_layout, SculptBrushUniform, SculptFeedbackStyle, SculptToolShape,
     SculptToolUniform, SculptToolVertex, SCULPT_CYLINDER_PLATEAU, SCULPT_KNIFE_CROSS_SHARE,
 };
+
+/// CPU counterpart of the WGSL `sculpt_brush_field`; 0 for a non-positive or non-finite radius.
+#[must_use]
+fn sculpt_footprint_field(
+    tip: TipStamp,
+    offset: [f32; 3],
+    radius: f32,
+    axis: [f32; 3],
+) -> f32 {
+    if !radius.is_finite() || radius <= 0.0 {
+        return 0.0;
+    }
+    let offset = DVec3::new(
+        f64::from(offset[0]),
+        f64::from(offset[1]),
+        f64::from(offset[2]),
+    );
+    let axis = DVec3::new(f64::from(axis[0]), f64::from(axis[1]), f64::from(axis[2]));
+    let axis = (axis.is_finite() && axis.length() > KNIFE_AXIS_MIN_LENGTH).then_some(axis);
+    stamp_weight(tip, offset, offset.length(), axis, f64::from(radius)) as f32
+}
 
 fn shader_struct_layout(source: &str, name: &str) -> (Vec<usize>, usize) {
     let module = naga::front::wgsl::parse_str(source).expect("shader parses");

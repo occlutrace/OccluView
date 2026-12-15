@@ -44,7 +44,7 @@ impl Renderer {
         Self::with_shared_device(Arc::new(device), Arc::new(queue), target_format)
     }
 
-    /// Create a renderer on a device and queue shared behind `Arc`.
+    /// Create a renderer on a shared device and queue; installs the device-wide error handlers that [`Renderer::new_peer`] shares.
     pub fn with_shared_device(
         device: Arc<wgpu::Device>,
         queue: Arc<wgpu::Queue>,
@@ -53,8 +53,7 @@ impl Renderer {
         Self::with_shared_device_sample_count(device, queue, target_format, 1)
     }
 
-    /// Create a renderer with an explicit sample count, which must match the pass eframe
-    /// creates; 0 means 1.
+    /// Create a renderer with an explicit sample count (0 means 1) matching eframe's draw pass; installs the device-wide error handlers shared by [`Renderer::new_peer`].
     #[allow(clippy::too_many_lines)]
     pub fn with_shared_device_sample_count(
         device: Arc<wgpu::Device>,
@@ -205,7 +204,7 @@ impl Renderer {
         })
     }
 
-    /// Create a sibling viewport renderer on the same device and queue; errors if it is faulted.
+    /// Create a sibling viewport renderer on the same device, queue and fault latch; errors when the device is faulted.
     pub fn new_peer(&self) -> Result<Self, RenderError> {
         if self.is_gpu_faulted() {
             return Err(RenderError::Surface(
