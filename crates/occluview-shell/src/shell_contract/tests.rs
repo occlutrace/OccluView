@@ -371,21 +371,29 @@ fn open_with_lists_cover_every_supported_extension() {
     let source = repo_file("install/occluview.wxs");
     let wix = Document::parse(&source).expect("WiX source is well-formed XML");
     let manual = repo_file("install/occluview-shell-registration.reg");
-    let key = "Software\\Classes\\Applications\\occluview.exe\\SupportedTypes";
-    let manual_key = "HKEY_CLASSES_ROOT\\Applications\\occluview.exe\\SupportedTypes";
+    let key = format!("Software\\Classes\\Applications\\{APP_EXE_NAME}\\SupportedTypes");
+    let manual_key = format!("HKEY_CLASSES_ROOT\\Applications\\{APP_EXE_NAME}\\SupportedTypes");
     for extension in SUPPORTED_EXTENSIONS {
         let name = format!(".{extension}");
         assert_eq!(
-            registry_value(&wix, key, Some(name.as_str())).as_deref(),
+            registry_value(&wix, &key, Some(name.as_str())).as_deref(),
             Some(""),
             "the MSI Open with list offers {name}"
         );
         assert_eq!(
-            registry_string_value(&manual, manual_key, name.as_str()).as_deref(),
+            registry_string_value(&manual, &manual_key, name.as_str()).as_deref(),
             Some(""),
             "the manual registration Open with list offers {name}"
         );
     }
+}
+
+#[test]
+fn owns_extension_accepts_only_lowercase_supported_extensions() {
+    assert!(owns_extension("stl"));
+    assert!(!owns_extension("STL"));
+    assert!(!owns_extension(".stl"));
+    assert!(!owns_extension(""));
 }
 
 /// The installer's icon entries and this crate's declared list are
