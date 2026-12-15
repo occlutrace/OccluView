@@ -5,19 +5,9 @@ use std::sync::Arc;
 use anyhow::Context as _;
 use eframe::egui;
 
-use crate::app::app_test_support::named_scene;
+use crate::app::app_test_support::{key_event, named_scene};
 use crate::app::OccluViewApp;
 use crate::edit_mode::EditModeCommand;
-
-fn key_event(key: egui::Key) -> egui::Event {
-    egui::Event::Key {
-        key,
-        physical_key: None,
-        pressed: true,
-        repeat: false,
-        modifiers: egui::Modifiers::NONE,
-    }
-}
 
 #[test]
 fn disabled_toolbar_commands_cannot_be_armed_by_keyboard_shortcuts() -> anyhow::Result<()> {
@@ -79,11 +69,7 @@ fn toolbar_shortcuts_finish_idle_editing_except_for_cut_view() -> anyhow::Result
             assert!(app.workspace.scenes[0]
                 .document
                 .edit_mode
-                .begin_scene_edit(
-                    &model,
-                    model.meshes()[0].id(),
-                    EditModeCommand::MoveLayer,
-                )
+                .begin_scene_edit(&model, model.meshes()[0].id(), EditModeCommand::MoveLayer,)
                 .is_some());
         }
         ctx.run_ui(

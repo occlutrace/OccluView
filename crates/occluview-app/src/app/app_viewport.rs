@@ -7,8 +7,7 @@ use crate::app_settings::{ScrollBehavior, Settings};
 use crate::mesh_editor::overlay;
 use crate::viewer::{
     desired_render_extent_px, orbit_delta_from_drag, pick_scene_point,
-    render_extent_change_requires_rerender, viewport_orbit_drag_active,
-    viewport_pan_drag_active,
+    render_extent_change_requires_rerender, viewport_orbit_drag_active, viewport_pan_drag_active,
 };
 
 use super::wheel_input::{raw_wheel_delta, take_raw_point_wheel_delta_for_pan};

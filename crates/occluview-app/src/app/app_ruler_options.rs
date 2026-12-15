@@ -162,7 +162,9 @@ fn shift_keycap(ui: &mut egui::Ui, held: bool) {
         painter.rect_filled(
             rect,
             3.0,
-            ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16),
+            ui_theme::ThemeTokens::from_ui(ui)
+                .accent()
+                .gamma_multiply(0.16),
         );
     }
     painter.rect_stroke(
@@ -176,8 +178,8 @@ fn shift_keycap(ui: &mut egui::Ui, held: bool) {
 
 #[cfg(test)]
 mod tests {
-    use crate::app::app_test_support::test_app;
     use super::*;
+    use crate::app::app_test_support::test_app;
 
     fn viewport() -> egui::Rect {
         egui::Rect::from_min_size(egui::pos2(0.0, 40.0), egui::vec2(1200.0, 800.0))
@@ -213,7 +215,9 @@ mod tests {
     #[test]
     fn shift_returns_the_other_line_angle_and_keeps_the_setting() -> anyhow::Result<()> {
         let mut app = test_app("ruler-shift");
-        let mut scene = app.active_context().ok_or_else(|| anyhow::anyhow!("live scene"))?;
+        let mut scene = app
+            .active_context()
+            .ok_or_else(|| anyhow::anyhow!("live scene"))?;
         scene.persistence.settings.ruler_line_angle = RulerLineAngle::Free;
         let ctx = egui::Context::default();
         let mut live = None;
@@ -226,7 +230,10 @@ mod tests {
         )
         .drop_without_applying_deltas();
         assert_eq!(live, Some(RulerLineAngle::Perpendicular));
-        assert_eq!(scene.persistence.settings.ruler_line_angle, RulerLineAngle::Free);
+        assert_eq!(
+            scene.persistence.settings.ruler_line_angle,
+            RulerLineAngle::Free
+        );
         Ok(())
     }
 }

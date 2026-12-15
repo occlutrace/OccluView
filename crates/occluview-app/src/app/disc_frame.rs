@@ -74,12 +74,12 @@ pub(super) fn world_arch_frame(entry: &SceneMesh) -> Option<ArchFrame> {
 }
 
 /// Split raw wheel input over the Section panel into `(resize, zoom)` notches;
-/// The command modifier selects resize. Drains the wheel delta only when the panel owns the
-/// pointer and the delta is non-zero, leaving other input untouched.
+/// the command modifier selects resize. Drains the wheel delta only over the
+/// panel with a non-zero vertical delta, leaving other input untouched.
 pub(super) fn section_panel_wheel(
     ctx: &egui::Context,
     over_section_panel: bool,
-    ctrl: bool,
+    command: bool,
 ) -> (f32, f32) {
     let raw_scroll = super::wheel_input::raw_wheel_delta(ctx).y;
     if !over_section_panel || raw_scroll == 0.0 {
@@ -87,7 +87,7 @@ pub(super) fn section_panel_wheel(
     }
     let raw_scroll = super::wheel_input::take_raw_wheel_delta(ctx).y;
     let notches = raw_scroll / DISC_WHEEL_PX_PER_NOTCH;
-    if ctrl {
+    if command {
         (notches, 0.0)
     } else {
         (0.0, notches)

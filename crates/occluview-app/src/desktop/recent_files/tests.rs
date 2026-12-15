@@ -1,5 +1,3 @@
-#![expect(clippy::expect_used)] // Test assertions call expect on fixed inputs.
-
 use std::path::PathBuf;
 
 use super::{RecentFiles, RecentFilesDecode, NATIVE_V2_HEADER};

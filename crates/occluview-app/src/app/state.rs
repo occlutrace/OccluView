@@ -246,7 +246,6 @@ impl SceneContext<'_> {
     /// focused keyboard field is up, or the bridge tool is active. The
     /// `_unguarded` callee runs without these guards.
     pub(super) fn handle_edit_shortcuts(&mut self, ctx: &egui::Context) {
-        // The bridge tool also blocks edit hotkeys; it is not a modal dialog.
         if !self.input_allowed
             || self.ui.modal_dialog_open()
             || ctx.egui_wants_keyboard_input()

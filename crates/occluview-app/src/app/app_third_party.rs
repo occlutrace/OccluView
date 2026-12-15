@@ -42,10 +42,7 @@ impl SceneContext<'_> {
             |ui| {
                 ui_theme::dialog_header(
                     ui,
-                    &self
-                        .ui
-                        .locale
-                        .tr(message_id!("about-licenses")),
+                    &self.ui.locale.tr(message_id!("about-licenses")),
                     AppIcon::Licenses,
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

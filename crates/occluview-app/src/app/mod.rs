@@ -136,7 +136,6 @@ mod wheel_input;
 
 pub(crate) mod workspace;
 
-// Imports that child modules reach through `super`.
 use app_layer_edits::{
     apply_last_mesh_edit_redo_with_status, apply_last_mesh_edit_undo_with_status,
     apply_layer_context_action_with_status,

@@ -9,7 +9,9 @@ use crate::desktop::recent_files::{RecentEntry, RecentFiles};
 /// One Jump List entry for a recent scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct JumpListItem {
+    /// Jump List label: primary file name and extra-path count.
     pub(super) title: String,
+    /// One full path per line in scene order.
     pub(super) tooltip: String,
     /// UTF-16 Windows command-line arguments that reopen the scene.
     pub(super) arguments: Vec<u16>,

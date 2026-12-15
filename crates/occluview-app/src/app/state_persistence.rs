@@ -20,7 +20,7 @@ use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
 use super::workspace::id::SceneKey;
 
-/// How long the sculpt sliders must stay still before settings are marked dirty.
+/// How long sculpt control changes wait before settings are marked dirty.
 const SCULPT_SETTINGS_PERSIST_DELAY: Duration = Duration::from_secs(1);
 
 /// Persisted settings, recent files, export directory, and update-notice state.

@@ -32,9 +32,9 @@ enum NativeRecentFilesV2 {
     },
 }
 
-/// A stored list this binary cannot decode: a newer version, another platform's
-/// envelope, or malformed data. Callers must leave the stored file untouched
-/// until an explicit clear.
+/// Decode result for stored recent-file text. `Unsupported` covers a newer
+/// version, another platform's envelope, or malformed data; callers must leave
+/// the stored file untouched until an explicit clear.
 pub(crate) enum RecentFilesDecode {
     Supported(RecentFiles),
     Unsupported,
@@ -73,6 +73,7 @@ impl RecentEntry {
         self.paths.first().map(PathBuf::as_path)
     }
 
+    /// Primary file name plus an extra-path count for menus and Jump Lists.
     pub(crate) fn scene_title(&self) -> String {
         let primary = self.primary_path().map_or_else(
             || String::from("Scene"),
@@ -86,6 +87,7 @@ impl RecentEntry {
         }
     }
 
+    /// One full path per line in scene order.
     pub(crate) fn hover_text(&self) -> String {
         self.paths
             .iter()
@@ -404,6 +406,7 @@ fn decode_escape(first: char, second: char) -> Option<char> {
     }
 }
 
+/// Last non-empty path component, or `None` when the path has none.
 pub(crate) fn path_display_name(path: &Path) -> Option<String> {
     path.display()
         .to_string()

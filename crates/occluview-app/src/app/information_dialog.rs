@@ -9,6 +9,7 @@ pub(super) enum InformationDialog {
 }
 
 impl InformationDialog {
+    /// True when an information dialog is open.
     pub(super) const fn is_open(self) -> bool {
         !matches!(self, Self::None)
     }

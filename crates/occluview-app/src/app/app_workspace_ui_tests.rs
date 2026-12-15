@@ -6,22 +6,12 @@ use std::sync::Arc;
 use eframe::egui;
 use glam::vec3;
 
-use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::app_test_support::{key_event, named_scene, test_app};
 use crate::app::state_render::RenderedFrame;
 use crate::app::workspace::commands::SplitSide;
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::OccluViewApp;
 use crate::viewer::{home_camera_for_scene, project_world_to_viewport};
-
-fn key_event(key: egui::Key) -> egui::Event {
-    egui::Event::Key {
-        key,
-        physical_key: None,
-        pressed: true,
-        repeat: false,
-        modifiers: egui::Modifiers::NONE,
-    }
-}
 
 // AccessKit reports f64 bounds while egui positions widgets in f32.
 #[expect(clippy::cast_possible_truncation)]
@@ -376,12 +366,7 @@ fn drop_prompt_keeps_long_names_in_bounds_and_queues_only_the_chosen_scene() {
             &ctx,
             vec![
                 egui::Event::PointerMoved(point),
-                egui::Event::PointerButton {
-                    pos: point,
-                    button: egui::PointerButton::Primary,
-                    pressed,
-                    modifiers: egui::Modifiers::NONE,
-                },
+                pointer_button(point, egui::PointerButton::Primary, pressed),
             ],
         );
     }
@@ -413,12 +398,7 @@ fn focused_divider_cancels_with_escape_and_defers_f6_until_release() {
         &ctx,
         vec![
             egui::Event::PointerMoved(start),
-            egui::Event::PointerButton {
-                pos: start,
-                button: egui::PointerButton::Primary,
-                pressed: true,
-                modifiers: egui::Modifiers::NONE,
-            },
+            pointer_button(start, egui::PointerButton::Primary, true),
         ],
     );
     ctx.memory_mut(|memory| memory.request_focus(egui::Id::new("workspace-scene-divider")));
@@ -435,12 +415,7 @@ fn focused_divider_cancels_with_escape_and_defers_f6_until_release() {
     run_frame(
         &mut app,
         &ctx,
-        vec![egui::Event::PointerButton {
-            pos: end,
-            button: egui::PointerButton::Primary,
-            pressed: false,
-            modifiers: egui::Modifiers::NONE,
-        }],
+        vec![pointer_button(end, egui::PointerButton::Primary, false)],
     );
     assert_ne!(app.workspace.active_id(), original_active);
 }

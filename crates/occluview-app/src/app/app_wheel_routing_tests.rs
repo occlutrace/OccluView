@@ -32,11 +32,7 @@ fn consumer_wheel_section_drain_prevents_camera_zoom() {
     let mut camera_changed = true;
 
     ctx.run_ui(input, |ui| {
-        section = Some(section_panel_wheel(
-            ui.ctx(),
-            true,
-            false,
-        ));
+        section = Some(section_panel_wheel(ui.ctx(), true, false));
         camera_changed = zoom_camera_from_wheel(
             &mut camera,
             ui.ctx(),
@@ -90,9 +86,7 @@ fn viewport_wheel_preserves_zoom_factor_direction() {
             egui::Modifiers::NONE,
         )]),
         |ui| {
-            zoom_in = Some(zoom_factor_from_scroll(
-                raw_wheel_delta(ui.ctx()).y,
-            ));
+            zoom_in = Some(zoom_factor_from_scroll(raw_wheel_delta(ui.ctx()).y));
         },
     )
     .drop_without_applying_deltas();
@@ -104,9 +98,7 @@ fn viewport_wheel_preserves_zoom_factor_direction() {
             egui::Modifiers::NONE,
         )]),
         |ui| {
-            zoom_out = Some(zoom_factor_from_scroll(
-                raw_wheel_delta(ui.ctx()).y,
-            ));
+            zoom_out = Some(zoom_factor_from_scroll(raw_wheel_delta(ui.ctx()).y));
         },
     )
     .drop_without_applying_deltas();
