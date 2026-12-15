@@ -9,8 +9,8 @@ use super::EditModeController;
 
 impl EditModeController {
     /// Select the face under `hit`, or clear it when `unmark` is set. Returns true when the
-    /// hit resolved to a selectable layer, even when the mark was already in that state;
-    /// false while an edit is busy.
+    /// hit names a selectable layer and an in-range triangle, even when the mark was already
+    /// in that state; false while an edit is busy.
     pub(crate) fn select_face_hit_with_mode(
         &mut self,
         scene: &Scene,
@@ -52,6 +52,7 @@ impl EditModeController {
         self.active_layer_id
     }
 
+    /// Marks cached for `layer_id`, or `None` when no entry is cached.
     pub(crate) fn selected_faces_for_layer(
         &self,
         layer_id: SceneMeshId,
@@ -59,6 +60,7 @@ impl EditModeController {
         self.selections.selection_for_layer(layer_id)
     }
 
+    /// Clear marks on selectable layers; true when any mark was cleared, false while busy.
     pub(crate) fn clear_visible_selections(&mut self, scene: &Scene) -> bool {
         if self.is_busy() {
             return false;

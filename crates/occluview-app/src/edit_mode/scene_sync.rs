@@ -74,7 +74,7 @@ impl EditModeController {
             HistoryStepKind::LayerEdit { layer_id } | HistoryStepKind::SceneEdit { layer_id } => {
                 layer_id
             }
-            // A linked transfer leaves its layer absent from one scene; the workspace owns the guard.
+            // A linked transfer leaves one scene without the layer; the workspace owns the guard.
             HistoryStepKind::Transfer => return,
         };
         let layer_exists = scene
