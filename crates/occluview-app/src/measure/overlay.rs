@@ -87,7 +87,7 @@ pub(crate) fn paint_measurements(
     }
 }
 
-/// The ruler end at most [`RULER_ANCHOR_GRAB_RADIUS_PX`] from `pointer`, nearest first, or `None`.
+/// The ruler end nearest `pointer` within [`RULER_ANCHOR_GRAB_RADIUS_PX`], or `None`.
 pub(crate) fn ruler_anchor_at(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -138,7 +138,8 @@ pub(crate) fn ruler_line_target(
     Some((base, placement))
 }
 
-/// Where a ruler ending on `base` meets it; `None` when the line is seen end-on or missed.
+/// Where a ruler ending on `base` meets it; a free angle is `None` when the
+/// line is seen end-on or missed.
 pub(crate) fn line_placement(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -156,7 +157,7 @@ pub(crate) fn line_placement(
     }
 }
 
-/// The drawn ruler line within [`RULER_LINE_SNAP_PX`] of `pointer`, nearest first.
+/// The drawn ruler line nearest `pointer` within [`RULER_LINE_SNAP_PX`].
 fn ruler_line_index_under(
     camera: &Camera,
     viewport_rect: egui::Rect,

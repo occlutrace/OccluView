@@ -1,4 +1,4 @@
-#![allow(clippy::float_cmp, clippy::expect_used)]
+#![allow(clippy::float_cmp)]
 
 use eframe::egui;
 

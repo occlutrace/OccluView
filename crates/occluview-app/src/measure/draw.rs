@@ -44,6 +44,20 @@ pub(crate) fn segment(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2) {
     );
 }
 
+fn haloed_line(painter: &egui::Painter, points: &[egui::Pos2]) {
+    painter.add(egui::Shape::line(
+        points.to_vec(),
+        egui::Stroke::new(
+            SEGMENT_HALO_PX,
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 170),
+        ),
+    ));
+    painter.add(egui::Shape::line(
+        points.to_vec(),
+        egui::Stroke::new(SEGMENT_STROKE_PX, ui_theme::ThemeTokens::from_painter(painter).accent()),
+    ));
+}
+
 /// Anchor marker: a white halo behind an accent dot at `pos`.
 pub(crate) fn anchor_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(pos, ANCHOR_HALO_PX, egui::Color32::WHITE);
@@ -155,17 +169,7 @@ pub(super) fn right_angle_mark(
         corner + (along + toward) * RIGHT_ANGLE_LEG_PX,
         corner + toward * RIGHT_ANGLE_LEG_PX,
     ];
-    painter.add(egui::Shape::line(
-        points.clone(),
-        egui::Stroke::new(
-            SEGMENT_HALO_PX,
-            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 170),
-        ),
-    ));
-    painter.add(egui::Shape::line(
-        points,
-        egui::Stroke::new(SEGMENT_STROKE_PX, ui_theme::ThemeTokens::from_painter(painter).accent()),
-    ));
+    haloed_line(painter, &points);
 }
 
 /// Arc at `corner` over the angle between two directions. Returns the label
@@ -186,17 +190,7 @@ pub(super) fn angle_arc(
             corner + egui::vec2(angle.cos(), angle.sin()) * ANGLE_ARC_RADIUS_PX
         })
         .collect();
-    painter.add(egui::Shape::line(
-        points.clone(),
-        egui::Stroke::new(
-            SEGMENT_HALO_PX,
-            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 170),
-        ),
-    ));
-    painter.add(egui::Shape::line(
-        points,
-        egui::Stroke::new(SEGMENT_STROKE_PX, ui_theme::ThemeTokens::from_painter(painter).accent()),
-    ));
+    haloed_line(painter, &points);
     angle_label_anchor(corner, from, to)
 }
 

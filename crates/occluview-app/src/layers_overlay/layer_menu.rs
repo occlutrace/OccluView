@@ -1,10 +1,13 @@
 use eframe::egui;
 use occluview_core::SceneMeshId;
+use occluview_formats::units::{recommend_glb_scale, GlbScaleRecommendation};
 
+use crate::i18n::{message_id, LocaleManager, MessageId};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme::{self, RADIUS_CELL};
+use crate::ui::ui_theme;
 
+use super::menu_row::{menu_item, menu_item_state, menu_title};
 use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH};
 
 /// What the layer context menu needs about one layer.
@@ -42,7 +45,7 @@ pub(super) fn attach_layer_context_menu(
     context_request: &mut Option<LayerContextRequest>,
     scene_tabs: Option<&LayerSceneTabs<'_>>,
     scene_action: &mut Option<LayerOverlaySceneAction>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     response.context_menu(|ui| {
         show_layer_context_menu(ui, target, context_request, locale);
@@ -57,7 +60,7 @@ fn show_layer_transfer_action(
     layer_id: SceneMeshId,
     scene_tabs: &LayerSceneTabs<'_>,
     scene_action: &mut Option<LayerOverlaySceneAction>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     let other_scene = scene_tabs
         .scenes
@@ -68,7 +71,7 @@ fn show_layer_transfer_action(
             return;
         }
         ui.separator();
-        let label = locale.tr(crate::i18n::message_id!("workspace-layer-move-new-scene"));
+        let label = locale.tr(message_id!("workspace-layer-move-new-scene"));
         if menu_item(ui, AppIcon::MoveLayer, &label, true).clicked() {
             *scene_action = Some(LayerOverlaySceneAction::TransferToNew { layer_id });
             ui.close();
@@ -78,7 +81,7 @@ fn show_layer_transfer_action(
 
     ui.separator();
     let label = locale.tr_with(
-        crate::i18n::message_id!("workspace-layer-move-scene"),
+        message_id!("workspace-layer-move-scene"),
         &[("scene", destination.name)],
     );
     if menu_item(ui, AppIcon::MoveLayer, &label, true).clicked() {
@@ -95,7 +98,7 @@ pub(crate) fn show_layer_context_menu(
     ui: &mut egui::Ui,
     target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     // Pin the width so a menu opened at a screen edge does not wrap labels.
     ui.set_min_width(CONTEXT_MENU_WIDTH);
@@ -121,25 +124,25 @@ fn show_unit_actions(
     target: &LayerMenuTarget,
     extent: f32,
     request: &mut Option<LayerContextRequest>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
-    ui.label(egui::RichText::new(locale.tr(crate::i18n::message_id!("layer-units-unverified")))
+    ui.label(egui::RichText::new(locale.tr(message_id!("layer-units-unverified")))
         .color(ui_theme::ThemeTokens::from_ui(ui).warning()));
-    let suggestion = match occluview_formats::units::recommend_glb_scale(extent) {
-        occluview_formats::units::GlbScaleRecommendation::MetersToMillimeters =>
-            crate::i18n::message_id!("load-units-suggest-meters"),
-        occluview_formats::units::GlbScaleRecommendation::KeepAsMillimeters =>
-            crate::i18n::message_id!("load-units-suggest-millimeters"),
-        occluview_formats::units::GlbScaleRecommendation::Unclear =>
-            crate::i18n::message_id!("load-units-unclear"),
+    let suggestion = match recommend_glb_scale(extent) {
+        GlbScaleRecommendation::MetersToMillimeters =>
+            message_id!("load-units-suggest-meters"),
+        GlbScaleRecommendation::KeepAsMillimeters =>
+            message_id!("load-units-suggest-millimeters"),
+        GlbScaleRecommendation::Unclear =>
+            message_id!("load-units-unclear"),
     };
     ui.label(locale.tr(suggestion));
     for (key, action) in [
-        (crate::i18n::message_id!("layer-units-use-mm"), LayerContextAction::ConfirmMillimeters),
-        (crate::i18n::message_id!("layer-units-use-meters"), LayerContextAction::ConfirmMeters),
+        (message_id!("layer-units-use-mm"), LayerContextAction::ConfirmMillimeters),
+        (message_id!("layer-units-use-meters"), LayerContextAction::ConfirmMeters),
     ] {
         if ui.button(locale.tr(key))
-            .on_hover_text(locale.tr(crate::i18n::message_id!("layer-units-source-scope")))
+            .on_hover_text(locale.tr(message_id!("layer-units-source-scope")))
             .clicked()
         {
             *request = Some(LayerContextRequest {
@@ -156,14 +159,14 @@ fn show_material_actions(
     ui: &mut egui::Ui,
     target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     layer_menu_button(
         ui,
         target,
         MenuButton::new(
             AppIcon::Palette,
-            crate::i18n::message_id!("layer-menu-next-tint"),
+            message_id!("layer-menu-next-tint"),
             true,
             LayerContextAction::NextTint,
         ),
@@ -172,12 +175,12 @@ fn show_material_actions(
     );
     let (colors_key, colors_icon) = if target.show_vertex_colors {
         (
-            crate::i18n::message_id!("layer-menu-hide-colors"),
+            message_id!("layer-menu-hide-colors"),
             AppIcon::ScanColors,
         )
     } else {
         (
-            crate::i18n::message_id!("layer-menu-show-colors"),
+            message_id!("layer-menu-show-colors"),
             AppIcon::ScanColorsOff,
         )
     };
@@ -197,12 +200,12 @@ fn show_material_actions(
     if target.has_texture {
         let (texture_key, texture_icon) = if target.show_texture {
             (
-                crate::i18n::message_id!("layer-menu-disable-texture"),
+                message_id!("layer-menu-disable-texture"),
                 AppIcon::Texture,
             )
         } else {
             (
-                crate::i18n::message_id!("layer-menu-show-texture"),
+                message_id!("layer-menu-show-texture"),
                 AppIcon::TextureOff,
             )
         };
@@ -226,36 +229,36 @@ fn show_mesh_edit_actions(
     ui: &mut egui::Ui,
     target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     for (icon, key, enabled, action) in [
         (
             AppIcon::EditMesh,
-            crate::i18n::message_id!("layer-menu-mesh-editing"),
+            message_id!("layer-menu-mesh-editing"),
             target.face_editable,
             LayerContextAction::EditMesh,
         ),
         (
             AppIcon::BridgeSplit,
-            crate::i18n::message_id!("layer-menu-split-bridge"),
+            message_id!("layer-menu-split-bridge"),
             target.visible && target.face_editable,
             LayerContextAction::BridgeSplit,
         ),
         (
             AppIcon::Repair,
-            crate::i18n::message_id!("layer-menu-repair"),
+            message_id!("layer-menu-repair"),
             target.face_editable,
             LayerContextAction::RepairMesh,
         ),
         (
             AppIcon::FlipNormals,
-            crate::i18n::message_id!("layer-menu-flip-normals"),
+            message_id!("layer-menu-flip-normals"),
             target.face_editable,
             LayerContextAction::InvertNormals,
         ),
         (
             AppIcon::Export,
-            crate::i18n::message_id!("layer-menu-export"),
+            message_id!("layer-menu-export"),
             target.can_export,
             LayerContextAction::ExportLayer,
         ),
@@ -275,7 +278,7 @@ fn show_contact_actions(
     ui: &mut egui::Ui,
     target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     if target.contacts {
         layer_menu_button(
@@ -283,7 +286,7 @@ fn show_contact_actions(
             target,
             MenuButton::new(
                 AppIcon::Contacts,
-                crate::i18n::message_id!("layer-menu-hide-contacts"),
+                message_id!("layer-menu-hide-contacts"),
                 true,
                 LayerContextAction::HideContacts,
             )
@@ -299,7 +302,7 @@ fn show_contact_actions(
         target,
         MenuButton::new(
             AppIcon::Contacts,
-            crate::i18n::message_id!("layer-menu-contacts"),
+            message_id!("layer-menu-contacts"),
             target.can_read_contacts,
             LayerContextAction::Contacts,
         ),
@@ -308,7 +311,7 @@ fn show_contact_actions(
     );
     if !target.can_read_contacts {
         response
-            .on_hover_text(locale.tr(crate::i18n::message_id!("layer-menu-contacts-unavailable")));
+            .on_hover_text(locale.tr(message_id!("layer-menu-contacts-unavailable")));
     }
 }
 
@@ -316,12 +319,12 @@ fn show_layer_actions(
     ui: &mut egui::Ui,
     target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) {
     let wireframe_key = if target.wireframe {
-        crate::i18n::message_id!("layer-menu-hide-wireframe")
+        message_id!("layer-menu-hide-wireframe")
     } else {
-        crate::i18n::message_id!("layer-menu-show-wireframe")
+        message_id!("layer-menu-show-wireframe")
     };
     layer_menu_button(
         ui,
@@ -341,7 +344,7 @@ fn show_layer_actions(
         target,
         MenuButton::new(
             AppIcon::Trash,
-            crate::i18n::message_id!("layer-menu-remove"),
+            message_id!("layer-menu-remove"),
             true,
             LayerContextAction::Remove,
         ),
@@ -352,7 +355,7 @@ fn show_layer_actions(
 
 struct MenuButton {
     icon: AppIcon,
-    key: crate::i18n::MessageId,
+    key: MessageId,
     enabled: bool,
     action: LayerContextAction,
     selected: Option<bool>,
@@ -361,7 +364,7 @@ struct MenuButton {
 impl MenuButton {
     const fn new(
         icon: AppIcon,
-        key: crate::i18n::MessageId,
+        key: MessageId,
         enabled: bool,
         action: LayerContextAction,
     ) -> Self {
@@ -385,7 +388,7 @@ fn layer_menu_button(
     target: &LayerMenuTarget,
     button: MenuButton,
     context_request: &mut Option<LayerContextRequest>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> egui::Response {
     let response = menu_item_state(
         ui,
@@ -405,205 +408,3 @@ fn layer_menu_button(
     response
 }
 
-/// One custom-painted context-menu row: a vector glyph in a fixed gutter, then the label.
-pub(super) fn menu_item(
-    ui: &mut egui::Ui,
-    icon: AppIcon,
-    label: &str,
-    enabled: bool,
-) -> egui::Response {
-    menu_item_state(ui, icon, label, enabled, None)
-}
-
-fn menu_item_state(
-    ui: &mut egui::Ui,
-    icon: AppIcon,
-    label: &str,
-    enabled: bool,
-    selected: Option<bool>,
-) -> egui::Response {
-    const ROW_H: f32 = 22.0;
-    const PAD_L: f32 = 6.0;
-    const GUTTER: f32 = 18.0;
-    const ICON: f32 = 15.0;
-    const LABEL_GAP: f32 = 8.0;
-
-    let width = ui.available_width();
-    let sense = if enabled {
-        egui::Sense::click()
-    } else {
-        egui::Sense::hover()
-    };
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, ROW_H), sense);
-
-    let hovered = enabled && response.hovered();
-    let fg = if !enabled {
-        ui.visuals().weak_text_color()
-    } else if hovered {
-        ui_theme::ThemeTokens::from_ui(ui).accent()
-    } else {
-        ui_theme::ThemeTokens::from_ui(ui).text()
-    };
-
-    let painter = ui.painter();
-    if hovered {
-        painter.rect_filled(
-            rect,
-            RADIUS_CELL,
-            ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12),
-        );
-    }
-    let icon_center = egui::pos2(rect.left() + PAD_L + GUTTER * 0.5, rect.center().y);
-    let icon_rect = egui::Rect::from_center_size(icon_center, egui::vec2(ICON, ICON));
-    crate::ui::icons::paint(painter, icon_rect, icon, fg);
-    painter.text(
-        egui::pos2(rect.left() + PAD_L + GUTTER + LABEL_GAP, rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        label,
-        egui::FontId::proportional(12.5),
-        fg,
-    );
-    crate::ui::accessibility::button(&response, label, enabled, selected);
-    response
-}
-
-/// Menu title: the layer label reduced to its final path component, then
-/// middle-elided to keep its extension visible.
-fn menu_title(ui: &mut egui::Ui, label: &str) {
-    let name = menu_title_name(label);
-    let font = egui::FontId::proportional(10.5);
-    let budget = ui.available_width();
-    // A cloned context lets the measure closure avoid borrowing `ui`.
-    let ctx = ui.ctx().clone();
-    let measure = {
-        let font = font.clone();
-        move |text: &str| {
-            ctx.fonts_mut(|fonts| {
-                fonts
-                    .layout_no_wrap(text.to_owned(), font.clone(), egui::Color32::WHITE)
-                    .size()
-                    .x
-            })
-        }
-    };
-    let title = elide_middle(name, budget, measure);
-    ui.label(egui::RichText::new(title).weak().size(10.5));
-}
-
-/// Final component of `label`; `label` unchanged when it ends in a separator.
-fn menu_title_name(label: &str) -> &str {
-    label
-        .rsplit(['/', '\\'])
-        .next()
-        .filter(|name| !name.is_empty())
-        .unwrap_or(label)
-}
-
-/// Middle-elide `text` to fit `max_width` px, keeping a prefix and a suffix joined
-/// by '…'. The tail gets the extra character, so an extension stays visible; an
-/// input of at most two characters is returned unchanged and '…' is the fallback.
-fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
-    const ELLIPSIS: char = '…';
-    if measure(text) <= max_width {
-        return text.to_string();
-    }
-    let chars: Vec<char> = text.chars().collect();
-    let n = chars.len();
-    if n <= 2 {
-        return text.to_string();
-    }
-    let build = |keep: usize| -> String {
-        let front = keep / 2;
-        let back = keep - front;
-        let head: String = chars[..front].iter().collect();
-        let tail: String = chars[n - back..].iter().collect();
-        format!("{head}{ELLIPSIS}{tail}")
-    };
-    // Assumes the measure is monotone in keep; the search stops at the widest fit.
-    let mut lo = 0usize;
-    let mut hi = n - 1;
-    let mut best = 0usize;
-    while lo <= hi {
-        let mid = lo.midpoint(hi);
-        if measure(&build(mid)) <= max_width {
-            best = mid;
-            lo = mid + 1;
-        } else if mid == 0 {
-            break;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    build(best)
-}
-
-#[cfg(test)]
-mod tests {
-    // The tests use a fake monospace measure (chars × px) and compare extensions.
-    #![allow(
-        clippy::cast_precision_loss,
-        clippy::case_sensitive_file_extension_comparisons
-    )]
-
-    use super::{elide_middle, menu_title_name};
-
-    #[test]
-    fn menu_title_name_strips_a_path_to_its_file_name() {
-        assert_eq!(
-            menu_title_name(r"C:\cases\lower_scan.stl"),
-            "lower_scan.stl"
-        );
-        assert_eq!(menu_title_name("/home/clinic/upper.ply"), "upper.ply");
-        assert_eq!(menu_title_name("Upper arch"), "Upper arch");
-        assert_eq!(menu_title_name("weird/"), "weird/");
-    }
-
-    #[test]
-    fn elide_middle_leaves_a_short_name_untouched() {
-        let measure = |s: &str| s.chars().count() as f32 * 7.0;
-        assert_eq!(elide_middle("lower.stl", 400.0, measure), "lower.stl");
-    }
-
-    #[test]
-    fn elide_middle_returns_a_two_character_name_unchanged_when_it_overflows() {
-        let measure = |s: &str| s.chars().count() as f32 * 7.0;
-        assert_eq!(elide_middle("ab", 3.0, measure), "ab");
-    }
-
-    #[test]
-    fn elide_middle_keeps_prefix_and_extension_for_a_long_name() {
-        let name = "synthetic-arch-2026-06-30-final-waxupmodel.stl";
-        let measure = |s: &str| s.chars().count() as f32 * 7.0;
-        let max = 22.0 * 7.0;
-
-        let out = elide_middle(name, max, measure);
-
-        assert!(
-            out.contains('…'),
-            "a long name should be middle-elided: {out}"
-        );
-        assert!(
-            out.ends_with(".stl"),
-            "the file extension must stay visible: {out}"
-        );
-        let head: String = out.chars().take_while(|&c| c != '…').collect();
-        assert!(
-            name.starts_with(&head),
-            "the elided head must be a real prefix of the name: {out}"
-        );
-        assert!(
-            measure(&out) <= max,
-            "the elided title must fit the width budget: {out}"
-        );
-        assert!(
-            out.chars().count() < name.chars().count(),
-            "the elided title must be shorter than the original: {out}"
-        );
-    }
-
-    #[test]
-    fn elide_middle_falls_back_to_the_ellipsis_when_nothing_fits() {
-        let measure = |s: &str| s.chars().count() as f32 * 7.0;
-        assert_eq!(elide_middle("anything.stl", 3.0, measure), "…");
-    }
-}

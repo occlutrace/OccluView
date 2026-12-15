@@ -24,6 +24,7 @@ pub(crate) enum UiLanguagePreference {
 }
 
 impl UiLanguagePreference {
+    /// Resolve `Auto` from the OS tag; keep an explicit tag.
     pub(super) fn effective_tag(&self, auto_resolved: &'static str) -> &'static str {
         match self {
             Self::Auto => auto_resolved,

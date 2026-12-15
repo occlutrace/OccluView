@@ -2,6 +2,7 @@ mod color;
 mod label;
 mod layer_menu;
 mod layout;
+mod menu_row;
 mod row;
 mod scene_menu;
 
