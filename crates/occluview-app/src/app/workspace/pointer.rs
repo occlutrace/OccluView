@@ -6,6 +6,8 @@ use super::id::{PaneId, SceneKey};
 use super::input::{GestureKind, GestureOwner, PaneTarget, PointerButtons, PressResult};
 use super::layout::WorkspaceLayout;
 use super::pane_geometry::pane_header_rect;
+use crate::app::overlay::EditorTab;
+use crate::layers_overlay::current_panel_rect;
 use crate::app::OccluViewApp;
 
 #[derive(Clone)]
@@ -214,7 +216,7 @@ impl OccluViewApp {
             .scene
             .as_deref()
             .map_or(0, |scene| scene.meshes().len());
-        crate::layers_overlay::current_panel_rect(ctx, workspace_rect, scene_count)
+        current_panel_rect(ctx, workspace_rect, scene_count)
             .contains(pointer)
     }
 
@@ -233,7 +235,7 @@ impl OccluViewApp {
             GestureKind::Ruler
         } else if scene.document.edit_mode.lasso_armed()
             || (scene.document.edit_mode.has_active_session()
-                && scene.tools.editor_tab == crate::app::overlay::EditorTab::EditMesh)
+                && scene.tools.editor_tab == EditorTab::EditMesh)
         {
             GestureKind::Lasso
         } else {
