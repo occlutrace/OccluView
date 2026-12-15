@@ -122,7 +122,7 @@ fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: 
 
     let along = to - from;
     let length = along.length();
-    // Closer than this the markers touch and a head would smear.
+    // Below this the head smears into the markers.
     if length < MARKER_RADIUS_PX * 3.0 {
         return;
     }
@@ -156,14 +156,17 @@ fn marker(
     );
 }
 
-const LEGEND_STEPS: usize = 64;
+pub(in crate::align) const LEGEND_STEPS: usize = 64;
 
 /// Value at `step` of `steps` along the legend bar, in millimeters. Magnitude runs
 /// from zero to `scale_mm`; signed from `-scale_mm` to `+scale_mm`; `steps` below 2 are read as 2.
 pub(in crate::align) fn legend_value_mm(
     step: usize, steps: usize, mode: RampMode, scale_mm: f64,
 ) -> f64 {
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "Legend step indices are small integers converted for value interpolation."
+    )]
     let fraction = step as f64 / (steps.max(2) - 1) as f64;
     match mode {
         RampMode::Magnitude => fraction * scale_mm,
@@ -240,9 +243,15 @@ pub(in crate::align) fn paint_legend(
     let ramp = settings.ramp();
     for step in 0..STEPS {
         let color = legend_color_at(step, STEPS, &ramp);
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "Legend step indices are small integers converted for bar pixel offsets."
+        )]
         let x0 = rect.left() + rect.width() * (step as f32 / STEPS as f32);
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "Legend step indices are small integers converted for bar pixel offsets."
+        )]
         let x1 = rect.left() + rect.width() * ((step + 1) as f32 / STEPS as f32);
         painter.rect_filled(
             egui::Rect::from_min_max(

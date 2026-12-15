@@ -1,5 +1,3 @@
-#![expect(clippy::panic, reason = "The AccessKit probe requires the orientation radio to render.")]
-
 use eframe::egui;
 use occluview_align::Orientation;
 

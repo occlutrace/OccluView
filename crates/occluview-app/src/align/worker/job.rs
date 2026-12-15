@@ -1,4 +1,5 @@
 use glam::{DAffine3, DVec3};
+
 use occluview_align::{
     bounds_of, deviation, deviation_colors, deviation_stats, display_map_cancellable, fit_pairs,
     observability, search_alignment, AlignmentInput, CancelFlag, DeviationMap, DeviationStats,

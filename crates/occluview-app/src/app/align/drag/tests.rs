@@ -7,10 +7,10 @@ use std::sync::Arc;
 
 use eframe::egui;
 use glam::{Affine3A, Quat, Vec3};
-use occluview_core::{Camera, Mesh, Scene, SceneMesh, Vertex};
+use occluview_core::{Camera, Scene, SceneMeshId};
 
-use crate::align::drag::{mm_per_pixel, screen_delta_to_world, DragConstraint};
-use crate::align::panel::AlignTab;
+use crate::align::drag::DragConstraint;
+use crate::align::state::AlignDrag;
 use crate::app::app_test_support::{
     named_scene, push_named_layer, scene_names_for_context, test_app,
 };
@@ -52,112 +52,6 @@ fn drag_frame(turning: bool) -> DragFrame {
         motion: egui::vec2(40.0, 0.0),
         turning,
     }
-}
-
-struct DragFixture {
-    app: OccluViewApp,
-    layer: SceneMeshId,
-    ctx: egui::Context,
-    viewport: egui::Rect,
-    press_at: egui::Pos2,
-    modifiers: egui::Modifiers,
-    viewport_id: egui::Id,
-    target: Vec3,
-}
-
-fn drag_fixture(name: &str) -> DragFixture {
-    let mesh = Mesh::new(
-        Some("jaw".to_string()),
-        vec![
-            Vertex::at(Vec3::new(0.0, 0.0, 0.0)),
-            Vertex::at(Vec3::new(40.0, 0.0, 0.0)),
-            Vertex::at(Vec3::new(0.0, 40.0, 0.0)),
-        ],
-        vec![0, 1, 2],
-    )
-    .expect("a triangle is a mesh");
-    let mut scene = Scene::new();
-    scene.add(SceneMesh::new(mesh));
-    let id = scene.meshes()[0].id();
-    let mut app = test_app(name);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    let camera = frame_camera(&app);
-    app.workspace.scenes[0].render.camera = Some(camera);
-    app.workspace.scenes[0].tools.align.tool.arm();
-    app.workspace.scenes[0].tools.align.tab = AlignTab::Manually;
-
-    let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
-    let target = Vec3::new(30.0, 5.0, 0.0);
-    let (press_at, _) = project_world_to_viewport(&camera, rect, target)
-        .expect("a surface point must project into the viewport");
-    let ctx = egui::Context::default();
-    app.ui.repaint_ctx = ctx.clone();
-    let modifiers = egui::Modifiers {
-        ctrl: true,
-        ..Default::default()
-    };
-    let viewport_id = egui::Id::new("align-raw-gesture-viewport");
-    DragFixture {
-        app,
-        layer: id,
-        ctx,
-        viewport: rect,
-        press_at,
-        modifiers,
-        viewport_id,
-        target,
-    }
-}
-
-const FIXTURE_CENTRE: Vec3 = Vec3::new(20.0, 20.0, 0.0);
-
-fn pointer_button(pos: egui::Pos2, pressed: bool, modifiers: egui::Modifiers) -> egui::Event {
-    egui::Event::PointerButton {
-        pos,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers,
-    }
-}
-
-fn drive_frame(
-    app: &mut OccluViewApp,
-    ctx: &egui::Context,
-    rect: egui::Rect,
-    viewport_id: egui::Id,
-    events: Vec<egui::Event>,
-) -> bool {
-    let raw = egui::RawInput {
-        screen_rect: Some(rect),
-        events,
-        ..Default::default()
-    };
-    let mut consumed = false;
-    ctx.run_ui(raw, |ui| {
-        let response = ui.interact(rect, viewport_id, egui::Sense::click_and_drag());
-        let frame_ctx = ui.ctx().clone();
-        consumed = app
-            .active_context()
-            .expect("live test scene")
-            .handle_align_drag(&response, &frame_ctx);
-    })
-    .drop_without_applying_deltas();
-    consumed
-}
-
-fn expected_free_translation(camera: &Camera, viewport: egui::Rect, motion: egui::Vec2) -> Vec3 {
-    let right = camera
-        .view_direction()
-        .cross(camera.view_up())
-        .normalize_or_zero();
-    let world_per_pixel =
-        mm_per_pixel(camera.orthographic_height, viewport.height());
-    screen_delta_to_world(
-        motion,
-        right,
-        camera.view_up(),
-        world_per_pixel,
-    )
 }
 
 #[test]

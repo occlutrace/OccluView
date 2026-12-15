@@ -85,6 +85,10 @@ fn typed_failures_resolve_to_their_catalog_keys() {
             FitRejection::NonFinite,
             "align-reject-nonfinite",
         ),
+        (
+            FitRejection::Inconsistent { error_mm: 1.5 },
+            "align-reject-inconsistent",
+        ),
     ] {
         assert_eq!(fit_rejection_parts(reason).0.as_str(), key);
     }

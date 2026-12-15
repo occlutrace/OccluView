@@ -142,3 +142,54 @@ fn a_patch_rewrites_only_the_vertices_it_lists() {
     assert_eq!(vertices[1].color, patched[1], "the listed vertex kept its old color");
     assert_eq!(vertices[2].color, base[2], "an unlisted vertex was repainted");
 }
+
+#[test]
+fn both_scans_keep_a_painted_buffer_at_once() {
+    let moving = simple_triangle_mesh(Some("moving")).expect("valid mesh");
+    let fixed = simple_triangle_mesh(Some("fixed")).expect("valid mesh");
+    let mut painted = PaintedVertexCache::default();
+    let moving_colors = [[1u8, 2, 3, 255]; 3];
+    let fixed_colors = [[4u8, 5, 6, 255]; 3];
+
+    painted.repaint(&moving, &moving_colors).expect("a repaint");
+    painted.repaint(&fixed, &fixed_colors).expect("a repaint");
+
+    assert!(
+        painted.has_slot_for(&moving, 3) && painted.has_slot_for(&fixed, 3),
+        "the second scan displaced the first scan's painted buffer"
+    );
+    let moving_vertices = painted.patch(&moving, &moving_colors, &[0]).expect("a patch");
+    assert_eq!(
+        moving_vertices[2].color, moving_colors[2],
+        "the moving scan's buffer was overwritten"
+    );
+    let fixed_vertices = painted.patch(&fixed, &fixed_colors, &[0]).expect("a patch");
+    assert_eq!(
+        fixed_vertices[1].color, fixed_colors[1],
+        "the two painted buffers collided"
+    );
+}
+
+#[test]
+fn a_reused_pose_survives_the_next_eviction() {
+    let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
+    let mut cache = AlignGeometry::default();
+    let first = cache.world_positions(&entry);
+    for z in [1.0, 2.0, 3.0] {
+        entry.transform = Affine3A::from_translation(Vec3::new(0.0, 0.0, z));
+        cache.world_positions(&entry);
+    }
+    entry.transform = Affine3A::IDENTITY;
+    assert!(std::sync::Arc::ptr_eq(
+        &first,
+        &cache.world_positions(&entry)
+    ));
+
+    entry.transform = Affine3A::from_translation(Vec3::new(0.0, 0.0, 4.0));
+    cache.world_positions(&entry);
+    entry.transform = Affine3A::IDENTITY;
+    assert!(
+        std::sync::Arc::ptr_eq(&first, &cache.world_positions(&entry)),
+        "reusing a cached pose did not refresh its slot, so the next pose evicted it"
+    );
+}

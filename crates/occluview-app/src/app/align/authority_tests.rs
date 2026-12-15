@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use eframe::egui;
 use glam::Vec3;
+
 use occluview_align::{DeviationStats, DeviationSummary, Observability, Rigid, Unmeasured};
 use occluview_core::SceneMeshId;
 
@@ -102,18 +103,6 @@ fn a_failed_align_worker_recovers_without_disabling_the_coarse_fit() {
         .expect("live test scene")
         .align_worker_mut()
         .poison_queue_for_tests();
-    for _ in 0..200 {
-        if app.workspace.scenes[0]
-            .tools
-            .align
-            .worker
-            .as_ref()
-            .is_some_and(AlignWorker::has_failed)
-        {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
     assert!(
         app.workspace.scenes[0]
             .tools

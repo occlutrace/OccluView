@@ -2,8 +2,8 @@
 //! geometry runs in [`crate::align::worker`], results apply in [`results`].
 
 mod brush;
-pub(crate) mod display;
-pub(crate) mod drag;
+mod display;
+mod drag;
 mod fit;
 mod pose_mutation;
 mod panel;
@@ -15,13 +15,13 @@ use glam::{Affine3A, DVec3, Vec3, Vec3A};
 use occluview_align::Rigid;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use crate::align::state::AlignOverlay;
 use super::SceneContext;
 use crate::align::drag::DragConstraint;
 use crate::align::geometry_cache::transform_key;
 use crate::align::markings::{AlignSide, MaskIdentity};
 use crate::align::overlay::{paint_pairs, PairPaint};
 use crate::align::panel::AlignTab;
+use crate::align::state::AlignOverlay;
 use crate::align::tool::{AlignPoint, ClickOutcome};
 use crate::align::worker::{
     AlignJob, AlignJobKind, AlignWorker, MeasureKey, SurfaceKey, WorldPair,
@@ -112,7 +112,7 @@ impl SceneContext<'_> {
                 self.clear_align_mask();
                 self.tools.align.brush.reset_target();
                 self.tools.align.rejected.clear();
-                self.clear_deviation_overlay();
+                self.clear_align_overlay();
                 self.abandon_align_jobs();
             }
         }
@@ -157,7 +157,7 @@ impl SceneContext<'_> {
     /// Clear align tool state, overlays, masks, jobs, and session poses.
     pub(super) fn reset_align_state_for_scene_clear(&mut self) {
         self.discard_align_drag();
-        self.clear_deviation_overlay();
+        self.clear_align_overlay();
         self.clear_align_mask();
         self.tools.align.fitted = None;
         self.tools.align.geometry.clear();
@@ -530,7 +530,7 @@ impl SceneContext<'_> {
             self.tools.align.settings.show_deviation = false;
             // Clear only a map overlay; the brush preview still applies.
             if self.tools.align.overlay == AlignOverlay::Map {
-                self.clear_deviation_overlay();
+                self.clear_align_overlay();
             }
         }
         if stale {

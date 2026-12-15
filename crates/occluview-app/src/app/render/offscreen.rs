@@ -262,8 +262,8 @@ impl SceneContext<'_> {
             offscreen.renderer(),
             scene_rebuilt,
         );
-        if (scene_rebuilt && restore_deviation) || self.tools.align.deviation_push_pending {
-            self.tools.align.deviation_push_pending = !self.push_deviation_colors_offscreen();
+        if (scene_rebuilt && restore_deviation) || self.tools.align.overlay_push_pending {
+            self.tools.align.overlay_push_pending = !self.push_overlay_colors_offscreen();
         }
     }
 
@@ -357,7 +357,7 @@ impl SceneContext<'_> {
     }
 
     /// Replay deviation colors into the prepared buffers; clearing writes the original vertices back.
-    fn push_deviation_colors_offscreen(&self) -> bool {
+    fn push_overlay_colors_offscreen(&self) -> bool {
         let (Some(scene), Some(offscreen), Some(prepared)) = (
             self.document.scene.clone(),
             self.render.offscreen.as_ref(),
