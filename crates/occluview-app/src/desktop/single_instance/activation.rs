@@ -44,6 +44,7 @@ pub(crate) struct RaiseTarget {
 }
 
 impl RaiseTarget {
+    /// Capture the window activation target from the winit handles.
     #[cfg(target_os = "linux")]
     pub(crate) fn from_handles<W, D>(window_handle: &W, display_handle: &D) -> Self
     where
@@ -88,6 +89,7 @@ impl RaiseTarget {
         }
     }
 
+    /// Capture the window activation target from the winit handles.
     #[cfg(not(target_os = "linux"))]
     pub(crate) fn from_handles<W: HasWindowHandle, D: HasDisplayHandle>(
         _window_handle: &W,
@@ -130,6 +132,7 @@ impl RaiseTarget {
         }
     }
 
+    /// Returns `false`; window activation is unsupported on this platform.
     #[cfg(not(target_os = "linux"))]
     #[allow(clippy::unused_self)]
     pub(crate) fn try_activate(&self, _token: Option<&str>) -> bool {
@@ -147,6 +150,7 @@ pub(crate) fn complete_startup_notification(token: Option<&str>) {
     }
 }
 
+/// No-op on platforms without X11 startup notification.
 #[cfg(not(target_os = "linux"))]
 pub(crate) fn complete_startup_notification(_token: Option<&str>) {}
 

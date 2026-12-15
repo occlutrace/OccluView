@@ -9,27 +9,42 @@ use anyhow::{bail, Context, Result};
 use super::OpenRequest;
 
 const REQUEST_MAGIC: &[u8; 4] = b"OCVQ";
+
 const REQUEST_VERSION_PATHS_ONLY: u16 = 1;
+
 const REQUEST_VERSION_WITH_TOKEN: u16 = 2;
+
 const REQUEST_VERSION_NATIVE_PATHS_ONLY: u16 = 3;
+
 const REQUEST_VERSION_NATIVE_PATHS_WITH_TOKEN: u16 = 4;
+
 #[cfg(unix)]
 const NATIVE_PATH_CODEC_UNIX_BYTES: u8 = 1;
+
 #[cfg(windows)]
 const NATIVE_PATH_CODEC_WINDOWS_UTF16LE: u8 = 2;
+
 /// Reserved, path-free capability probe. Older readers reject version zero.
 pub(super) const CAPABILITY_PROBE: [u8; REQUEST_HEADER_BYTES] = [
     b'O', b'C', b'V', b'Q', 0, 0, 0, 0, 0, 0, 0, 0,
 ];
+
 /// Reply to a path-free capability probe; the probe is never queued.
 pub(super) const CAPABILITY_ACK: &[u8; 8] = b"OCVA\x01\x00\x01\x00";
+
 /// Reply to a native-path request after it has been parsed and queued.
 pub(super) const OPEN_REQUEST_ACK: &[u8; 8] = b"OCVA\x01\x00\x02\x00";
+
 const FALLBACK_ACK_MAGIC: &[u8; 4] = b"OCFA";
+
 const FALLBACK_ACK_HEADER_BYTES: usize = 8;
+
 pub(super) const MAX_REQUEST_PATHS: usize = 128;
+
 pub(super) const MAX_REQUEST_BYTES: usize = 256 * 1024;
+
 const REQUEST_HEADER_BYTES: usize = 12;
+
 const MAX_TOKEN_BYTES: usize = 4096;
 
 pub(super) fn serialize_request(request: &OpenRequest) -> Result<Vec<u8>> {

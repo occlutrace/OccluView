@@ -19,6 +19,7 @@ use objc2_foundation::{
 };
 
 static INSTALL: Once = Once::new();
+
 static OBSERVER_REGISTRATION: Once = Once::new();
 
 /// Both optional AppKit callbacks return void and accept two object arguments.
@@ -179,7 +180,7 @@ fn queue_open_paths(paths: Vec<PathBuf>) -> bool {
         paths,
         activation_token: None,
     };
-    match super::fallback::write_macos_startup_open_request(&request) {
+    match super::fallback::write_macos_open_request(&request) {
         Ok(()) => true,
         Err(error) => {
             tracing::warn!(?error, "could not queue Finder document-open request");

@@ -19,10 +19,15 @@ use super::protocol::{
 use super::{OpenRequest, FALLBACK_POLL_INTERVAL};
 
 const NATIVE_ACK_TIMEOUT: Duration = Duration::from_secs(2);
+
 const NATIVE_ACK_POLL_INTERVAL: Duration = Duration::from_millis(25);
+
 const ORPHAN_FILE_MAX_AGE: Duration = Duration::from_secs(120);
+
 const MAX_ORPHAN_FILES_SCANNED_PER_POLL: usize = 32;
+
 static NEXT_REQUEST_NONCE: AtomicU64 = AtomicU64::new(0);
+
 static NEXT_ORPHAN_SCAN_START: AtomicU64 = AtomicU64::new(0);
 
 /// Result of a disk-queue native-path handoff.
@@ -42,9 +47,9 @@ pub(super) fn write_disk_open_request(request: &OpenRequest) -> Result<()> {
     publish_new_open_request_in(&dir, &payload)
 }
 
-/// Queue a Finder callback for a primary instance that is still starting.
+/// Queue a Finder document-open callback.
 #[cfg(target_os = "macos")]
-pub(super) fn write_macos_startup_open_request(request: &OpenRequest) -> Result<()> {
+pub(super) fn write_macos_open_request(request: &OpenRequest) -> Result<()> {
     let payload = serialize_request(request).context("encoding a Finder document-open request")?;
     let dir = open_request_dir().context("locating the single-instance request queue")?;
     publish_new_open_request_in(&dir, &payload)
