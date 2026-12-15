@@ -61,7 +61,7 @@ fn file_thumbnail_cache_downscales_the_smallest_divisible_larger_size() {
     let small = vec![7_u8; 4 * 4 * 4];
     cache.insert(key.clone(), 8, &large);
     cache.insert(key.clone(), 4, &small);
-    assert_eq!(cache.get(&key, 2), Some(vec![7_u8; 4]));
+    assert_eq!(cache.get(&key, 2), Some(vec![7_u8; 2 * 2 * 4]));
 }
 
 #[test]
