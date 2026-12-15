@@ -22,21 +22,21 @@ INSTALLER = ROOT / "install" / "occluview.wxs"
 def powershell_value(text: str, name: str) -> str:
     match = re.search(rf'^\${name} = "([^"]+)"', text, re.MULTILINE)
     if match is None:
-        raise AssertionError(f"Collect-PreviewDiagnostics.ps1 declares ${name}")
+        raise AssertionError(f"Collect-PreviewDiagnostics.ps1 does not declare ${name}")
     return match.group(1)
 
 
 def powershell_extensions(text: str) -> set[str]:
     match = re.search(r"^\$extensions = @\(([^)]*)\)", text, re.MULTILINE)
     if match is None:
-        raise AssertionError("Collect-PreviewDiagnostics.ps1 declares $extensions")
+        raise AssertionError("Collect-PreviewDiagnostics.ps1 does not declare $extensions")
     return set(re.findall(r'"([^"]+)"', match.group(1)))
 
 
 def wxs_define(text: str, name: str) -> str:
     match = re.search(rf'<\?define {name} = "([^"]+)" \?>', text)
     if match is None:
-        raise AssertionError(f"occluview.wxs defines {name}")
+        raise AssertionError(f"occluview.wxs does not define {name}")
     return match.group(1)
 
 
@@ -65,6 +65,14 @@ def hicolor_icon_sizes() -> tuple[int, ...]:
 
 
 class InstallContractTests(unittest.TestCase):
+    def test_missing_declaration_message_states_absence(self):
+        with self.assertRaisesRegex(AssertionError, "does not declare"):
+            powershell_value("", "thumbnailClsid")
+        with self.assertRaisesRegex(AssertionError, "does not declare"):
+            powershell_extensions("")
+        with self.assertRaisesRegex(AssertionError, "does not define"):
+            wxs_define("", "ShellClsid")
+
     def test_collector_registry_constants_match_installer(self):
         collector = COLLECTOR.read_text(encoding="utf-8")
         installer = INSTALLER.read_text(encoding="utf-8")

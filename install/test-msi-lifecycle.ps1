@@ -435,6 +435,7 @@ function Assert-DiagnosticCollectionCoversEveryRegisteredExtension {
     $destination = Join-Path $env:TEMP ("occluview-shell-collection-" + [guid]::NewGuid().ToString("N"))
     try {
         Assert-PathAbsent "HKCU:\Software\Classes\CLSID\$shellClsid"
+        Assert-PathAbsent "HKCU:\Software\Classes\CLSID\$previewClsid"
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $diagnosticDir "Collect-PreviewDiagnostics.ps1") -DestinationDirectory $destination
         if ($LASTEXITCODE -ne 0) {
             throw "Diagnostics collection exited with code $LASTEXITCODE."

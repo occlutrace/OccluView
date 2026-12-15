@@ -123,6 +123,35 @@ JSON
   fi
 }
 
+test_malformed_pin_json_is_rejected() {
+  printf '{"revision":' > "$fixture/install/shell-pin.json"
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "malformed pin JSON was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q "is not valid JSON" "$work/stderr" || fail "stderr does not report the invalid pin JSON"
+  grep -q "report-shell-pin:" "$work/stderr" || fail "stderr does not prefix the pin error with report-shell-pin"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
+test_non_object_pin_is_rejected() {
+  printf 'null\n' > "$fixture/install/shell-pin.json"
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a non-object pin was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q "is not a JSON object" "$work/stderr" || fail "stderr does not reject the non-object pin"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
 test_rewritten_clone_measures_from_matching_tree() {
   build_fixture "$work/rewritten"
   local pin_revision rewritten
@@ -179,6 +208,8 @@ test_lightweight_tag_is_reported
 test_empty_shell_crates_is_rejected
 test_path_like_shell_crate_is_rejected
 test_missing_pin_field_is_rejected
+test_malformed_pin_json_is_rejected
+test_non_object_pin_is_rejected
 test_rewritten_clone_measures_from_matching_tree
 test_annotated_tag_is_reported
 test_missing_pinned_revision_is_rejected

@@ -42,6 +42,8 @@ from pathlib import Path
 notice_path = Path("THIRD-PARTY-NOTICES.md")
 lines = notice_path.read_text(encoding="utf-8").splitlines()
 
+if "## Licenses used" not in lines or "## License texts" not in lines:
+    raise SystemExit("gen-third-party: THIRD-PARTY-NOTICES.md has no license sections")
 overview_heading = lines.index("## Licenses used")
 overview_start = overview_heading + 1
 while overview_start < len(lines) and not lines[overview_start]:
@@ -60,12 +62,18 @@ for index in range(license_heading + 1, len(lines)):
     elif not inside_fence and lines[index].startswith("### "):
         section_starts.append(index)
 
+if not section_starts:
+    raise SystemExit("gen-third-party: THIRD-PARTY-NOTICES.md has no license sections")
 prefix = lines[:section_starts[0]]
 sections = []
 for position, start in enumerate(section_starts):
     end = section_starts[position + 1] if position + 1 < len(section_starts) else len(lines)
     section = lines[start:end]
 
+    if "Used by:" not in section:
+        raise SystemExit(
+            "gen-third-party: THIRD-PARTY-NOTICES.md has a license section without a Used by list"
+        )
     used_by = section.index("Used by:")
     crate_start = used_by + 1
     while crate_start < len(section) and not section[crate_start]:
