@@ -419,6 +419,10 @@ $isDiagnosticPackage = $Configuration -eq "diagnostic"
 # package remapped PDBs and JSONL helpers, never patient data.
 $buildDir = Join-Path $repoRoot (Join-Path "target\$Target" $profileDir)
 $shellDllDestination = Join-Path $buildDir "occluview_shell.dll"
+$appExe = Join-Path $buildDir "occluview.exe"
+$appPdbDestination = Join-Path $buildDir "occluview.pdb"
+$shellPdbDestination = Join-Path $buildDir "occluview_shell.pdb"
+$diagnosticsSource = Join-Path $PSScriptRoot "diagnostics"
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
     $OutputDir = Join-Path $repoRoot "dist"
 }
@@ -596,7 +600,7 @@ if (-not $SkipBuild) {
 # The app and shell use the same profile, so WiX reads both from BuildDir.
 # SkipBuild reuses the artifacts already present there.
 $required = @(
-    (Join-Path $buildDir "occluview.exe"),
+    $appExe,
     $shellDllDestination
 )
 foreach ($path in $required) {
@@ -605,10 +609,8 @@ foreach ($path in $required) {
     }
 }
 if ($isDiagnosticPackage) {
-    $shellPdbDestination = Join-Path $buildDir "occluview_shell.pdb"
-
     $diagnosticRequired = @(
-        (Join-Path $buildDir "occluview.pdb"),
+        $appPdbDestination,
         $shellPdbDestination
     )
     foreach ($path in $diagnosticRequired) {
@@ -632,13 +634,13 @@ if ($resolvedSignMode -eq "none") {
 }
 if ($isDiagnosticPackage) {
     $diagnosticContents = @(
-        (Get-DiagnosticManifestEntry -Path (Join-Path $buildDir "occluview.exe") -InstallPath "OccluView/occluview.exe" -Kind "binary"),
-        (Get-DiagnosticManifestEntry -Path (Join-Path $buildDir "occluview_shell.dll") -InstallPath "OccluView/occluview_shell.dll" -Kind "binary"),
-        (Get-DiagnosticManifestEntry -Path (Join-Path $buildDir "occluview.pdb") -InstallPath "OccluView/Diagnostics/occluview.pdb" -Kind "symbol"),
+        (Get-DiagnosticManifestEntry -Path $appExe -InstallPath "OccluView/occluview.exe" -Kind "binary"),
+        (Get-DiagnosticManifestEntry -Path $shellDllDestination -InstallPath "OccluView/occluview_shell.dll" -Kind "binary"),
+        (Get-DiagnosticManifestEntry -Path $appPdbDestination -InstallPath "OccluView/Diagnostics/occluview.pdb" -Kind "symbol"),
         (Get-DiagnosticManifestEntry -Path $shellPdbDestination -InstallPath "OccluView/Diagnostics/occluview_shell.pdb" -Kind "symbol"),
-        (Get-DiagnosticManifestEntry -Path (Join-Path $PSScriptRoot "diagnostics\Enable-PreviewDiagnostics.ps1") -InstallPath "OccluView/Diagnostics/Enable-PreviewDiagnostics.ps1" -Kind "helper"),
-        (Get-DiagnosticManifestEntry -Path (Join-Path $PSScriptRoot "diagnostics\Collect-PreviewDiagnostics.ps1") -InstallPath "OccluView/Diagnostics/Collect-PreviewDiagnostics.ps1" -Kind "helper"),
-        (Get-DiagnosticManifestEntry -Path (Join-Path $PSScriptRoot "diagnostics\README.txt") -InstallPath "OccluView/Diagnostics/README.txt" -Kind "guide")
+        (Get-DiagnosticManifestEntry -Path (Join-Path $diagnosticsSource "Enable-PreviewDiagnostics.ps1") -InstallPath "OccluView/Diagnostics/Enable-PreviewDiagnostics.ps1" -Kind "helper"),
+        (Get-DiagnosticManifestEntry -Path (Join-Path $diagnosticsSource "Collect-PreviewDiagnostics.ps1") -InstallPath "OccluView/Diagnostics/Collect-PreviewDiagnostics.ps1" -Kind "helper"),
+        (Get-DiagnosticManifestEntry -Path (Join-Path $diagnosticsSource "README.txt") -InstallPath "OccluView/Diagnostics/README.txt" -Kind "guide")
     )
 }
 

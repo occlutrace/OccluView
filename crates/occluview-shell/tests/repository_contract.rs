@@ -3,6 +3,9 @@
 
 use std::path::PathBuf;
 
+#[cfg(target_os = "linux")]
+use std::process::Command;
+
 use roxmltree::Document;
 
 fn repo_file(path: &str) -> String {
@@ -11,49 +14,48 @@ fn repo_file(path: &str) -> String {
 }
 
 #[cfg(target_os = "linux")]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the fixture builds a complete package tree before one checker run"
-)]
-#[test]
-fn check_deb_reports_missing_readme() {
+const DEB_CONTROL: &str = "Package: occluview\n\
+     Version: 1.2.3\n\
+     Architecture: amd64\n\
+     Maintainer: Dental Cloud Technologies <dev@occlutrace.ai>\n\
+     Depends: libegl1, libstdc++6, libxkbcommon-x11-0\n\
+     Recommends: xdg-desktop-portal, libnotify-bin\n\
+     Description: OccluView package fixture\n";
+
+#[cfg(target_os = "linux")]
+fn write_file(path: &std::path::Path, contents: &str) {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).expect("fixture directory");
+    }
+    std::fs::write(path, contents).expect("fixture file");
+}
+
+#[cfg(target_os = "linux")]
+fn make_executable(path: &std::path::Path) {
     use std::os::unix::fs::PermissionsExt;
-    use std::process::Command;
 
-    fn write_file(path: &std::path::Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).expect("fixture directory");
-        }
-        std::fs::write(path, contents).expect("fixture file");
-    }
+    let mut permissions = std::fs::metadata(path)
+        .expect("fixture metadata")
+        .permissions();
+    permissions.set_mode(0o755);
+    std::fs::set_permissions(path, permissions).expect("fixture permissions");
+}
 
-    fn make_executable(path: &std::path::Path) {
-        let mut permissions = std::fs::metadata(path)
-            .expect("fixture metadata")
-            .permissions();
-        permissions.set_mode(0o755);
-        std::fs::set_permissions(path, permissions).expect("fixture permissions");
-    }
-
+#[cfg(target_os = "linux")]
+fn check_deb_work_dir(name: &str) -> PathBuf {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock after epoch")
         .as_nanos();
     let pid = std::process::id();
-    let work = std::env::temp_dir().join(format!("occluview-check-deb-{pid}-{stamp}"));
-    let package = work.join("package");
+    std::env::temp_dir().join(format!("occluview-check-deb-{name}-{pid}-{stamp}"))
+}
+
+#[cfg(target_os = "linux")]
+fn write_deb_fixture(package: &std::path::Path, control_contents: &str) {
     let control = package.join("DEBIAN");
 
-    write_file(
-        &control.join("control"),
-        "Package: occluview\n\
-         Version: 1.2.3\n\
-         Architecture: amd64\n\
-         Maintainer: Dental Cloud Technologies <dev@occlutrace.ai>\n\
-         Depends: libegl1, libstdc++6, libxkbcommon-x11-0\n\
-         Recommends: xdg-desktop-portal, libnotify-bin\n\
-         Description: OccluView package fixture\n",
-    );
+    write_file(&control.join("control"), control_contents);
     for script in ["postinst", "postrm"] {
         let path = control.join(script);
         write_file(
@@ -96,27 +98,46 @@ fn check_deb_reports_missing_readme() {
             "<svg/>\n",
         );
     }
+}
 
-    let deb = work.join("fixture.deb");
+#[cfg(target_os = "linux")]
+fn build_fixture_deb(package: &std::path::Path, deb: &std::path::Path) {
     let build = Command::new("dpkg-deb")
         .arg("--build")
-        .arg(&package)
-        .arg(&deb)
+        .arg(package)
+        .arg(deb)
         .output()
         .expect("dpkg-deb is installed");
-    let build_stderr = String::from_utf8_lossy(&build.stderr);
+    let stderr = String::from_utf8_lossy(&build.stderr);
     assert!(
         build.status.success(),
-        "the fixture package builds: {build_stderr}"
+        "the fixture package builds: {stderr}"
     );
+}
 
+#[cfg(target_os = "linux")]
+fn run_check_deb(deb: &std::path::Path) -> std::process::Output {
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let check = Command::new("bash")
+    Command::new("bash")
         .arg(repo.join("install/linux/check-deb.sh"))
-        .arg(&deb)
+        .arg(deb)
         .current_dir(&repo)
         .output()
-        .expect("bash is installed");
+        .expect("bash is installed")
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn check_deb_reports_missing_readme() {
+    let work = check_deb_work_dir("missing-readme");
+    let package = work.join("package");
+
+    write_deb_fixture(&package, DEB_CONTROL);
+
+    let deb = work.join("fixture.deb");
+    build_fixture_deb(&package, &deb);
+
+    let check = run_check_deb(&deb);
     let stderr = String::from_utf8_lossy(&check.stderr);
     assert_eq!(
         check.status.code(),
@@ -131,6 +152,94 @@ fn check_deb_reports_missing_readme() {
     assert!(
         !stderr.contains("missing package path: require_path"),
         "the checker must not pass its own function name as a package path"
+    );
+
+    std::fs::remove_dir_all(&work).expect("fixture cleanup");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn check_deb_rejects_directory_payload_entry() {
+    let work = check_deb_work_dir("directory-entry");
+    let package = work.join("package");
+
+    write_deb_fixture(&package, DEB_CONTROL);
+    std::fs::create_dir_all(package.join("usr/share/doc/occluview/README.md"))
+        .expect("fixture directory entry");
+
+    let deb = work.join("fixture.deb");
+    build_fixture_deb(&package, &deb);
+
+    let check = run_check_deb(&deb);
+    let stderr = String::from_utf8_lossy(&check.stderr);
+    assert_eq!(
+        check.status.code(),
+        Some(1),
+        "the checker rejects a directory payload entry: {stderr}"
+    );
+    assert!(
+        stderr
+            .trim_end()
+            .ends_with("missing package path: usr/share/doc/occluview/README.md"),
+        "the checker reports the directory as a missing file: {stderr}"
+    );
+
+    std::fs::remove_dir_all(&work).expect("fixture cleanup");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn check_deb_rejects_symlink_payload_entry() {
+    let work = check_deb_work_dir("symlink-entry");
+    let package = work.join("package");
+
+    write_deb_fixture(&package, DEB_CONTROL);
+    std::fs::create_dir_all(package.join("usr/share/doc/occluview")).expect("fixture directory");
+    std::os::unix::fs::symlink("/etc/hosts", package.join("usr/share/doc/occluview/README.md"))
+        .expect("fixture symlink");
+
+    let deb = work.join("fixture.deb");
+    build_fixture_deb(&package, &deb);
+
+    let check = run_check_deb(&deb);
+    let stderr = String::from_utf8_lossy(&check.stderr);
+    assert_eq!(
+        check.status.code(),
+        Some(1),
+        "the checker rejects a symlink payload entry: {stderr}"
+    );
+    assert!(
+        stderr
+            .trim_end()
+            .ends_with("missing package path: usr/share/doc/occluview/README.md"),
+        "the checker reports the symlink as a missing file: {stderr}"
+    );
+
+    std::fs::remove_dir_all(&work).expect("fixture cleanup");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn check_deb_rejects_substring_control_fields() {
+    let work = check_deb_work_dir("substring-control");
+    let package = work.join("package");
+
+    let control = DEB_CONTROL.replacen("Package: occluview", "Package: occluview-impostor", 1);
+    write_deb_fixture(&package, &control);
+
+    let deb = work.join("fixture.deb");
+    build_fixture_deb(&package, &deb);
+
+    let check = run_check_deb(&deb);
+    let stderr = String::from_utf8_lossy(&check.stderr);
+    assert_eq!(
+        check.status.code(),
+        Some(1),
+        "the checker rejects a substring Package field: {stderr}"
+    );
+    assert!(
+        !stderr.contains("missing package path"),
+        "the checker must stop at the control field: {stderr}"
     );
 
     std::fs::remove_dir_all(&work).expect("fixture cleanup");
