@@ -43,13 +43,14 @@ toolchain.
 
 Headless render tests need a usable adapter: Lavapipe on Linux, WARP on Windows,
 and Metal on the macOS lane. A lane without one reports a skip unless it sets
-`OCCLUVIEW_REQUIRE_GPU_TESTS`, as described under Tests.
+`OCCLUVIEW_REQUIRE_GPU_TESTS` to a value other than `0`, as described under
+Tests.
 
 ## Workspace
 
 The workspace contains these crates:
 
-- `occluview-geometry`: Shared geometry constants, pure math, and triangle-surface queries; the bottom leaf, importing no other workspace crate.
+- `occluview-geometry`: Shared geometry constants, pure math, and triangle-surface queries; a leaf importing no other workspace crate.
 - `occluview-i18n`: Fluent catalogs and locale resolution shared by the app and the shell.
 - `occluview-update`: Signed update-manifest checks; the only crate carrying HTTP and signature verification.
 - `occluview-sculpt`: Surface sculpting kernel with a default-on `parallel` feature.
