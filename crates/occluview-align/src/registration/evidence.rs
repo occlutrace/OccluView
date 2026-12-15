@@ -31,7 +31,7 @@ const WEAK_SHARE: f64 = 1e-6;
 
 /// One probe's hit on the target, with its work-frame position, distance, area and seating.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Shared {
+pub(super) struct Hit {
     at: DVec3,
     normal: DVec3,
     distance: f64,
@@ -48,10 +48,10 @@ pub(super) struct Reading {
     seated: f64,
     score: f64,
     cells: u32,
-    pub correspondences: Vec<Shared>,
+    pub correspondences: Vec<Hit>,
 }
 
-/// Read `probes` under `pose` against `target`; `trained` marks the probes that seated it.
+/// Read `probes` under `pose` against `target`, accepting hits at or within `COMMON_MM`; `trained(ordinal)` marks probes used to seat the pose.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn read_pose<T: Target>(
     probes: &[Probe],
@@ -94,7 +94,7 @@ pub(super) fn read_pose<T: Target>(
             at.y.floor() as i64,
             at.z.floor() as i64,
         ]);
-        reading.correspondences.push(Shared {
+        reading.correspondences.push(Hit {
             at,
             normal,
             distance,
@@ -106,7 +106,8 @@ pub(super) fn read_pose<T: Target>(
     reading
 }
 
-fn residual_summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<ResidualSummary> {
+/// Area-weighted median, root-mean-square and 95th percentile of hit distances in millimeters; `None` when total area is not positive.
+fn residual_summary<'a>(shared: impl Iterator<Item = &'a Hit>) -> Option<ResidualSummary> {
     let mut values: Vec<(f64, f64)> = shared.map(|s| (s.distance, s.area)).collect();
     values.sort_by(|a, b| a.0.total_cmp(&b.0));
     let total: f64 = values.iter().map(|v| v.1).sum();
@@ -141,7 +142,7 @@ pub(super) struct Hold {
 }
 
 /// Information matrix of `shared` about its centroid; `None` when the region is degenerate.
-pub(super) fn hold(shared: &[Shared]) -> Option<Hold> {
+pub(super) fn hold(shared: &[Hit]) -> Option<Hold> {
     let (mut centre, mut total) = (DVec3::ZERO, 0.);
     for s in shared {
         total += s.area;
@@ -243,7 +244,7 @@ pub(super) fn size_trend<T: Target>(
 }
 
 /// Largest center drift in millimeters and largest turn in degrees when each non-empty eighth of the
-/// probes around `centre` is left out of seating; `None` when `probes` is empty or a leave-out seating ends for another reason.
+/// probes around `centre` is left out of seating; `None` if `probes` is empty or a leave-out seating ends with a termination other than `StepSmall` or `IterationLimit`.
 pub(super) fn left_out_drift<T: Target>(
     probes: &[Probe],
     target: &T,

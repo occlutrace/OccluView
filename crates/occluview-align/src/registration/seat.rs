@@ -25,15 +25,15 @@ pub(super) struct Probe {
 pub(super) trait Target: Sync {
     type Scratch;
     fn scratch(&self) -> Self::Scratch;
-    /// Nearest point within `reach` and its outward normal.
-    /// `None` when no complete hit is within `reach` or on the open border.
+    /// Nearest point at or within `reach` and its outward normal.
+    /// `None` when no complete hit is at or within `reach` or on the open border.
     fn nearest(
         &self,
         scratch: &mut Self::Scratch,
         position: DVec3,
         reach: f64,
     ) -> Option<(DVec3, DVec3)>;
-    /// Non-negative standoff within `reach` and the outward normal at the hit.
+    /// Non-negative standoff at or within `reach` and the outward normal at the hit.
     fn distance(
         &self,
         scratch: &mut Self::Scratch,
@@ -94,7 +94,7 @@ impl Target for Exact<'_> {
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Meet {
-    /// -1 when the surfaces meet facing opposite ways.
+    /// 1 when the surfaces meet facing the same way, -1 when they meet facing opposite ways.
     pub sign: f64,
     /// Smallest accepted `sign` times the cosine between the normals.
     pub facing: f64,
@@ -124,16 +124,16 @@ pub(super) struct Seated {
     pub termination: RefinementTermination,
 }
 
-/// Probe under a pose: position, surface normal, offset along it, weight.
+/// Probe under a pose: work-frame position, target normal, signed offset along it in millimeters, and Tukey weight in square millimeters.
 type Pair = (DVec3, DVec3, f64, f64);
 
-/// Tukey biweight of `area` at `ratio` of the cutoff distance.
+/// Tukey biweight of `area` at `ratio` of the cutoff distance; zero at or beyond the cutoff.
 pub(super) fn tukey_weight(area: f64, ratio: f64) -> f64 {
     area * (1. - ratio * ratio).max(0.).powi(2)
 }
 
-/// Pair every probe with the target under `pose`, in probe order.
-/// Weight is area, falling to nothing at `reach` (Tukey's biweight).
+/// Pair every probe with the target under `pose`, in probe order; probes without a hit at or within
+/// `reach`, with rejected facing or zero weight yield `None`. Weight is area with Tukey's biweight at the offset over `reach`.
 pub(super) fn pairs<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -191,7 +191,7 @@ impl Round {
     }
 }
 
-/// Weighted area of `probes` reaching `target` under `pose`; zero when none reach.
+/// Tukey-weighted area of `probes` reaching `target` under `pose` and facing as `meet` asks, in square millimeters; zero when none reach.
 pub(super) fn support<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -220,7 +220,8 @@ pub(super) fn support<T: Target>(
     parts.iter().sum()
 }
 
-/// Seat `probes` on `target` from `start`.
+/// Seat `probes` on `target` from `start`; each reach runs up to `schedule.rounds` rounds in order,
+/// ending a reach on a step below `SETTLED_MM`, and a stop ends seating at the last completed pose.
 pub(super) fn seat<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -254,7 +255,7 @@ pub(super) fn seat<T: Target>(
     seated
 }
 
-/// One round: the next pose and how far the surface moved, or why it stopped.
+/// One round: the next pose and the step size in millimeters (rotation angle times the RMS pair radius plus the pivot shift), or why it stopped.
 fn advance<T: Target>(
     probes: &[Probe],
     target: &T,
