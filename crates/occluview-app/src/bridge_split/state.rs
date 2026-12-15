@@ -1,7 +1,8 @@
-use super::job::BridgeSplitJobOutput;
 use glam::{Affine3A, Vec3};
 use occluview_core::{SceneMesh, SceneMeshId};
 use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError};
+
+use super::job::BridgeSplitJobOutput;
 
 /// Default kerf width, in millimeters.
 pub(super) const DEFAULT_BRIDGE_SPLIT_KERF_MM: f32 = 0.05;
@@ -147,7 +148,7 @@ pub(crate) struct BridgeSplitSession {
     generation: u64,
     preview: Option<BridgeSplitPreview>,
     failure: Option<BridgeSplitToolError>,
-    /// Warm-BVH failure latched until `start`.
+    /// Warm-BVH failure latched; cleared by `start` or `cancel`.
     warm_failure: bool,
 }
 
@@ -279,7 +280,7 @@ impl BridgeSplitSession {
         None
     }
 
-    /// Guard for the planted session; `None` while following or off.
+    /// Guard for a planted or failed session; `None` while following or off.
     pub(crate) fn current_guard(&self) -> Option<BridgeSplitGuard> {
         let target = self.target?;
         if matches!(self.mode, BridgeSplitMode::Following | BridgeSplitMode::Off) {
@@ -340,7 +341,8 @@ impl BridgeSplitSession {
         true
     }
 
-    /// Records a warm-BVH failure: moves to `Failed` until `start`.
+    /// Records a warm-BVH failure if session and live target match; moves to
+    /// `Failed` until `start` or `cancel`.
     pub(crate) fn apply_warm_failure(
         &mut self,
         live_target: Option<BridgeSplitTarget>,
