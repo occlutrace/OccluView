@@ -5,6 +5,7 @@ use crate::mesh_editor::overlay;
 use crate::sculpt::tool::SculptToolKind;
 
 const WHEEL_NOTCH_POINTS: f32 = 40.0;
+
 const WHEEL_GESTURE_GAP_SEC: f64 = 0.3;
 
 /// Claim the frame's modified wheel input for the sculpt tool; `true` when any is present.

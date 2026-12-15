@@ -27,7 +27,7 @@ pub(crate) use session::{DabFailure, DabOutcome, SculptSession};
 /// Seconds between repeated dabs while the pointer is held still.
 pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
 /// Refused pointer samples retained for replay during one stroke.
-pub(crate) const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
+const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
 /// Presses kept while no session exists; further presses are refused.
 const MAX_PENDING_SCULPT_PRESSES: usize = 64;
 
