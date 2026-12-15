@@ -104,6 +104,8 @@ fn a_click_on_a_third_layer_is_refused_without_mutating_anything() {
     );
     assert_eq!(tool.pairs().len(), 1);
     assert_eq!(tool.pending(), None);
+    assert_eq!(tool.moving_layer(), Some(a));
+    assert_eq!(tool.fixed_layer(), Some(b));
 }
 
 #[test]

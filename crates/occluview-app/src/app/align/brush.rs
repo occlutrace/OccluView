@@ -1,19 +1,21 @@
 //! Exclusion marks on either scan: brush input, the brush footprint, and the
 //! whole-mesh mask commands that repaint the mark overlay.
+
 use glam::DVec3;
+
 use occluview_align::{EXCLUDED, MaskEdit, Rigid};
 use occluview_core::{SceneMesh, SceneMeshId, Vertex};
 
-use crate::app::SceneContext;
-use crate::align::state::AlignOverlay;
-use super::{layer_of, mask_identity};
 use crate::align::brush::AlignBrush;
 use crate::align::drag::mm_per_pixel;
 use crate::align::markings::{
     AlignSide, AutomaticKeep, MARKED_OUT_COLOR, MarkedMesh, MaskCommand, MaskCommandOutcome,
 };
+use crate::align::state::AlignOverlay;
+use crate::app::SceneContext;
 use crate::i18n::message_id;
 use crate::viewer::pick_layer_hit;
+use super::{layer_of, mask_identity};
 
 fn resize_align_brush_from_wheel(
     brush: &mut AlignBrush,
@@ -190,8 +192,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Draw the brush footprint at the pointer; nothing while it is off the bare
-    /// viewport or the footprint is under two pixels.
+    /// Draw the brush footprint at the pointer; nothing while it is off the bare viewport.
     pub(super) fn paint_align_brush_cursor(
         &self,
         ui: &egui::Ui,
@@ -270,12 +271,12 @@ impl SceneContext<'_> {
                 .locale
                 .tr(message_id!("align-mask-automatic-empty"));
             self.tools.align.status = Some(reason.clone());
-            self.invalidate_deviation_map(&reason);
+            self.forget_align_fit(&reason);
             return;
         }
         let reached: Vec<AlignSide> = reached_sides.iter().map(|(side, _)| *side).collect();
         self.tools.align.status = Some(self.mask_command_report(command, &reached));
-        self.invalidate_deviation_map(&self.ui.locale.tr(command.report_key()));
+        self.forget_align_fit(&self.ui.locale.tr(command.report_key()));
     }
 
     fn mask_command_report(&self, command: MaskCommand, reached: &[AlignSide]) -> String {

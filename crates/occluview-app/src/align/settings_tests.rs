@@ -84,6 +84,9 @@ fn optimizer_inputs_invalidate_a_refined_match_but_display_inputs_do_not() {
     let mut display = base;
     display.scale_mm = DEFAULT_TOLERANCE_MM;
     display.show_deviation = false;
+    display.min_display_mm = 0.05;
+    display.tolerance_mm = 0.02;
+    display.ramp_mode = RampMode::Signed;
     assert!(!fit_inputs_changed(base, display));
 }
 
