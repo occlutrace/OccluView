@@ -42,6 +42,27 @@ fn an_unsupported_output_names_the_calling_command() {
 }
 
 #[test]
+fn unsupported_output_extension_is_rejected_before_loading_the_input() {
+    let missing = Path::new("missing.obj");
+    let convert_error = convert_file(missing, Path::new("out.glb"))
+        .expect_err("unsupported output extension")
+        .to_string();
+    assert!(convert_error.starts_with("convert: "), "{convert_error}");
+    assert!(
+        convert_error.contains("unsupported output format"),
+        "{convert_error}"
+    );
+    let close_error = close_holes_file(missing, Path::new("out.glb"), None)
+        .expect_err("unsupported output extension")
+        .to_string();
+    assert!(close_error.starts_with("close-holes: "), "{close_error}");
+    assert!(
+        close_error.contains("unsupported output format"),
+        "{close_error}"
+    );
+}
+
+#[test]
 fn convert_file_routes_through_writer_format_mapping() {
     let directory = tempfile::tempdir().expect("temporary directory");
     let input = directory.path().join("scan.obj");

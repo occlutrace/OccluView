@@ -19,9 +19,7 @@ use crate::app::OccluViewApp;
 
 use super::super::test_support::{app_with_a_landed_fit, candidate_result};
 
-#[test]
-fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
-    let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-manual-pairs");
+fn place_two_pairs(app: &mut OccluViewApp, moving_id: SceneMeshId, fixed_id: SceneMeshId) {
     for (moving, fixed) in [
         (Vec3::new(0.1, 0.2, 0.0), Vec3::new(5.1, 0.2, 0.0)),
         (Vec3::new(0.2, 0.8, 0.0), Vec3::new(5.2, 0.8, 0.0)),
@@ -45,6 +43,12 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
                 normal: Vec3::Z,
             });
     }
+}
+
+#[test]
+fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
+    let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-manual-pairs");
+    place_two_pairs(&mut app, moving_id, fixed_id);
     assert_eq!(app.workspace.scenes[0].tools.align.tool.pairs().len(), 2);
     let pairs = app.workspace.scenes[0].tools.align.tool.pairs().to_vec();
 
@@ -89,29 +93,7 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
 #[test]
 fn a_failed_align_worker_recovers_without_disabling_the_coarse_fit() {
     let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-failed-worker-recovery");
-    for (moving, fixed) in [
-        (Vec3::new(0.1, 0.2, 0.0), Vec3::new(5.1, 0.2, 0.0)),
-        (Vec3::new(0.2, 0.8, 0.0), Vec3::new(5.2, 0.8, 0.0)),
-    ] {
-        app.workspace.scenes[0]
-            .tools
-            .align
-            .tool
-            .click(crate::align::tool::AlignPoint {
-                layer: moving_id,
-                local: moving,
-                normal: Vec3::Z,
-            });
-        app.workspace.scenes[0]
-            .tools
-            .align
-            .tool
-            .click(crate::align::tool::AlignPoint {
-                layer: fixed_id,
-                local: fixed,
-                normal: Vec3::Z,
-            });
-    }
+    place_two_pairs(&mut app, moving_id, fixed_id);
     assert!(app.workspace.scenes[0].tools.align.tool.can_align());
 
     app.active_context()

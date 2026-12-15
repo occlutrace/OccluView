@@ -455,6 +455,14 @@ fn msi_lifecycle_smoke_lists_every_supported_extension() {
     );
 
     let prog_ids = smoke_script_map(&source, "formatProgIds");
+    let mut keys: Vec<&str> = prog_ids.iter().map(|(key, _)| key.as_str()).collect();
+    keys.sort_unstable();
+    let mut expected: Vec<&str> = SUPPORTED_EXTENSIONS.to_vec();
+    expected.sort_unstable();
+    assert_eq!(
+        keys, expected,
+        "the smoke formatProgIds map covers every supported extension exactly once"
+    );
     for extension in SUPPORTED_EXTENSIONS {
         let prog_id = format!("MeshFile.{}", progid_class(extension));
         let actual = prog_ids

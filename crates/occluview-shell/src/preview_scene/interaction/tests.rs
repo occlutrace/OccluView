@@ -178,3 +178,24 @@ fn fit_view_recenters_on_the_scene_after_panning_away() {
         "fit should restore a sane orthographic height"
     );
 }
+
+#[test]
+fn ignored_interaction_input_leaves_the_camera_unchanged() {
+    let mut state =
+        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    let before = state.camera;
+
+    assert!(!state.orbit_drag_delta(Vec2::ZERO, [320, 180]));
+    assert!(!state.pan_drag(Vec2::ZERO, [320, 180]));
+    assert!(!state.zoom_scroll(0.0));
+    assert!(!state.focus_pointer(Vec2::new(f32::NAN, 0.0), [320, 180]));
+    assert_eq!(state.camera, before);
+}
+
+#[test]
+fn fit_view_reports_an_empty_scene() {
+    let mut state =
+        loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
+    state.scene = occluview_core::Scene::new();
+    assert!(!state.fit_view());
+}

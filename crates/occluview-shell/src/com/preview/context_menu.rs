@@ -151,10 +151,12 @@ impl PreviewHandler {
         }
     }
 
+    /// Run the fit-view command for the `F` key.
     pub(super) fn key_fit_view(&self, hwnd: HWND) {
         let _ = self.run_menu_command(hwnd, PreviewMenuCommand::FitView);
     }
 
+    /// Run the wireframe toggle command for the `W` key.
     pub(super) fn key_toggle_wireframe(&self, hwnd: HWND) {
         let _ = self.run_menu_command(hwnd, PreviewMenuCommand::ToggleWireframe);
     }

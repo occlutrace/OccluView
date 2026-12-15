@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use anyhow::{Result, anyhow};
 
 use crate::export;
-use crate::{take_file_or_usage, take_path_argument};
+use crate::{output_path, take_file_or_usage, take_path_argument};
 
 /// `convert <file> -o output.{stl|ply|obj}`: write the mesh in the output extension's format, overwriting the output.
 pub(crate) fn cmd_convert(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
@@ -22,7 +22,7 @@ pub(crate) fn cmd_convert(args: &mut impl Iterator<Item = OsString>) -> Result<(
         }
     }
 
-    let output = crate::output_path::normalize_output_path(
+    let output = output_path::normalize_output_path(
         output.ok_or_else(|| anyhow!("convert: missing -o <output-path>"))?,
     );
     let (format, report) = export::convert_file(&input, &output)?;

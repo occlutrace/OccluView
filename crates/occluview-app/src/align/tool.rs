@@ -186,6 +186,7 @@ impl AlignTool {
         self.pairs.clear();
         self.pending = None;
         self.implied = false;
+        self.role_swap_pending = false;
     }
 
     pub(crate) fn forget_layer(&mut self, layer: SceneMeshId) {

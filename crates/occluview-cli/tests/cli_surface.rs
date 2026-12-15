@@ -63,6 +63,18 @@ fn unit_triangle_glb() -> Vec<u8> {
 }
 
 #[test]
+fn help_after_the_file_position_is_refused_by_info() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let output = run(directory.path(), &["info", "scan.obj", "--help"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("expected file paths"), "{stderr}");
+    assert!(stderr.contains("--help"), "{stderr}");
+}
+
+#[test]
 fn info_reports_the_detected_format_for_mislabeled_files() {
     let directory = tempfile::tempdir().expect("temporary directory");
     std::fs::write(

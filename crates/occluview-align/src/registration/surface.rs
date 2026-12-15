@@ -80,6 +80,7 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     (normalized.is_finite() && normalized.length_squared() > 0.).then_some(normalized)
 }
 
+/// Eligible triangle area in square millimeters and its area-weighted centroid in the world frame.
 pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
     for ([first, second, third], _) in world_triangles(mesh, DVec3::ZERO, &mut omitted, None) {

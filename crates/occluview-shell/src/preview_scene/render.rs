@@ -35,6 +35,7 @@ impl PreviewSceneState {
         changed
     }
 
+    /// Whether the first mesh draws as wireframe; `false` when the scene is empty.
     pub(crate) fn is_wireframe(&self) -> bool {
         self.scene
             .meshes()

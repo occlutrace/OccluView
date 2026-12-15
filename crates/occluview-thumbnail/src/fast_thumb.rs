@@ -56,7 +56,7 @@ pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> 
 }
 
 /// File-backed fast path; `limit` is the largest accepted file length in bytes.
-pub fn try_read_fast_thumbnail_mesh_from_file_with_limit(path: &Path, limit: u64) -> Option<Mesh> {
+fn try_read_fast_thumbnail_mesh_from_file_with_limit(path: &Path, limit: u64) -> Option<Mesh> {
     let file_bytes = read_file_bytes_with_limit(path, limit).ok()?;
     try_read_fast_thumbnail_mesh(Some(file_bytes.extension()), file_bytes.as_slice())
 }
@@ -66,7 +66,7 @@ pub fn try_read_fast_thumbnail_mesh_from_file(path: &Path) -> Option<Mesh> {
     try_read_fast_thumbnail_mesh_from_file_with_limit(path, MAX_IMPORT_BYTES)
 }
 
-/// OBJ and PLY color tokens are bytes in `0..=255` or normalized floats in `0.0..=1.0`.
+/// Clamp an OBJ/PLY integer or finite float color token to a byte; otherwise `None`.
 fn parse_color_channel(token: &str) -> Option<u8> {
     if let Ok(value) = token.parse::<i32>() {
         return Some(value.clamp(0, 255) as u8);

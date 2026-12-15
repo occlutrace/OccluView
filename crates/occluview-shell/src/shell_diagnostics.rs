@@ -11,8 +11,6 @@ use std::time::Instant;
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 use std::sync::{mpsc, Mutex, OnceLock};
 
-use occluview_render::RenderError;
-
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 use windows::core::{w, PCWSTR};
 #[cfg(all(windows, feature = "diagnostic-logs"))]
@@ -24,6 +22,8 @@ use windows::Win32::System::Registry::{
 };
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 use windows::Win32::UI::Shell::{FOLDERID_LocalAppDataLow, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+
+use occluview_render::RenderError;
 
 use crate::ShellError;
 
@@ -40,7 +40,7 @@ const DIAGNOSTIC_REGISTRY_KEY: PCWSTR = w!("Software\\OccluTrace\\OccluView\\Dia
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("ShellEventLogEnabled");
 
-/// Alternate switch name, read when only it is set.
+/// Alternate switch name.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const LEGACY_DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("PreviewFailureLogEnabled");
 
@@ -241,7 +241,7 @@ pub(crate) fn elapsed_ms_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Append one line if it fits under the ceiling; a full file and an oversize line are no-ops.
+/// Append one line up to the ceiling; a full file and an oversize line are no-ops.
 fn append_diagnostic_line(path: &Path, line: &str) -> std::io::Result<()> {
     let line_len = u64::try_from(line.len()).unwrap_or(MAX_DIAGNOSTIC_LOG_BYTES);
     if line_len > MAX_DIAGNOSTIC_LOG_BYTES {
