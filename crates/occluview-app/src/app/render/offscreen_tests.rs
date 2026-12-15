@@ -527,3 +527,76 @@ where
         }
     }
 }
+
+#[test]
+fn retrying_a_graphics_fault_reuploads_the_live_scene_and_overlay() {
+    let mut app = test_app("offscreen-retry-reuploads-live");
+    let ctx = egui::Context::default();
+    let mut scene = app.active_context().expect("live test scene");
+    scene.render.invalidation.reset();
+    scene.retry_gpu_after_fault(&ctx);
+    assert!(
+        scene.render.invalidation.live_scene_stale(),
+        "a retry must re-upload the live scene that was skipped while the renderer was faulted"
+    );
+    assert!(
+        scene.render.invalidation.offscreen_scene_stale(),
+        "a retry must re-upload the offscreen scene that was skipped while the renderer was faulted"
+    );
+    assert!(
+        scene.render.invalidation.live_overlay_stale(),
+        "a retry must rebuild the selection overlay dropped while the renderer was faulted"
+    );
+    assert!(
+        scene.render.invalidation.redraw_pending(),
+        "the retry must still request a frame"
+    );
+}
+
+#[test]
+fn retrying_a_graphics_fault_clears_the_offscreen_renderer_fault() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
+    let mut app = test_app("offscreen-retry-clears-renderer-fault");
+    let Some(offscreen) = pollster::block_on(occluview_render::Offscreen::new()).ok() else {
+        occluview_core::test_support::report_gpu_test_skip(
+            "retrying_a_graphics_fault_clears_the_offscreen_renderer_fault",
+            "no GPU adapter",
+        );
+        return;
+    };
+    let device = offscreen.renderer().device();
+    let _ = device.create_texture(&eframe::wgpu::TextureDescriptor {
+        label: Some("zero width validation fault"),
+        size: eframe::wgpu::Extent3d {
+            width: 0,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: eframe::wgpu::TextureDimension::D2,
+        format: eframe::wgpu::TextureFormat::Rgba8Unorm,
+        usage: eframe::wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    assert!(
+        offscreen.renderer().is_gpu_faulted(),
+        "the invalid texture must reach the uncaptured error handler and latch the renderer"
+    );
+    app.workspace.scenes[0].render.offscreen = Some(offscreen);
+    app.workspace.scenes[0].render.offscreen_failed = true;
+    let ctx = egui::Context::default();
+    app.active_context()
+        .expect("live test scene")
+        .retry_gpu_after_fault(&ctx);
+    assert!(
+        !app.workspace.scenes[0]
+            .render
+            .offscreen
+            .as_ref()
+            .expect("offscreen renderer")
+            .renderer()
+            .is_gpu_faulted(),
+        "the retry must clear the offscreen renderer fault latch too, or the next frame re-latches the same Surface error"
+    );
+}

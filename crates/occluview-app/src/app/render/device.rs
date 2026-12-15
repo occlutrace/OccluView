@@ -52,6 +52,11 @@ impl std::fmt::Display for OffscreenGate {
 impl std::error::Error for OffscreenGate {}
 
 impl SceneContext<'_> {
+    fn latch_offscreen_failure(&mut self) {
+        self.render.offscreen_failed = true;
+        self.render.offscreen_retry_after = None;
+    }
+
     /// Create the offscreen renderer on first use or return the gate that blocks the frame.
     pub(super) fn ensure_offscreen(&mut self) -> Result<()> {
         if self.render.offscreen_failed {
@@ -85,8 +90,7 @@ impl SceneContext<'_> {
         {
             self.render.invalidation.consume_redraw();
             if matches!(gate, OffscreenGate::Disabled) {
-                self.render.offscreen_failed = true;
-                self.render.offscreen_retry_after = None;
+                self.latch_offscreen_failure();
             }
             // `Deferred` leaves the existing deadline alone: only a failed
             // attempt arms a new one, so a skipped request cannot starve the
@@ -102,8 +106,7 @@ impl SceneContext<'_> {
         }
         // Untyped causes are treated as terminal.
         self.render.invalidation.consume_redraw();
-        self.render.offscreen_failed = true;
-        self.render.offscreen_retry_after = None;
+        self.latch_offscreen_failure();
     }
 
     /// Whether the offscreen path may start a frame now.
@@ -121,8 +124,7 @@ impl SceneContext<'_> {
     pub(super) fn note_offscreen_failure(&mut self, error: &RenderError) {
         self.render.invalidation.consume_redraw();
         if terminal_offscreen_render_error(error) {
-            self.render.offscreen_failed = true;
-            self.render.offscreen_retry_after = None;
+            self.latch_offscreen_failure();
             return;
         }
         self.render.offscreen_retry_after = Some(Instant::now() + OFFSCREEN_RETRY_DELAY);
@@ -133,6 +135,9 @@ impl SceneContext<'_> {
     pub(in crate::app) fn retry_gpu_after_fault(&mut self, ctx: &egui::Context) {
         self.render.offscreen_failed = false;
         self.render.offscreen_retry_after = None;
+        if let Some(offscreen) = self.render.offscreen.as_ref() {
+            offscreen.renderer().clear_gpu_fault();
+        }
         if let Some(live_viewport) = self.render.live_viewport.as_ref() {
             match live_viewport.lock() {
                 Ok(mut viewport) => viewport.clear_gpu_fault(),
@@ -148,7 +153,7 @@ impl SceneContext<'_> {
                 .locale
                 .tr(message_id!("gpu-retry-status")),
         );
-        self.render.invalidation.request_redraw();
+        self.render.invalidation.scene_geometry_changed();
         ctx.request_repaint();
     }
 

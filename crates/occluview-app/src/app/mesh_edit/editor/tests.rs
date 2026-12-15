@@ -373,6 +373,37 @@ fn empty_selection_edit_requests_a_repaint_for_the_status() {
 }
 
 #[test]
+fn sculpt_busy_refuses_an_edit_without_changing_the_scene() {
+    let ctx = egui::Context::default();
+    let (mut app, _) = scene_with_marked_faces(&ctx);
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.tools.sculpt.finish_requested = true;
+    let repaint_ctx = egui::Context::default();
+
+    context.request_edit_session_action(LayerContextAction::DeleteSelectedFaces, &repaint_ctx);
+
+    let expected = context.ui.locale.tr(message_id!("sculpt-finishing"));
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(expected.as_str())
+    );
+    assert!(
+        repaint_ctx.has_requested_repaint(),
+        "the busy refusal must repaint the status line"
+    );
+    assert!(
+        context.document.scene.as_ref().is_some_and(|scene| scene
+            .meshes()
+            .iter()
+            .all(|entry| entry.mesh.triangle_count() == 2)),
+        "a refused edit must leave every marked face untouched"
+    );
+    assert_eq!(context.document.edit_mode.undo_len(), 0);
+}
+
+#[test]
 fn history_navigation_without_a_scene_change_requests_a_repaint_for_the_status() {
     let ctx = egui::Context::default();
     let (mut app, _) = scene_with_marked_faces(&ctx);
