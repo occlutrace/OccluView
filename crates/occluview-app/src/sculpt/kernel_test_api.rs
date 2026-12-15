@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use glam::DVec3;
+
 use occluview_sculpt::{Dab, TipStamp};
 
 use crate::sculpt::tool::SculptTip;

@@ -5,6 +5,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use glam::DVec3;
+
 use occluview_core::Vertex;
 use occluview_mesh_edit::{EditVertex, MeshEditBuffers, MeshEditError, MeshTopology};
 use occluview_render::{SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate};

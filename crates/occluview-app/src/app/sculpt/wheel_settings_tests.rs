@@ -549,3 +549,54 @@ fn a_zero_delta_modified_wheel_is_claimed_without_stepping_the_brush() {
         "a zero-delta wheel must not step the brush"
     );
 }
+
+#[test]
+fn negative_wheel_notches_step_strength_and_radius_down() {
+    let ctx = egui::Context::default();
+    overlay::set_sculpt_strength(
+        &ctx,
+        SceneKey::INITIAL,
+        SculptToolKind::AddRemove,
+        0.35,
+    );
+    overlay::set_sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Ball, 0.75);
+    let ctrl = egui::Modifiers {
+        ctrl: true,
+        ..Default::default()
+    };
+    let mut claimed = false;
+    ctx.run_ui(wheel_input(ctrl, egui::vec2(0.0, -50.0)), |ui| {
+        claimed = super::wheel::apply_sculpt_wheel_settings(
+            ui.ctx(),
+            SceneKey::INITIAL,
+            Some(SculptToolKind::AddRemove),
+        );
+    })
+    .drop_without_applying_deltas();
+    assert!(claimed, "a negative Ctrl notch stays claimed");
+    assert_eq!(
+        overlay::sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove),
+        0.25,
+        "a negative Ctrl notch steps strength down"
+    );
+
+    let shift = egui::Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+    claimed = false;
+    ctx.run_ui(wheel_input(shift, egui::vec2(0.0, -50.0)), |ui| {
+        claimed = super::wheel::apply_sculpt_wheel_settings(
+            ui.ctx(),
+            SceneKey::INITIAL,
+            Some(SculptToolKind::AddRemove),
+        );
+    })
+    .drop_without_applying_deltas();
+    assert!(claimed, "a negative Shift notch stays claimed");
+    assert_eq!(
+        overlay::sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Ball),
+        0.65,
+        "a negative Shift notch steps radius down"
+    );
+}

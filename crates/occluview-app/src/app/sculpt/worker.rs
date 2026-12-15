@@ -15,54 +15,6 @@ use crate::edit_mode::EditModeCommand;
 use crate::i18n::LocaleManager;
 use crate::sculpt::worker::{SculptCompletion, SculptFailure, SculptUpdate};
 
-/// Result of pushing one sculpt delta into the render targets.
-enum SculptFlushOutcome {
-    Applied,
-    Deferred,
-    GpuRejected,
-    NoTarget,
-    WorkerGone,
-}
-
-fn describe_sculpt_failure(locale: &LocaleManager, failure: &SculptFailure) -> String {
-    match failure {
-        SculptFailure::WorkerPanicked { message } => locale.tr_with(
-            crate::i18n::message_id!("sculpt-failure-worker-panicked"),
-            &[("detail", message.as_str())],
-        ),
-        SculptFailure::Spawn { detail } => locale.tr_with(
-            crate::i18n::message_id!("sculpt-failure-spawn"),
-            &[("detail", detail.as_str())],
-        ),
-        SculptFailure::KernelPool { detail } => locale.tr_with(
-            crate::i18n::message_id!("sculpt-failure-kernel-pool"),
-            &[("detail", detail.as_str())],
-        ),
-        SculptFailure::MissingUndoBaseline => locale.tr(crate::i18n::message_id!(
-            "sculpt-failure-missing-undo-baseline"
-        )),
-        SculptFailure::ShadowPoisoned => {
-            locale.tr(crate::i18n::message_id!("sculpt-failure-shadow-poisoned"))
-        }
-        SculptFailure::ShadowShapeMismatch => {
-            locale.tr(crate::i18n::message_id!("sculpt-failure-shadow-shape"))
-        }
-        SculptFailure::InvalidVertexIndex => locale.tr(crate::i18n::message_id!(
-            "sculpt-failure-invalid-vertex-index"
-        )),
-        SculptFailure::WorkerStatePoisoned => locale.tr(crate::i18n::message_id!(
-            "sculpt-failure-worker-state-poisoned"
-        )),
-        SculptFailure::VertexCountChanged => locale.tr(crate::i18n::message_id!(
-            "sculpt-failure-vertex-count-changed"
-        )),
-        SculptFailure::TopologyRebuild { detail } => locale.tr_with(
-            crate::i18n::message_id!("sculpt-failure-topology-rebuild"),
-            &[("detail", detail.as_str())],
-        ),
-    }
-}
-
 impl SceneContext<'_> {
     /// Finish the edit session once a requested finish has no queued worker work.
     fn complete_pending_mesh_edit_session(&mut self, ctx: &egui::Context) {
@@ -111,10 +63,7 @@ impl SceneContext<'_> {
         let needs_repaint = !worker.is_quiescent();
         let mut needs_full_sync = false;
         for delta in topology_deltas {
-            if matches!(
-                self.flush_sculpt_topology(delta),
-                SculptFlushOutcome::GpuRejected | SculptFlushOutcome::Deferred
-            ) {
+            if self.flush_sculpt_topology(delta) {
                 if let Some(worker) = self.tools.sculpt.worker.as_ref() {
                     worker.request_full_sync();
                 }
@@ -180,9 +129,9 @@ impl SceneContext<'_> {
     fn flush_sculpt_topology(
         &mut self,
         delta: SculptTopologyDelta,
-    ) -> SculptFlushOutcome {
+    ) -> bool {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
-            return SculptFlushOutcome::WorkerGone;
+            return false;
         };
         let topology = worker.topology;
         let mut has_target = false;
@@ -212,14 +161,14 @@ impl SceneContext<'_> {
         if rejected {
             self.render.invalidation.sculpt_topology_changed();
             self.mark_sculpt_cut_view_dirty();
-            SculptFlushOutcome::GpuRejected
+            true
         } else if deferred {
-            SculptFlushOutcome::Deferred
-        } else if has_target {
-            self.mark_sculpt_cut_view_dirty();
-            SculptFlushOutcome::Applied
+            true
         } else {
-            SculptFlushOutcome::NoTarget
+            if has_target {
+                self.mark_sculpt_cut_view_dirty();
+            }
+            false
         }
     }
 
@@ -237,9 +186,9 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    fn flush_sculpt_update(&mut self, update: SculptUpdate) -> SculptFlushOutcome {
+    fn flush_sculpt_update(&mut self, update: SculptUpdate) {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
-            return SculptFlushOutcome::WorkerGone;
+            return;
         };
         let full_sync = update.full_sync;
         // Normalize ids before reading the shared shadow.
@@ -251,7 +200,7 @@ impl SceneContext<'_> {
         let geometry = if full_sync {
             let Some(geometry) = worker.live_geometry() else {
                 worker.restore_update(SculptUpdate { touched, full_sync });
-                return SculptFlushOutcome::Deferred;
+                return;
             };
             Some(geometry)
         } else {
@@ -263,7 +212,7 @@ impl SceneContext<'_> {
         } else {
             let Ok(shadow) = shadow_arc.try_read() else {
                 worker.restore_update(SculptUpdate { touched, full_sync });
-                return SculptFlushOutcome::Deferred;
+                return;
             };
             Some(shadow)
         };
@@ -272,7 +221,7 @@ impl SceneContext<'_> {
         if let Some(live_viewport) = self.render.live_viewport.as_ref() {
             let Ok(mut viewport) = live_viewport.try_lock() else {
                 worker.restore_update(SculptUpdate { touched, full_sync });
-                return SculptFlushOutcome::Deferred;
+                return;
             };
             if viewport.has_prepared_scene() {
                 has_target = true;
@@ -318,12 +267,8 @@ impl SceneContext<'_> {
             worker.request_full_sync();
             self.render.invalidation.sculpt_topology_changed();
             self.mark_sculpt_cut_view_dirty();
-            SculptFlushOutcome::GpuRejected
         } else if has_target {
             self.mark_sculpt_cut_view_dirty();
-            SculptFlushOutcome::Applied
-        } else {
-            SculptFlushOutcome::NoTarget
         }
     }
 
@@ -502,6 +447,45 @@ impl SceneContext<'_> {
     }
 }
 
+fn describe_sculpt_failure(locale: &LocaleManager, failure: &SculptFailure) -> String {
+    match failure {
+        SculptFailure::WorkerPanicked { message } => locale.tr_with(
+            crate::i18n::message_id!("sculpt-failure-worker-panicked"),
+            &[("detail", message.as_str())],
+        ),
+        SculptFailure::Spawn { detail } => locale.tr_with(
+            crate::i18n::message_id!("sculpt-failure-spawn"),
+            &[("detail", detail.as_str())],
+        ),
+        SculptFailure::KernelPool { detail } => locale.tr_with(
+            crate::i18n::message_id!("sculpt-failure-kernel-pool"),
+            &[("detail", detail.as_str())],
+        ),
+        SculptFailure::MissingUndoBaseline => locale.tr(crate::i18n::message_id!(
+            "sculpt-failure-missing-undo-baseline"
+        )),
+        SculptFailure::ShadowPoisoned => {
+            locale.tr(crate::i18n::message_id!("sculpt-failure-shadow-poisoned"))
+        }
+        SculptFailure::ShadowShapeMismatch => {
+            locale.tr(crate::i18n::message_id!("sculpt-failure-shadow-shape"))
+        }
+        SculptFailure::InvalidVertexIndex => locale.tr(crate::i18n::message_id!(
+            "sculpt-failure-invalid-vertex-index"
+        )),
+        SculptFailure::WorkerStatePoisoned => locale.tr(crate::i18n::message_id!(
+            "sculpt-failure-worker-state-poisoned"
+        )),
+        SculptFailure::VertexCountChanged => locale.tr(crate::i18n::message_id!(
+            "sculpt-failure-vertex-count-changed"
+        )),
+        SculptFailure::TopologyRebuild { detail } => locale.tr_with(
+            crate::i18n::message_id!("sculpt-failure-topology-rebuild"),
+            &[("detail", detail.as_str())],
+        ),
+    }
+}
+
 fn sculpt_failure_dialog(locale: &LocaleManager, failure: &SculptFailure) -> AppErrorDialog {
     let detail = describe_sculpt_failure(locale, failure);
     let title = locale.tr(crate::i18n::message_id!("sculpt-failed-title"));
@@ -518,8 +502,6 @@ fn sculpt_failure_dialog(locale: &LocaleManager, failure: &SculptFailure) -> App
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
-
     use crate::i18n::LocaleManager;
     use crate::sculpt::worker::SculptFailure;
 
