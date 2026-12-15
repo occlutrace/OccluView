@@ -1,3 +1,5 @@
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+
 use super::*;
 
 #[test]
@@ -30,11 +32,8 @@ fn xdg_runtime_dir_ignores_empty_and_relative_values() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn native_socket_ack_follows_queue_delivery() {
-    use std::os::unix::ffi::{OsStrExt, OsStringExt};
-
     let native_path = PathBuf::from(std::ffi::OsString::from_vec(b"/tmp/scan-\xff.stl".to_vec()));
     let request = OpenRequest {
         paths: vec![native_path.clone()],
@@ -68,11 +67,8 @@ fn native_socket_ack_follows_queue_delivery() {
     assert!(matches!(handler.join(), Ok(Ok(true))));
 }
 
-#[cfg(unix)]
 #[test]
 fn queued_native_request_repaints_when_disconnected_peer_rejects_ack() {
-    use std::os::unix::ffi::OsStringExt;
-
     let request = OpenRequest {
         paths: vec![PathBuf::from(std::ffi::OsString::from_vec(
             b"/tmp/disconnected-\xff.stl".to_vec(),
@@ -267,4 +263,21 @@ fn listener_socket_and_directory_are_owner_only() {
     assert_eq!(socket_mode.ok(), Some(0o600), "the socket must be owner-only");
     drop(_listener);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn socket_request_over_the_protocol_limit_is_rejected_without_queueing() {
+    let pair = UnixStream::pair();
+    assert!(pair.is_ok());
+    let Ok((mut client, server)) = pair else {
+        panic!("Unix stream pair setup failed");
+    };
+    let (sender, receiver) = mpsc::channel();
+    let context = egui::Context::default();
+    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+
+    assert!(client.write_all(&vec![b'x'; MAX_REQUEST_BYTES + 1]).is_ok());
+    assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
+    assert!(matches!(handler.join(), Ok(Err(_))));
+    assert!(receiver.try_recv().is_err(), "an oversized request queues nothing");
 }
