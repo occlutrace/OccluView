@@ -24,10 +24,10 @@ const MAX_SEEDS: usize = 32;
 /// Most landmark pairs accepted for validation and search.
 const MAX_LANDMARKS: usize = 128;
 
-/// Scalars between cancellation checks while positions are validated.
+/// Scalars between `SearchControl::checkpoint` calls while positions are validated.
 const CHECK_BLOCK: usize = 4_096;
 
-/// Relative size change that flags suspected units or deformation.
+/// Absolute relative size change above which suspected units or deformation are flagged.
 const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.

@@ -87,17 +87,20 @@ pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3) {
     (area, centre)
 }
 
+/// One scan read into work-frame clouds, with its triangle index when built.
 pub(super) struct ReadScan {
     pub fine: Cloud,
     pub coarse: Cloud,
+    /// Eligible triangle area added to the fine cloud, in square millimeters.
     pub area: f64,
+    /// Triangles skipped for naming a vertex outside the mesh.
     pub omitted: usize,
     exact: Option<SurfaceIndex>,
     admission: GeometryControl,
 }
 
 impl ReadScan {
-    /// Read `mesh` into clouds and index its triangles when `admission` allows; a partial build leaves `exact` unset.
+    /// Read `mesh` into work-frame clouds and index its triangles when `admission` allows; a partial or empty build leaves `exact` unset.
     pub(super) fn read(mesh: MeshInput<'_>, layout: &Layout, admission: GeometryControl) -> Self {
         let mut omitted = 0;
         let mut gather = CloudBuilder::new(layout.fine_mm);
@@ -135,6 +138,7 @@ impl ReadScan {
         })
     }
 
+    /// Winding and normal-frame coherence of the complete index, or `None` when no complete index was built.
     pub(super) fn coherent(&self) -> Option<bool> {
         self.exact.as_ref().map(SurfaceIndex::orientation_coherent)
     }
