@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use glam::{Affine3A, Vec3};
+
 use occluview_core::SceneMeshId;
 
 use crate::align::brush::AlignBrush;
@@ -46,18 +47,21 @@ pub(crate) struct AlignState {
     pub(crate) settings: AlignSettings,
     /// Localized status line for the panel.
     pub(crate) status: Option<String>,
+
     /// The Best fit result the pair sits in; only this authorizes a heatmap.
     pub(crate) fitted: Option<FittedAlignment>,
     /// What the job in flight was computed from; a mismatched result is dropped.
     pub(crate) pending_fit: Option<FitKey>,
     /// Zero-based indices of the point pairs the last fit rejected; cleared when the fit is forgotten.
     pub(crate) rejected: Vec<u32>,
+
     /// Overlay colors per layer, retained so a renderer rebuild can re-upload them.
     pub(crate) overlay_colors: Vec<(SceneMeshId, Arc<Vec<[u8; 4]>>)>,
     pub(crate) geometry: AlignGeometry,
     pub(crate) painted: PaintedVertexCache,
     /// An overlay upload is owed to the renderer.
     pub(crate) deviation_push_pending: bool,
+
     /// What the operator marked out of the match, with its revision and coverage counts.
     pub(crate) markings: Markings,
     pub(crate) drag: Option<AlignDrag>,
@@ -67,8 +71,10 @@ pub(crate) struct AlignState {
     pub(crate) constraint: DragConstraint,
     pub(crate) brush: AlignBrush,
     pub(crate) overlay: AlignOverlay,
+
     /// Poses, one per layer, so the session can be reverted as one step.
     pub(crate) session_poses: Vec<(SceneMeshId, Affine3A)>,
+
     pub(crate) tab: AlignTab,
     /// Layers faded while the map is up; never written into the scene.
     pub(crate) ghosted: Vec<SceneMeshId>,

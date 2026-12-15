@@ -2,6 +2,7 @@
 #![expect(clippy::expect_used, reason = "Test fixtures assert their own preconditions.")]
 
 use glam::{DVec3, Vec3};
+
 use occluview_align::{fit_pairs, FitBounds, FitRejection};
 use occluview_core::test_support::simple_triangle_mesh;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};

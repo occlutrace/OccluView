@@ -8,22 +8,20 @@ use super::{
 #[test]
 fn the_window_opens_with_a_fixed_hundred_micrometre_range() {
     let settings = AlignSettings::default();
-    assert!(
-        (settings.scale_mm - DISPLAY_MAX_MM).abs() < f64::EPSILON,
+    assert_eq!(
+        settings.scale_mm,
+        DISPLAY_MAX_MM,
         "the display maximum must open at the tightest standard range, got {}",
         settings.scale_mm
     );
     assert_eq!(settings.min_display_mm, 0.0);
-    assert!(
-        (settings.tolerance_mm - DEFAULT_TOLERANCE_MM).abs() < f64::EPSILON,
+    assert_eq!(
+        settings.tolerance_mm,
+        DEFAULT_TOLERANCE_MM,
         "the nominal band must open at the one that goes with it, got {}",
         settings.tolerance_mm
     );
     assert_eq!(settings.ramp_mode, RampMode::Magnitude);
-    assert!(
-        settings.scale_mm <= DISPLAY_MAX_MM,
-        "the initial range must stay inside the 100-micrometre display maximum"
-    );
 }
 
 #[test]

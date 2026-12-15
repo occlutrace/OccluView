@@ -1,6 +1,7 @@
 //! Align Scans point-pair selection; points stay in their layer's local frame.
 
 use glam::Vec3;
+
 use occluview_core::SceneMeshId;
 
 const MIN_PAIRS_TO_ALIGN: usize = 2;
