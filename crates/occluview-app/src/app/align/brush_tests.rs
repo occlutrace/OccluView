@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used, reason = "Test fixtures assert their own preconditions and scene lookups.")]
 
 use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::Rigid;
@@ -320,7 +320,7 @@ fn a_shifted_horizontal_wheel_notch_resizes_the_brush_once() {
 }
 
 #[test]
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "One stroke checks the map drop, fit revocation, marking survival and worker state.")]
 fn a_stroke_drops_the_map_instead_of_recomputing_it() {
     use crate::align::markings::{AlignSide, MarkedMesh};
     use occluview_align::MaskEdit;

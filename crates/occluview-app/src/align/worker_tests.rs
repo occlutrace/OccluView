@@ -369,10 +369,38 @@ fn measure_job(generation: u64) -> super::AlignJob {
     }
 }
 
-/// A bumpy surface that constrains all six rigid modes, used as both scans.
-fn observable_measure_job(generation: u64) -> super::AlignJob {
+/// A measurement job that uses the same scan as both the moving and fixed surface.
+fn identical_scan_measure_job(
+    generation: u64,
+    positions: Vec<f32>,
+    indices: Vec<u32>,
+    measure_key: MeasureKey,
+) -> super::AlignJob {
     use std::sync::Arc;
 
+    super::AlignJob {
+        generation,
+        request_id: 0,
+        kind: super::AlignJobKind::Measure,
+        moving_positions: Arc::new(positions.clone()),
+        moving_indices: Arc::new(indices.clone()),
+        fixed_world_positions: Arc::new(positions),
+        fixed_indices: Arc::new(indices),
+        measure_key,
+        pose: occluview_align::Rigid::default(),
+        authored_pose: glam::Affine3A::IDENTITY,
+        pairs: Vec::new(),
+        mask: None,
+        fixed_mask: None,
+        settings: AlignSettings {
+            influence_radius_mm: 2.0,
+            ..AlignSettings::default()
+        },
+    }
+}
+
+/// A bumpy surface that constrains all six rigid modes, used as both scans.
+fn observable_measure_job(generation: u64) -> super::AlignJob {
     const STEPS: usize = 20;
     let mut positions = Vec::new();
     for row in 0..=STEPS {
@@ -389,31 +417,18 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
         pose: 12,
         markings: 0,
     };
-    super::AlignJob {
+    identical_scan_measure_job(
         generation,
-        request_id: 0,
-        kind: super::AlignJobKind::Measure,
-        moving_positions: Arc::new(positions.clone()),
-        moving_indices: Arc::new(indices.clone()),
-        fixed_world_positions: Arc::new(positions),
-        fixed_indices: Arc::new(indices),
-        measure_key: MeasureKey {
+        positions,
+        indices,
+        MeasureKey {
             moving: (13, 14),
             fixed: fixed_key,
             mask: 0,
             influence_radius_bits: 2.0_f64.to_bits(),
             orientation: Orientation::Match,
         },
-        pose: occluview_align::Rigid::default(),
-        authored_pose: glam::Affine3A::IDENTITY,
-        pairs: Vec::new(),
-        mask: None,
-        fixed_mask: None,
-        settings: AlignSettings {
-            influence_radius_mm: 2.0,
-            ..AlignSettings::default()
-        },
-    }
+    )
 }
 
 /// Enough vertices for a summary but rank deficient, so the measurement is rejected.
@@ -751,31 +766,18 @@ fn a_weakly_observable_surface_still_produces_its_map() {
         pose: 32,
         markings: 0,
     };
-    let job = super::AlignJob {
-        generation: 0,
-        request_id: 0,
-        kind: super::AlignJobKind::Measure,
-        moving_positions: std::sync::Arc::new(positions.clone()),
-        moving_indices: std::sync::Arc::new(indices.clone()),
-        fixed_world_positions: std::sync::Arc::new(positions),
-        fixed_indices: std::sync::Arc::new(indices),
-        measure_key: MeasureKey {
+    let job = identical_scan_measure_job(
+        0,
+        positions,
+        indices,
+        MeasureKey {
             moving: (33, 34),
             fixed: fixed_key,
             mask: 0,
             influence_radius_bits: 2.0_f64.to_bits(),
             orientation: Orientation::Match,
         },
-        pose: occluview_align::Rigid::default(),
-        authored_pose: glam::Affine3A::IDENTITY,
-        pairs: Vec::new(),
-        mask: None,
-        fixed_mask: None,
-        settings: AlignSettings {
-            influence_radius_mm: 2.0,
-            ..AlignSettings::default()
-        },
-    };
+    );
 
     let outcome = super::run_job(&job, &cancel, &mut cache);
 

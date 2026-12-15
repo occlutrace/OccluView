@@ -1,13 +1,15 @@
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![expect(clippy::expect_used, clippy::float_cmp, reason = "Fixtures expect live scenes and compare f32 display opacity exactly.")]
 
-use super::*;
+use std::sync::Arc;
 
-use occluview_core::OverlayKind;
+use occluview_core::{OverlayKind, Scene, SceneMesh, SceneMeshId};
 
 use crate::app::align::test_support::app_with_a_pair;
 use crate::app::OccluViewApp;
 
-fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &occluview_core::SceneMesh {
+use super::{AlignOverlay, write_overlay_colors};
+
+fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &SceneMesh {
     app.workspace.scenes[0]
         .document
         .scene
@@ -88,7 +90,7 @@ fn showing_and_hiding_an_overlay_never_replaces_the_scene() {
         .expect("a scene")
         .meshes()
         .iter()
-        .map(occluview_core::SceneMesh::id)
+        .map(SceneMesh::id)
         .collect();
 
     assert!(app
@@ -113,7 +115,7 @@ fn showing_and_hiding_an_overlay_never_replaces_the_scene() {
         .expect("a scene")
         .meshes()
         .iter()
-        .map(occluview_core::SceneMesh::id)
+        .map(SceneMesh::id)
         .collect();
     assert_eq!(ids_after, ids_before, "and it must not rebuild the layers");
 
@@ -392,12 +394,12 @@ fn a_sparse_overlay_write_edits_the_retained_colors_in_place() {
         .iter_mut()
         .find(|(id, _)| *id == moving)
         .expect("the retained colors");
-    let before = std::sync::Arc::as_ptr(&slot.1);
+    let before = Arc::as_ptr(&slot.1);
 
     let shared =
         write_overlay_colors(&mut scene.document, moving, &mut slot.1, &[1], &[[9, 9, 9, 255]]);
     assert_eq!(
-        std::sync::Arc::as_ptr(&shared),
+        Arc::as_ptr(&shared),
         before,
         "a sparse write must edit the retained colors, not copy the whole array"
     );
@@ -433,7 +435,7 @@ fn the_map_fade_is_drawn_not_written_into_the_scene() {
         .scene
         .clone()
         .expect("a scene");
-    let drawn = |app: &mut OccluViewApp, scene: &occluview_core::Scene, layer: SceneMeshId| {
+    let drawn = |app: &mut OccluViewApp, scene: &Scene, layer: SceneMeshId| {
         let index = scene
             .meshes()
             .iter()
@@ -490,7 +492,7 @@ fn a_map_carried_into_a_scene_install_is_not_left_on_screen() {
             .meshes()
             .iter()
             .find(|entry| entry.id() == moving)
-            .and_then(occluview_core::SceneMesh::overlay_kind),
+            .and_then(SceneMesh::overlay_kind),
         Some(OverlayKind::Measured),
         "the snapshot carries the map, as a history step taken now would"
     );
