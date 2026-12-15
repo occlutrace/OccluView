@@ -577,13 +577,8 @@ fn unreferenced_english_keys(keys: &BTreeSet<String>, sources: &[String]) -> Vec
 fn every_english_key_is_referenced_by_a_tracked_source() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let workspace_root = manifest_dir.parent().and_then(std::path::Path::parent);
-    assert!(
-        workspace_root.is_some(),
-        "app crate should live under the workspace crates directory"
-    );
-    let Some(workspace_root) = workspace_root else {
-        return;
-    };
+    let workspace_root =
+        workspace_root.expect("app crate should live under the workspace crates directory");
     let mut files = Vec::new();
     let walked = crate::primary_ui_tests::collect_rust_source_files(
         &workspace_root.join("crates"),

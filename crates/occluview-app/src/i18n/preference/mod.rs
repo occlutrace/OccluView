@@ -13,6 +13,7 @@ use super::tags;
 const SIDECAR_FILE: &str = "ui-language-preference.json";
 const SIDECAR_SCHEMA_VERSION: u32 = 1;
 
+/// Saved language choice: follow the OS list or pin a known tag.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum UiLanguagePreference {
     /// Resolve from the OS preferred-language list.
@@ -22,7 +23,7 @@ pub(crate) enum UiLanguagePreference {
 }
 
 impl UiLanguagePreference {
-    pub(crate) fn effective_tag(&self, auto_resolved: &'static str) -> &'static str {
+    pub(super) fn effective_tag(&self, auto_resolved: &'static str) -> &'static str {
         match self {
             Self::Auto => auto_resolved,
             Self::Explicit(tag) => tag,
@@ -30,9 +31,11 @@ impl UiLanguagePreference {
     }
 }
 
+/// Reason a saved preference was not used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SidecarDiagnostic {
     Malformed,
+    /// Tag is unavailable or malformed; a malformed tag is quarantined.
     InvalidValue,
     Unreadable,
     /// Unknown schema version; the file is left in place.

@@ -22,6 +22,7 @@ pub(crate) struct LayerMenuTarget {
     pub(crate) can_export: bool,
     /// Scan colors shown instead of the flat neutral material.
     pub(crate) show_vertex_colors: bool,
+    /// Effective texture display, already gated on `show_vertex_colors`.
     pub(crate) show_texture: bool,
     pub(crate) contacts: bool,
     /// Needs a visible triangle mesh and another visible triangle mesh in the scene.
