@@ -11,19 +11,22 @@ use crate::{
     CandidateEvidence, Metric, MissingReason, RefinementTermination, ResidualSummary, Rigid,
 };
 
-/// Common surface cutoff in millimeters; a probe at or within it is common.
+/// Common surface cutoff in millimeters; a probe with a target hit at or within it and an accepted facing counts as common.
 pub(super) const COMMON_MM: f64 = 0.5;
 
-/// `SEATED_MM` is the seated cutoff in mm; `FACING` the smallest accepted facing cosine outside the coarse stage; `SIZE_PAIRS` the fewest matching pairs for a size trend.
+/// Seated cutoff in millimeters; a common probe at or within it counts as seated.
 const SEATED_MM: f64 = 0.2;
 
+/// Smallest accepted `sign` times the cosine between the turned moving normal and the target normal outside the coarse stage.
 pub(super) const FACING: f64 = 0.5;
 
+/// Fewest paired probes for a size trend.
 const SIZE_PAIRS: usize = 200;
 
-/// `MIN_RADIUS_MM` is the RMS radius in millimeters a hold or size trend must exceed; `WEAK_SHARE` is the share of the strongest eigenvalue at or below which directions are weak.
+/// RMS radius in millimeters a hold or size trend must exceed.
 const MIN_RADIUS_MM: f64 = 0.5;
 
+/// Share of the strongest eigenvalue at or below which a twist direction is weak.
 const WEAK_SHARE: f64 = 1e-6;
 
 /// One probe's hit on the target, with its work-frame position, distance, area and seating.

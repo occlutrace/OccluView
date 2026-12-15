@@ -31,8 +31,8 @@ pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
     }
 }
 
-/// Eigenvector of the largest diagonal entry after at most `HORN_SWEEPS` Jacobi rotations, in
-/// [real, i, j, k] order; sweeps stop when the squared off-diagonal sum is at most `f64::EPSILON`.
+/// Eigenvector of the largest diagonal entry after at most `HORN_SWEEPS` Jacobi sweeps, in
+/// [real, i, j, k] order; sweeps stop when the sum of squared entries above the diagonal is at most `f64::EPSILON`.
 #[expect(
     clippy::needless_range_loop,
     reason = "Jacobi sweeps index rows and columns by position"
