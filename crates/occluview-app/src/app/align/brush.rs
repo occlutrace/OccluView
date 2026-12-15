@@ -447,7 +447,7 @@ impl SceneContext<'_> {
         )
     }
 
-    /// One color per vertex: marked blue where excluded, the scan's own color elsewhere.
+    /// One color per vertex: marked blue where excluded.
     fn colors_for_layer(&self, layer: SceneMeshId, side: AlignSide) -> Option<Vec<[u8; 4]>> {
         let scene = self.document.scene.as_ref()?;
         let entry = layer_of(scene, layer)?;
