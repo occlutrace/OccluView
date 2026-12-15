@@ -438,7 +438,7 @@ impl SceneContext<'_> {
     ) -> (GpuMeshUniform, Option<ContactPaintSource>) {
         let scale = self.tools.contacts.scale();
         let field = self.tools.contacts.field_for(entry.id());
-        let mut uniform = super::render::contact::scene_mesh_uniform_with_contact(
+        let mut uniform = super::render::scene_mesh_uniform_with_contact(
             entry,
             field.map(|_| &scale),
             field_texel_width(field),
