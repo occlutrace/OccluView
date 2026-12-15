@@ -6,8 +6,8 @@ use std::mem::{offset_of, size_of};
 
 use super::{
     unit_tube_geometry, sculpt_footprint_field, sculpt_surface_light_intensity, sculpt_tool_length,
-    SculptBrushUniform, SculptFeedbackStyle, SculptTipStamp, SculptToolShape, SculptToolUniform,
-    SCULPT_CYLINDER_PLATEAU, SCULPT_KNIFE_CROSS_SHARE,
+    tool_vertex_layout, SculptBrushUniform, SculptFeedbackStyle, SculptTipStamp, SculptToolShape,
+    SculptToolUniform, SculptToolVertex, SCULPT_CYLINDER_PLATEAU, SCULPT_KNIFE_CROSS_SHARE,
 };
 
 fn shader_struct_layout(source: &str, name: &str) -> (Vec<usize>, usize) {
@@ -58,6 +58,27 @@ fn ball_footprint_fades_from_the_centre_to_the_rim() {
     assert!(field(0.99) > 0.0);
     assert_eq!(field(1.0), 0.0);
     assert_eq!(field(1.5), 0.0);
+}
+
+#[test]
+fn footprint_field_is_zero_for_non_finite_input_or_non_positive_radius() {
+    let tips = [SculptTipStamp::Ball, SculptTipStamp::Knife, SculptTipStamp::Cylinder];
+    for tip in tips {
+        for radius in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(
+                sculpt_footprint_field(tip, [0.0, 0.0, 0.0], radius, [1.0, 0.0, 0.0]),
+                0.0,
+                "{tip:?} radius {radius}"
+            );
+        }
+        for offset in [[f32::NAN, 0.0, 0.0], [f32::INFINITY, 0.0, 0.0]] {
+            assert_eq!(
+                sculpt_footprint_field(tip, offset, 1.0, [1.0, 0.0, 0.0]),
+                0.0,
+                "{tip:?} offset {offset:?}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -163,6 +184,26 @@ fn tool_geometry_is_open_and_uses_bounded_static_buffers() {
     assert!(indices
         .iter()
         .all(|&index| (index as usize) < vertices.len()));
+}
+
+#[test]
+fn tool_vertex_layout_matches_the_vertex_struct() {
+    let layout = tool_vertex_layout();
+    assert_eq!(layout.array_stride, size_of::<SculptToolVertex>() as u64);
+    assert_eq!(layout.step_mode, wgpu::VertexStepMode::Vertex);
+    assert_eq!(layout.attributes.len(), 2);
+    assert_eq!(
+        layout.attributes[0].offset,
+        offset_of!(SculptToolVertex, position) as u64
+    );
+    assert_eq!(layout.attributes[0].format, wgpu::VertexFormat::Float32x3);
+    assert_eq!(layout.attributes[0].shader_location, 0);
+    assert_eq!(
+        layout.attributes[1].offset,
+        offset_of!(SculptToolVertex, normal) as u64
+    );
+    assert_eq!(layout.attributes[1].format, wgpu::VertexFormat::Float32x3);
+    assert_eq!(layout.attributes[1].shader_location, 1);
 }
 
 #[test]
