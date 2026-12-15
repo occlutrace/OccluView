@@ -1,8 +1,6 @@
-use super::*;
-
 use super::super::test_fixtures::{dense_lasso_fixture, lasso_over_dense_mesh};
 
-#[allow(clippy::print_stderr)]
+#[expect(clippy::print_stderr, reason = "the ignored smoke test prints its medians")]
 #[test]
 #[ignore = "wall-clock smoke: run deliberately, on a quiet machine"]
 fn dense_lasso_prune_keeps_a_regional_lasso_twice_as_fast() {

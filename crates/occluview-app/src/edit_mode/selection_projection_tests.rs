@@ -1,10 +1,11 @@
 #![allow(clippy::expect_used)]
 
+use eframe::egui;
+use glam::Vec3;
 use occluview_core::{Mesh, Vertex};
 
 use crate::viewer::OrthoProjector;
 use super::super::test_fixtures::{box_polygon, ortho_camera, polygon_selected};
-use super::*;
 
 #[test]
 fn selection_projection_rejects_invalid_camera_scale_and_viewport() {
