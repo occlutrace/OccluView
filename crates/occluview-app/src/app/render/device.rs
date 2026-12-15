@@ -10,6 +10,7 @@ use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline, RenderError};
 
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::SceneContext;
+use crate::i18n::message_id;
 
 const OFFSCREEN_INITIALIZATION_TIMEOUT: Duration = Duration::from_secs(8);
 pub(super) const OFFSCREEN_RETRY_DELAY: Duration = Duration::from_millis(750);
@@ -141,7 +142,7 @@ impl SceneContext<'_> {
         self.scene_ui.status_message = Some(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("gpu-retry-status")),
+                .tr(message_id!("gpu-retry-status")),
         );
         self.render.invalidation.request_redraw();
         ctx.request_repaint();
@@ -166,18 +167,18 @@ impl SceneContext<'_> {
         self.scene_ui.status_message = Some(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("gpu-failed-status")),
+                .tr(message_id!("gpu-failed-status")),
         );
         if self.ui.app_error.is_none() {
             self.ui.app_error = Some(AppErrorDialog {
                 title: self
                     .ui
                     .locale
-                    .tr(crate::i18n::message_id!("gpu-failed-title")),
+                    .tr(message_id!("gpu-failed-title")),
                 summary: self
                     .ui
                     .locale
-                    .tr(crate::i18n::message_id!("gpu-failed-summary")),
+                    .tr(message_id!("gpu-failed-summary")),
                 details: format!("wgpu uncaptured error\n\n{error}"),
                 action: AppErrorAction::RetryGraphics,
             });

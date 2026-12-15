@@ -1,6 +1,7 @@
 //! Whole-scene export with each visible layer's pose baked into its geometry.
 
 use std::fmt;
+use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use occluview_core::{Mesh, MeshKind, Scene, SceneMesh, SceneMeshId, Vertex};
@@ -8,6 +9,7 @@ use occluview_formats::write::{
     write_mesh_overwrite, write_mesh_to_new_file, MeshWriteFormat, MeshWriteOptions,
     MeshWriteReport,
 };
+use occluview_formats::FormatError;
 
 use crate::app::layer_export::{
     append_mesh_export_warnings, automatic_export_format, default_layer_export_directory,
@@ -17,12 +19,7 @@ use crate::app::layer_export::{
 };
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::SceneContext;
-use crate::i18n::message_id;
-
-/// PLY when the payload needs colour, a texture or a mapping, or for a point cloud; STL otherwise.
-fn scene_export_format(mesh: &Mesh) -> MeshWriteFormat {
-    representable_export_format(format_for_mesh_payload(mesh), mesh)
-}
+use crate::i18n::{message_id, LocaleManager};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SceneMergeError {
@@ -85,7 +82,7 @@ impl SceneContext<'_> {
         };
         let dropped_texture = merge_drops_visible_texture(scene.as_ref());
 
-        let default_format = scene_export_format(&mesh);
+        let default_format = format_for_mesh_payload(&mesh);
         let extension = mesh_write_extension(default_format);
         let mut dialog =
             layer_export_file_dialog(default_format).set_file_name(format!("scene.{extension}"));
@@ -279,7 +276,7 @@ fn layer_export_specs(
 }
 
 fn layer_export_status(
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     dir_text: &str,
     written: usize,
     failed: usize,
@@ -314,7 +311,7 @@ fn layer_export_status(
 }
 
 fn layer_export_failure_dialog(
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     failed: usize,
     failures: &[String],
 ) -> AppErrorDialog {
@@ -336,7 +333,7 @@ fn write_layer_export_new_with_retry(
     stem: &str,
     format: MeshWriteFormat,
     entry: &SceneMesh,
-) -> Result<(PathBuf, MeshWriteReport), occluview_formats::FormatError> {
+) -> Result<(PathBuf, MeshWriteReport), FormatError> {
     let posed = posed_mesh(entry);
     let extension = mesh_write_extension(format);
     let mut candidate = initial_path.to_path_buf();
@@ -351,17 +348,17 @@ fn write_layer_export_new_with_retry(
             Err(error) => return Err(error),
         }
     }
-    Err(occluview_formats::FormatError::Io(std::io::Error::new(
-        std::io::ErrorKind::AlreadyExists,
+    Err(FormatError::Io(Error::new(
+        ErrorKind::AlreadyExists,
         "too many concurrent export name collisions",
     )))
 }
 
-fn export_path_already_exists(error: &occluview_formats::FormatError) -> bool {
+fn export_path_already_exists(error: &FormatError) -> bool {
     matches!(
         error,
-        occluview_formats::FormatError::Io(error)
-            if error.kind() == std::io::ErrorKind::AlreadyExists
+        FormatError::Io(error)
+            if error.kind() == ErrorKind::AlreadyExists
     )
 }
 

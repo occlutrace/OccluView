@@ -1,10 +1,12 @@
 mod bounds;
-pub(super) mod contact;
+mod contact;
 mod device;
 mod live;
 mod offscreen;
 mod scene;
 mod uniform;
+
+pub(in crate::app) use contact::scene_mesh_uniform_with_contact;
 
 #[cfg(test)]
 mod offscreen_tests;
