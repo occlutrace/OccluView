@@ -173,21 +173,17 @@ pub(super) fn close_holes_in_mesh(
 
 /// Close Holes options: compacts output and heals cut rims; a millimeter limit caps rim perimeters.
 fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
-    match close_holes_limit_mm {
-        Some(limit_mm) => MeshEditOptions {
-            compact_vertices: true,
-            max_boundary_loop: CLOSE_HOLES_EDGE_CEILING,
-            max_rim_perimeter_mm: Some(limit_mm),
-            // Heal jagged cut rims before capping.
-            heal_boundary_rims: true,
-            ..MeshEditOptions::default()
-        },
-        None => MeshEditOptions {
-            compact_vertices: true,
-            heal_boundary_rims: true,
-            ..MeshEditOptions::default()
-        },
+    let mut options = MeshEditOptions {
+        compact_vertices: true,
+        max_rim_perimeter_mm: close_holes_limit_mm,
+        // Heal jagged cut rims before capping.
+        heal_boundary_rims: true,
+        ..MeshEditOptions::default()
+    };
+    if close_holes_limit_mm.is_some() {
+        options.max_boundary_loop = CLOSE_HOLES_EDGE_CEILING;
     }
+    options
 }
 
 /// Close Holes gets its rim-category status; other actions report applied or unchanged.
@@ -358,7 +354,6 @@ pub(super) fn layer_edit_status(
     )
 }
 
-// Batch action labels render through the `batch-*` catalog keys.
 /// Localized label for a selection batch action.
 pub(super) fn batch_action_label(
     action: LayerContextAction,

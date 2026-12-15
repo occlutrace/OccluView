@@ -224,3 +224,34 @@ fn unit_confirmation_without_history_discloses_that_it_cannot_be_undone() {
         )
     );
 }
+
+#[test]
+fn unit_confirmation_is_refused_while_an_edit_session_is_open() {
+    let mut app = test_app("unit-confirmation-busy");
+    let mut scene = Scene::new();
+    scene.add(ambiguous_layer());
+    let layer = scene.meshes()[0].clone();
+    let mut context = app.active_context().expect("scene");
+    assert!(context.document.edit_mode.begin_face_selection(&layer, &scene));
+    let request = LayerContextRequest {
+        index: 0,
+        layer_id: layer.id(),
+        action: LayerContextAction::ConfirmMeters,
+    };
+
+    assert!(
+        !context
+            .confirm_layer_units(&mut scene, request)
+            .scene_changed
+    );
+    assert_eq!(
+        scene.meshes()[0].import_units().confidence,
+        UnitConfidence::Ambiguous
+    );
+    assert!(context.document.unsaved_edit_layer_ids.is_empty());
+    let locale = LocaleManager::for_tests();
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(locale.tr(crate::i18n::message_id!("repair-edit-busy")).as_str())
+    );
+}
