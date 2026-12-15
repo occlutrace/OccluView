@@ -46,6 +46,55 @@ fn screen_polygon_selection_rejects_nonfinite_outlines_without_changing_marks() 
 }
 
 #[test]
+fn screen_polygon_selection_rejects_outlines_that_are_short_or_degenerate() {
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(
+        two_triangle_mesh(Some("invalid outline"))
+            .unwrap_or_else(|| panic!("valid fixture mesh")),
+    ));
+    let Some(mut selection) = FaceSelectionState::empty_for_layer(scene.meshes()[0].id(), 2) else {
+        panic!("nonempty fixture selection");
+    };
+    selection.write_face(0, true);
+    let before = selection.clone();
+    let camera = ortho_camera();
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
+    let outlines = [
+        Vec::new(),
+        vec![egui::pos2(150.0, 150.0)],
+        vec![egui::pos2(100.0, 100.0), egui::pos2(200.0, 100.0)],
+        vec![
+            egui::pos2(100.0, 100.0),
+            egui::pos2(200.0, 100.0),
+            egui::pos2(300.0, 100.0),
+        ],
+        vec![
+            egui::pos2(500.0, 500.0),
+            egui::pos2(600.0, 500.0),
+            egui::pos2(600.0, 600.0),
+        ],
+    ];
+    for polygon in &outlines {
+        for unmark in [false, true] {
+            assert_eq!(
+                selection.select_screen_polygon(
+                    &scene,
+                    &camera,
+                    ScreenPolygonSelectionRequest {
+                        viewport_rect: viewport,
+                        polygon_px: polygon,
+                        unmark,
+                        through_mesh: true,
+                    },
+                ),
+                None
+            );
+            assert_eq!(selection, before);
+        }
+    }
+}
+
+#[test]
 fn screen_polygon_selection_takes_faces_overlapping_outline_not_disjoint_ones() {
     let mesh = Mesh::new(
         Some("lasso".into()),

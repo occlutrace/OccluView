@@ -68,3 +68,42 @@ fn busy_failure_enters_recoverable_error_for_matching_token() {
     assert!(state.clear_error());
     assert!(matches!(state, EditModeState::ActiveDirty { layer: active } if active == layer));
 }
+
+#[test]
+fn completion_after_reset_reports_not_busy_and_keeps_inactive() {
+    let layer = LayerKey::new(5);
+    let token = EditSessionToken::new(300);
+    let mut state = EditModeState::default();
+
+    state.begin_clean(layer);
+    assert!(state.begin_busy(EditModeCommand::InvertNormals, token));
+    state.reset_inactive();
+
+    assert_eq!(state.finish_busy_success(token, true), BusyFinish::NotBusy);
+    assert_eq!(state, EditModeState::Inactive);
+    assert_eq!(
+        state.finish_busy_error(token, "failed".to_string()),
+        BusyFinish::NotBusy
+    );
+    assert_eq!(state, EditModeState::Inactive);
+}
+
+#[test]
+fn begin_clean_is_refused_while_busy() {
+    let layer = LayerKey::new(6);
+    let token = EditSessionToken::new(400);
+    let mut state = EditModeState::default();
+
+    state.begin_clean(layer);
+    assert!(state.begin_busy(EditModeCommand::InvertNormals, token));
+    assert!(!state.begin_clean(LayerKey::new(7)));
+
+    assert!(matches!(
+        state,
+        EditModeState::Busy {
+            layer: active,
+            token: active_token,
+            ..
+        } if active == layer && active_token == token
+    ));
+}

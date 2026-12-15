@@ -78,10 +78,12 @@ impl EditModeController {
         baseline
     }
 
+    /// Whether any edit was applied during the open session; cleared by finish, cancel, and clear.
     pub(crate) fn is_dirty(&self) -> bool {
         self.session_dirty || self.state.is_dirty()
     }
 
+    /// Whether an edit step is currently running.
     pub(crate) fn is_busy(&self) -> bool {
         matches!(self.state, EditModeState::Busy { .. })
     }
