@@ -30,27 +30,20 @@ use state::{SculptOutputSnapshot, SculptPickState, WorkerState};
 #[cfg(test)]
 mod test_api;
 
-/// Bound on ray samples queued for one open stroke.
 const MAX_RAY_STEPS_PER_STROKE: usize = 4;
 
-/// Bound on queued commands; the last slot is reserved for Finish.
 const MAX_QUEUED_COMMANDS: usize = 64;
 
-/// Completions buffered between frames; the worker waits when full.
 const MAX_PENDING_COMPLETIONS: usize = 2;
 
-/// Vertex ids buffered between frames; overflow forces a full sync.
 const MAX_PENDING_TOUCHED_VERTICES: usize = 250_000;
 
-/// Dirty pick triangles above this bound trigger a refit of the dynamic pick mesh.
 const MAX_DYNAMIC_PICK_TRIANGLES: usize = 100_000;
 
 /// Why a live-surface read produced no answer; `Ok(None)` means no usable hit.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum SculptSurfaceQueryError {
-    /// A pick or shadow lock is busy; retry on the next frame.
     Busy,
-    /// A pick or shadow lock is poisoned; the read cannot recover.
     Unavailable,
 }
 
@@ -63,7 +56,6 @@ impl<T> From<TryLockError<T>> for SculptSurfaceQueryError {
     }
 }
 
-/// Whether two samples carry the same brush and clip settings; ray and hold are ignored.
 #[expect(clippy::float_cmp, reason = "Brush samples are compared for exact field equality.")]
 fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a.mode == b.mode
@@ -77,7 +69,6 @@ fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
         && a.clip_plane == b.clip_plane
 }
 
-/// Whether two rays match: origins within 1e-3 mm and normalized directions with a dot product of at least 1 - 1e-6; zero directions do not match.
 fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     let a_origin = Vec3::from_array(a.origin);
     let b_origin = Vec3::from_array(b.origin);
@@ -86,7 +77,6 @@ fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a_origin.distance_squared(b_origin) <= 1e-6 && a_direction.dot(b_direction) >= 1.0 - 1e-6
 }
 
-/// Whether two samples coalesce: equal brush and clip settings and either both travel or both hold at one ray.
 pub(in crate::sculpt) fn ray_samples_coalesce(previous: &BrushRayStep, next: &BrushRayStep) -> bool {
     let both_travel = !previous.hold && !next.hold;
     let same_held_ray = previous.hold && next.hold && same_ray(previous, next);
@@ -97,13 +87,11 @@ enum SculptCommand {
     RayStep {
         stroke_id: u64,
         step: BrushRayStep,
-        /// First sample of the stroke; a queued later sample never replaces it.
         first: bool,
     },
     BreakPath {
         stroke_id: u64,
     },
-    /// Warm the wall cache around a local-millimeter center, within a local-millimeter radius, up to `budget` brush-grid groups.
     PrimeWallRegion {
         center: DVec3,
         radius_mm: f64,
@@ -134,8 +122,6 @@ pub(crate) enum SculptWorkerInput {
     Finish,
 }
 
-/// Wall-clock dose timing for dispatched dabs, in milliseconds.
-#[derive(Default)]
 struct DabDispatchClock {
     last_dispatch_started_at: Option<Instant>,
 }
@@ -153,8 +139,6 @@ impl DabDispatchClock {
     }
 }
 
-/// Why the worker produced nothing trustworthy; the UI formats user-facing text.
-#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum SculptFailure {
     WorkerPanicked { message: String },
     Spawn { detail: String },
