@@ -229,8 +229,8 @@ impl SceneContext<'_> {
     }
 
     /// Apply one whole-mesh command to every side the brush target covers. A side
-    /// without a layer is skipped, and reaching no side reports why. A command that
-    /// changes marks repaints their overlay and revokes the landed fit and its map.
+    /// without a layer is skipped, and reaching no side reports why. Reaching a
+    /// side repaints its mark overlay and revokes the landed fit and its map.
     pub(super) fn apply_align_mask_command(&mut self, command: MaskCommand) {
         let sides = self.tools.align.brush.target().sides();
         let mut reached_sides = Vec::new();

@@ -69,7 +69,7 @@ fn a_vertex_with_no_scan_colour_still_stays_white_when_unmarked() {
     let vertices = [Vertex::at(Vec3::ZERO)];
     let color = region_color(&vertices, Some(&[occluview_align::INCLUDED]), 0);
     assert_eq!(color[3], 0, "an included vertex carries no paint");
-    assert!(color[0] > 0 && color[1] > 0 && color[2] > 0);
+    assert_eq!(color, [255, 255, 255, 0]);
 }
 
 #[test]

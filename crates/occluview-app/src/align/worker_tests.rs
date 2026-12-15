@@ -470,7 +470,7 @@ fn harvest_one(
     }
 }
 
-/// Wait for a fixed quiet stretch, using completion repaints instead of polling.
+/// Wait for a fixed window, using completion repaints instead of polling.
 fn harvest_quiet(
     worker: &super::AlignWorker,
     repaint_rx: &std::sync::mpsc::Receiver<()>,
