@@ -169,6 +169,30 @@ fn a_unit_mismatch_is_reported_not_fitted() {
 }
 
 #[test]
+fn pair_spacing_ratio_bounds_are_inclusive() {
+    let moving = spread();
+    for scale in [0.5, 2.0] {
+        let fixed: Vec<DVec3> = moving.iter().map(|point| *point * scale).collect();
+        let fit = fit(&moving, &fixed, None, 40.0).unwrap();
+        assert!(
+            (fit.unit_ratio - scale).abs() < 1e-12,
+            "ratio was {}",
+            fit.unit_ratio
+        );
+    }
+    for scale in [0.4, 2.1] {
+        let fixed: Vec<DVec3> = moving.iter().map(|point| *point * scale).collect();
+        assert!(
+            matches!(
+                fit(&moving, &fixed, None, 40.0),
+                Err(FitRejection::UnitMismatch { .. })
+            ),
+            "scale {scale} must be outside the accepted ratio"
+        );
+    }
+}
+
+#[test]
 fn one_bad_pair_is_rejected_and_the_rest_still_fit() {
     let mut moving = spread();
     moving.push(DVec3::new(3.0, 3.0, 3.0));
@@ -418,6 +442,24 @@ fn two_pairs_with_a_zero_second_normal_are_refused() {
 }
 
 #[test]
+fn two_pairs_with_too_few_normals_are_refused() {
+    let moving = vec![DVec3::ZERO, DVec3::new(6.0, 0.0, 0.0)];
+    let fixed = posed(&moving);
+    let moving_normals = vec![DVec3::Z];
+    let fixed_normals = vec![pose().apply_normal(DVec3::Z)];
+    let outcome = fit(
+        &moving,
+        &fixed,
+        Some((&moving_normals, &fixed_normals)),
+        40.0,
+    );
+    assert!(
+        matches!(outcome, Err(FitRejection::Degenerate { .. })),
+        "a short normal slice cannot define the two-pair frame: {outcome:?}"
+    );
+}
+
+#[test]
 fn one_usable_normal_is_enough_for_two_pairs() {
     let moving = vec![DVec3::ZERO, DVec3::new(6.0, 0.0, 0.0)];
     let moving_normals = vec![DVec3::Z, DVec3::X];
@@ -648,4 +690,22 @@ fn negative_bounds_extent_is_refused_as_non_finite() {
             "a negative bound diagonal cannot validate a pose: {bounds:?}"
         );
     }
+}
+
+#[test]
+fn normals_of_exactly_the_pair_limit_are_accepted() {
+    let moving = vec![DVec3::ZERO, DVec3::new(6.0, 0.0, 0.0)];
+    let fixed = posed(&moving);
+    let moving_normals = vec![DVec3::Z; MAX_PAIRS];
+    let fixed_normals = vec![pose().apply_normal(DVec3::Z); MAX_PAIRS];
+    let outcome = fit(
+        &moving,
+        &fixed,
+        Some((&moving_normals, &fixed_normals)),
+        40.0,
+    );
+    assert!(
+        outcome.is_ok(),
+        "a normal array at the cap must be accepted: {outcome:?}"
+    );
 }
