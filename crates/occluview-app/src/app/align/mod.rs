@@ -15,7 +15,7 @@ use glam::{Affine3A, DVec3, Vec3, Vec3A};
 use occluview_align::Rigid;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use self::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use super::SceneContext;
 use crate::align::drag::DragConstraint;
 use crate::align::geometry_cache::transform_key;

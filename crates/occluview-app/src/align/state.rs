@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use glam::Affine3A;
+use glam::{Affine3A, Vec3};
 use occluview_core::SceneMeshId;
 
 use crate::align::brush::AlignBrush;
@@ -14,8 +14,29 @@ use crate::align::panel::AlignTab;
 use crate::align::settings::AlignSettings;
 use crate::align::tool::AlignTool;
 use crate::align::worker::AlignWorker;
-use crate::app::align::display::AlignOverlay;
-use crate::app::align::drag::AlignDrag;
+
+/// The overlay drawn on the live scene: a measured map, brush marks, or none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum AlignOverlay {
+    #[default]
+    /// No overlay is drawn.
+    Nothing,
+    /// Measured deviation colors are drawn.
+    Map,
+    /// Brush mark colors are drawn.
+    Marks,
+}
+
+/// An open hand drag: the layer, its start pose, and the grabbed surface point.
+#[derive(Clone, Copy)]
+pub(crate) struct AlignDrag {
+    /// The layer the gesture moves.
+    pub(crate) layer: SceneMeshId,
+    /// Its pose when the gesture began, so the whole drag is one undo step.
+    pub(crate) start: Affine3A,
+    /// The grabbed surface point in the layer's local frame; Ctrl steps map it through the live pose.
+    pub(crate) grab_local: Vec3,
+}
 
 /// Align Scans session state for one scene.
 #[derive(Default)]

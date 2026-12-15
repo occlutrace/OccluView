@@ -13,7 +13,7 @@ use occluview_align::{DeviationStats, DeviationSummary, Observability, Rigid, Un
 use occluview_core::SceneMeshId;
 
 use crate::align::worker::{AlignOutcome, AlignWorker};
-use crate::app::align::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 

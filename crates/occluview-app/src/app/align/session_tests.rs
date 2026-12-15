@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use glam::{Affine3A, Vec3};
 
-use crate::app::align::drag::AlignDrag;
+use crate::align::state::AlignDrag;
 use crate::app::align::test_support::layer_pose;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::edit_mode::EditModeCommand;

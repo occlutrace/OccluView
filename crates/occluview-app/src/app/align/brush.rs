@@ -5,7 +5,7 @@ use occluview_align::{EXCLUDED, MaskEdit, Rigid};
 use occluview_core::{SceneMesh, SceneMeshId, Vertex};
 
 use super::super::SceneContext;
-use super::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use super::{layer_of, mask_identity};
 use crate::align::brush::AlignBrush;
 use crate::align::markings::{

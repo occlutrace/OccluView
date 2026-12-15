@@ -445,7 +445,7 @@ fn editing_keeps_alignment_poses_without_restoring_its_display_on_cancel() -> an
         assert!(scene.attach_overlay_colors(
             layer,
             vec![[255, 0, 0, 255]; 3],
-            crate::app::align::display::AlignOverlay::Map
+            crate::align::state::AlignOverlay::Map
         ));
         scene
             .document

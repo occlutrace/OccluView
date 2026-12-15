@@ -9,7 +9,7 @@ use occluview_align::{
 use occluview_core::SceneMeshId;
 
 use super::super::SceneContext;
-use super::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use super::pose_mutation::{stage_layer_pose, PoseMutation};
 use crate::align::state::FittedAlignment;
 use crate::align::worker::{AlignCompletion, AlignFailure, AlignOutcome, AlignWorker};
