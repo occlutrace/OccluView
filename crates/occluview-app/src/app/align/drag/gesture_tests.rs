@@ -347,6 +347,32 @@ fn a_surface_click_without_motion_keeps_the_landed_fit() {
     assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
 }
 
+#[test]
+fn an_automatically_tab_press_does_not_open_a_hand_drag() {
+    let DragFixture {
+        mut app,
+        ctx,
+        viewport: rect,
+        press_at,
+        viewport_id,
+        ..
+    } = drag_fixture("automatic-tab-press");
+    app.workspace.scenes[0].tools.align.tab = AlignTab::Automatically;
+    assert!(!drive_frame(&mut app, &ctx, rect, viewport_id, vec![]));
+    assert!(!drive_frame(
+        &mut app,
+        &ctx,
+        rect,
+        viewport_id,
+        vec![
+            egui::Event::PointerMoved(press_at),
+            pointer_button(press_at, true, egui::Modifiers::NONE),
+        ],
+    ));
+    assert!(app.workspace.scenes[0].tools.align.drag.is_none());
+    assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
+}
+
 /// The frame reports one final modifier state; only raw event order records a
 /// mid-frame Ctrl change.
 #[test]
