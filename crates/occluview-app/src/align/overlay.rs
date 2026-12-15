@@ -34,11 +34,13 @@ pub(crate) struct PairPaint<'a> {
     pub(crate) viewport_rect: egui::Rect,
     pub(crate) scene: &'a Scene,
     pub(crate) tool: &'a AlignTool,
+    /// Zero-based indices of the pairs the last fit rejected.
     pub(crate) rejected: &'a [u32],
     /// Pointer position while the pending point waits for its partner.
     pub(crate) hover: Option<egui::Pos2>,
 }
 
+/// Paint the clicked pairs, the pending point, and the hover line to the pointer.
 pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     let theme = ui_theme::ThemeTokens::from_painter(painter);
     let PairPaint {
@@ -98,6 +100,7 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     }
 }
 
+/// Paint the turn ball circle and its center anchor dot.
 pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radius_px: f32) {
     painter.circle_stroke(
         centre,
@@ -222,6 +225,7 @@ fn legend_color_at(
     ramp_color(value, ramp)
 }
 
+/// Paint the deviation legend bar, its end labels, and the no-data key.
 pub(in crate::align) fn paint_legend(
     ui: &mut egui::Ui,
     settings: AlignSettings,

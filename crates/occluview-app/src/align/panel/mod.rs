@@ -584,7 +584,6 @@ fn fit_button(
     response
 }
 
-/// A tall commit button.
 fn tall_button(ui: &mut egui::Ui, width: f32, label: &str, primary: bool) -> egui::Response {
     if primary {
         let button = egui::Button::new(
