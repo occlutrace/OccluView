@@ -151,6 +151,7 @@ impl WorkspaceHistory {
         Rc::new(RefCell::new(Self::new(max_count, max_bytes)))
     }
 
+    /// Bytes retained by history entries, pending commands, and checkpoints.
     pub(crate) fn used_bytes(&self) -> usize {
         self.used_bytes
     }

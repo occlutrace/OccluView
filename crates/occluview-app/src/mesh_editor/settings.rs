@@ -1,8 +1,8 @@
 //! Live mesh-editor settings in egui temporary data, keyed by [`SceneKey`].
 //!
-//! A new scene starts from the built-in defaults. Sculpt setters clamp or
-//! replace non-finite input; getters fall back to the built-in default when
-//! nothing was stored or the stored value is non-finite.
+//! A scene without stored values reads the built-in defaults. Sculpt setters
+//! clamp or replace non-finite input, and sculpt getters fall back to the
+//! default when nothing was stored or the stored value is non-finite.
 
 use eframe::egui;
 
@@ -18,6 +18,7 @@ pub(super) const CLOSE_HOLES_LIMIT_MIN_MM: f32 = 1.0;
 /// Largest Close Holes rim-perimeter limit the panel accepts, in millimeters.
 pub(super) const CLOSE_HOLES_LIMIT_MAX_MM: f32 = 100.0;
 
+/// Egui id for `label` scoped to one scene.
 pub(super) fn scoped_id(label: &'static str, scene_key: SceneKey) -> egui::Id {
     egui::Id::new((label, scene_key))
 }
@@ -84,7 +85,7 @@ fn sculpt_radius_share_id(scene_key: SceneKey) -> egui::Id {
     scoped_id("occluview_sculpt_radius_share", scene_key)
 }
 
-pub(super) fn sculpt_strength_id(scene_key: SceneKey, kind: SculptToolKind) -> egui::Id {
+fn sculpt_strength_id(scene_key: SceneKey, kind: SculptToolKind) -> egui::Id {
     egui::Id::new(("occluview_sculpt_strength", scene_key, kind))
 }
 
@@ -202,74 +203,36 @@ mod tests {
     fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
         let ctx = egui::Context::default();
         assert_eq!(
-            sculpt_radius_mm(
-                &ctx,
-                SceneKey::INITIAL,
-                SculptTip::Ball
-            ),
+            sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Ball),
             0.75
         );
         assert_eq!(
-            sculpt_radius_mm(
-                &ctx,
-                SceneKey::INITIAL,
-                SculptTip::Knife
-            ),
+            sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Knife),
             0.55,
             "the initial Ball radius's normalized share transfers to Knife"
         );
         assert_eq!(
-            sculpt_radius_mm(
-                &ctx,
-                SceneKey::INITIAL,
-                SculptTip::Cylinder
-            ),
+            sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Cylinder),
             0.5
         );
 
-        set_sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Ball,
-            1.25,
-        );
+        set_sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Ball, 1.25);
         assert_eq!(
-            sculpt_radius_mm(
-                &ctx,
-                SceneKey::INITIAL,
-                SculptTip::Knife
-            ),
+            sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Knife),
             0.85
         );
         assert_eq!(
-            sculpt_radius_mm(
-                &ctx,
-                SceneKey::INITIAL,
-                SculptTip::Cylinder
-            ),
+            sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Cylinder),
             0.7
         );
 
-        set_sculpt_radius_mm(
-            &ctx,
-            SceneKey::INITIAL,
-            SculptTip::Knife,
-            1.0,
-        );
+        set_sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Knife, 1.0);
         assert_eq!(
-            sculpt_radius_mm(
-                &ctx,
-                SceneKey::INITIAL,
-                SculptTip::Ball
-            ),
+            sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Ball),
             1.5
         );
         assert_eq!(
-            sculpt_radius_mm(
-                &ctx,
-                SceneKey::INITIAL,
-                SculptTip::Cylinder
-            ),
+            sculpt_radius_mm(&ctx, SceneKey::INITIAL, SculptTip::Cylinder),
             0.85
         );
     }
