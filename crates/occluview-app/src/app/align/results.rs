@@ -1,5 +1,4 @@
-//! Align result application: worker completions, pose commits, and the claims a scene
-//! change revokes.
+//! Align result application: worker completions, pose commits, and claim revocation.
 
 use eframe::egui;
 use glam::Affine3A;
@@ -71,7 +70,6 @@ impl SceneContext<'_> {
             .as_ref()
             .is_some_and(AlignWorker::has_failed);
         if worker_failed {
-            // A failed worker ends the fit; operator markings stay.
             self.tools.align.fitted = None;
             self.tools.align.pending_fit = None;
             self.tools.align.rejected.clear();
@@ -84,7 +82,6 @@ impl SceneContext<'_> {
                     .locale
                     .tr(message_id!("align-status-worker-unavailable")),
             );
-            // Drop the stopped worker so the next job can spawn a fresh one.
             self.tools.align.worker = None;
             ctx.request_repaint();
             return;
@@ -97,7 +94,6 @@ impl SceneContext<'_> {
             return;
         }
         for completion in completions {
-            // Re-read the generation: applying one result can invalidate the rest.
             let current = self
                 .tools
                 .align
@@ -121,7 +117,6 @@ impl SceneContext<'_> {
                 if !self.apply_fit_correction(correction) {
                     return;
                 }
-                // A point fit drops the previous map; best-fit matching measures next.
                 self.forget_align_fit(
                     &self
                         .ui
@@ -160,7 +155,6 @@ impl SceneContext<'_> {
             AlignOutcome::Failed { rejection } => {
                 self.tools.align.pending_fit = None;
                 if matches!(rejection, AlignFailure::MeasurementUnobservable) {
-                    // The map belongs to a measurement this refusal invalidated.
                     self.tools.align.settings.show_deviation = false;
                     self.clear_align_overlay();
                 }
@@ -183,7 +177,6 @@ impl SceneContext<'_> {
         if !self.apply_fit_correction(best.pose) {
             return;
         }
-        // The commit drops derived claims, so record the fit against the landed pose.
         self.tools.align.fitted =
             self.current_fit_key()
                 .map(|key| FittedAlignment {
@@ -203,8 +196,7 @@ impl SceneContext<'_> {
         self.measure_if_shown();
     }
 
-    /// Adopt the measurement's scale and colors when the map is authorized and shown;
-    /// a hidden or unauthorized result returns silently, a refused map sets its status.
+    /// Adopt the measurement's scale and colors when the map is authorized and shown.
     fn apply_measured_outcome(
         &mut self,
         colors: Vec<[u8; 4]>,
@@ -212,11 +204,9 @@ impl SceneContext<'_> {
         seen: Option<Observability>,
         scale_mm: f64,
     ) {
-        // A late result must not resurrect a hidden or unauthorized map.
         if !self.alignment_measurement_ready() || !self.tools.align.settings.show_deviation {
             return;
         }
-        // The brush owns the per-vertex color channel while open.
         if self.tools.align.brush.is_armed() {
             self.tools.align.status = Some(
                 self.ui
@@ -247,7 +237,6 @@ impl SceneContext<'_> {
             return;
         }
         if !self.apply_deviation_colors(colors) {
-            // The colors must cover the live moving layer exactly; a mismatch leaves the map down.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
             self.clear_align_overlay();
@@ -265,8 +254,8 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Re-run the measurement when the brush is closed, the fit is authorized, the map
-    /// is shown, and both roles are named.
+    /// Re-run the measurement when the brush is closed, the fit is authorized, the map is shown,
+    /// and both roles are named.
     pub(super) fn measure_if_shown(&mut self) {
         if self.tools.align.brush.is_armed() {
             return;
@@ -288,9 +277,7 @@ impl SceneContext<'_> {
 
     /// Drop the landed fit, shown map, and jobs for `reason`; operator markings stay.
     pub(super) fn invalidate_deviation_map(&mut self, reason: &str) {
-        // Cancel work for the previous pose before clearing its map.
         self.abandon_align_jobs();
-        // The claim describes the same pose, so clear it even with no visible map.
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
         if self.tools.align.overlay != AlignOverlay::Map {
@@ -317,7 +304,6 @@ impl SceneContext<'_> {
         self.abandon_align_jobs();
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
-        // A partial update can leave a color cache or ghost alive.
         let had_derived_overlay = self.tools.align.overlay != AlignOverlay::Nothing
             || self.align_overlay_is_up()
             || !self.tools.align.ghosted.is_empty();
@@ -331,8 +317,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Commit the pose as one history step; true also when it already matches.
-    /// False when the scene or moving layer is gone, or another edit owns history.
+    /// Commit the pose as one history step; true when it already matches. False when the scene
+    /// or moving layer is gone, or another edit owns history.
     pub(super) fn commit_align_affine(&mut self, pose: Affine3A) -> bool {
         let Some(scene) = self.document.scene.clone() else {
             return false;
@@ -351,7 +337,6 @@ impl SceneContext<'_> {
             PoseMutation::Changed(next) => next,
         };
         self.set_scene(next, false);
-        // An aligned scan is unsaved work; the close guard reads this flag.
         self.document.mark_mesh_edits_unsaved(moving_id);
         true
     }

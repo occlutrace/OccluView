@@ -1,5 +1,3 @@
-//! Orbit gestures and the shared pivot rotation.
-
 use glam::{Quat, Vec2, Vec3};
 
 use super::{orientation::wrap_angle_rad, Camera};
@@ -25,9 +23,7 @@ impl Camera {
         self.rotate_view_center_by_orientation_change(orientation_before);
     }
 
-    /// Orbit about the viewport axes; positive `yaw_delta` moves the eye toward current right and
-    /// positive `pitch_delta` moves the eye toward current up. Non-finite input, a degenerate view
-    /// basis or a non-finite or near-zero eye radius leaves the camera unchanged.
+    /// Orbit about the viewport axes; positive `yaw_delta` moves the eye toward current right, positive `pitch_delta` toward current up.
     pub fn orbit_view_by(&mut self, yaw_delta: f32, pitch_delta: f32) {
         if !yaw_delta.is_finite() || !pitch_delta.is_finite() {
             return;
@@ -56,7 +52,6 @@ impl Camera {
     }
 
     /// Arcball orbit between two NDC points (+Y up); points outside the unit disc map to the rim.
-    /// Rotates `target` about `orbit_pivot`, stores the new orientation and syncs `yaw`/`pitch`.
     pub fn orbit_trackball(&mut self, from_ndc: Vec2, to_ndc: Vec2) {
         if !from_ndc.is_finite() || !to_ndc.is_finite() {
             return;
@@ -84,13 +79,11 @@ impl Camera {
         self.sync_yaw_pitch_from_orientation();
     }
 
-    /// Rotate `target` about `orbit_pivot` by the rotation between `before` and the current orientation.
     pub(super) fn rotate_view_center_by_orientation_change(&mut self, before: Quat) {
         let rotation = self.resolved_orientation() * before.inverse();
         self.rotate_view_center_around_pivot(rotation);
     }
 
-    /// Rotate `target` about `orbit_pivot`; non-finite inputs or result leave it unchanged.
     fn rotate_view_center_around_pivot(&mut self, rotation: Quat) {
         if !rotation.is_finite() || !self.target.is_finite() || !self.orbit_pivot.is_finite() {
             return;

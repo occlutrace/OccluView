@@ -1,5 +1,4 @@
-//! Per-layer face marks keyed by layer id and mesh topology id; hidden, point-cloud
-//! and empty layers are not selectable, though marks outlive hiding.
+//! Per-layer face marks keyed by layer id and topology id; hidden, point-cloud and empty layers are not selectable, though marks outlive hiding.
 
 use std::collections::{hash_map::Entry, HashMap};
 
@@ -38,8 +37,6 @@ impl FaceSelectionSet {
         });
     }
 
-    /// Selection for one pick hit, or `None` when the layer is not selectable or the
-    /// triangle index is out of range.
     fn selection_for_hit(
         &mut self,
         scene: &Scene,
@@ -52,8 +49,7 @@ impl FaceSelectionSet {
         self.ensure_for_entry(entry)
     }
 
-    /// Mark or unmark the hit face; true when the hit names a selectable layer and an
-    /// in-range triangle, whether or not a mark changed.
+    /// Mark or unmark the hit face; true when the hit names a selectable layer and an in-range triangle, whether or not a mark changed.
     pub(super) fn select_face_hit(
         &mut self,
         scene: &Scene,
@@ -197,8 +193,7 @@ impl FaceSelectionSet {
         self.visible_selections(scene).count()
     }
 
-    /// One owned selection per visible selectable layer with marks, in scene order.
-    /// The batch caller treats the first entry as the focus layer; stale triangle counts are skipped.
+    /// One owned selection per visible selectable layer with marks, in scene order (first is the focus layer); stale triangle counts are skipped.
     pub(super) fn visible_selection_plan(&self, scene: &Scene) -> Vec<VisibleFaceSelection> {
         scene
             .meshes()
@@ -232,8 +227,7 @@ impl FaceSelectionSet {
         self.entries.clear();
     }
 
-    /// Cached selection for `entry`, created on first use. `None` for hidden,
-    /// point-cloud and empty layers; marks for another topology of that layer are dropped.
+    /// Cached selection for `entry`, created on first use; `None` for hidden, point-cloud and empty layers, and marks for another topology are dropped.
     pub(super) fn ensure_for_entry(
         &mut self,
         entry: &SceneMesh,

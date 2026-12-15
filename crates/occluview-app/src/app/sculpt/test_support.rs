@@ -17,7 +17,6 @@ use crate::sculpt::kernel::{BrushSession, BrushStroke};
 use crate::sculpt::tool::{SculptSession, StrokeState};
 use crate::sculpt::worker::SculptWorker;
 
-/// A spawned sculpt worker over `mesh`, ready for a session on `layer_id`.
 pub(super) fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     mesh.warm_bvh();
     let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh)).expect("prepare");
@@ -36,7 +35,6 @@ pub(super) fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     })
 }
 
-/// A 3.5 mm radius dab at the ridge top that densifies the mesh.
 pub(super) fn densifying_stroke() -> BrushStroke {
     BrushStroke {
         center: [0.0, 0.0, 4.0],
@@ -46,7 +44,6 @@ pub(super) fn densifying_stroke() -> BrushStroke {
     }
 }
 
-/// The committed mesh of `layer_id` in the first scene.
 pub(super) fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh> {
     app.workspace.scenes[0]
         .document
@@ -61,12 +58,10 @@ pub(super) fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh>
         .clone()
 }
 
-/// Wait for the worker thread to become idle before `deadline`; `true` when idle.
 pub(super) fn wait_for_worker_idle(worker: &SculptWorker, deadline: Instant) -> bool {
     worker.wait_until_idle(deadline.saturating_duration_since(Instant::now()))
 }
 
-/// Length of the worker's live display shadow.
 pub(super) fn sculpt_shadow_len(app: &OccluViewApp) -> usize {
     app.workspace.scenes[0]
         .tools
@@ -83,7 +78,6 @@ pub(super) fn sculpt_shadow_len(app: &OccluViewApp) -> usize {
         .unwrap_or(0)
 }
 
-/// An app with one coarse ridge layer, a worker and an open unsaved stroke.
 pub(super) fn app_with_a_live_stroke(name: &str) -> (OccluViewApp, SceneMeshId) {
     let mut app = test_app(name);
     let mesh = coarse_ridge_mesh().expect("ridge mesh");
@@ -119,7 +113,6 @@ pub(super) fn app_with_a_live_stroke(name: &str) -> (OccluViewApp, SceneMeshId) 
     (app, layer_id)
 }
 
-/// Poll the worker until the app owes a live stroke nothing more.
 pub(super) fn pump_sculpt_worker_until_idle(app: &mut OccluViewApp) {
     let ctx = app.ui.repaint_ctx.clone();
     let deadline = Instant::now() + Duration::from_secs(60);
@@ -151,7 +144,6 @@ pub(super) fn pump_sculpt_worker_until_idle(app: &mut OccluViewApp) {
     }
 }
 
-/// Run one ctrl wheel frame of `delta_y` points and report whether the brush claims it.
 pub(super) fn sculpt_strength_wheel_frame(
     app: &mut OccluViewApp,
     ctx: &egui::Context,

@@ -60,7 +60,6 @@ pub(super) fn prepare_bridge_split(
     if mesh.indices.is_empty() {
         return Err(BridgeSplitError::EmptyInput);
     }
-    // Normals are derived; a stale source normal is not fatal.
     validate_vertex_positions_and_uvs(mesh)?;
     let request = normalize_request(request)?;
     let (topology, components) = validate_closed_topology(mesh)?;
@@ -104,8 +103,7 @@ fn validate_closed_topology(
     Ok((position_topology, components))
 }
 
-/// Return the edge-connected component count of a closed, oriented manifold; rejects open,
-/// non-manifold or misoriented edges and vertices.
+/// Return the edge-connected component count of a closed, oriented manifold; rejects open, non-manifold or misoriented edges and vertices.
 fn closed_manifold_component_count(
     topology: &CanonicalTopology,
 ) -> Result<usize, BridgeSplitError> {
@@ -229,8 +227,7 @@ pub(super) fn validate_output(
         })
 }
 
-/// Check that the projected gap `min(part_a) - max(part_b)` along the normalized request
-/// normal is at least `kerf_mm - local_resolution_tolerance`.
+/// Check that the projected gap between the parts along the request normal covers `kerf_mm`.
 pub(super) fn validate_separation(
     part_a: &MeshEditBuffers,
     part_b: &MeshEditBuffers,
@@ -251,7 +248,6 @@ pub(super) fn validate_separation(
     Ok(())
 }
 
-/// Gap-comparison tolerance in millimeters: `8 * f32::EPSILON` times the larger of the bounding diagonal and 1 mm, plus `1.0e-7` mm.
 fn local_resolution_tolerance(part_a: &MeshEditBuffers, part_b: &MeshEditBuffers) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);

@@ -9,17 +9,13 @@ use super::snapshot::{
     MeshEditUndoSnapshot,
 };
 
-/// Outcome of attempting a structural (whole-scene) undo or redo step.
 pub(crate) enum StructuralHistoryStep {
-    /// No structural step is available in this direction.
     NotAvailable,
-    /// The live scene gained or lost layers since the snapshot; a restore would lose or revive one.
     SceneChanged,
     Restored(Scene),
 }
 
 impl EditModeController {
-    /// Whether the most recent `begin_*_edit` stored its pre-op snapshot.
     pub(crate) fn last_edit_undoable(&self) -> bool {
         self.last_snapshot_stored
     }
@@ -45,7 +41,6 @@ impl EditModeController {
         }
     }
 
-    /// Re-apply the last undone layer edit.
     pub(crate) fn redo_last_layer_edit(&mut self, current: &SceneMesh) -> Option<SceneMesh> {
         self.apply_layer_step(current, HistoryDirection::Redo)
     }
@@ -70,7 +65,6 @@ impl EditModeController {
         self.apply_scene_step(current, layer_id, HistoryDirection::Undo)
     }
 
-    /// Undo or redo a single-layer snapshot; `None` if the layer or step does not match.
     fn apply_layer_step(
         &mut self,
         current: &SceneMesh,
@@ -90,8 +84,7 @@ impl EditModeController {
         {
             return None;
         }
-        // Check the variant before navigate_edit swaps the payload and moves the
-        // history cursor.
+        // Check the variant before navigate_edit swaps the payload and moves the cursor.
         if !matches!(
             self.history
                 .borrow()
@@ -118,7 +111,6 @@ impl EditModeController {
         Some(restored)
     }
 
-    /// Undo or redo a whole-scene snapshot; layer ids must match the guard.
     fn apply_scene_step(
         &mut self,
         current: &Scene,

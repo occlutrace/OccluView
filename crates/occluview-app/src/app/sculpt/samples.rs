@@ -58,8 +58,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Send the sample now or retain it behind earlier samples; a missing worker or full queue
-    /// cancels the stroke and returns `Overflow`.
+    /// Send the sample now or retain it behind earlier samples; a missing worker or full queue cancels the stroke and returns `Overflow`.
     pub(super) fn submit_retained_sculpt_sample(
         &mut self,
         step: BrushRayStep,

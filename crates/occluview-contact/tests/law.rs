@@ -58,7 +58,6 @@ fn the_gate_and_the_paint_agree_on_what_is_shown() {
         let steps = 400;
         for step in 0..=steps {
             let value = far - (f64::from(step) / f64::from(steps)) * (far - deepest);
-            // Paint must stay a subset of the gate.
             if scale.color_at(value)[3] > 0 {
                 assert!(
                     scale.is_painted(value),
@@ -69,7 +68,6 @@ fn the_gate_and_the_paint_agree_on_what_is_shown() {
         }
         assert_eq!(scale.color_at(far - law.far_fade_mm)[3], 255);
         assert!(scale.color_at(far - law.far_fade_mm / 2.0)[3] > 0);
-        // The far edge is covered but invisible.
         assert!(scale.is_painted(far));
         assert_eq!(scale.color_at(far), [0, 0, 0, 0]);
         assert_eq!(scale.color_at(far + 0.01), [0, 0, 0, 0]);
@@ -176,7 +174,6 @@ fn the_slider_scales_penetration_stops_only() {
                     law.id
                 );
             } else {
-                // Penetration stops scale until the SEARCH_RADIUS_MM stop cap, then clamp.
                 let scaled = mm * (LOAD_MAX_MM / law.load_mm);
                 let expected = scaled.max(-SEARCH_RADIUS_MM);
                 assert!(
@@ -230,7 +227,6 @@ fn warmth_drops_by_at_most_twelve_per_hundredth_millimeter() {
     }
 }
 
-/// Redness measured against the strongest rival channel.
 fn warmth(colour: [u8; 4]) -> i32 {
     i32::from(colour[0]) - i32::from(colour[1]).max(i32::from(colour[2]))
 }
@@ -244,8 +240,7 @@ fn no_ramp_stop_is_deeper_than_the_probe_can_reach() {
             LOAD_MAX_MM,
         ] {
             let scale = ContactScale::new(law, load);
-            // Scaled penetration stops cap at -SEARCH_RADIUS_MM; a larger
-            // search radius setting does not move the cap.
+            // Scaled penetration stops cap at -SEARCH_RADIUS_MM.
             for index in 0..law.stops.len() {
                 let stop = scale.stop_mm(index);
                 assert!(
@@ -257,7 +252,6 @@ fn no_ramp_stop_is_deeper_than_the_probe_can_reach() {
     }
 }
 
-/// An index past the last stop clamps to the deepest stop position.
 #[test]
 fn an_out_of_range_stop_reads_zero() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);

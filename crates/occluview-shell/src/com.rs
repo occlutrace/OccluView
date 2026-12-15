@@ -153,8 +153,7 @@ pub(crate) fn com_entry<T>(
     })
 }
 
-/// COM class factory entry point, returning a factory for the thumbnail or preview CLSID.
-/// `CLASS_E_CLASSNOTAVAILABLE` otherwise, `E_POINTER` for null arguments, `E_FAIL` on panic.
+/// COM class factory entry point for the thumbnail or preview CLSID; `CLASS_E_CLASSNOTAVAILABLE` otherwise.
 #[no_mangle]
 pub extern "system" fn DllGetClassObject(
     rclsid: *const c_void,

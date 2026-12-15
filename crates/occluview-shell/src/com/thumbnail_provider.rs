@@ -1,6 +1,4 @@
 //! `IThumbnailProvider` for one Explorer thumbnail request.
-//!
-//! Stream bytes are read once at `GetThumbnail`; one activation answers one request.
 
 use std::os::windows::ffi::OsStringExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -41,7 +39,7 @@ use crate::shell_diagnostics::{
     record_shell_failure,
 };
 
-/// COM thumbnail provider for one shell request; not agile, so one apartment thread.
+/// COM thumbnail provider for one shell request; not agile.
 #[implement(
     IThumbnailProvider,
     IInitializeWithFile,
@@ -58,7 +56,6 @@ pub struct ThumbnailProvider {
     oversize_stream_len: std::cell::Cell<Option<usize>>,
 }
 
-/// Clears the captured stream bytes on drop while its activation is current.
 struct ThumbnailStreamBytesGuard<'a> {
     bytes: &'a std::cell::RefCell<Arc<[u8]>>,
     source: &'a std::cell::RefCell<DeferredSource<IStream>>,
@@ -81,7 +78,6 @@ impl<'a> ThumbnailStreamBytesGuard<'a> {
 
 impl Drop for ThumbnailStreamBytesGuard<'_> {
     fn drop(&mut self) {
-        // Only the activation that installed these bytes may clear them.
         let still_current = self
             .source
             .try_borrow()
@@ -98,7 +94,7 @@ impl Drop for ThumbnailStreamBytesGuard<'_> {
 }
 
 impl ThumbnailProvider {
-    /// Create a provider with no staged source; it counts toward `DllCanUnloadNow` until dropped.
+    /// Create a provider with no staged source; counts toward `DllCanUnloadNow` until dropped.
     pub fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {
@@ -108,7 +104,7 @@ impl ThumbnailProvider {
         }
     }
 
-    /// Render a square of edge `size` clamped to `1..=MAX_OFFSCREEN_EDGE`; a failure returns an error HRESULT.
+    /// Render a square of edge `size` clamped to `1..=MAX_OFFSCREEN_EDGE`.
     fn render_to_hbitmap(
         &self,
         size: u32,
@@ -156,7 +152,6 @@ impl ThumbnailProvider {
         }
     }
 
-    /// RGBA pixels for a `spec.size_px` square, or a transient failure; a render panic is caught.
     fn thumbnail_attempt(&self, spec: ThumbnailSpec) -> ThumbnailAttempt {
         let produced = catch_unwind(AssertUnwindSafe(|| self.render_attempt(spec)));
         let attempt = produced.unwrap_or_else(|_panic| {
@@ -183,13 +178,11 @@ impl ThumbnailProvider {
         }
     }
 
-    /// Produce a thumbnail from the staged path or stream; a read failure is transient.
     fn render_attempt(&self, spec: ThumbnailSpec) -> ThumbnailAttempt {
         let request = ThumbnailRenderRequest::new(DEFAULT_THUMBNAIL_TIMEOUT);
         if let Some(byte_len) = self.oversize_stream_len.get() {
             return ThumbnailAttempt::Bitmap(placeholder_for_oversize_input(spec, byte_len));
         }
-        // Bind the path first: `ensure_stream_bytes` borrows `source` mutably.
         let source_path = self.source.borrow().path().map(PathBuf::from);
         if let Some(path) = source_path {
             return try_render_thumbnail_file_with_request(&path, spec, request);
@@ -221,7 +214,6 @@ impl ThumbnailProvider {
             }
         };
 
-        // A stream Release can reenter Initialize, so fence again.
         if !self.source.borrow().is_current(activation) {
             return ThumbnailAttempt::TransientFailure;
         }
@@ -237,7 +229,6 @@ impl ThumbnailProvider {
         attempt
     }
 
-    /// Read the pending shell stream into shared bytes; `Ok(None)` means no bytes and no verdict.
     fn ensure_stream_bytes(
         &self,
         request: ThumbnailRenderRequest,
@@ -251,7 +242,6 @@ impl ThumbnailProvider {
             return Ok(Some(cached));
         }
 
-        // End the source borrow before any external COM call, which can reenter.
         let pending = self.source.borrow_mut().take_pending_stream();
         let Some((stream, _extension, taken_activation)) = pending else {
             return Ok(None);
@@ -262,7 +252,6 @@ impl ThumbnailProvider {
 
         let stream_result = stream::rewind_and_read_until(&stream, request.response_deadline());
 
-        // A reentrant activation may have completed during the external calls.
         if !self.source.borrow().is_current(activation) {
             return Ok(None);
         }
@@ -275,7 +264,6 @@ impl ThumbnailProvider {
                 Ok(Some(bytes))
             }
             StreamRead::OverCap { byte_len } => {
-                // Empty bytes plus the stored length send the caller to the placeholder.
                 *self.bytes.borrow_mut() = Arc::<[u8]>::from([]);
                 self.oversize_stream_len.set(Some(byte_len));
                 Ok(Some(Arc::<[u8]>::from([])))
@@ -390,7 +378,6 @@ impl IInitializeWithStream_Impl for ThumbnailProvider_Impl {
             "thumbnail IInitializeWithStream",
             || Err(e_fail()),
             || {
-                // No RefCell is held across `Ref::ok`.
                 let activation = self.this.source.borrow().token();
                 let stream = pstream.ok()?.clone();
                 let still_current = self.this.source.borrow().is_current(activation);
@@ -400,7 +387,6 @@ impl IInitializeWithStream_Impl for ThumbnailProvider_Impl {
                 let retired = self.this.source.borrow_mut().initialize_stream(stream);
                 *self.this.bytes.borrow_mut() = Arc::<[u8]>::from([]);
                 self.this.oversize_stream_len.set(None);
-                // Drop the retired reference after the borrow ends; Release can reenter.
                 drop(retired);
                 Ok(())
             },

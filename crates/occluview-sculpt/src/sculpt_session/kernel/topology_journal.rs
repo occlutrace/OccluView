@@ -8,16 +8,12 @@ mod slice;
 
 pub use slice::TopoSlice;
 
-/// One rewired triangle, journaled both ways. Corners are vertex ids, not group ids.
-#[derive(Clone, Debug)]
 pub(crate) struct TopoRewire {
     pub(crate) tri: u32,
     pub(crate) before: [u32; 3],
     pub(crate) after: [u32; 3],
 }
 
-/// One appended vertex with position, normals, reference point and per-group state redo restores; positions and reference points are mesh-local millimeters.
-#[derive(Clone, Debug)]
 pub(crate) struct TopoAddedVert {
     pub(crate) vertex: u32,
     pub(crate) group: u32,
@@ -30,8 +26,6 @@ pub(crate) struct TopoAddedVert {
     pub(crate) area: f32,
 }
 
-/// One swap-deleted face; the last live face moves into the removed slot.
-#[derive(Clone, Debug)]
 pub(crate) struct TopoCollapsedSlot {
     pub(crate) removed: u32,
     pub(crate) last: u32,
@@ -41,8 +35,6 @@ pub(crate) struct TopoCollapsedSlot {
     pub(crate) at_last_origin: u32,
 }
 
-/// One vertex's reference point before and after its material change in a stroke, xyz in mesh-local millimeters.
-#[derive(Clone, Debug)]
 pub(crate) struct MaterialEdit {
     pub(crate) vertex: u32,
     pub(crate) before: [f32; 3],
@@ -65,7 +57,7 @@ pub struct TopoJournal {
     pub(crate) added_origins: Vec<u32>,
     pub(crate) collapsed: Vec<TopoCollapsedSlot>,
     pub(crate) retired: Vec<u32>,
-    /// Chronological order of the records above so reused face slots keep their ids; material edits replay through `restore_material`.
+    /// Chronological order of the records above so reused face slots keep their ids.
     pub(crate) events: Vec<TopoEvent>,
     pub(crate) material: Vec<MaterialEdit>,
 }
@@ -153,7 +145,6 @@ impl TopoJournal {
             && self.material.is_empty()
     }
 
-    /// Reset every record and set the base counts; the caller assigns `base_revision` after this call.
     pub(crate) fn clear_for_stroke(&mut self, verts: usize, tris: usize, groups: u32, live: u32) {
         self.base_verts = verts;
         self.base_tris = tris;

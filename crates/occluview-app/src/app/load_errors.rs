@@ -1,5 +1,4 @@
-//! Load failure dialogs and log redaction: the localized summary and dialog payload, with
-//! input paths replaced by their format tag in the crash log.
+//! Load failure dialogs and log redaction; crash-log text replaces input paths with their format tag.
 
 use std::path::PathBuf;
 
