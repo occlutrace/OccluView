@@ -10,6 +10,31 @@ import unittest
 SCRIPT = Path(__file__).resolve().parents[1] / "write-private-acceptance-receipt.py"
 
 
+def pose_expectation():
+    return {
+        "type": "pose",
+        "transform_tolerance": {"rotation_deg": 5.0, "translation_mm": 5.0},
+        "maximum_control_landmark_error_mm": 1.0,
+        "quality": {
+            "minimum_overlap_smaller": 0.1,
+            "maximum_rms_mm": 1.0,
+            "maximum_p95_mm": 1.0,
+            "minimum_confidence": "weak",
+        },
+    }
+
+
+def pose_observed():
+    return {
+        "rotation_error_deg": 0.1,
+        "translation_error_mm": 0.1,
+        "maximum_control_landmark_error_mm": 0.1,
+        "overlap_smaller": 0.5,
+        "rms_mm": 0.1,
+        "p95_mm": 0.1,
+    }
+
+
 class PrivateAcceptanceReceiptTests(unittest.TestCase):
     def run_receipt(self, manifest_text, result_text=None, assets=None, extra_env=None, symlinks=None):
         directory = tempfile.TemporaryDirectory()
@@ -213,6 +238,24 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             "private acceptance manifest has an unsafe asset path; no receipt was written",
         )
 
+    def test_interior_current_directory_asset_path_is_rejected(self):
+        for asset in ("dir/./moving.stl", "dir//moving.stl"):
+            with self.subTest(asset=asset):
+                manifest_text = json.dumps({
+                    "schema_version": 1,
+                    "cases": [{
+                        "id": "case_0123456789ab",
+                        "moving": {"file": asset, "scale_to_mm": 1.0},
+                        "fixed": {"file": "fixed.stl", "scale_to_mm": 1.0},
+                    }],
+                })
+                completed, receipt = self.run_receipt(manifest_text)
+                self.assert_rejected(
+                    completed,
+                    receipt,
+                    "private acceptance manifest has an unsafe asset path; no receipt was written",
+                )
+
     @unittest.skipUnless(os.name == "posix", "symlinks require POSIX")
     def test_symlink_asset_is_rejected(self):
         manifest_text = json.dumps({
@@ -342,36 +385,19 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
         )
 
     def test_malformed_pose_expectation_is_rejected_cleanly(self):
-        pose_expectation = {
-            "type": "pose",
-            "transform_tolerance": {"rotation_deg": 5.0, "translation_mm": 5.0},
-            "maximum_control_landmark_error_mm": 1.0,
-            "quality": {
-                "minimum_overlap_smaller": 0.1,
-                "maximum_rms_mm": 1.0,
-                "maximum_p95_mm": 1.0,
-                "minimum_confidence": "weak",
-            },
-        }
-        observed = {
-            "rotation_error_deg": 0.1,
-            "translation_error_mm": 0.1,
-            "maximum_control_landmark_error_mm": 0.1,
-            "overlap_smaller": 0.5,
-            "rms_mm": 0.1,
-            "p95_mm": 0.1,
-        }
+        base = pose_expectation()
+        observed = pose_observed()
         malformed = {
             "non_object_expectation": "pose",
-            "string_transform_tolerance": {**pose_expectation, "transform_tolerance": "strict"},
-            "string_quality": {**pose_expectation, "quality": "strict"},
+            "string_transform_tolerance": {**base, "transform_tolerance": "strict"},
+            "string_quality": {**base, "quality": "strict"},
             "string_rotation_deg": {
-                **pose_expectation,
+                **base,
                 "transform_tolerance": {"rotation_deg": "5", "translation_mm": 5.0},
             },
             "list_minimum_confidence": {
-                **pose_expectation,
-                "quality": {**pose_expectation["quality"], "minimum_confidence": ["weak"]},
+                **base,
+                "quality": {**base["quality"], "minimum_confidence": ["weak"]},
             },
         }
         for name, expectation in malformed.items():
@@ -387,34 +413,17 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
                 )
 
     def test_invalid_minimum_confidence_is_rejected_as_an_invalid_manifest(self):
-        pose_expectation = {
-            "type": "pose",
-            "transform_tolerance": {"rotation_deg": 5.0, "translation_mm": 5.0},
-            "maximum_control_landmark_error_mm": 1.0,
-            "quality": {
-                "minimum_overlap_smaller": 0.1,
-                "maximum_rms_mm": 1.0,
-                "maximum_p95_mm": 1.0,
-                "minimum_confidence": "weak",
-            },
-        }
-        observed = {
-            "rotation_error_deg": 0.1,
-            "translation_error_mm": 0.1,
-            "maximum_control_landmark_error_mm": 0.1,
-            "overlap_smaller": 0.5,
-            "rms_mm": 0.1,
-            "p95_mm": 0.1,
-        }
+        base = pose_expectation()
+        observed = pose_observed()
         unknown = {
-            **pose_expectation,
-            "quality": {**pose_expectation["quality"], "minimum_confidence": "strongest"},
+            **base,
+            "quality": {**base["quality"], "minimum_confidence": "strongest"},
         }
         missing = {
-            **pose_expectation,
+            **base,
             "quality": {
                 key: value
-                for key, value in pose_expectation["quality"].items()
+                for key, value in base["quality"].items()
                 if key != "minimum_confidence"
             },
         }
@@ -429,6 +438,29 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
                     receipt,
                     "private acceptance manifest schema is invalid; no receipt was written",
                 )
+
+    def test_pose_result_within_all_bounds_writes_a_receipt(self):
+        completed, receipt = self.run_valid_receipt(
+            expectation=pose_expectation(),
+            observed_updates=pose_observed(),
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertTrue(receipt.exists())
+        self.assertEqual(
+            json.loads(receipt.read_text(encoding="utf-8"))["verdict"],
+            "passed",
+        )
+
+    def test_pose_result_over_p95_bound_is_rejected(self):
+        completed, receipt = self.run_valid_receipt(
+            expectation=pose_expectation(),
+            observed_updates={**pose_observed(), "p95_mm": 1.1},
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance pose result no longer satisfies its manifest; no receipt was written",
+        )
 
     def test_manifest_cannot_require_a_result_only_reason(self):
         completed, receipt = self.run_valid_receipt(
