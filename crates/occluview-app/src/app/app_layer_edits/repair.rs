@@ -18,7 +18,7 @@ use super::{
 
 /// Outcome of running the repair pipeline on one requested layer.
 pub(super) enum LayerRepairOutcome {
-    /// The request no longer names a live layer.
+    /// The request does not name a live layer.
     Stale,
     /// No removable defects; mesh untouched.
     Clean(RepairReport),

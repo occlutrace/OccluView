@@ -110,6 +110,7 @@ impl PlannedEdit {
     }
 }
 
+/// Apply one selection action to every visible selected layer with no rim limit; test wrapper.
 #[cfg(test)]
 pub(in crate::app) fn apply_visible_selected_face_mesh_edit_action_for_test(
     scene: &mut Scene,

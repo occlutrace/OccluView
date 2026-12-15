@@ -96,7 +96,7 @@ fn mesh_edit_layer_action_ignores_stale_layer_identity_without_mutating_scene() 
         panic!("required test setup or expected result was missing");
     };
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
-    let before_triangle_count = scene.meshes()[0].mesh.triangle_count();
+    let before_indices = scene.meshes()[0].mesh.indices().to_vec();
 
     let apply = apply_layer_mesh_edit(
         &mut scene,
@@ -113,10 +113,7 @@ fn mesh_edit_layer_action_ignores_stale_layer_identity_without_mutating_scene() 
         panic!("required test setup or expected result was missing");
     };
     assert!(!apply.scene_changed);
-    assert_eq!(
-        scene.meshes()[0].mesh.triangle_count(),
-        before_triangle_count
-    );
+    assert_eq!(scene.meshes()[0].mesh.indices(), before_indices.as_slice());
 }
 
 #[test]

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::f32::consts::TAU;
+use std::sync::Arc;
 
 use glam::Vec3;
 
@@ -160,7 +161,7 @@ fn mesh_editor_close_holes_scopes_to_selected_visible_layers() {
     let mut hidden_layer = SceneMesh::new(scene.meshes()[0].mesh.clone());
     hidden_layer.visible = false;
     scene.add(hidden_layer);
-    let hidden_before = format!("{:?}", scene.meshes()[1]);
+    let hidden_before = scene.meshes()[1].clone();
     let visible_before = scene.meshes()[0].mesh.triangle_count();
     let mut edit_mode = EditModeController::new(4, 1_000_000);
     let visible = scene.meshes()[0].clone();
@@ -189,7 +190,16 @@ fn mesh_editor_close_holes_scopes_to_selected_visible_layers() {
     assert!(apply.apply.scene_changed);
     assert!(scene.meshes()[0].mesh.triangle_count() > visible_before);
     assert_eq!(boundary_edge_count(scene.meshes()[0].mesh.indices()), 8);
-    assert_eq!(format!("{:?}", scene.meshes()[1]), hidden_before);
+    assert!(!scene.meshes()[1].visible);
+    assert_eq!(scene.meshes()[1].id(), hidden_before.id());
+    assert!(
+        Arc::ptr_eq(&hidden_before.mesh, &scene.meshes()[1].mesh),
+        "hidden layer mesh must not be replaced"
+    );
+    assert_eq!(
+        scene.meshes()[1].mesh.indices(),
+        hidden_before.mesh.indices()
+    );
 }
 
 #[test]
