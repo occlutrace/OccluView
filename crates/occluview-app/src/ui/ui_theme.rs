@@ -4,6 +4,7 @@ use eframe::egui;
 
 use crate::app_settings::ThemePreference;
 
+/// Color tokens for the light or dark chrome theme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ThemeTokens {
     dark: bool,
@@ -169,7 +170,7 @@ pub(crate) fn overlay_frame(theme: ThemeTokens) -> egui::Frame {
         .inner_margin(egui::Margin::symmetric(10, 8))
 }
 
-/// Opaque frame for dialogs and tool windows; scene colours must not tint text.
+/// Opaque frame for dialogs and tool windows; scene colors must not tint text.
 pub(super) fn window_frame(theme: ThemeTokens) -> egui::Frame {
     egui::Frame::NONE
         .fill(theme.pick(
@@ -182,7 +183,7 @@ pub(super) fn window_frame(theme: ThemeTokens) -> egui::Frame {
         .inner_margin(egui::Margin::same(12))
 }
 
-/// Native egui title bar retains its drag, focus and close-button behaviour.
+/// Native egui title bar retains its drag, focus and close-button behavior.
 pub(crate) fn window<'a>(
     theme: ThemeTokens,
     title: impl egui::IntoAtoms<'a>,
@@ -260,6 +261,7 @@ pub(crate) fn vertical_divider(ui: &mut egui::Ui, height: f32) {
 /// Height of the top toolbar band, in pixels.
 pub(crate) const TOOLBAR_HEIGHT_PX: f32 = 34.0;
 
+/// Build egui visuals for `theme` with the viewer palette and corner geometry.
 pub(crate) fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
     let tokens = ThemeTokens::from_preference(theme);
     let dark = tokens.is_dark();

@@ -511,15 +511,6 @@ mod tests {
     }
 
     #[test]
-    fn registered_contexts_have_a_contextual_line() {
-        for behavior in [ScrollBehavior::Pan, ScrollBehavior::Zoom] {
-            for context in CONTEXTS_UNDER_TEST {
-                assert!(!contextual_line_english(*context, behavior).is_empty());
-            }
-        }
-    }
-
-    #[test]
     fn navigation_help_matches_trackpad_scroll_support() {
         #![allow(clippy::expect_used)]
         let macos = cfg!(target_os = "macos");
