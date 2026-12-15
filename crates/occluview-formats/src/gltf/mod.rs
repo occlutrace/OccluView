@@ -1,7 +1,3 @@
-//! GLB reader for a glTF 2.0 subset: default scene, node transforms, triangle
-//! primitives, one embedded base-color texture. Only binary GLB is read; sparse
-//! accessors, animation, skinning and morph targets are rejected.
-
 #![allow(
     clippy::cast_possible_truncation,
     reason = "casts are clamped, memory-bounded, or used only for bounds-checked lookups"
@@ -35,7 +31,6 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_admitted(bytes)
 }
 
-/// Decode a GLB without a budget check; the caller must admit its peak estimate first.
 pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
     if !bytes.starts_with(b"glTF") {
         return Err(FormatError::BadSignature {

@@ -24,7 +24,6 @@ impl SceneContext<'_> {
         self.ui.app_logo.as_ref()
     }
 
-    /// Native Open dialog shared by the toolbar, Ctrl+O and the empty-viewport action.
     pub(super) fn open_files_dialog(&mut self) {
         if let Some(paths) = rfd::FileDialog::new()
             .add_filter("3D files", OPEN_DIALOG_EXTENSIONS)
@@ -34,7 +33,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Ask how to handle unsaved edits before opening the parked paths.
     pub(super) fn guard_pending_replace_open(&mut self, ctx: &egui::Context) {
         if self.ui.pending_replace_open.is_none() {
             return;
@@ -128,13 +126,11 @@ impl SceneContext<'_> {
                         );
                     }
                 }
-                // Keep the open parked on abort so the operator can retry.
                 SaveEditedLayersOutcome::Aborted => {}
             }
         }
     }
 
-    /// Label for the live session's layer, or `None` when there is no such layer.
     fn active_session_layer_label(&self) -> Option<String> {
         let id = self.document.edit_mode.session_layer_id()?;
         let scene = self.document.scene.as_ref()?;
@@ -147,7 +143,6 @@ impl SceneContext<'_> {
         ))
     }
 
-    /// Draw the current error report and offer the graphics retry when requested.
     pub(super) fn show_error_dialog(&mut self, ctx: &egui::Context) {
         let Some(error) = self.ui.app_error.clone() else {
             return;

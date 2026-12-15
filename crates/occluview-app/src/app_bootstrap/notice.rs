@@ -13,7 +13,6 @@ pub(super) fn show_fatal_notice(report_path: Option<&Path>, details: &str) {
 
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
-        // No console on a desktop launch: the notification carries the report path.
         let report =
             report_path.map_or_else(|| "none".to_owned(), |path| path.display().to_string());
         tracing::error!(report, details, "OccluView could not continue");
@@ -30,7 +29,6 @@ pub(super) fn show_fatal_notice(report_path: Option<&Path>, details: &str) {
 }
 
 pub(super) fn show_diagnostics_message(report_path: Option<&Path>) {
-    // The no-file state is the machine-readable "none" sentinel.
     let report = report_path.map_or_else(|| "none".to_owned(), |path| path.display().to_string());
 
     #[cfg(windows)]
@@ -45,7 +43,7 @@ pub(super) fn show_diagnostics_message(report_path: Option<&Path>) {
         };
         let title = HSTRING::from("OccluView graphics diagnostics");
         let message = HSTRING::from(message);
-        // SAFETY: both HSTRINGs are live NUL-terminated wide strings; a null owner has no parent.
+        // SAFETY: HSTRINGs are live NUL-terminated wide strings; null owner has no parent.
         unsafe {
             MessageBoxW(None, &message, &title, MB_OK | MB_ICONINFORMATION);
         }
@@ -95,7 +93,7 @@ const MACOS_DIALOG_SCRIPT: &str = r#"on run argv
     display dialog (item 2 of argv) with title (item 1 of argv) buttons {"OK"} default button 1
 end run"#;
 
-/// Build a native `AppleScript` dialog command without interpolating content into script source.
+/// Builds an `osascript` dialog command with arguments passed after `--`.
 #[cfg(target_os = "macos")]
 pub(super) fn macos_dialog_command(title: &str, body: &str) -> Vec<String> {
     vec![
@@ -123,8 +121,7 @@ fn notify_macos_dialog(title: &str, report: &str) {
     }
 }
 
-/// Run one notification program and wait, bounded by `NOTIFICATION_DISMISS_WAIT`;
-/// `true` means success or still showing at the deadline.
+/// Runs a notification program within `NOTIFICATION_DISMISS_WAIT`; `true` means success or still showing.
 #[cfg(not(windows))]
 pub(super) fn run_notification(program: &str, args: &[String]) -> std::io::Result<bool> {
     let mut child = std::process::Command::new(program).args(args).spawn()?;
@@ -133,7 +130,6 @@ pub(super) fn run_notification(program: &str, args: &[String]) -> std::io::Resul
         match child.try_wait()? {
             Some(status) => return Ok(status.success()),
             None if Instant::now() >= deadline => {
-                // The dialog is on screen; do not block exit on a click that may never come.
                 tracing::warn!(
                     program,
                     "the notice is still open; leaving it on screen and continuing to exit"
@@ -145,7 +141,6 @@ pub(super) fn run_notification(program: &str, args: &[String]) -> std::io::Resul
     }
 }
 
-/// How long a fatal-startup notice may keep the process alive.
 #[cfg(not(windows))]
 pub(super) const NOTIFICATION_DISMISS_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
@@ -153,7 +148,6 @@ pub(super) const NOTIFICATION_DISMISS_WAIT: std::time::Duration = std::time::Dur
 pub(super) const NOTIFICATION_CHANNELS: [&str; 4] =
     ["notify-send", "zenity", "kdialog", "xmessage"];
 
-/// Command line for one notification channel, `None` for an unknown name.
 #[cfg(all(not(windows), not(target_os = "macos")))]
 pub(super) fn notification_command(
     channel: &str,
@@ -218,7 +212,7 @@ fn show_fatal_message_box(report_path: Option<&Path>, details: &str) {
     };
     let title = HSTRING::from("OccluView 3D Viewer");
     let message = HSTRING::from(message);
-    // SAFETY: both HSTRINGs are live NUL-terminated wide strings; a null owner has no parent.
+    // SAFETY: HSTRINGs are live NUL-terminated wide strings; null owner has no parent.
     unsafe {
         MessageBoxW(None, &message, &title, MB_OK | MB_ICONERROR);
     }

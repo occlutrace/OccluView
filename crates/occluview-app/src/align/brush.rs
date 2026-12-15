@@ -2,10 +2,8 @@
 
 use crate::align::markings::AlignSide;
 
-/// Smallest brush radius, in millimeters.
 pub(in crate::align) const MIN_RADIUS_MM: f32 = 0.1;
 
-/// Largest brush radius, in millimeters.
 pub(in crate::align) const MAX_RADIUS_MM: f32 = 20.0;
 
 const DEFAULT_RADIUS_MM: f32 = 1.5;
@@ -14,7 +12,6 @@ const DEFAULT_AUTO_RADIUS_MM: f32 = 3.0;
 
 const WHEEL_STEP_MM: f32 = 0.25;
 
-/// Which scan the Brush tool acts on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum BrushTarget {
     #[default]
@@ -43,7 +40,6 @@ impl BrushTarget {
     }
 }
 
-/// Exclusion brush state; finite radii clamp to the radius limits, non-finite radii use the default.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct AlignBrush {
     armed: bool,
@@ -119,7 +115,6 @@ impl AlignBrush {
         self.auto_radius_mm = clamp_radius(radius_mm, DEFAULT_AUTO_RADIUS_MM);
     }
 
-    /// Resize from a wheel notch; up is positive.
     pub(crate) fn nudge_radius(&mut self, notches: f32) {
         if !notches.is_finite() {
             return;

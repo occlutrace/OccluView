@@ -1,4 +1,4 @@
-//! Pointer readout for values on the current contact fields.
+//! Pointer readout for contact-field values.
 
 use eframe::egui;
 use occluview_contact::{
@@ -12,9 +12,7 @@ use crate::ui::ui_theme;
 const READOUT_OFFSET: f32 = 14.0;
 
 impl SceneContext<'_> {
-    /// Paints the field value under the pointer, blended from the hit triangle's
-    /// corner readings, with the ramp color at that value. Draws nothing while a
-    /// pointer button is held, outside the viewport, or over an unmeasured triangle.
+    /// Paints the blended field value under the pointer, or nothing over UI or during a gesture.
     pub(in crate::app) fn show_contact_hover(
         &mut self,
         ui: &mut egui::Ui,
@@ -33,8 +31,6 @@ impl SceneContext<'_> {
         else {
             return;
         };
-        // The strip and details popover cover the viewport; a readout under them
-        // would name a value the operator cannot see.
         let over_panel = super::occupied_contact_bar_rect(ctx, self.scene_key)
             .is_some_and(|rect| rect.contains(pointer))
             || super::occupied_contact_details_rect(ctx, self.scene_key)
@@ -42,14 +38,12 @@ impl SceneContext<'_> {
         if over_panel {
             return;
         }
-        // Do not show a readout during another pointer gesture.
         if ctx.input(|input| input.pointer.any_down()) {
             return;
         }
         let (Some(camera), Some(scene)) = (self.render.camera, self.document.scene.as_ref()) else {
             return;
         };
-        // Either layer can carry the readout; the first measured hit wins.
         let mut read = None;
         for layer in [pair.subject, pair.antagonist] {
             let (Some(entry), Some(field)) = (
@@ -102,7 +96,7 @@ struct Readout<'a> {
     viewport: egui::Rect,
     locale: &'a crate::i18n::LocaleManager,
     reading: ContactReading,
-    /// Ramp color at this reading; `None` outside the painted band.
+    /// Ramp color; `None` outside the painted band.
     accent: Option<egui::Color32>,
     unit: ContactLengthUnit,
 }
@@ -116,7 +110,7 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         accent,
         unit,
     } = readout;
-    // Displayed sign marks depth into the opposing surface; the field stores gaps as positive.
+    // Displayed sign marks depth; the field stores gaps as positive.
     let sign = match reading.kind {
         ContactReadingKind::Penetration => "+",
         ContactReadingKind::Gap => "−",
@@ -127,7 +121,6 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         }
         ContactReadingKind::Gap => locale.tr(crate::i18n::message_id!("contact-readout-gap")),
     };
-    // Same length unit as the ruler, thickness probe and scale bar.
     let value = format!(
         "{label} {sign}{}",
         format_contact_value_in(reading.magnitude_mm, unit)

@@ -4,11 +4,9 @@ use crate::align::state::FitKey;
 use crate::app::SceneContext;
 use crate::i18n::message_id;
 
-/// Largest accepted deviation of a correction quaternion's squared norm from 1.
 const UNIT_QUATERNION_TOLERANCE: f64 = 2e-12;
 
 impl SceneContext<'_> {
-    /// Inputs a fit result is keyed to; `None` until both roles name live, distinct layers.
     pub(in crate::app::align) fn current_fit_key(&self) -> Option<FitKey> {
         let scene = self.document.scene.as_ref()?;
         let roles = [
@@ -32,9 +30,8 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Apply the pending fit's correction as one undo step. False when none is
-    /// pending, the key is stale, the correction or resulting pose is not finite,
-    /// the rotation is not unit length, or the edit is refused.
+    /// Apply the pending fit's correction as one undo step; false on a missing, stale,
+    /// non-finite, non-rigid, or refused edit.
     pub(in crate::app::align) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
         let Some(key) = self.tools.align.pending_fit.take() else {
             return false;
@@ -57,8 +54,7 @@ impl SceneContext<'_> {
         refusal.is_none()
     }
 
-    /// True when the landed fit's key still matches the scene, so its measurement
-    /// describes this pair.
+    /// True when the landed fit's key still matches the scene.
     pub(in crate::app::align) fn alignment_measurement_ready(&self) -> bool {
         self.tools
             .align

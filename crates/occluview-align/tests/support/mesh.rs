@@ -14,7 +14,6 @@ pub struct SyntheticMesh {
     /// One tag per triangle: 0 band, 1 palate, 2 intaglio, 3 outer, 4 rim, 5 outlier, 6 outer-extent.
     pub region_ids: Vec<u16>,
     pub analytic_surface_id: u64,
-    /// Per vertex `[theta, v]` on arches, `[u, v]` in 0..1 on primitives.
     pub parameters: Vec<[f64; 2]>,
     pub spec: Option<arch::ArchSpec>,
 }
@@ -28,7 +27,6 @@ impl SyntheticMesh {
         }
     }
 
-    /// Vertex `i` as `DVec3`; panics if out of range.
     pub fn point(&self, i: usize) -> DVec3 {
         DVec3::new(
             f64::from(self.positions[3 * i]),
@@ -37,7 +35,6 @@ impl SyntheticMesh {
         )
     }
 
-    /// Total triangle area in square millimeters.
     pub fn area(&self) -> f64 {
         self.triangles
             .as_chunks::<3>()
@@ -52,7 +49,6 @@ impl SyntheticMesh {
             .sum()
     }
 
-    /// Append `other` with shifted triangle ids; `spec` and `analytic_surface_id` stay this mesh's.
     pub fn append(&mut self, other: &Self) {
         let offset = (self.positions.len() / 3) as u32;
         self.positions.extend_from_slice(&other.positions);

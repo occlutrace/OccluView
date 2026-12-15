@@ -10,7 +10,6 @@ const MIN_PAIRS_TO_ALIGN: usize = 2;
 pub(crate) struct AlignPoint {
     pub(crate) layer: SceneMeshId,
     pub(crate) local: Vec3,
-    /// Surface normal at the click, in local coordinates.
     pub(crate) normal: Vec3,
 }
 
@@ -37,7 +36,6 @@ pub(crate) struct AlignTool {
     pairs: Vec<AlignPair>,
     pending: Option<AlignPoint>,
     implied: bool,
-    /// Cleared by [`Self::take_role_swap`].
     role_swap_pending: bool,
 }
 
@@ -79,7 +77,6 @@ impl AlignTool {
         self.moving.is_some() && self.fixed.is_some()
     }
 
-    /// Name the first eligible layer moving and the second fixed when exactly two are eligible.
     pub(crate) fn imply_pair(&mut self, eligible: &[SceneMeshId]) {
         if !self.armed || self.moving.is_some() || eligible.len() != 2 {
             return;
@@ -116,14 +113,12 @@ impl AlignTool {
         }
         let layer = point.layer;
 
-        // A click on a third layer is refused before it can settle or swap the arm-time guess.
         if let (Some(moving), Some(fixed)) = (self.moving, self.fixed) {
             if layer != moving && layer != fixed {
                 return ClickOutcome::RefusedThirdLayer;
             }
         }
 
-        // The first layer touched overrides the arm-time guess.
         if self.implied {
             self.implied = false;
             if self.fixed == Some(layer) {
