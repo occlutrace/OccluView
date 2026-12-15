@@ -12,8 +12,10 @@ use crate::{RefinementTermination, Rigid, SurfaceIndex};
 /// Step below which a reach ends, in millimeters.
 const SETTLED_MM: f64 = 2e-4;
 
+/// Fewest weighted pairs for a seating step.
 const MIN_PAIRS: usize = 12;
 
+/// A surface sample: work-frame position in millimeters, unit outward normal, and the area it stands for in square millimeters.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Probe {
     pub position: DVec3,
@@ -113,6 +115,7 @@ pub(super) struct Schedule<'a> {
     /// Reaches in millimeters, applied in order.
     pub reaches: &'a [f64],
     pub rounds: u32,
+    /// Polled before and after pairing each round; `Some` ends seating with that reason.
     pub stop: &'a (dyn Fn() -> Option<RefinementTermination> + Sync),
 }
 
@@ -419,5 +422,16 @@ mod tests {
         let far = Rigid::new(DQuat::IDENTITY, DVec3::new(0., 0., 10.));
         assert_eq!(support(&all, &fixed, far, 1., meet), 0.);
         assert!(support(&all, &fixed, Rigid::IDENTITY, 1., meet) > 0.);
+    }
+
+    #[test]
+    fn a_zero_round_schedule_keeps_the_start_and_reports_the_iteration_limit() {
+        let fixed = bumpy(0.5);
+        let all = probes(&fixed, |_| true);
+        let start = Rigid::new(DQuat::from_rotation_z(0.01), DVec3::new(0.1, 0., 0.));
+        let seated = seat(&all, &fixed, start, &plan(1., &[1.], 0, &|| None));
+        assert_eq!(seated.pose, start);
+        assert_eq!(seated.rounds, 0);
+        assert_eq!(seated.termination, RefinementTermination::IterationLimit);
     }
 }

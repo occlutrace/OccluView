@@ -32,9 +32,11 @@ const COMPARED: usize = 512;
 pub(super) struct Start {
     pub pose: Rigid,
     pub origin: SeedOrigin,
+    /// Ordinal within `origin`.
     pub proposal: u32,
-    /// -1 when the surfaces are to meet facing opposite ways.
+    /// 1 when the surfaces are to meet facing the same way, -1 when opposite.
     pub sign: f64,
+    /// True when `origin` is `Start` or `Landmarks`.
     pub given: bool,
     /// Tukey-weighted probe area in both directions, in square millimeters.
     pub support: f64,
