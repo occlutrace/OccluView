@@ -57,6 +57,7 @@ impl OccluViewApp {
         super::state::restore_sculpt_preferences(&self.ui.repaint_ctx, key, &mut settings);
     }
 
+    /// Set the status message of the open scene with `key`.
     pub(in crate::app) fn workspace_status(&mut self, key: SceneKey, message: String) {
         if let Some(scene) = self
             .workspace

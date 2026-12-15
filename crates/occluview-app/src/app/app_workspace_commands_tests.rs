@@ -1,4 +1,4 @@
-#![expect(clippy::expect_used)] // Test fixtures and widget lookups use expect on known values.
+#![expect(clippy::expect_used)] // Test fixtures use expect on known values.
 
 use eframe::egui;
 

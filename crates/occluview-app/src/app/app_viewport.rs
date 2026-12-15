@@ -318,7 +318,7 @@ impl SceneContext<'_> {
         let pan_drag_active = viewport_pan_drag_active(ctx, response);
         let orbit_drag_active =
             self.update_viewport_orbit_gesture(ctx, response, pan_drag_active, secondary_pointer);
-        // Latch movement before egui's context-menu recogniser sees the release.
+        // Latch movement before egui's context-menu recognizer sees the release.
         self.handle_viewport_secondary_context_menu(ctx, response, secondary_pointer);
 
         if self.handle_viewport_middle_click_modifiers(ctx, response) {

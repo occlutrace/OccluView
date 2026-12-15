@@ -265,3 +265,14 @@ fn non_finite_point_scroll_does_not_report_a_camera_change() {
         Camera::default().orthographic_height
     );
 }
+
+#[test]
+fn invalid_pinch_factors_are_ignored_without_camera_change() {
+    let initial_height = Camera::default().orthographic_height;
+
+    for factor in [f32::NAN, f32::INFINITY, 0.0, -1.0] {
+        let (changed, height) = camera_after_pinch(factor);
+        assert!(!changed, "pinch factor {factor} must not zoom");
+        assert_eq!(height, initial_height);
+    }
+}

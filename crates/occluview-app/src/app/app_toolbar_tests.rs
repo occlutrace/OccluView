@@ -1,8 +1,21 @@
 //! Toolbar shortcut and button-state tests.
 
+use std::sync::Arc;
+
 use anyhow::Context as _;
 
+use super::app_test_support::named_scene;
 use super::*;
+
+fn key_event(key: egui::Key) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
 
 #[test]
 fn disabled_toolbar_commands_cannot_be_armed_by_keyboard_shortcuts() -> anyhow::Result<()> {
@@ -14,16 +27,10 @@ fn disabled_toolbar_commands_cannot_be_armed_by_keyboard_shortcuts() -> anyhow::
         egui::Key::E,
     ] {
         let ctx = egui::Context::default();
-        let mut app = crate::app::OccluViewApp::new_for_tests(ctx.clone());
+        let mut app = OccluViewApp::new_for_tests(ctx.clone());
         ctx.run_ui(
             egui::RawInput {
-                events: vec![egui::Event::Key {
-                    key,
-                    physical_key: None,
-                    pressed: true,
-                    repeat: false,
-                    modifiers: egui::Modifiers::NONE,
-                }],
+                events: vec![key_event(key)],
                 ..Default::default()
             },
             |ui| {
@@ -59,8 +66,8 @@ fn toolbar_shortcuts_finish_idle_editing_except_for_cut_view() -> anyhow::Result
         .flat_map(|key| [(key, false), (key, true)])
     {
         let ctx = egui::Context::default();
-        let mut app = crate::app::OccluViewApp::new_for_tests(ctx.clone());
-        let model = std::sync::Arc::new(super::app_test_support::named_scene("surface", 0.0));
+        let mut app = OccluViewApp::new_for_tests(ctx.clone());
+        let model = Arc::new(named_scene("surface", 0.0));
         app.workspace.scenes[0].document.scene = Some(model.clone());
         assert!(app.workspace.scenes[0]
             .document
@@ -79,13 +86,7 @@ fn toolbar_shortcuts_finish_idle_editing_except_for_cut_view() -> anyhow::Result
         }
         ctx.run_ui(
             egui::RawInput {
-                events: vec![egui::Event::Key {
-                    key,
-                    physical_key: None,
-                    pressed: true,
-                    repeat: false,
-                    modifiers: egui::Modifiers::NONE,
-                }],
+                events: vec![key_event(key)],
                 ..Default::default()
             },
             |ui| {
@@ -116,10 +117,10 @@ fn toolbar_shortcuts_finish_idle_editing_except_for_cut_view() -> anyhow::Result
 fn hidden_meshes_do_not_enable_the_edit_toolbar_button() -> anyhow::Result<()> {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
-    let mut app = crate::app::OccluViewApp::new_for_tests(ctx.clone());
-    let mut model = super::app_test_support::named_scene("surface", 0.0);
+    let mut app = OccluViewApp::new_for_tests(ctx.clone());
+    let mut model = named_scene("surface", 0.0);
     model.meshes_mut()[0].visible = false;
-    app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(model));
+    app.workspace.scenes[0].document.scene = Some(Arc::new(model));
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
         let Some(mut scene) = app.active_context() else {
             panic!("scene missing");

@@ -7,6 +7,8 @@ use std::time::Instant;
 use eframe::egui;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 
+use crate::app::workspace::id::SceneKey;
+use crate::desktop::app_paths::TEST_STATE_DIR_ENV;
 use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
 
 use super::{OccluViewApp, SceneContext};
@@ -14,7 +16,7 @@ use super::{OccluViewApp, SceneContext};
 pub(super) fn test_app(_name: &str) -> OccluViewApp {
     std::env::set_var("OCCLUVIEW_NO_UPDATE_CHECK", "1");
     std::env::set_var(
-        crate::desktop::app_paths::TEST_STATE_DIR_ENV,
+        TEST_STATE_DIR_ENV,
         test_state_dir(),
     );
     OccluViewApp::new_for_tests(egui::Context::default())
@@ -88,7 +90,7 @@ pub(super) fn delivered_load(
 }
 
 pub(super) fn delivered_load_for(
-    scene_key: super::workspace::id::SceneKey,
+    scene_key: SceneKey,
     content_revision_at_request: u64,
     scene: Scene,
     mode: SceneLoadMode,
