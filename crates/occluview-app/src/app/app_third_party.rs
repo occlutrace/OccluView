@@ -1,10 +1,14 @@
 //! Third-party Rust, native code and asset licenses, readable from About.
 
-use super::information_dialog::InformationDialog;
-use super::SceneContext;
+use std::sync::OnceLock;
+
+use eframe::egui;
+
 use crate::ui::modal_surface::show_information_modal;
 use crate::ui::ui_theme;
-use std::sync::OnceLock;
+
+use super::information_dialog::InformationDialog;
+use super::SceneContext;
 
 const THIRD_PARTY_NOTICES: &str = include_str!("../../../../THIRD-PARTY-NOTICES.md");
 const NATIVE_NOTICES: &str = include_str!("../../../../THIRD-PARTY-NOTICES-NATIVE.md");

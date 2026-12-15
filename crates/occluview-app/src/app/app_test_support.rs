@@ -1,12 +1,15 @@
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used)] // Fixtures unwrap fixed meshes and a freshly created channel.
 
-use super::{OccluViewApp, SceneContext};
-use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
-use eframe::egui;
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Instant;
+
+use eframe::egui;
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
+
+use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
+
+use super::{OccluViewApp, SceneContext};
 
 pub(super) fn test_app(_name: &str) -> OccluViewApp {
     std::env::set_var("OCCLUVIEW_NO_UPDATE_CHECK", "1");
