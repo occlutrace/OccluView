@@ -1,9 +1,7 @@
-//! Selection-scoped layer actions: the single-layer and visible-batch entry
-//! points, whole-mesh and component guards, status text, and the face-edit adapter.
+//! Selection-scoped layer actions: the visible-batch entry point, whole-mesh and
+//! component guards, status text, and the face-edit adapter.
 
 use std::path::PathBuf;
-#[cfg(test)]
-use std::sync::Arc;
 
 use occluview_core::{CoreError, Mesh, Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::{
@@ -18,18 +16,12 @@ use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRe
 use crate::layers_overlay::layer_label;
 
 use super::cut_separate::MAX_SEPARATE_COMPONENTS;
-#[cfg(test)]
-use super::cut_separate::{apply_cut_selection_to_new_layer, apply_separate_selected_components};
 use super::selection_batch::{
     apply_visible_selected_face_mesh_edit_action_with_limit, SelectionBatchOutcome,
     SelectionBatchRefusal,
 };
 use super::whole_mesh::{batch_action_label, close_holes_status};
-#[cfg(test)]
-use super::whole_mesh::edit_command_for_layer_action;
 use super::{report_selection_edit_failure, resolve_layer};
-#[cfg(test)]
-use super::{structural_apply, SelectedFaceEditContext};
 
 /// One requested layer action and the millimeter limit used by its status.
 pub(in crate::app) struct SelectionActionOptions {
@@ -129,7 +121,7 @@ fn mark_spawned_layers_unsaved(
 }
 
 /// Set the refusal status for a layer request with no visible selection plan.
-fn apply_selection_action_with_status(
+fn refuse_selection_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
     paths: &[PathBuf],
@@ -205,7 +197,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
     }
     let plan = app.document.edit_mode.visible_selection_plan(scene);
     if plan.is_empty() {
-        return apply_selection_action_with_status(app, scene, paths, request);
+        return refuse_selection_action_with_status(app, scene, paths, request);
     }
     let ids_before = scene_layer_ids(scene);
     let action = request.action;
@@ -248,115 +240,6 @@ pub(super) fn apply_visible_selection_batch_with_status(
             LayerContextApply::default()
         }
     }
-}
-
-/// Apply one selection action to the request layer; an ineligible selection leaves the scene unchanged.
-#[cfg(test)]
-pub(super) fn apply_selection_action(
-    scene: &mut Scene,
-    request: LayerContextRequest,
-    edit_mode: &mut EditModeController,
-) -> Result<LayerContextApply, CoreError> {
-    let LayerContextRequest {
-        index,
-        layer_id,
-        action,
-    } = request;
-    if !action.acts_on_selection() {
-        return Ok(LayerContextApply::default());
-    }
-    let Some(entry) = request_layer(scene, &request) else {
-        return Ok(LayerContextApply::default());
-    };
-    let Some(selection) = edit_mode
-        .visible_selection_plan(scene)
-        .into_iter()
-        .find(|selection| selection.layer_id == layer_id)
-        .map(|selection| selection.selection)
-    else {
-        return Ok(LayerContextApply::default());
-    };
-    if selection.selected_count() == 0 {
-        return Ok(LayerContextApply::default());
-    }
-    if selection_covers_whole_mesh(scene, &request, edit_mode) {
-        return Ok(LayerContextApply::default());
-    }
-    let Some(command) = edit_command_for_layer_action(action) else {
-        return Ok(LayerContextApply::default());
-    };
-    let token = if matches!(
-        action,
-        LayerContextAction::CutSelectionToNewLayer | LayerContextAction::SeparateSelectedComponents
-    ) {
-        edit_mode.begin_scene_edit(scene, layer_id, command)
-    } else {
-        edit_mode.begin_layer_edit(entry, command)
-    };
-    let Some(token) = token else {
-        return Ok(LayerContextApply::default());
-    };
-    let context = SelectedFaceEditContext {
-        index,
-        layer_id,
-        token,
-    };
-
-    match action {
-        LayerContextAction::DeleteSelectedFaces | LayerContextAction::CropToSelectedFaces => {
-            apply_single_layer_selected_face_edit(
-                scene,
-                context,
-                action,
-                &selection,
-                edit_mode,
-            )
-        }
-        LayerContextAction::CutSelectionToNewLayer => apply_cut_selection_to_new_layer(
-            scene,
-            context,
-            &selection,
-            edit_mode,
-        ),
-        LayerContextAction::SeparateSelectedComponents => apply_separate_selected_components(
-            scene,
-            context,
-            &selection,
-            edit_mode,
-        ),
-        _ => Ok(LayerContextApply::default()),
-    }
-}
-
-#[cfg(test)]
-fn apply_single_layer_selected_face_edit(
-    scene: &mut Scene,
-    context: SelectedFaceEditContext,
-    action: LayerContextAction,
-    selection: &FaceSelection,
-    edit_mode: &mut EditModeController,
-) -> Result<LayerContextApply, CoreError> {
-    let Some(entry) = scene.meshes_mut().get_mut(context.index) else {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    };
-    if entry.id() != context.layer_id {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    }
-
-    let edited = run_face_edit(&entry.mesh, selection, action);
-    let edited = match edited {
-        Ok(edited) => edited,
-        Err(error) => {
-            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
-            return Err(error);
-        }
-    };
-
-    entry.mesh = Arc::new(edited.mesh);
-    let _ = edit_mode.finish_layer_edit_success(context.token);
-    Ok(structural_apply())
 }
 
 /// Dispatch Delete or Crop on the face selection; any other action logs an error and fails.

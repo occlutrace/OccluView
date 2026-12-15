@@ -55,14 +55,6 @@ fn structural_apply() -> LayerContextApply {
     }
 }
 
-/// Layer request fields plus the edit-session token for one structural edit.
-#[derive(Clone, Copy)]
-struct SelectedFaceEditContext {
-    index: usize,
-    layer_id: SceneMeshId,
-    token: EditSessionToken,
-}
-
 /// Route one layer request to its executor; a busy bridge split refuses all but EditMesh and a busy sculpt refuses selection, hole, normal and repair edits.
 pub(super) fn apply_layer_context_action_with_status(
     app: &mut SceneContext<'_>,

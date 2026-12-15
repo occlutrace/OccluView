@@ -3,16 +3,12 @@
 use glam::{Affine3A, Vec3};
 
 use occluview_core::{Mesh, Scene, SceneMesh, ScenePickHit, Vertex};
-use occluview_mesh_edit::FaceSelection;
 
-use crate::edit_mode::{EditModeCommand, EditModeController};
+use crate::edit_mode::EditModeController;
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 
-use super::cut_separate::apply_separate_selected_components;
 use super::apply_visible_selected_face_mesh_edit_action_for_test;
-use super::selection_ops::apply_selection_action;
 use super::undo_redo::apply_layer_undo;
-use super::SelectedFaceEditContext;
 
 fn vertex(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))
@@ -228,24 +224,6 @@ fn scene_with_mesh(mesh: Mesh) -> Scene {
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(mesh));
     scene
-}
-
-fn separate_directly(
-    scene: &mut Scene,
-    selection: &FaceSelection,
-    edit_mode: &mut EditModeController,
-) -> usize {
-    let layer_id = scene.meshes()[0].id();
-    let token = edit_mode
-        .begin_scene_edit(scene, layer_id, EditModeCommand::SeparateSelectedComponents)
-        .expect("scene edit token");
-    let context = SelectedFaceEditContext {
-        index: 0,
-        layer_id,
-        token,
-    };
-    apply_separate_selected_components(scene, context, selection, edit_mode).expect("separate ok");
-    scene.meshes().len()
 }
 
 /// Expand a mesh into STL-style soup: three fresh vertices per triangle.

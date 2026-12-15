@@ -291,3 +291,44 @@ fn visible_selection_batch_cut_and_separate_keep_deterministic_source_order() {
         vec!["A", "A", "B", "B"]
     );
 }
+
+#[test]
+fn visible_selection_batch_delete_removes_whole_selected_layer() {
+    let Some(mut scene) = batch_scene_with_two_layers() else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    assert!(edit_mode.select_face_hit(
+        &scene,
+        ScenePickHit {
+            layer_index: 0,
+            layer_id: scene.meshes()[0].id(),
+            triangle_index: 0,
+            point: Vec3::ZERO,
+            distance: 1.0,
+        },
+    ));
+    assert!(edit_mode.begin_face_selection(&scene.meshes()[1].clone(), &scene));
+    assert!(edit_mode.select_all_faces());
+    let surviving_id = scene.meshes()[0].id();
+    let before = scene.clone();
+    let Some(apply) = apply_batch(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::DeleteSelectedFaces,
+    ) else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(apply.scene_changed);
+    assert_eq!(scene.meshes().len(), 1);
+    assert_eq!(scene.meshes()[0].id(), surviving_id);
+    assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
+    let restored = edit_mode.undo_last_scene_edit(&scene, surviving_id);
+    let StructuralHistoryStep::Restored(restored) = restored else {
+        panic!("one undo restores the removed layer");
+    };
+    assert_eq!(
+        batch_scene_signature(&restored),
+        batch_scene_signature(&before)
+    );
+}

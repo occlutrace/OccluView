@@ -34,13 +34,10 @@ const FOREGROUND_PULSE_DURATION: Duration = Duration::from_millis(250);
 #[cfg(not(windows))]
 const NON_WINDOWS_OPEN_REQUEST_REPAINT_INTERVAL: Duration = Duration::from_millis(50);
 
+#[cfg(test)]
+mod accessibility_tests;
+
 mod align;
-
-#[cfg(test)]
-mod app_accessibility_tests;
-
-#[cfg(test)]
-mod app_input_ownership_tests;
 
 pub(crate) mod app_layer_edits;
 
@@ -88,6 +85,9 @@ mod guard_dialog;
 mod help;
 
 mod information_dialog;
+
+#[cfg(test)]
+mod input_ownership_tests;
 
 mod layer_export;
 
