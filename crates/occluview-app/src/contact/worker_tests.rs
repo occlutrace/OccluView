@@ -1,7 +1,5 @@
 //! Tests for the contact worker's queue, generations, and refusals.
 
-#![allow(clippy::expect_used)]
-
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
@@ -362,19 +360,19 @@ fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
     let pause_after_dequeue = Arc::new(AtomicBool::new(true));
     let pause_after_registration = Arc::new(AtomicBool::new(true));
     let worker = ContactWorker::spawn_with(
-        move |queue, completions, running, busy, unusable| {
+        move |queue, completions, running, busy, failed| {
             let pause_after_dequeue = Arc::clone(&pause_after_dequeue);
             let pause_after_registration = Arc::clone(&pause_after_registration);
             thread::Builder::new()
                 .name("occluview-contacts-handoff-test".into())
                 .spawn(move || {
-                    run_guarded(&unusable, || {
+                    run_guarded(&failed, || {
                         run_worker_with_hooks(
                             &queue,
                             &completions,
                             &running,
                             &busy,
-                            &unusable,
+                            &failed,
                             move || {
                                 if pause_after_dequeue.swap(false, Ordering::AcqRel) {
                                     let _ = dequeued_tx.send(());
@@ -533,4 +531,53 @@ fn a_busy_worker_with_a_poisoned_queue_lock_is_not_busy() {
         "a poisoned queue lock marks the worker failed"
     );
     assert!(release_tx.send(()).is_ok());
+}
+
+#[test]
+fn publishing_releases_the_completion_lock_before_the_queue_wake() {
+    let (started_tx, started_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
+        thread::Builder::new()
+            .name("occluview-contacts-publish-lock-test".into())
+            .spawn(move || {
+                run_guarded(&failed, || {
+                    run_worker_with_hooks(
+                        &queue,
+                        &completions,
+                        &running,
+                        &busy,
+                        &failed,
+                        || {},
+                        move || {
+                            let _ = started_tx.send(());
+                            let _ = release_rx.recv();
+                        },
+                    );
+                });
+                signal_waiters(&queue);
+            })
+    });
+
+    let _ = worker.submit(make_job(&worker, 0, -0.1));
+    assert_eq!(started_rx.recv_timeout(Duration::from_secs(5)), Ok(()));
+    let queue_guard = worker.queue.state.lock().expect("queue lock");
+    let _ = release_tx.send(());
+    let mut blocked = false;
+    let deadline = Instant::now() + Duration::from_secs(1);
+    loop {
+        if worker.completions.try_lock().is_err() {
+            blocked = true;
+            break;
+        }
+        if Instant::now() >= deadline {
+            break;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    drop(queue_guard);
+    assert!(
+        !blocked,
+        "completion publication must drop the completion lock before taking the queue lock"
+    );
 }

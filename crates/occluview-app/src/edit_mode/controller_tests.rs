@@ -1,4 +1,3 @@
-#![allow(clippy::expect_used)]
 //! Controller state-machine, selection, and undo tests.
 
 use glam::Vec3;
