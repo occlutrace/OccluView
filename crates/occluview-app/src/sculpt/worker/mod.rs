@@ -122,6 +122,7 @@ pub(crate) enum SculptWorkerInput {
     Finish,
 }
 
+#[derive(Default)]
 struct DabDispatchClock {
     last_dispatch_started_at: Option<Instant>,
 }
@@ -139,6 +140,7 @@ impl DabDispatchClock {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum SculptFailure {
     WorkerPanicked { message: String },
     Spawn { detail: String },
