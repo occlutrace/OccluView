@@ -11,7 +11,7 @@ use super::holes_walk::{
 };
 use super::{MeshEditBuffers, MeshEditError, MeshEditOptions};
 use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
-use crate::holes_earclip::vertex_position;
+use crate::holes_walk::vertex_position;
 
 const BORDER_RIM_RATIO: f64 = 0.5;
 
@@ -23,8 +23,8 @@ const SOLE_RIM_BBOX_FRACTION: f64 = 1.0;
 const SOUP_MIN_TRIANGLES: usize = 20_000;
 
 pub(super) struct MarkedCorners {
-    pub(super) marked_corners: Vec<bool>,
-    pub(super) edge_corners: Vec<bool>,
+    pub(super) marked: Vec<bool>,
+    pub(super) edge: Vec<bool>,
 }
 
 /// Walk boundary chains into loops with perimeters in mm, splitting pinch loops. Updates
@@ -46,7 +46,7 @@ pub(super) fn collect_boundary_loops(
         if visited.contains(&start) {
             continue;
         }
-        let pointed_at = marked.is_none_or(|marked| flagged(&marked.marked_corners, start));
+        let pointed_at = marked.is_none_or(|marked| flagged(&marked.marked, start));
         let boundary_loop = match walk_boundary_loop(
             start,
             next_boundary_vertex,
@@ -56,7 +56,7 @@ pub(super) fn collect_boundary_loops(
             BoundaryWalk::Rim(boundary_loop) => boundary_loop,
             BoundaryWalk::Open { path, stopped_at } => {
                 let at_edge =
-                    marked.is_some_and(|marked| flagged(&marked.edge_corners, stopped_at));
+                    marked.is_some_and(|marked| flagged(&marked.edge, stopped_at));
                 // Partial chains reaching an existing rim share its slot and count once.
                 let rim_slot = match rim_for_vertex.get(&stopped_at) {
                     Some(&rim_slot) => Some(rim_slot),
@@ -69,7 +69,7 @@ pub(super) fn collect_boundary_loops(
                 if let Some(rim_slot) = rim_slot {
                     let touched = marked.is_some_and(|marked| {
                         path.iter()
-                            .any(|&vertex| flagged(&marked.marked_corners, vertex))
+                            .any(|&vertex| flagged(&marked.marked, vertex))
                     });
                     if touched && !std::mem::replace(&mut rim_counted[rim_slot], true) {
                         stats.skipped_partial += 1;
@@ -204,7 +204,7 @@ fn rim_perimeter_mm(mesh: &MeshEditBuffers, boundary_loop: &[usize]) -> Result<f
     Ok(perimeter)
 }
 
-/// Refuse a large unshared-corner triangle soup: filling it is quadratic.
+/// Refuse a [`SOUP_MIN_TRIANGLES`]+ triangle soup averaging at most two corners per used vertex.
 pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEditError> {
     let triangles = mesh.triangle_count();
 

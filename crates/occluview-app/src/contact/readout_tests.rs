@@ -2,10 +2,11 @@
 
 #![allow(clippy::expect_used)]
 
-use glam::Affine3A;
-use occluview_core::{Mesh, Vertex};
+use glam::{Affine3A, Vec3};
+use occluview_contact::{ContactReadingKind, NO_CONTACT_MM};
+use occluview_core::{Mesh, SceneMesh, Vertex};
 
-use super::super::test_fixtures::{scene_of, slab};
+use crate::contact::test_fixtures::{scene_of, slab};
 use super::*;
 
 #[test]
@@ -42,9 +43,9 @@ fn an_unmeasured_triangle_has_no_reading() {
     let scene = scene_of(vec![slab(0.0, 0.0)]);
     let entry = &scene.meshes()[0];
     let field = vec![
-        occluview_contact::NO_CONTACT_MM,
-        occluview_contact::NO_CONTACT_MM,
-        occluview_contact::NO_CONTACT_MM,
+        NO_CONTACT_MM,
+        NO_CONTACT_MM,
+        NO_CONTACT_MM,
     ];
     let centroid = Vec3::new(1.0, 1.0, 0.0) / 3.0;
     assert!(field_value_at(&field, entry, 0, centroid).is_none());
@@ -54,7 +55,7 @@ fn an_unmeasured_triangle_has_no_reading() {
 fn one_unmeasured_corner_still_yields_a_reading() {
     let scene = scene_of(vec![slab(0.0, 0.0)]);
     let entry = &scene.meshes()[0];
-    let field = vec![0.0_f32, 0.2, occluview_contact::NO_CONTACT_MM];
+    let field = vec![0.0_f32, 0.2, NO_CONTACT_MM];
     let near_a = Vec3::new(0.05, 0.05, 0.0);
     let value = field_value_at(&field, entry, 0, near_a).expect("a reading");
     assert!(
@@ -81,7 +82,6 @@ fn a_degenerate_triangle_has_no_barycentric_coordinates() {
 
 #[test]
 fn the_reading_splits_gap_from_penetration_at_touch() {
-    use occluview_contact::ContactReadingKind;
     assert_eq!(
         reading_of(0.12).expect("a gap").kind,
         ContactReadingKind::Gap
@@ -91,7 +91,7 @@ fn the_reading_splits_gap_from_penetration_at_touch() {
         ContactReadingKind::Penetration
     );
     assert!(
-        reading_of(occluview_contact::NO_CONTACT_MM).is_none(),
+        reading_of(NO_CONTACT_MM).is_none(),
         "no opposing surface is not a gap of any size"
     );
     assert!(reading_of(f32::NAN).is_none());
@@ -112,12 +112,12 @@ fn both_painted_arches_carry_their_own_reading() {
     };
     assert_eq!(
         reading_of(upper).expect("a load").kind,
-        occluview_contact::ContactReadingKind::Penetration,
+        ContactReadingKind::Penetration,
         "the surface inside the other one reads a load"
     );
     assert_eq!(
         reading_of(lower).expect("a gap").kind,
-        occluview_contact::ContactReadingKind::Gap,
+        ContactReadingKind::Gap,
         "and the surface it is inside reads the matching clearance"
     );
 }

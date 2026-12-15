@@ -8,6 +8,7 @@ use crate::ui::ui_theme;
 
 const NAME_BUDGET: usize = 13;
 
+/// Scan names for the role row; `implied` marks a guess from scene order.
 #[derive(Clone)]
 pub(crate) struct AlignRoles {
     pub(crate) moving: String,
@@ -40,6 +41,7 @@ impl AlignRoles {
         )
     }
 
+    /// Shortened display name for the moving or fixed scan.
     pub(crate) fn side_name(&self, side: AlignSide) -> String {
         match side {
             AlignSide::Moving => shorten_tail(&self.moving),
@@ -60,6 +62,7 @@ pub(crate) fn shorten_tail(name: &str) -> String {
     format!("…{tail}")
 }
 
+/// Show the role row; returns whether the operator asked to swap roles.
 pub(super) fn show(
     ui: &mut egui::Ui,
     roles: Option<&AlignRoles>,

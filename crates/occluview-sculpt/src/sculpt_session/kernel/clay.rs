@@ -1,8 +1,10 @@
-//! Clay (Deposit and Erode) and Flatten solvers and the skirt they share.
-//! Region build, weights and pre-dab snapshot in `super`; budgets in `remesh`, wall and step guards in `sculpt_session::guards`.
+//! Clay (Deposit and Erode) and Flatten solvers and the shape-preserve skirt they share.
+//! Region build and weights live in `super`, budgets in `remesh`, wall and step guards
+//! in `sculpt_session::guards`; proposal groups beyond the footprint are snapshotted here.
 
 use super::*;
 use crate::hash::FxHashMap;
+use crate::sculpt_session::sheet::smoothstep;
 
 /// Outer share of the brush radius over which the clay denoise weight fades to zero.
 const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
@@ -77,14 +79,16 @@ impl SculptSession {
         }
     }
 
-    /// Shape-preserve skirt: smoothstep falloff over the preserve rings, weights inherited along the shortest path.
+    /// Shape-preserve skirt: smoothstep falloff over the preserve rings; weights inherit
+    /// along the shortest path.
     fn extend_preserve_skirt(&mut self, weighted: &mut Vec<(u32, f64)>, radius: f64) {
         if !self.preserve_skirt || weighted.is_empty() || !(radius > 0.0) {
             return;
         }
         let rings = crate::DEFAULT_PRESERVE_RINGS;
         let reach = 0.75 * radius;
-        // Settle at pop time: a shorter path re-pushes, a beaten pop is skipped.
+        // Settle at pop time: a shorter path re-pushes; an entry whose distance was
+        // improved before the pop is skipped.
         let mut frontier: BinaryHeap<std::cmp::Reverse<SkirtFrontier>> =
             BinaryHeap::with_capacity(weighted.len() * 2);
         let mut best: FxHashMap<u32, f64> = FxHashMap::default();
@@ -130,7 +134,7 @@ impl SculptSession {
                 if best.get(&neighbor).is_some_and(|&d| ndist >= d) {
                     continue;
                 }
-                // The skirt inherits the parent's axis instead of the spine axis.
+                // An unassigned neighbor inherits its parent's axis instead of the spine axis.
                 if self.sheet_axis_mark[neighbor as usize] != self.sheet_axis_epoch {
                     self.sheet_axis[neighbor as usize] = self
                         .sheet_axis_of(group)
@@ -314,7 +318,7 @@ impl SculptSession {
             amount[group as usize] =
                 (target - self.pre_group(group)).dot(self.sheet_push(group, facing)) * direction;
         }
-        // Denoise caps the dose at this dab's budget and never flips its sign.
+        // Denoise clamps the amount to `0..=dose_cap`, keeping it non-negative.
         let dose_cap = amplitude * tip_gain * peak_weight;
         let mut pass = std::mem::take(&mut self.denoise_pass);
         for _ in 0..CLAY_AUTOSMOOTH_PASSES {

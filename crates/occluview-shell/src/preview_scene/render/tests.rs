@@ -1,9 +1,11 @@
-use super::*;
+use glam::Vec2;
+
 use crate::preview_scene::test_support::{
     binary_stl_marker_above_blob, binary_stl_preview_smoke_mesh, binary_stl_triangle, loaded_stl,
     lit_centroid_row_in_half,
 };
-use glam::Vec2;
+
+use super::*;
 
 const PARITY_SIZE: [u16; 2] = [64, 64];
 

@@ -22,7 +22,7 @@ pub(super) struct Point {
     pub normal: DVec3,
     /// Area the patch stands for, in square millimeters.
     pub area: f64,
-    /// Largest sample piece in the bin, in mm; probes are placed here.
+    /// Position of the largest-area contributing sample, in millimeters; probes are placed here.
     pub anchor: DVec3,
 }
 
@@ -92,7 +92,7 @@ impl CloudBuilder {
         })
     }
 
-    /// Add one sample; a non-finite or extreme position is dropped without its area.
+    /// Add one sample; a position whose scaled grid coordinates are non-finite or at least 1e9 is dropped without its area.
     fn add(&mut self, position: DVec3, normal: DVec3, area: f64, anchor: DVec3) {
         let Some(key) = self.key(position) else {
             return;
@@ -118,7 +118,8 @@ impl CloudBuilder {
         self.add_triangle_with_normal(corners, None);
     }
 
-    /// Add one triangle split into at most [`MAX_SPLIT`] steps per edge; `authored_normal` replaces the world-winding normal.
+    /// Add one triangle split into at most [`MAX_SPLIT`] steps per edge; zero-area or non-finite
+    /// triangles add nothing; `authored_normal` must be finite and replaces the world-winding normal.
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,

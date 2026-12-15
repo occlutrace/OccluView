@@ -47,7 +47,7 @@ pub(super) fn box_polygon(min: egui::Pos2, max: egui::Pos2) -> Vec<egui::Pos2> {
     vec![min, egui::pos2(max.x, min.y), max, egui::pos2(min.x, max.y)]
 }
 
-/// Flat +z grid, `2 * side` cells per axis and `2 * extent` across, outward-wound.
+/// Flat +z grid, `side` cells per axis and `2 * extent` across, wound toward +z.
 pub(super) fn grid_mesh(side: u32, extent: f32, name: &str) -> Mesh {
     let side_f = f32::from(u16::try_from(side).unwrap_or(1)).max(1.0);
     let mut vertices = Vec::new();

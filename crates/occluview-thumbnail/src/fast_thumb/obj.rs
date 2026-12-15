@@ -25,12 +25,39 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
 
     let body = text.trim_start_matches('\u{feff}');
     let bom_len = text.len() - body.len();
+    let raw_body = &bytes[bom_len..];
+    let source_vertices = read_obj_vertices(body, raw_body, bom_len)?;
 
+    if face_records == 0 {
+        return sampled_obj_point_cloud(&source_vertices);
+    }
+
+    let (min, max) = obj_robust_bounds(&source_vertices);
+    let mut cluster = SurfaceGridCluster::new("OBJ", min, max, CLUSTER_GRID_CELLS);
+    cluster_obj_faces(body, raw_body, bom_len, &source_vertices, &mut cluster)?;
+
+    // No renderable surface: defer to the full reader.
+    if cluster.triangle_count() == 0 {
+        return Err(FormatError::Deferred {
+            format: "OBJ",
+            reason: "clustered fast surrogate produced no surface; defer to the full reader"
+                .to_string(),
+        });
+    }
+
+    cluster.build()
+}
+
+fn read_obj_vertices(
+    body: &str,
+    raw_body: &[u8],
+    bom_len: usize,
+) -> Result<Vec<Vertex>, FormatError> {
     let mut source_vertices = Vec::new();
     let mut cursor = bom_len;
     for (line, raw_line) in body
         .split_inclusive('\n')
-        .zip(bytes[bom_len..].split_inclusive(|byte| *byte == b'\n'))
+        .zip(raw_body.split_inclusive(|byte| *byte == b'\n'))
     {
         let line_offset = cursor;
         cursor += raw_line.len();
@@ -47,19 +74,21 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         })?;
         source_vertices.push(vertex);
     }
+    Ok(source_vertices)
+}
 
-    if face_records == 0 {
-        return sampled_obj_point_cloud(&source_vertices);
-    }
-
-    let (min, max) = obj_robust_bounds(&source_vertices);
-    let mut cluster = SurfaceGridCluster::new("OBJ", min, max, CLUSTER_GRID_CELLS);
+fn cluster_obj_faces(
+    body: &str,
+    raw_body: &[u8],
+    bom_len: usize,
+    source_vertices: &[Vertex],
+    cluster: &mut SurfaceGridCluster,
+) -> Result<(), FormatError> {
     let mut seen_vertices = 0usize;
-
     let mut cursor = bom_len;
     for (line, raw_line) in body
         .split_inclusive('\n')
-        .zip(bytes[bom_len..].split_inclusive(|byte| *byte == b'\n'))
+        .zip(raw_body.split_inclusive(|byte| *byte == b'\n'))
     {
         let line_offset = cursor;
         cursor += raw_line.len();
@@ -91,17 +120,7 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
             }
         }
     }
-
-    // No renderable surface: defer to the full reader.
-    if cluster.triangle_count() == 0 {
-        return Err(FormatError::Deferred {
-            format: "OBJ",
-            reason: "clustered fast surrogate produced no surface; defer to the full reader"
-                .to_string(),
-        });
-    }
-
-    cluster.build()
+    Ok(())
 }
 
 /// Outlier-robust bounds over a strided sample; non-finite positions are skipped.

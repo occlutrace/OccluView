@@ -39,7 +39,7 @@ impl SculptToolKind {
         }
     }
 
-    /// Step strength by the wheel ratio, snapped to the slider step, with at least one step at the range edge.
+    /// Step strength by the wheel ratio, snapped to the slider step.
     pub(crate) fn step_strength(self, current: f32, direction: f32) -> f32 {
         let (min, max) = self.strength_range();
         snap_detent_by_ratio(

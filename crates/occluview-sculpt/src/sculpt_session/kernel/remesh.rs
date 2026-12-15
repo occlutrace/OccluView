@@ -319,6 +319,7 @@ impl SculptSession {
                 < policy.max_journal_bytes_per_dab as u64
     }
 
+    /// Operations allowed for the active stage, capped by the per-dab budget.
     pub(super) fn op_budget(&self, policy: &RemeshPolicy) -> usize {
         if self.op_stage_limit == 0 {
             policy.max_operations_per_dab

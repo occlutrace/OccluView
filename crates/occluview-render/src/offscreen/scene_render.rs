@@ -1,3 +1,5 @@
+use occluview_core::MeshKind;
+
 use super::prepared_scene::draw::uses_blended_pass;
 use super::{
     readback::padded_bytes_per_row,
@@ -11,7 +13,6 @@ use super::{
 use crate::camera::GpuCamera;
 use crate::error::RenderError;
 use crate::gpu::GpuMesh;
-use occluview_core::MeshKind;
 
 impl Offscreen {
     /// Render an uploaded scene into a viewport with no deadline.
@@ -32,7 +33,7 @@ impl Offscreen {
         .await
     }
 
-    /// Render a multi-mesh scene; opaque groups draw first, each group in slice order.
+    /// Render a multi-mesh scene; opaque entries then blended entries, each pass in slice order.
     /// # Errors
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past `deadline`.
     #[allow(

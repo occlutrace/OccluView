@@ -2,6 +2,8 @@
 
 use std::mem::offset_of;
 
+use occluview_contact::MAX_CONTACT_STOPS;
+
 use super::*;
 
 fn parse_shader(source: &str) -> naga::Module {
@@ -234,6 +236,12 @@ fn a_ramp_wider_than_the_table_keeps_the_stops_that_fit() {
     assert_eq!(u.contact_gap, [0.01, 0.01, 0.0, 0.0]);
     assert_eq!(u.contact_stops[0], [0.0, 0.5, 0.0, 0.0]);
     assert_eq!(u.contact_stops[15][0], -15.0);
+}
+
+/// The renderer stop table must hold every stop the contact law can produce.
+#[test]
+fn the_contact_stop_capacity_matches_the_contact_stop_table() {
+    assert_eq!(CONTACT_STOP_CAPACITY, MAX_CONTACT_STOPS);
 }
 
 #[test]

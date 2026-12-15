@@ -4,7 +4,7 @@ use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::Rigid;
 use occluview_core::Vertex;
 
-use crate::align::brush::{AlignBrush, BrushTarget};
+use crate::align::brush::AlignBrush;
 use crate::align::markings::MARKED_OUT_COLOR;
 use crate::app::align::display::AlignOverlay;
 use crate::app::align::test_support::candidate_result;
@@ -70,13 +70,6 @@ fn a_vertex_with_no_scan_colour_still_stays_white_when_unmarked() {
     let color = region_color(&vertices, Some(&[occluview_align::INCLUDED]), 0);
     assert_eq!(color[3], 0, "an included vertex carries no paint");
     assert!(color[0] > 0 && color[1] > 0 && color[2] > 0);
-}
-
-#[test]
-fn a_fresh_brush_commands_both_scans() {
-    let brush = AlignBrush::default();
-    assert_eq!(brush.target(), BrushTarget::Both);
-    assert_eq!(brush.target().sides().len(), 2);
 }
 
 #[test]

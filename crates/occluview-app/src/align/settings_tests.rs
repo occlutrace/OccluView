@@ -89,3 +89,14 @@ fn optimizer_inputs_invalidate_a_refined_match_but_display_inputs_do_not() {
     display.show_deviation = false;
     assert!(!fit_inputs_changed(base, display));
 }
+
+#[test]
+fn a_minimum_above_the_display_maximum_clamps_to_the_maximum() {
+    let settings = AlignSettings {
+        scale_mm: 0.05,
+        min_display_mm: 0.08,
+        ..AlignSettings::default()
+    };
+    let (min_mm, scale_mm) = settings.display_limits();
+    assert_eq!((min_mm, scale_mm), (0.05, 0.05));
+}

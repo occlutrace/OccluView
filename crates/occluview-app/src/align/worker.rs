@@ -93,7 +93,7 @@ pub(crate) enum AlignFailure {
     Fit(FitRejection),
     FixedSurfaceMissing,
     MovingSurfaceMissing,
-    /// No map to show: the surface build was partial, the job was cancelled, or no
+    /// No map to show: the surface build was partial, the job was canceled, or no
     /// cached map was available.
     MeasurementUnavailable,
     /// The map does not expose enough rigid motion to confirm the match.
@@ -249,7 +249,11 @@ impl AlignWorker {
     }
 
     #[cfg(test)]
-    #[allow(clippy::expect_used, clippy::panic)]
+    #[expect(
+        clippy::expect_used,
+        clippy::panic,
+        reason = "The poisoning helper must panic while holding the lock."
+    )]
     pub(crate) fn poison_queue_for_tests(&mut self) {
         let queue = Arc::clone(&self.queue);
         let _ = thread::spawn(move || {
@@ -268,7 +272,7 @@ impl AlignWorker {
         self.failed.load(Ordering::Acquire)
     }
 
-    /// Move to a new generation, cancelling the running job and dropping the queue and
+    /// Move to a new generation, canceling the running job and dropping the queue and
     /// completions, so every result still in flight is discarded. Returns the new generation.
     pub(crate) fn bump_generation(&self) -> u64 {
         let Ok(mut state) = self.queue.state.lock() else {
@@ -308,7 +312,7 @@ impl AlignWorker {
         self.generation.load(Ordering::SeqCst)
     }
 
-    /// Whether anything is queued or running. A failed worker is never busy.
+    /// Whether anything is queued or running; a failed worker reports false.
     pub(crate) fn is_busy(&self) -> bool {
         if self.has_failed() {
             return false;
@@ -520,12 +524,24 @@ fn run_job(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
     }
 }
 
-fn measure(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> AlignOutcome {
-    let moving = Soup {
+fn moving_soup(job: &AlignJob) -> Soup<'_> {
+    Soup {
         positions: &job.moving_positions,
         indices: &job.moving_indices,
-        mask: job.mask.as_ref().map(|mask| mask.as_slice()),
-    };
+        mask: job.mask.as_deref().map(Vec::as_slice),
+    }
+}
+
+fn fixed_soup(job: &AlignJob) -> Soup<'_> {
+    Soup {
+        positions: &job.fixed_world_positions,
+        indices: &job.fixed_indices,
+        mask: job.fixed_mask.as_deref().map(Vec::as_slice),
+    }
+}
+
+fn measure(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> AlignOutcome {
+    let moving = moving_soup(job);
 
     // Recoloring changes only the display, so reuse the cached map.
     if cached
@@ -632,7 +648,7 @@ fn surface_outcome(outcome: BuildOutcome<SurfaceIndex>) -> Result<SurfaceIndex, 
     }
 }
 
-/// Cached fixed-surface index, rebuilt on a key change; a cancelled or partial build is dropped.
+/// Cached fixed-surface index, rebuilt on a key change; a canceled or partial build is dropped.
 fn surface_index<'a>(
     cached: &'a mut Option<(SurfaceKey, SurfaceIndex)>,
     job: &AlignJob,
@@ -643,11 +659,7 @@ fn surface_index<'a>(
     }
     if cached.as_ref().is_none_or(|(key, _)| *key != job.measure_key.fixed) {
         let built = surface_outcome(SurfaceIndex::build_controlled(
-            Soup {
-                positions: &job.fixed_world_positions,
-                indices: &job.fixed_indices,
-                mask: job.fixed_mask.as_ref().map(|mask| mask.as_slice()),
-            },
+            fixed_soup(job),
             DAffine3::IDENTITY,
             &GeometryControl::cancellable(cancel.clone()),
         ))?;
@@ -664,11 +676,7 @@ fn surface_index<'a>(
 
 /// Fit the clicked pairs after mapping moving points and normals to world with the authored pose.
 fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
-    let moving = Soup {
-        positions: &job.moving_positions,
-        indices: &job.moving_indices,
-        mask: job.mask.as_ref().map(|mask| mask.as_slice()),
-    };
+    let moving = moving_soup(job);
     if job.pairs.len() > MAX_PAIRS {
         return AlignOutcome::Failed {
             rejection: AlignFailure::Fit(FitRejection::TooManyPairs {
@@ -691,17 +699,13 @@ fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
         .map(|pair| (facing * pair.moving_normal).normalize_or_zero())
         .collect();
     let fixed_normals: Vec<DVec3> = job.pairs.iter().map(|pair| pair.fixed_normal).collect();
-    let fixed_soup = Soup {
-        positions: &job.fixed_world_positions,
-        indices: &job.fixed_indices,
-        mask: job.fixed_mask.as_ref().map(|mask| mask.as_slice()),
-    };
+    let fixed = fixed_soup(job);
     let Some((moving_center, moving_extent)) = bounds_of(moving) else {
         return AlignOutcome::Failed {
             rejection: AlignFailure::MovingSurfaceMissing,
         };
     };
-    let Some((fixed_center, fixed_extent)) = bounds_of(fixed_soup) else {
+    let Some((fixed_center, fixed_extent)) = bounds_of(fixed) else {
         return AlignOutcome::Failed {
             rejection: AlignFailure::FixedSurfaceMissing,
         };
@@ -739,20 +743,12 @@ fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
 fn execute_search(job: &AlignJob, cancel: &CancelFlag) -> AlignOutcome {
     let input = AlignmentInput {
         moving: MeshInput {
-            soup: Soup {
-                positions: &job.moving_positions,
-                indices: &job.moving_indices,
-                mask: job.mask.as_deref().map(Vec::as_slice),
-            },
+            soup: moving_soup(job),
             world_from_local: job.authored_pose.as_daffine3(),
             revision: job.measure_key.moving.0,
         },
         fixed: MeshInput {
-            soup: Soup {
-                positions: &job.fixed_world_positions,
-                indices: &job.fixed_indices,
-                mask: job.fixed_mask.as_deref().map(Vec::as_slice),
-            },
+            soup: fixed_soup(job),
             world_from_local: DAffine3::IDENTITY,
             revision: job.measure_key.fixed.geometry,
         },

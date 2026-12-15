@@ -1,22 +1,22 @@
-//! Sculpt brush cursor: display-only uniform blocks, tool profile mesh and CPU falloff helpers. Never scene geometry.
+//! Sculpt brush cursor: display-only uniform blocks, tool profile mesh and test-only CPU falloff.
 
 use std::f32::consts::TAU;
 
 use bytemuck::{Pod, Zeroable};
-use occluview_geometry::{CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE};
+use occluview_geometry::{
+    CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE, TipStamp,
+};
 
 #[cfg(test)]
 use glam::DVec3;
 #[cfg(test)]
 use occluview_geometry::stamp_weight;
 
-pub(crate) use occluview_geometry::TipStamp as SculptTipStamp;
-
 /// Fraction of the radius that holds the cylinder weight at `1.0`.
-pub(crate) const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
+const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
 
 /// Transverse semi-axis of the knife footprint, as a fraction of the radius.
-pub(crate) const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
+const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
 
 const SEGMENTS: usize = 32;
 
@@ -53,11 +53,11 @@ pub enum SculptFeedbackStyle {
 pub struct SculptBrushUniform {
     /// Footprint center in world space.
     pub center: [f32; 3],
-    /// Falloff radius in world units; non-positive or NaN yields a zero field.
+    /// Falloff radius in world units; the feedback shader clamps it to at least `0.0001`.
     pub radius: f32,
     /// Surface normal at the center; orients the dashed rim.
     pub normal: [f32; 3],
-    /// Tint strength; the shader scales by `2.5`, then clamps to `0..=1`.
+    /// Tint strength; the shader scales `2.5 * intensity * field` and clamps to `0..=1`.
     pub intensity: f32,
     /// Knife travel direction; unused by the other tips.
     pub axis: [f32; 3],
@@ -71,7 +71,7 @@ pub struct SculptBrushUniform {
     pub knife_cross_share: f32,
     /// Fraction of the radius over which the cylinder weight stays `1.0`.
     pub cylinder_plateau: f32,
-    /// Minimum axis length before the knife uses the directional footprint.
+    /// Knife uses the directional footprint only when the axis length exceeds this value.
     pub knife_axis_min_length: f32,
     /// Rim style: `0` solid, `1` dashed.
     pub edge_style: u32,
@@ -93,7 +93,7 @@ impl SculptBrushUniform {
             normal: [0.0, 0.0, 1.0],
             intensity: 0.0,
             axis: [0.0; 3],
-            tip: SculptTipStamp::Ball as u32,
+            tip: TipStamp::Ball as u32,
             color: [0.0; 4],
             visible: 0,
             knife_cross_share: SCULPT_KNIFE_CROSS_SHARE,
@@ -110,8 +110,8 @@ impl SculptBrushUniform {
 /// CPU counterpart of the WGSL `sculpt_brush_field`; 0 for a non-positive or non-finite radius.
 #[must_use]
 #[cfg(test)]
-pub(crate) fn sculpt_footprint_field(
-    tip: SculptTipStamp,
+fn sculpt_footprint_field(
+    tip: TipStamp,
     offset: [f32; 3],
     radius: f32,
     axis: [f32; 3],

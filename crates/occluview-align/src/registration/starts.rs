@@ -12,14 +12,19 @@ use crate::{
     AlignmentInput, FitBounds, FitRejection, MeshInput, RefinementTermination, Rigid, SeedOrigin,
 };
 
+/// Descriptor radii of the two scales, in cloud spacings.
 const DESCRIBE_SPACINGS: [f64; 2] = [3.5, 7.];
 
+/// Most points per cloud whose nearest description is searched.
 const ASKED_PER_SIDE: usize = 4_000;
 
+/// Most matches kept from a description comparison.
 const MATCH_LIMIT: usize = 6_000;
 
+/// Most look-alike motions returned for seating.
 const MOTION_LIMIT: usize = 12;
 
+/// Largest number of probes compared when measuring the distance between poses.
 const COMPARED: usize = 512;
 
 /// A motion to seat, in the work frame.
@@ -77,7 +82,8 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     }
 }
 
-/// Keep the best-supported `most` starts, with no two same-sign starts closer than `same`.
+/// Keep the best-supported `most` starts plus `given` starts that are not twins;
+/// same-sign kept starts stay at least `same` apart.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support
@@ -98,7 +104,7 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
     *starts = kept;
 }
 
-/// Poses turning `moving`'s principal axes onto `fixed`'s, centers together; four sign variants.
+/// Poses turning `moving`'s principal axes onto `fixed`'s, centered; up to four finite sign flips.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);
@@ -360,5 +366,12 @@ mod tests {
         shortlist(&mut starts, &probes, 1., 2);
         let kept: Vec<f64> = starts.iter().map(|s| s.pose.translation.x).collect();
         assert_eq!(kept, [30., 20.]);
+    }
+
+    #[test]
+    fn apart_is_zero_without_probes() {
+        let first = Rigid::new(DQuat::IDENTITY, DVec3::ZERO);
+        let second = Rigid::new(DQuat::IDENTITY, DVec3::new(1., 0., 0.));
+        assert_eq!(apart(&first, &second, &[]), 0.);
     }
 }

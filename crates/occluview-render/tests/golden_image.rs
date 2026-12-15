@@ -5,11 +5,12 @@
 
 mod common;
 
+use occluview_core::test_support::render_triangle_mesh;
+use occluview_render::{Offscreen, ThumbnailSpec};
+
 use common::{
     camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, test_render_deadline, SIZE,
 };
-use occluview_core::test_support::render_triangle_mesh;
-use occluview_render::{Offscreen, ThumbnailSpec};
 
 const TOLERANCE: u8 = 8; // per-channel diff allowed
 const TRANSPARENT_THUMBNAIL_BACKGROUND: [f64; 4] = [0.0, 0.0, 0.0, 0.0];
@@ -79,10 +80,11 @@ fn golden_triangle_matches_baseline() {
         }
     }
     let total_pixels = usize::from(SIZE) * usize::from(SIZE);
-    let diff_basis_points = diffs_above * 10_000 / total_pixels;
+    let total_samples = pixels.len();
+    let diff_basis_points = diffs_above * 10_000 / total_samples;
     assert!(
         diffs_above * 20 < total_pixels,
-        "golden mismatch: {diffs_above}/{total_pixels} pixels ({}.{:02}%) exceed tolerance {TOLERANCE}, max_diff={max_diff}",
+        "golden mismatch: {diffs_above}/{total_samples} channel samples ({}.{:02}%) exceed tolerance {TOLERANCE}, max_diff={max_diff}",
         diff_basis_points / 100,
         diff_basis_points % 100
     );

@@ -1,7 +1,10 @@
 //! Hand-drag and Ctrl-drag geometry for an orthographic viewport.
 
 use eframe::egui;
-use glam::{Affine3A, Quat, Vec3};
+use glam::{Affine3A, Quat, Vec2, Vec3};
+
+use crate::i18n::MessageId;
+use crate::ui::icons::AppIcon;
 
 /// Largest turn one Ctrl-drag frame may apply, in radians.
 const MAX_TILT_STEP_RAD: f32 = 0.18;
@@ -15,7 +18,7 @@ pub(crate) enum DragConstraint {
 }
 
 impl DragConstraint {
-    pub(crate) fn label_key(self) -> crate::i18n::MessageId {
+    pub(in crate::align) fn label_key(self) -> MessageId {
         match self {
             Self::Free => crate::i18n::message_id!("align-constraint-free"),
             Self::ZOnly => crate::i18n::message_id!("align-constraint-z"),
@@ -23,8 +26,7 @@ impl DragConstraint {
         }
     }
 
-    pub(crate) fn icon(self) -> crate::ui::icons::AppIcon {
-        use crate::ui::icons::AppIcon;
+    pub(in crate::align) fn icon(self) -> AppIcon {
         match self {
             Self::Free => AppIcon::MoveLayer,
             Self::ZOnly => AppIcon::MoveVertical,
@@ -32,7 +34,7 @@ impl DragConstraint {
         }
     }
 
-    pub(crate) fn hint_key(self) -> crate::i18n::MessageId {
+    pub(in crate::align) fn hint_key(self) -> MessageId {
         match self {
             Self::Free => crate::i18n::message_id!("align-constraint-free-hint"),
             Self::ZOnly => crate::i18n::message_id!("align-constraint-z-hint"),
@@ -41,12 +43,13 @@ impl DragConstraint {
     }
 }
 
-/// Millimeters per pixel for an orthographic view: camera height over viewport height, each clamped positive.
+/// Millimeters per pixel for an orthographic view: camera height over viewport height,
+/// each clamped positive.
 pub(crate) fn mm_per_pixel(orthographic_height: f32, viewport_height: f32) -> f32 {
     orthographic_height.max(f32::EPSILON) / viewport_height.max(1.0)
 }
 
-/// How short a constrained axis, or how flat a plane, may look and still be dragged.
+/// Below this, Z-only drag stops and the XY plane slides along its intersection with the view.
 const MIN_CONSTRAINT_FORESHORTENING: f32 = 0.2;
 
 /// World translation, in millimeters, for cursor motion along `constraint`.
@@ -58,8 +61,14 @@ pub(crate) fn constrain_translation(
     constraint: DragConstraint,
     toward_viewer: Vec3,
 ) -> Vec3 {
+    if !delta.is_finite() || !toward_viewer.is_finite() {
+        return Vec3::ZERO;
+    }
     let normal = toward_viewer.normalize_or_zero();
-    match constraint {
+    if normal.length_squared() <= f32::EPSILON {
+        return Vec3::ZERO;
+    }
+    let moved = match constraint {
         DragConstraint::Free => delta,
         DragConstraint::ZOnly => {
             let shown = 1.0 - normal.z * normal.z;
@@ -78,6 +87,11 @@ pub(crate) fn constrain_translation(
                 Vec3::new(in_plane.x, in_plane.y, 0.0)
             }
         }
+    };
+    if moved.is_finite() {
+        moved
+    } else {
+        Vec3::ZERO
     }
 }
 
@@ -107,7 +121,7 @@ pub(crate) fn screen_delta_to_world(
     }
 }
 
-/// A grab beyond this many radii from the centre is read as a centre grab.
+/// A grab beyond this many radii from the center is read as a center grab.
 const MAX_GRAB_RADII: f32 = 4.0;
 
 /// The camera axes and the scan as it stands, for one Ctrl-drag step.
@@ -123,8 +137,7 @@ pub(crate) struct TurnFrame {
 }
 
 impl TurnFrame {
-    /// Unit camera axes, or `None` when their handedness is below 0.99, `centre` is not
-    /// finite, or `radius` is not above 1e-3 mm.
+    /// Unit camera axes unless handedness is below 0.99, a field is non-finite, or `radius` is at most 1e-3 mm.
     fn axes(self) -> Option<[Vec3; 3]> {
         let right = self.camera_right.normalize_or_zero();
         let up = self.camera_up.normalize_or_zero();
@@ -141,7 +154,7 @@ impl TurnFrame {
 
 /// Point on the turn ball above a view-plane offset; outside the outline the surface
 /// continues without reaching the view plane.
-fn ball_point(offset: glam::Vec2, radius: f32) -> Vec3 {
+fn ball_point(offset: Vec2, radius: f32) -> Vec3 {
     let reach = offset.length();
     let height = if reach < radius * std::f32::consts::FRAC_1_SQRT_2 {
         (radius * radius - reach * reach).sqrt()
@@ -153,7 +166,7 @@ fn ball_point(offset: glam::Vec2, radius: f32) -> Vec3 {
 
 /// Rotation that moves the grabbed point by `travel`, capped at `MAX_TILT_STEP_RAD`.
 /// Identity when the frame is unusable or `travel` is not finite.
-/// An unusable grab turns as the frame centre does.
+/// An unusable grab turns as the frame center does.
 pub(crate) fn turn_following_grab(grabbed: Vec3, travel: Vec3, frame: TurnFrame) -> Quat {
     let Some([right, up, toward]) = frame.axes() else {
         return Quat::IDENTITY;
@@ -162,11 +175,11 @@ pub(crate) fn turn_following_grab(grabbed: Vec3, travel: Vec3, frame: TurnFrame)
         return Quat::IDENTITY;
     }
     let arm = grabbed - frame.centre;
-    let mut from = glam::Vec2::new(arm.dot(right), arm.dot(up));
+    let mut from = Vec2::new(arm.dot(right), arm.dot(up));
     if !from.is_finite() || from.length() > frame.radius * MAX_GRAB_RADII {
-        from = glam::Vec2::ZERO;
+        from = Vec2::ZERO;
     }
-    let to = from + glam::Vec2::new(travel.dot(right), travel.dot(up));
+    let to = from + Vec2::new(travel.dot(right), travel.dot(up));
     let handle = ball_point(from, frame.radius);
     let target = ball_point(to, frame.radius);
     let normal = handle.cross(target);

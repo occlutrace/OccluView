@@ -6,6 +6,7 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, SceneMesh, SceneMeshId, Vertex};
 
 use crate::contact::test_fixtures::{scene_of, slab};
+use crate::contact::state::ContactPair;
 use super::*;
 
 #[test]

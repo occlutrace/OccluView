@@ -21,18 +21,19 @@ vulnerabilities are all in scope.
 The only outbound traffic is the update check. At startup, when the
 `Check automatically at startup` setting is enabled (the default), the viewer
 fetches `latest.json` and its detached minisign signature from this repository's
-releases, to decide whether to offer an update. Those are two HTTPS GETs;
-nothing else is sent. The manifest is verified against a public key compiled
-into the binary ([`occluview.pub`](occluview.pub)) before any download is
-offered. Requests are HTTPS only, follow at most five redirect hops without
-accepting a plain-HTTP hop, and have a timeout and a byte cap. If the operator
-accepts, one further GET fetches the installer, which is checked against the
-manifest's SHA-256 and its own signature before the OS receives it. On macOS,
-the verified `.pkg` is opened with LaunchServices; Installer presents the
-package and the operator authorizes changes to `/Applications`. OccluView never
-requests elevation itself; the OS installer prompts the operator for any
-elevation the install needs. The update check keeps a dismissed-version marker
-and the downloaded installer under the state directory.
+releases, to decide whether to offer an update. Those are two HTTPS fetches;
+nothing else is sent. The manifest is verified against the public key compiled
+into the binary before any download is offered; [`occluview.pub`](occluview.pub)
+publishes the same key, and a test fails if they differ. Requests are HTTPS
+only, follow at most five redirect hops without accepting a plain-HTTP hop, and
+have a timeout and a byte cap. If the operator accepts, one further fetch
+downloads the installer, which is checked against the manifest's SHA-256 and its
+own signature before the OS receives it. On macOS, the verified `.pkg` is opened
+with LaunchServices; Installer presents the package and the operator authorizes
+changes to `/Applications`. OccluView never requests elevation itself; the OS
+installer prompts the operator for any elevation the install needs. The update
+check keeps a dismissed-version marker and the downloaded installer under the
+state directory.
 
 Set `OCCLUVIEW_NO_UPDATE_CHECK` (any value) to disable the check entirely.
 `occluview-update` is the only crate with an HTTP client; nothing else in the
@@ -43,11 +44,13 @@ local state-directory handoff on macOS; it never leaves the machine.
 ## Local state
 
 The viewer writes one state directory: `%APPDATA%\OccluView\` on Windows
-(falling back to `%LOCALAPPDATA%\OccluView\` when `APPDATA` is unset),
-`$XDG_STATE_HOME/OccluView/` (falling back to `~/.local/state/OccluView/`) on
+(falling back to `%LOCALAPPDATA%\OccluView\` when `APPDATA` is unset or not
+absolute), `$XDG_STATE_HOME/OccluView/` (falling back to
+`~/.local/state/OccluView/` when `XDG_STATE_HOME` is unset or not absolute) on
 Linux, or `~/Library/Application Support/OccluView/` on macOS. It contains
-`settings.json` (preferences and the optional last export directory), recent-file
-paths, crash reports, the startup journal, the skipped-update marker, downloaded
+`settings.json` (preferences and the optional last export directory),
+`ui-language-preference.json` (manual UI language choice), recent-file paths,
+crash reports, the startup journal, the skipped-update marker, downloaded
 installers, and short-lived hand-off files. Crash reports deliberately omit scan
 paths. When the state directory cannot be created, crash reports and the startup
 journal fall back to the system temporary directory.

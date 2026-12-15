@@ -1,5 +1,4 @@
 use super::*;
-use crate::EditVertex;
 
 #[test]
 fn stl_soup_cube_welds_watertight() {
@@ -50,4 +49,22 @@ fn repair_weld_preserves_healthy_tetrahedra_at_tiny_scales() {
         );
         assert!(!result.report.changed_content());
     }
+}
+
+#[test]
+fn exact_weld_merges_positions_that_differ_only_by_signed_zero() {
+    let mut soup_mesh = soup(&cube());
+    for (index, vertex) in soup_mesh.vertices.iter_mut().enumerate() {
+        if vertex.position[0] == 0.0 && index % 2 == 0 {
+            vertex.position[0] = -0.0;
+        }
+    }
+    let options = RepairOptions {
+        exact_weld_only: true,
+        ..RepairOptions::default()
+    };
+    let result = repair_mesh(&soup_mesh, options).expect("repair succeeds");
+    assert_eq!(result.report.welded_vertices, 28);
+    assert_eq!(result.mesh.vertices.len(), 8);
+    assert_eq!(one_face_edge_count(&result.mesh), 0);
 }

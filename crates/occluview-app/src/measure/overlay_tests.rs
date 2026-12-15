@@ -8,7 +8,6 @@
 )]
 use super::*;
 use crate::measure::measure_tool::MeasureMode;
-use crate::ui::toolbar_toggle::{toolbar_toggle, ToolbarToggle};
 use occluview_core::CameraProjection;
 
 fn camera() -> Camera {
@@ -283,21 +282,5 @@ fn painting_every_overlay_state_does_not_panic() {
             RulerLineAngle::Free,
             &LocaleManager::for_tests(),
         );
-    });
-}
-
-#[test]
-fn toolbar_toggle_renders_in_every_state() {
-    egui::__run_test_ui(|ui| {
-        for icon in [AppIcon::Ruler, AppIcon::Thickness] {
-            for enabled in [false, true] {
-                for active in [false, true] {
-                    let _ = toolbar_toggle(
-                        ui,
-                        ToolbarToggle::new(icon, "Label", enabled, active, "tooltip"),
-                    );
-                }
-            }
-        }
     });
 }

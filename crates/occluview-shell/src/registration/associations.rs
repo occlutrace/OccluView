@@ -52,11 +52,11 @@ pub(super) fn register_system_preview_extension(
     )
 }
 
+/// Clear the handler only while it points at OccluView.
 fn clear_handler_clsid(key_path: HSTRING, clsid: &str) -> windows::core::Result<()> {
     delete_value_if_matches(&key_path, None, &HSTRING::from(clsid))
 }
 
-/// Clear the handler only while it points at OccluView.
 pub(super) fn unregister_extension(ext: &str) -> windows::core::Result<()> {
     clear_handler_clsid(
         HSTRING::from(format!(".{ext}\\ShellEx\\{THUMBNAIL_PROVIDER_CATEGORY}")),
@@ -136,6 +136,7 @@ pub(super) fn register_extension_fallback(
     Ok(())
 }
 
+/// Remove `.ext` default, cutoff, overlay and icon values that still match OccluView.
 pub(super) fn unregister_extension_fallback(
     ext: &str,
     app_path: Option<&HSTRING>,

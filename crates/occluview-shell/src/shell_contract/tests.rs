@@ -455,6 +455,14 @@ fn msi_lifecycle_smoke_lists_every_supported_extension() {
     );
 
     let prog_ids = smoke_script_map(&source, "formatProgIds");
+    let mut keys: Vec<&str> = prog_ids.iter().map(|(key, _)| key.as_str()).collect();
+    keys.sort_unstable();
+    let mut expected: Vec<&str> = SUPPORTED_EXTENSIONS.to_vec();
+    expected.sort_unstable();
+    assert_eq!(
+        keys, expected,
+        "the smoke formatProgIds map covers every supported extension exactly once"
+    );
     for extension in SUPPORTED_EXTENSIONS {
         let prog_id = format!("MeshFile.{}", progid_class(extension));
         let actual = prog_ids
@@ -482,6 +490,50 @@ fn msi_lifecycle_smoke_lists_every_supported_extension() {
             "the smoke must name {prog_id} as {friendly_name}"
         );
     }
+}
+
+#[test]
+fn shell_smoke_scripts_match_installer_registration_values() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let product_name = wix_variable(&wix, "ProductName").expect("ProductName is defined");
+    let shell_clsid = wix_variable(&wix, "ShellClsid").expect("ShellClsid is defined");
+    let preview_clsid = wix_variable(&wix, "PreviewClsid").expect("PreviewClsid is defined");
+    let thumbnail_category =
+        wix_variable(&wix, "ThumbnailProviderCategory").expect("ThumbnailProviderCategory is defined");
+    let preview_category =
+        wix_variable(&wix, "PreviewHandlerCategory").expect("PreviewHandlerCategory is defined");
+    let prevhost_app_id = wix_variable(&wix, "PrevhostAppId").expect("PrevhostAppId is defined");
+
+    let lifecycle = repo_file("install/test-msi-lifecycle.ps1");
+    for expected in [
+        format!("$thumbnailCategory = \"{thumbnail_category}\""),
+        format!("$previewCategory = \"{preview_category}\""),
+        format!("$shellClsid = \"{shell_clsid}\""),
+        format!("$previewClsid = \"{preview_clsid}\""),
+        format!("$prevhostAppId = \"{prevhost_app_id}\""),
+        format!("$productName = \"{product_name}\""),
+    ] {
+        assert!(
+            lifecycle.lines().any(|line| line.trim() == expected),
+            "test-msi-lifecycle.ps1 must contain {expected}"
+        );
+    }
+
+    let preview = repo_file("install/test-preview-handler.ps1");
+    assert!(
+        preview
+            .contains(&format!("[string]$PreviewClsid = \"{preview_clsid}\"")),
+        "test-preview-handler.ps1 must use the installer PreviewClsid"
+    );
+
+    let thumbnail = repo_file("install/test-thumbnail-provider.ps1");
+    assert!(
+        thumbnail
+            .lines()
+            .any(|line| line.trim() == format!("$thumbnailProviderClsid = \"{shell_clsid}\"")),
+        "test-thumbnail-provider.ps1 must use the installer ShellClsid"
+    );
 }
 
 #[test]

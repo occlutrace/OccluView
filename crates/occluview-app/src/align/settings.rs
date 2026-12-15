@@ -1,11 +1,14 @@
 use occluview_align::{DeviationSettings, Orientation, RampMode, RampSettings};
 
+/// Upper limit of the heatmap display range, in millimeters.
 pub(crate) const DISPLAY_MAX_MM: f64 = 0.10;
 const DISPLAY_MIN_MM: f64 = 0.0;
 /// Lowest display range the panel accepts, in millimeters.
 pub(crate) const WORKING_SCALE_MIN_MM: f64 = 0.0;
+/// Default tolerance band for the deviation statistics, in millimeters.
 pub(crate) const DEFAULT_TOLERANCE_MM: f64 = 0.01;
 
+/// Align Scans settings; distances in millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct AlignSettings {
     pub(crate) influence_radius_mm: f64,
@@ -33,6 +36,7 @@ impl Default for AlignSettings {
 }
 
 impl AlignSettings {
+    /// Best-fit search settings with the normal policy implied by `orientation`.
     pub(in crate::align) fn search(self) -> occluview_align::SearchSettings {
         use occluview_align::{NormalPolicy, SearchSettings};
         SearchSettings {
@@ -45,6 +49,7 @@ impl AlignSettings {
         }
     }
 
+    /// Deviation settings from the influence radius and orientation.
     pub(in crate::align) fn deviation(self) -> DeviationSettings {
         DeviationSettings {
             influence_radius_mm: self.influence_radius_mm,
@@ -69,6 +74,7 @@ impl AlignSettings {
         (min_mm, scale_mm)
     }
 
+    /// Heatmap color ramp from the clamped display range, tolerance, and ramp mode.
     pub(in crate::align) fn ramp(self) -> RampSettings {
         let (min_mm, scale_mm) = self.display_limits();
         RampSettings {
@@ -89,4 +95,4 @@ pub(crate) fn fit_inputs_changed(before: AlignSettings, after: AlignSettings) ->
 
 #[cfg(test)]
 #[path = "settings_tests.rs"]
-mod settings_tests;
+mod tests;

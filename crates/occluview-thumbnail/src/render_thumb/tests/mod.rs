@@ -1,10 +1,10 @@
-use super::*;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use occluview_formats::FormatError;
-use occluview_render::AdapterPolicy;
+use occluview_render::{AdapterPolicy, ThumbnailSpec};
 
 use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
 
@@ -15,6 +15,8 @@ use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_wor
 use super::preflight::prepare_stream_thumbnail_render;
 use super::stream::render_stream_thumbnail_worker;
 use super::test_support::wait_for_thumbnail_file_cache;
+
+use super::*;
 
 mod api;
 mod attempts;
@@ -36,6 +38,16 @@ fn spec_256() -> ThumbnailSpec {
         size_px: 256,
         ..Default::default()
     }
+}
+
+/// 2x2 RGBA8 with two opaque `(200, 100, 50)` pixels and two transparent black pixels.
+fn transparent_edge_pixels_2x2() -> Vec<u8> {
+    vec![200, 100, 50, 255, 0, 0, 0, 0, 200, 100, 50, 255, 0, 0, 0, 0]
+}
+
+/// 1x1 alpha-weighted downsample of `transparent_edge_pixels_2x2`.
+fn transparent_edge_pixels_1x1() -> Vec<u8> {
+    vec![200, 100, 50, 127]
 }
 
 /// Fully transparent, fully opaque, and visible pixel counts of `spec`-sized RGBA8 output.

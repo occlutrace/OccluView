@@ -181,3 +181,26 @@ fn an_unusable_soup_is_empty_at_every_budget() {
         assert!(sample_vertices(soup, budget).is_empty());
     }
 }
+
+#[test]
+fn a_zero_budget_samples_nothing() {
+    let (positions, indices) = quad();
+    let soup = Soup {
+        positions: &positions,
+        indices: &indices,
+        mask: None,
+    };
+    assert!(sample_vertices(soup, 0).is_empty());
+}
+
+#[test]
+fn bounds_of_returns_none_when_every_vertex_is_excluded() {
+    let (positions, indices) = quad();
+    let mask = [1, 1, 1, 1];
+    let soup = Soup {
+        positions: &positions,
+        indices: &indices,
+        mask: Some(&mask),
+    };
+    assert!(bounds_of(soup).is_none());
+}

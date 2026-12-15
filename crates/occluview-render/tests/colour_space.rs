@@ -8,7 +8,7 @@ use std::sync::MutexGuard;
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
-use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen};
+use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen, SceneDrawEntry};
 
 use common::{
     camera_looking_at_origin, dark_thumbnail_spec, test_render_deadline, textured_triangle_mesh,
@@ -59,7 +59,7 @@ fn render_single_mesh(
             texture,
         )
     });
-    let entries = [occluview_render::SceneDrawEntry {
+    let entries = [SceneDrawEntry {
         mesh,
         uniform,
         texture: gpu_texture.as_ref(),

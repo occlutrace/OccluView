@@ -11,7 +11,7 @@ pub struct RenderDeadline {
 }
 
 impl RenderDeadline {
-    /// Deadline `timeout` from now; an unrepresentable interval expires immediately.
+    /// Deadline `timeout` from now; a zero or unrepresentable interval expires immediately.
     #[must_use]
     pub fn after(timeout: Duration) -> Self {
         let now = Instant::now();

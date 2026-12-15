@@ -1,8 +1,9 @@
 //! Tests for the Align Scans click model.
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used, reason = "Test fixtures assert their own preconditions.")]
 
 use glam::Vec3;
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
+use occluview_core::test_support::simple_triangle_mesh;
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 use super::{AlignPoint, AlignTool, ClickOutcome};
 
@@ -10,17 +11,7 @@ use super::{AlignPoint, AlignTool, ClickOutcome};
 fn ids() -> [SceneMeshId; 3] {
     let mut scene = Scene::new();
     for _ in 0..3 {
-        let mesh = Mesh::new(
-            None,
-            vec![
-                Vertex::at(Vec3::ZERO),
-                Vertex::at(Vec3::new(1.0, 0.0, 0.0)),
-                Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
-            ],
-            vec![0, 1, 2],
-        )
-        .expect("valid mesh");
-        scene.add(SceneMesh::new(mesh));
+        scene.add(SceneMesh::new(simple_triangle_mesh(None).expect("triangle mesh")));
     }
     let meshes = scene.meshes();
     [meshes[0].id(), meshes[1].id(), meshes[2].id()]
@@ -181,6 +172,18 @@ fn back_walks_the_points_and_clear_resets_the_pair() {
 fn back_on_an_empty_tool_reports_that_it_did_nothing() {
     let mut tool = armed();
     assert!(!tool.back());
+}
+
+#[test]
+fn back_removes_a_pending_point_before_any_pair_is_stored() {
+    let [a, _, _] = ids();
+    let mut tool = armed();
+    tool.click(point(a, Vec3::ZERO));
+    assert!(tool.back());
+    assert_eq!(tool.pending(), None);
+    assert!(tool.pairs().is_empty());
+    assert_eq!(tool.moving_layer(), Some(a));
+    assert!(tool.is_armed());
 }
 
 #[test]
@@ -381,4 +384,14 @@ fn clearing_a_guessed_pair_leaves_nothing_guessed() {
         Some(c),
         "a third scan can start a pair"
     );
+}
+
+#[test]
+fn clearing_discards_a_pending_role_swap() {
+    let [a, b, _] = ids();
+    let mut tool = armed();
+    tool.imply_pair(&[a, b]);
+    tool.click(point(b, Vec3::ZERO));
+    tool.clear();
+    assert!(!tool.take_role_swap());
 }

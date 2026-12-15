@@ -14,7 +14,7 @@ use occluview_formats::dispatch::read_file_bytes;
 use super::manifest::{confidence_rank, required_confidence, resolve_asset};
 use super::receipt::{sha256, SourceRecord};
 use super::{
-    Case, ExpectedReason, Expectation, Manifest, NormalPolicySpec, ProfileSpec, RegionSpec,
+    Case, Expectation, ExpectedReason, Manifest, NormalPolicySpec, ProfileSpec, RegionSpec,
     SearchSpec,
 };
 
@@ -58,9 +58,7 @@ fn confidence_name(confidence: Confidence) -> &'static str {
     }
 }
 
-fn candidate_outcomes(
-    candidates: &[AlignmentCandidate],
-) -> Vec<CandidateOutcome> {
+fn candidate_outcomes(candidates: &[AlignmentCandidate]) -> Vec<CandidateOutcome> {
     candidates
         .iter()
         .map(|candidate| CandidateOutcome {
@@ -133,9 +131,7 @@ fn overlap_fraction(metric: Metric<f64>) -> Option<f64> {
 /// Measured Euclidean RMS and p95 in millimeters; `None` when the summary is
 /// missing or non-finite, the median or RMS is negative, or the p95 lies below
 /// the median.
-fn residual_numbers(
-    metric: Metric<ResidualSummary>,
-) -> (Option<f64>, Option<f64>) {
+fn residual_numbers(metric: Metric<ResidualSummary>) -> (Option<f64>, Option<f64>) {
     match metric {
         Metric::Measured(value)
             if value.median.is_finite()
@@ -159,8 +155,8 @@ struct LoadedGeometry {
 
 /// Parse an asset, scale its vertices to millimeters, and hash the same bytes.
 fn load_mesh(path: &Path, scale_to_mm: f64) -> LoadedGeometry {
-    let file_bytes = read_file_bytes(path)
-        .unwrap_or_else(|_| panic!("case asset could not be read"));
+    let file_bytes =
+        read_file_bytes(path).unwrap_or_else(|_| panic!("case asset could not be read"));
     let file_sha = sha256(file_bytes.as_slice());
     let mesh = file_bytes
         .dispatch()
@@ -209,8 +205,8 @@ fn confidence_satisfies(actual: Confidence, expected: Confidence) -> bool {
 
 fn pose_result(case: &Case, result: &AlignmentSearchResult) -> CaseResult {
     let candidate = &result.candidates[0];
-    let mut passed = result.completion == Completion::Complete
-        && result.input_check == InputCheck::Complete;
+    let mut passed =
+        result.completion == Completion::Complete && result.input_check == InputCheck::Complete;
     let mut rotation_error_deg = None;
     let mut translation_error_mm = None;
     let mut maximum_control_landmark_error_mm = None;
@@ -341,8 +337,16 @@ pub(super) fn run_case(case: &Case, corpus_root: &Path) -> (CaseResult, Vec<Sour
     let moving_geometry = load_mesh(&moving_path, case.moving.scale_to_mm);
     let fixed_geometry = load_mesh(&fixed_path, case.fixed.scale_to_mm);
     let records = vec![
-        (case.id.clone(), case.moving.file.clone(), moving_geometry.file_sha),
-        (case.id.clone(), case.fixed.file.clone(), fixed_geometry.file_sha),
+        (
+            case.id.clone(),
+            case.moving.file.clone(),
+            moving_geometry.file_sha,
+        ),
+        (
+            case.id.clone(),
+            case.fixed.file.clone(),
+            fixed_geometry.file_sha,
+        ),
     ];
 
     let moving_soup = Soup {
@@ -379,7 +383,11 @@ pub(super) fn run_case(case: &Case, corpus_root: &Path) -> (CaseResult, Vec<Sour
         ),
     )
     .unwrap_or_else(|_| panic!("case {} has non-finite alignment input", case.id));
-    assert!(!result.candidates.is_empty(), "case {} returned no candidates", case.id);
+    assert!(
+        !result.candidates.is_empty(),
+        "case {} returned no candidates",
+        case.id
+    );
     let case_result = match &case.expectation {
         Expectation::Pose { .. } => pose_result(case, &result),
         Expectation::NotVerified { .. } => not_verified_result(case, &result),
@@ -419,9 +427,9 @@ mod tests {
         ResidualSummary, Rigid, SearchProfile, SearchProvenance, SearchSettings, SearchWork,
     };
 
-    use super::{overlap_fraction, pose_result, residual_numbers};
+    use super::{overlap_fraction, pose_result, residual_numbers, verify_corpus_unchanged};
     use crate::{
-        AssetSpec, Case, ConfidenceSpec, ExpectedReason, Expectation, NormalPolicySpec,
+        AssetSpec, Case, ConfidenceSpec, Expectation, ExpectedReason, NormalPolicySpec,
         ProfileSpec, RegionSpec, SearchSpec,
     };
 
@@ -430,8 +438,14 @@ mod tests {
     fn pose_result_rejects_a_not_verified_case() {
         let case = Case {
             id: "case_0123456789ab".into(),
-            moving: AssetSpec { file: "arch/moving.stl".into(), scale_to_mm: 1.0 },
-            fixed: AssetSpec { file: "arch/fixed.stl".into(), scale_to_mm: 1.0 },
+            moving: AssetSpec {
+                file: "arch/moving.stl".into(),
+                scale_to_mm: 1.0,
+            },
+            fixed: AssetSpec {
+                file: "arch/fixed.stl".into(),
+                scale_to_mm: 1.0,
+            },
             search: SearchSpec {
                 normal_policy: NormalPolicySpec::Match,
                 profile: ProfileSpec::Standard,
@@ -446,7 +460,10 @@ mod tests {
         };
         let result = AlignmentSearchResult {
             candidates: vec![AlignmentCandidate {
-                id: CandidateId { family: 0, proposal: 0 },
+                id: CandidateId {
+                    family: 0,
+                    proposal: 0,
+                },
                 pose: Rigid::IDENTITY,
                 confidence: Confidence::Weak,
                 evidence: CandidateEvidence::default(),
@@ -489,7 +506,10 @@ mod tests {
             (Some(0.2), Some(0.3))
         );
         assert_eq!(
-            residual_numbers(Metric::Measured(ResidualSummary { median: -0.1, ..valid })),
+            residual_numbers(Metric::Measured(ResidualSummary {
+                median: -0.1,
+                ..valid
+            })),
             (None, None)
         );
         assert_eq!(
@@ -501,12 +521,82 @@ mod tests {
             (None, None)
         );
         assert_eq!(
-            residual_numbers(Metric::Measured(ResidualSummary { p95: f64::NAN, ..valid })),
+            residual_numbers(Metric::Measured(ResidualSummary {
+                p95: f64::NAN,
+                ..valid
+            })),
             (None, None)
         );
         assert_eq!(
             residual_numbers(Metric::Missing(MissingReason::NoSupport)),
             (None, None)
         );
+    }
+
+    #[test]
+    fn pose_result_accepts_a_candidate_within_every_bound() {
+        let case = crate::valid_pose_case("case_0123456789ab");
+        let result = AlignmentSearchResult {
+            candidates: vec![AlignmentCandidate {
+                id: CandidateId {
+                    family: 0,
+                    proposal: 0,
+                },
+                pose: Rigid::IDENTITY,
+                confidence: Confidence::Probable,
+                evidence: CandidateEvidence {
+                    overlap_smaller: Metric::Measured(0.75),
+                    euclidean_mm: Metric::Measured(ResidualSummary {
+                        median: 0.0,
+                        rms: 0.25,
+                        p95: 0.5,
+                    }),
+                    ..CandidateEvidence::default()
+                },
+                reasons: Vec::new(),
+                seeds: Vec::new(),
+                refinement: RefinementTermination::NotStarted,
+            }],
+            completion: Completion::Complete,
+            input_check: InputCheck::Complete,
+            work: SearchWork::default(),
+            provenance: SearchProvenance {
+                settings: SearchSettings::for_profile(SearchProfile::Standard),
+                threshold_set_id: "private-acceptance-test",
+                algorithm_version: 1,
+                input_revisions: [0, 0],
+                masked: [false, false],
+            },
+        };
+        let row = pose_result(&case, &result);
+        assert!(row.passed);
+        assert_eq!(row.rotation_error_deg, Some(0.0));
+        assert_eq!(row.translation_error_mm, Some(0.0));
+        assert_eq!(row.maximum_control_landmark_error_mm, Some(0.0));
+    }
+
+    #[test]
+    #[should_panic(expected = "private corpus changed during acceptance")]
+    fn a_changed_private_asset_fails_closed() {
+        let root = crate::TempDir::new();
+        let root_path = root.0.canonicalize().expect("fixture root canonicalizes");
+        std::fs::create_dir(root_path.join("arch")).expect("fixture directory creates");
+        let case = crate::valid_pose_case("case_0123456789ab");
+        let manifest = crate::manifest_with(vec![case]);
+        let moving = manifest.cases[0].moving.file.clone();
+        let fixed = manifest.cases[0].fixed.file.clone();
+        std::fs::write(root_path.join(&moving), b"solid moving\n").expect("fixture asset writes");
+        std::fs::write(root_path.join(&fixed), b"solid fixed\n").expect("fixture asset writes");
+        let case_id = manifest.cases[0].id.clone();
+        let records = vec![
+            (
+                case_id.clone(),
+                moving.clone(),
+                crate::receipt::sha256(b"solid moving\n"),
+            ),
+            (case_id, fixed, crate::receipt::sha256(b"solid fixed\n")),
+        ];
+        std::fs::write(root_path.join(&moving), b"solid changed\n").expect("fixture asset writes");
+        verify_corpus_unchanged(&manifest, &root_path, &records);
     }
 }
