@@ -176,4 +176,26 @@ mod tests {
         assert!(document.unsaved_edit_layer_ids.contains(&moved_id));
         assert!(!document.unsaved_edit_layer_ids.contains(&untouched_id));
     }
+
+    #[test]
+    fn scene_menu_state_reports_layer_presence_and_any_moved_layer() {
+        let mut app = test_app("scene-menu-state");
+        app.workspace.scenes[0].document.scene = None;
+        let state = app
+            .active_context()
+            .expect("live test scene")
+            .scene_menu_state();
+        assert!(!state.has_layers);
+        assert!(!state.any_moved);
+
+        let mut scene = named_scene("lower", 0.0);
+        scene.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::new(1.0, 0.0, 0.0));
+        app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+        let state = app
+            .active_context()
+            .expect("live test scene")
+            .scene_menu_state();
+        assert!(state.has_layers);
+        assert!(state.any_moved);
+    }
 }

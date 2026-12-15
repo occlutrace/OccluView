@@ -176,3 +176,27 @@ fn a_batch_collision_retries_with_a_new_file_without_overwriting() -> Result<()>
     std::fs::remove_dir_all(directory)?;
     Ok(())
 }
+
+#[test]
+fn a_single_visible_textured_layer_keeps_its_texture() -> Result<()> {
+    let mut mesh = Mesh::new(
+        Some("scan".into()),
+        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![0, 1, 2],
+    )?;
+    mesh.set_texture(MeshTexture::new(1, 1, vec![1, 2, 3, 255]));
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    assert!(
+        !super::merge_drops_visible_texture(&scene),
+        "a lone textured layer exports with its texture"
+    );
+
+    let copy = scene.meshes()[0].mesh.clone();
+    scene.add(SceneMesh::new(copy));
+    assert!(
+        super::merge_drops_visible_texture(&scene),
+        "merging two visible layers drops the texture"
+    );
+    Ok(())
+}
