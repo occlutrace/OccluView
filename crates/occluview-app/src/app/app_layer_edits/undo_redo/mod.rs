@@ -1,10 +1,10 @@
 //! Undo/redo orchestration: structural scene history first, then single-layer mesh history.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use occluview_core::Scene;
+use occluview_core::{Scene, SceneMesh};
 
 use crate::app::state_document::DocumentState;
 use crate::app::SceneContext;
@@ -88,15 +88,9 @@ pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
     let Some(restored) = app.document.edit_mode.redo_last_layer_edit(&current) else {
         return LayerContextApply::default();
     };
-    let Some(entry) = scene.meshes_mut().get_mut(index) else {
-        return LayerContextApply::default();
-    };
-    if entry.id() != restored.id() {
+    if !install_restored_layer_mesh(scene, index, restored) {
         return LayerContextApply::default();
     }
-    entry.mesh = restored.mesh;
-    // Warm the cached bbox so the next scene bounds query does not walk the vertices.
-    let _ = entry.mesh.bbox();
     app.document.mark_mesh_edits_unsaved(layer_id);
     app.scene_ui.status_message = Some(app.ui.locale.tr_with(
         message_id!("redo-redid"),
@@ -106,6 +100,14 @@ pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
 }
 
 fn mark_restored_scene_unsaved(document: &mut DocumentState, current: &Scene, restored: &Scene) {
+    let restored_ids: BTreeSet<_> = restored
+        .meshes()
+        .iter()
+        .map(|entry| entry.id())
+        .collect();
+    document
+        .unsaved_edit_layer_ids
+        .retain(|id| restored_ids.contains(id));
     let previous = current
         .meshes()
         .iter()
@@ -210,16 +212,23 @@ pub(super) fn apply_layer_undo(
     let Some(restored) = edit_mode.undo_last_layer_edit(&current) else {
         return LayerContextApply::default();
     };
-    let Some(entry) = scene.meshes_mut().get_mut(index) else {
-        return LayerContextApply::default();
-    };
-    if entry.id() != restored.id() {
+    if !install_restored_layer_mesh(scene, index, restored) {
         return LayerContextApply::default();
     }
-
-    entry.mesh = restored.mesh;
-    let _ = entry.mesh.bbox();
     structural_apply()
+}
+
+fn install_restored_layer_mesh(scene: &mut Scene, index: usize, restored: SceneMesh) -> bool {
+    let Some(entry) = scene.meshes_mut().get_mut(index) else {
+        return false;
+    };
+    if entry.id() != restored.id() {
+        return false;
+    }
+    entry.mesh = restored.mesh;
+    // Warm the cached bbox so the next scene bounds query does not walk the vertices.
+    let _ = entry.mesh.bbox();
+    true
 }
 
 #[cfg(test)]

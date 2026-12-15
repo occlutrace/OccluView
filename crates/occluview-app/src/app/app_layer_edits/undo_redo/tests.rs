@@ -7,6 +7,7 @@ use occluview_core::test_support::two_triangle_mesh;
 use occluview_core::{Mesh, SceneMesh, ScenePickHit, UnitConfidence, UnitInterpretation, Vertex};
 
 use crate::app::OccluViewApp;
+use crate::app::app_layer_edits::apply_layer_context_action_with_status;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
 
 use super::super::selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
@@ -132,6 +133,51 @@ fn layer_edit_redo_installs_the_undone_mesh_and_marks_the_layer_unsaved() {
     );
     assert_eq!(context.document.edit_mode.redo_layer_id(), None);
     assert!(context.scene_ui.status_message.is_some());
+}
+
+#[test]
+fn undoing_cut_clears_the_unsaved_marker_of_the_removed_layer() {
+    let Some(mesh) = two_triangle_mesh(Some("scan")) else {
+        panic!("a two-triangle fixture is a valid mesh");
+    };
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let source_id = scene.meshes()[0].id();
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    assert!(context.document.edit_mode.select_face_hit(
+        &scene,
+        ScenePickHit {
+            layer_index: 0,
+            layer_id: source_id,
+            triangle_index: 0,
+            point: Vec3::ZERO,
+            distance: 1.0,
+        },
+    ));
+    let apply = apply_layer_context_action_with_status(
+        &mut context,
+        &mut scene,
+        &[],
+        LayerContextRequest {
+            index: 0,
+            layer_id: source_id,
+            action: LayerContextAction::CutSelectionToNewLayer,
+        },
+    );
+    assert!(apply.scene_changed);
+    assert_eq!(scene.meshes().len(), 2);
+    assert_eq!(context.document.unsaved_edit_layer_ids.len(), 2);
+
+    assert!(apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]).scene_changed);
+    assert_eq!(scene.meshes().len(), 1);
+    assert_eq!(
+        context.document.unsaved_edit_layer_ids,
+        BTreeSet::from([source_id])
+    );
 }
 
 #[test]

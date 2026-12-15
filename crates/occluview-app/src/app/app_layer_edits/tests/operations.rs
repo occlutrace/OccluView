@@ -1,13 +1,20 @@
 use std::sync::Arc;
 
-use occluview_core::CoreError;
+use glam::{Affine3A, Vec3};
 
-use crate::edit_mode::BusyFinish;
-use crate::layer_actions::next_layer_tint;
+use occluview_core::{CoreError, Mesh, Scene, SceneMesh, ScenePickHit};
+use occluview_mesh_edit::FaceSelection;
 
-use super::super::selection_ops::run_face_edit;
+use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController};
+use crate::layer_actions::{next_layer_tint, LayerContextAction, LayerContextRequest};
+
+use super::super::selection_ops::{apply_selection_action, run_face_edit};
+use super::super::undo_redo::apply_layer_undo;
 use super::super::whole_mesh::apply_layer_mesh_edit;
-use super::*;
+use super::{
+    assert_same_color, clean_tetrahedron, request, scene_with_islands, scene_with_two_triangles,
+    vertex,
+};
 
 fn select_face_at(
     scene: &Scene,

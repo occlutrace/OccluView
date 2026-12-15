@@ -16,7 +16,7 @@ use crate::layer_actions::LayerContextAction;
 use super::super::whole_mesh::{apply_layer_mesh_edit, close_holes_in_mesh, close_holes_status};
 use super::{request, vertex};
 
-fn scene_with_a_funnel() -> Option<Scene> {
+fn scene_with_a_tube() -> Option<Scene> {
     let mut vertices = Vec::new();
     for ring in 0..2 {
         let (radius, z) = if ring == 0 { (4.0, 0.0) } else { (0.5, 2.0) };
@@ -62,7 +62,7 @@ fn boundary_edge_count(indices: &[u32]) -> usize {
 
 #[test]
 fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
-    let Some(mut scene) = scene_with_a_funnel() else {
+    let Some(mut scene) = scene_with_a_tube() else {
         panic!("the tube fixture must build; a test that returns here asserts nothing");
     };
     let request = request(&scene, 0, LayerContextAction::CloseHoles);
@@ -102,7 +102,7 @@ fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
 
 #[test]
 fn close_holes_without_selection_is_a_noop() {
-    let Some(mut scene) = scene_with_a_funnel() else {
+    let Some(mut scene) = scene_with_a_tube() else {
         panic!("the tube fixture must build; a test that returns here asserts nothing");
     };
     let request = request(&scene, 0, LayerContextAction::CloseHoles);
@@ -119,7 +119,7 @@ fn close_holes_without_selection_is_a_noop() {
 
 #[test]
 fn mesh_editor_close_holes_requires_face_selection() {
-    let Some(mut scene) = scene_with_a_funnel() else {
+    let Some(mut scene) = scene_with_a_tube() else {
         panic!("the tube fixture must build; a test that returns here asserts nothing");
     };
     scene.add(SceneMesh::new(scene.meshes()[0].mesh.clone()));
@@ -132,7 +132,7 @@ fn mesh_editor_close_holes_requires_face_selection() {
         LayerContextAction::CloseHoles,
     );
     assert!(result.is_ok(), "mesh-editor close holes failed: {result:?}");
-    let Ok(apply) = result else { return };
+    let Ok(apply) = result else { panic!("close holes must return an outcome"); };
 
     assert!(
         !apply.apply.scene_changed,
@@ -151,7 +151,7 @@ fn mesh_editor_close_holes_requires_face_selection() {
 
 #[test]
 fn mesh_editor_close_holes_scopes_to_selected_visible_layers() {
-    let Some(mut scene) = scene_with_a_funnel() else {
+    let Some(mut scene) = scene_with_a_tube() else {
         panic!("the tube fixture must build; a test that returns here asserts nothing");
     };
     let mut hidden_layer = SceneMesh::new(scene.meshes()[0].mesh.clone());
@@ -181,7 +181,7 @@ fn mesh_editor_close_holes_scopes_to_selected_visible_layers() {
         LayerContextAction::CloseHoles,
     );
     assert!(result.is_ok(), "mesh-editor close holes failed: {result:?}");
-    let Ok(apply) = result else { return };
+    let Ok(apply) = result else { panic!("close holes must return an outcome"); };
 
     assert!(apply.apply.scene_changed);
     assert!(scene.meshes()[0].mesh.triangle_count() > visible_before);
@@ -282,7 +282,7 @@ fn close_holes_status_shows_a_fractional_rim_limit() {
 
 #[test]
 fn mesh_editor_close_holes_applies_the_rim_perimeter_limit() {
-    let Some(mut scene) = scene_with_a_funnel() else {
+    let Some(mut scene) = scene_with_a_tube() else {
         panic!("the tube fixture must build; a test that returns here asserts nothing");
     };
     let before = scene.meshes()[0].mesh.indices().to_vec();
