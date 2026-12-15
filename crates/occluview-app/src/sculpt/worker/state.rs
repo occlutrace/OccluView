@@ -12,7 +12,6 @@ use super::{
 #[cfg(test)]
 use super::SculptWorkerInput;
 
-/// Display geometry the worker refreshes for pick queries.
 pub(super) struct SculptPickState {
     pub(super) mesh: Arc<Mesh>,
     pub(super) shadow: Arc<RwLock<Vec<Vertex>>>,
@@ -20,7 +19,6 @@ pub(super) struct SculptPickState {
     pub(super) indices: Vec<u32>,
 }
 
-/// State shared between the frame thread and the worker thread.
 pub(super) struct WorkerState {
     pub(super) shadow: Arc<RwLock<Vec<Vertex>>>,
     pub(super) pick: Arc<RwLock<SculptPickState>>,
@@ -77,7 +75,6 @@ impl WorkerState {
         }
     }
 
-    /// Validate and queue one local vertex and face patch.
     pub(super) fn record_topology(&self, delta: SculptTopologyDelta) {
         let Ok(_publish) = self.publish_boundary.lock() else {
             self.set_error(SculptFailure::WorkerStatePoisoned);
@@ -190,7 +187,6 @@ impl WorkerState {
         }
     }
 
-    /// Sort the dirty pick triangles and refit the pick mesh past the bound.
     fn refit_dirty_pick_mesh(&self, pick: &mut SculptPickState) -> Result<(), SculptFailure> {
         pick.dirty_triangles.sort_unstable();
         pick.dirty_triangles.dedup();
@@ -302,7 +298,6 @@ impl WorkerState {
         self.full_sync.store(true, Ordering::Release);
     }
 
-    /// Non-blocking output lock; a poisoned lock latches `WorkerStatePoisoned`.
     fn try_lock_output<'a, T>(
         &self,
         slot: &'a Mutex<T>,

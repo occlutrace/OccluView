@@ -9,10 +9,8 @@ const STRENGTH_DETENT_RATIO: f64 = 1.3;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SculptToolKind {
-    /// Add material; Shift removes, Ctrl+Shift relaxes.
     #[default]
     AddRemove,
-    /// Smooth the surface; Shift boosts strength.
     Smooth,
 }
 
@@ -129,9 +127,7 @@ fn snap_detent_by_ratio(value: f32, catalog: DetentCatalog, direction: f32, rati
 pub(crate) enum SculptTip {
     #[default]
     Ball,
-    /// Narrow, travel-aligned blade with a blended shoulder.
     Knife,
-    /// Flat plateau with a soft rim, for leveling one face.
     Cylinder,
 }
 

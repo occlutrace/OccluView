@@ -13,7 +13,6 @@ struct SelectionKey {
     topology_id: u64,
 }
 
-/// An owned operation input for one visible, non-empty layer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct VisibleFaceSelection {
     pub(crate) layer_id: SceneMeshId,

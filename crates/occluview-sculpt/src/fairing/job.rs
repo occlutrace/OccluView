@@ -37,9 +37,7 @@ fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
 }
 
 impl FairingJob {
-    /// Returns `None` for an empty selection, a duplicated selected vertex, a
-    /// non-finite weight or one outside `0..=1`, a selected or neighbor id at or
-    /// above `vertex_count`, a non-positive or non-finite feature size, or no movable row.
+    /// Returns `None` for an invalid selection, weight, vertex id or feature size, or no movable row.
     pub(super) fn new<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
@@ -55,8 +53,7 @@ impl FairingJob {
         )
     }
 
-    /// [`new`] with an explicit row order and warm-start policy: `General`
-    /// graph-orders rows and keeps the warm start; `Brush` keeps selection order and clears it.
+    /// [`new`] with an explicit policy: `General` graph-orders rows and keeps the warm start; `Brush` keeps selection order and clears it.
     pub(super) fn new_with_policy<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
@@ -136,8 +133,7 @@ impl FairingJob {
         })
     }
 
-    /// Advance the solve by at most `steps` iterations; stops at convergence,
-    /// breakdown or the global `MAX_SOLVE_STEPS` cap.
+    /// Advance the solve by at most `steps` iterations; stops at convergence, breakdown or `MAX_SOLVE_STEPS`.
     pub(super) fn advance(&mut self, steps: usize) {
         for _ in 0..steps {
             if self.steps >= MAX_SOLVE_STEPS
@@ -210,7 +206,6 @@ impl FairingJob {
         }
     }
 
-    /// Recycle row storage; general jobs keep a warm start, brush jobs drop it.
     pub(super) fn recycle(self, scratch: &mut FairingScratch) {
         if self.persist_warm_start {
             scratch.warm_start.clear();
@@ -234,8 +229,7 @@ impl FairingJob {
         scratch.recycled = Some(self.system);
     }
 
-    /// Targets are relative to the surface passed to `new`, never an intermediate iterate.
-    /// Zero-weight rows, non-finite results and moves not longer than `1e-15` mm are omitted.
+    /// Targets are relative to the surface passed to `new`; zero-weight rows, non-finite results and moves not longer than `1e-15` mm are omitted.
     pub(super) fn targets(&self, out: &mut Vec<(u32, DVec3)>) {
         out.clear();
         for (row, &(vertex, weight)) in self.selection.iter().enumerate() {

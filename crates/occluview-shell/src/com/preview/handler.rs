@@ -460,7 +460,9 @@ impl PreviewHandler {
                 return Ok(());
             };
             match self.drag_mode.get() {
-                PreviewDragMode::Orbit => state.orbit_drag_delta(delta, size_px),
+                PreviewDragMode::Orbit => {
+                    state.orbit_drag_delta(delta, size_px)
+                }
                 PreviewDragMode::Pan => state.pan_drag(delta, size_px),
                 PreviewDragMode::None => false,
             }

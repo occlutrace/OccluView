@@ -106,7 +106,6 @@ impl PreparedRobustSolid {
         transform: &[f64; 12],
     ) -> Result<Vec<Manifold>, RobustCsgError> {
         let determinant = checked_placement_determinant(transform)?;
-        // A negative determinant mirrors; rebuild from reversed-winding local meshes.
         let transformed = if determinant < 0.0 {
             self.inner
                 .local_meshes

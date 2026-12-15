@@ -2,7 +2,6 @@
 
 use glam::{Affine3A, DMat3, DQuat, DVec3, Mat3, Quat, Vec3};
 
-/// Largest accepted axis length error and pairwise axis dot-product magnitude.
 const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 
 /// A rotation followed by a translation in millimeters; no scale.

@@ -8,8 +8,7 @@ use super::principal_axis;
 use super::{next_mesh_geometry_id, Mesh, Vertex};
 
 impl Mesh {
-    /// Rebuild from new geometry with authored normals kept and fresh ids; keeps the name
-    /// and, when the old or new mesh has UVs, the texture. `None` for empty or invalid indices.
+    /// Rebuild from new geometry with authored normals kept and fresh ids; keeps the name and texture.
     #[must_use]
     pub fn with_sculpted_geometry(&self, vertices: Vec<Vertex>, indices: Vec<u32>) -> Option<Self> {
         if indices.is_empty() {
@@ -26,8 +25,7 @@ impl Mesh {
         Some(mesh)
     }
 
-    /// Copy with new positions and normals, keeping [`Mesh::topology_id`] and minting a
-    /// geometry id; recomputes bounds and the principal frame, refits a warm picking tree; `None` on a length mismatch.
+    /// Copy with new positions and normals, keeping [`Mesh::topology_id`] and a fresh geometry id; recomputes bounds and the principal frame.
     #[must_use]
     pub fn with_sculpted_vertices(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {
@@ -60,8 +58,7 @@ impl Mesh {
         })
     }
 
-    /// Copy with new positions and normals, keeping [`Mesh::topology_id`] and minting a
-    /// geometry id; bounds and picking tree start cold and the copied principal frame describes the old positions. `None` on a length mismatch.
+    /// Copy with new positions and normals without recomputing caches; bounds and picking tree start cold.
     #[must_use]
     pub fn with_sculpted_vertices_uncached(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {

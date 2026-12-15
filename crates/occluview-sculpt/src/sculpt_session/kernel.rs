@@ -320,7 +320,6 @@ impl SculptSession {
         best
     }
 
-    /// Snapshot the region's pre-dab positions for rollback and maintenance.
     fn snapshot_region(&mut self) {
         let generation = self.next_snapshot_stamp();
         self.dab_groups.clear();

@@ -47,7 +47,6 @@ impl EditModeController {
         self.active_layer_id
     }
 
-    /// Marks cached for `layer_id`, or `None` when no entry is cached.
     pub(crate) fn selected_faces_for_layer(
         &self,
         layer_id: SceneMeshId,

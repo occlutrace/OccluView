@@ -31,9 +31,7 @@ pub(crate) struct SculptSession {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum DabFailure {
-    /// The shadow lock was poisoned; the live geometry is unreadable.
     ShadowPoisoned,
-    /// The shadow and kernel shapes differ, or the topology delta does not match the shadow.
     ShadowShapeMismatch {
         shadow_count: usize,
         live_count: usize,

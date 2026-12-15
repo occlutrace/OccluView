@@ -26,7 +26,6 @@ fn marker_fill(theme: ui_theme::ThemeTokens) -> egui::Color32 {
     }
 }
 
-/// One frame of pair painting: camera, viewport, and the pair state to draw.
 pub(crate) struct PairPaint<'a> {
     pub(crate) camera: &'a Camera,
     pub(crate) viewport_rect: egui::Rect,

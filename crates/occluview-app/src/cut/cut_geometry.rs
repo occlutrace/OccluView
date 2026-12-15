@@ -10,7 +10,6 @@ use glam::{Quat, Vec2, Vec3};
 const FOLLOW_BLEND_START: f32 = 0.015;
 const FOLLOW_BLEND_END: f32 = 0.12;
 
-/// Plane normal at `point`: the arch tangent, else the normal-view cross.
 pub(crate) fn follow_plane_normal(
     arch_frame: Option<ArchFrame>,
     point: Vec3,
@@ -43,7 +42,6 @@ pub(crate) fn follow_plane_normal(
         .normalize_or(oriented_fallback)
 }
 
-/// Along-the-arch tangent at `point`, or `None` when the spoke is undefined.
 fn local_arch_tangent(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     let spoke = local_arch_normal(frame, point)?;
     let occlusal_up = frame.axis0.cross(frame.axis1);
@@ -51,7 +49,6 @@ fn local_arch_tangent(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     (tangent.length_squared() > f32::EPSILON).then_some(tangent)
 }
 
-/// Radial spoke at `point`, or `None` near the centroid.
 fn local_arch_normal(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     let offset = point - frame.centroid;
     let in_plane = frame.axis0 * offset.dot(frame.axis0) + frame.axis1 * offset.dot(frame.axis1);
@@ -59,7 +56,6 @@ fn local_arch_normal(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     (normalized.length_squared() > f32::EPSILON).then_some(normalized)
 }
 
-/// Exponential smoothing toward `raw`, or the sample without prior state.
 pub(crate) fn smooth_normal(prev: Option<Vec3>, raw: Vec3, blend: f32) -> Vec3 {
     let mut raw = raw.normalize_or_zero();
     match prev {
@@ -159,7 +155,6 @@ pub(crate) fn apply_drag(pose: &mut DiscPose, drag: DiscDrag, input: &CutFrameIn
     }
 }
 
-/// Move the disc in the screen plane, keeping orientation and along-normal offset.
 pub(crate) fn translate_in_plane(
     center0: Vec3,
     ray_origin0: Vec3,
@@ -183,7 +178,6 @@ pub(crate) fn push_pull(
     center0 + normal * along
 }
 
-/// Rotation carrying the press point to the current point on a screen-space sphere.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn arcball_rotation(
     center: Pos2,
@@ -247,7 +241,6 @@ pub(crate) fn closest_param_on_segment(point: Pos2, a: Pos2, b: Pos2) -> (f32, f
     )
 }
 
-/// Snap `click` to the nearest point on a projected segment within `radius_px`, in world space.
 pub(crate) fn snap_to_contour<I>(
     click: Pos2,
     segments: I,
