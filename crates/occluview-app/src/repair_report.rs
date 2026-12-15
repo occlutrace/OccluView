@@ -1,5 +1,4 @@
-//! Post-repair report card: one line per non-zero repair pass, an open-rim tail,
-//! and a clean headline. Presentation only; every number comes from [`RepairReport`].
+//! Post-repair report card: presentation only; numbers come from [`RepairReport`].
 
 use eframe::egui;
 use occluview_mesh_edit::RepairReport;
@@ -14,11 +13,9 @@ use crate::ui::ui_theme;
 pub(crate) enum LineIcon {
     Removed,
     Closed,
-    /// A topology repair with no natural glyph.
     Fixed,
 }
 
-/// A painted icon plus its finished sentence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ReportLine {
     pub(crate) icon: LineIcon,
@@ -28,7 +25,6 @@ pub(crate) struct ReportLine {
 /// One line per non-zero pass, in pipeline order; a clean report yields none.
 #[must_use]
 pub(crate) fn report_lines(report: &RepairReport, locale: &LocaleManager) -> Vec<ReportLine> {
-    // (icon, count, catalog key) in pipeline order; zero counts are dropped.
     let number_format = locale.number_format();
     let passes: [(LineIcon, usize, crate::i18n::MessageId); 10] = [
         (
@@ -122,7 +118,6 @@ pub(crate) fn skipped_rims_line(report: &RepairReport, locale: &LocaleManager) -
     })
 }
 
-/// Clipboard dump: before/after counts and every pass, zeros included.
 #[must_use]
 #[cfg(test)]
 fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager) -> String {
@@ -163,7 +158,6 @@ fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager
     );
     let _ = writeln!(out);
 
-    // The dump keeps zero rows; the card suppresses them.
     let rows: [(crate::i18n::MessageId, usize); 13] = [
         (
             crate::i18n::message_id!("repair-copy-welded"),
@@ -231,13 +225,11 @@ fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager
     out
 }
 
-/// The card currently on screen.
 struct Card {
     layer_label: String,
     report: RepairReport,
 }
 
-/// Report card state, closed by default and persistent until closed.
 #[derive(Default)]
 pub(crate) struct RepairReportDialog {
     card: Option<Card>,
@@ -250,7 +242,6 @@ const REPAIR_MODAL_BODY_ROW_HEIGHT: f32 = 22.0;
 const REPAIR_MODAL_BODY_MIN_HEIGHT: f32 = 42.0;
 const REPAIR_MODAL_BODY_MAX_HEIGHT: f32 = 230.0;
 
-/// Bounded, centered modal surface shared with About and the license viewer.
 fn show_repair_modal<T>(
     ctx: &egui::Context,
     close_label: &str,
@@ -292,13 +283,11 @@ impl RepairReportDialog {
         self.card = None;
     }
 
-    /// Whether the card is in front of the operator.
     #[must_use]
     pub(crate) const fn is_open(&self) -> bool {
         self.card.is_some()
     }
 
-    /// `Some(true)` for the clean variant, `Some(false)` when repairs are listed.
     #[cfg(test)]
     pub(crate) fn showing_clean(&self) -> Option<bool> {
         self.card
@@ -313,7 +302,6 @@ impl RepairReportDialog {
             return;
         };
 
-        // Copy the card's data out so `self.card` can be cleared after the modal.
         let changed = card.report.changed_content();
         let layer_label = card.layer_label.clone();
         let lines = if changed {
@@ -480,7 +468,6 @@ mod tests {
             ] {
                 let mut dialog = RepairReportDialog::default();
                 dialog.present("scan.stl", report);
-                // Two frames: sizing pass, then the positioned card.
                 for _ in 0..2 {
                     let input = egui::RawInput {
                         screen_rect: Some(screen),
@@ -648,7 +635,6 @@ mod tests {
     #[test]
     fn copy_details_dumps_before_after_and_every_pass_including_zeros() {
         let details = copy_details("scan.stl", &multi_report(), &english());
-        // Interpolated values carry Fluent bidi isolation marks.
         assert!(
             details.contains("Repair report — \u{2068}scan.stl\u{2069}"),
             "{details}"
@@ -734,7 +720,6 @@ mod tests {
             |ui| dialog.ui(ui.ctx(), &english()),
         )
         .drop_without_applying_deltas();
-        // egui sizes areas on the first frame; check the frame after it.
         ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(screen),

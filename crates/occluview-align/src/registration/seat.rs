@@ -52,7 +52,6 @@ impl Target for Cloud {
     }
 }
 
-/// Source triangles; a nearest point on the open border is no counterpart.
 pub(super) struct Exact<'a> {
     pub index: &'a SurfaceIndex,
     pub control: &'a GeometryControl,
