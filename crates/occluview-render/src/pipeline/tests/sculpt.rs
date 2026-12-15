@@ -1,10 +1,10 @@
 use glam::{Mat4, Vec3};
 use occluview_core::{Mesh, Vertex};
 
+use crate::gpu::GpuMesh;
 use crate::pipeline::SculptSurfaceFeedbackBindings;
 use crate::{
-    GpuCamera, GpuMesh, GpuMeshUniform, Renderer, SculptBrushUniform, SculptToolShape,
-    SculptToolUniform,
+    GpuCamera, GpuMeshUniform, Renderer, SculptBrushUniform, SculptToolShape, SculptToolUniform,
 };
 
 use super::readback::{

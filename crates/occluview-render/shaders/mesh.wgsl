@@ -370,8 +370,7 @@ fn fs_main(
         base_rgb = mix(base_rgb, in.color.rgb, clamp(in.color.a, 0.0, 1.0));
     }
 
-    // Contact paint goes into the base color before lighting, so the studio
-    // light and the highlight act on the ramp like they do on enamel.
+    // Contact paint goes into the base color before lighting.
     let form_contrast = 0.96 + 0.055 * view_form + 0.018 * fresnel;
     var paint_srgb = base_rgb;
     let contact = select(0.0, 1.0, mesh_uniform.contact_map != 0u);
@@ -404,7 +403,7 @@ fn fs_main(
         return vec4<f32>(base_rgb * shade, base_a * mesh_uniform.opacity * splat_coverage);
     }
 
-    // The paint is already in `base_rgb`, so the tint and light act on the ramp.
+    // The paint is already in `base_rgb`, so the tint acts on the ramp.
     let tinted = vec4<f32>(base_rgb, base_a) * mesh_uniform.tint;
     // Neutral material reads as matte stone, never the textured glaze.
     let textured = mesh_uniform.has_texture != 0u

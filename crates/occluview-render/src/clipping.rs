@@ -3,7 +3,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
-/// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3; `dot(p, normal) - distance < 0` is cut away.
+/// Half-space clip plane matching WGSL `ClipPlane`; `dot(p, normal) - distance < 0` is cut away.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
