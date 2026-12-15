@@ -366,6 +366,35 @@ fn empty_selection_edit_requests_a_repaint_for_the_status() {
 }
 
 #[test]
+fn history_navigation_without_a_scene_change_requests_a_repaint_for_the_status() {
+    let ctx = egui::Context::default();
+    let (mut app, _) = scene_with_marked_faces(&ctx);
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.request_edit_session_action(LayerContextAction::DeleteSelectedFaces, &ctx);
+    context.document.scene = Some(Arc::new(Scene::new()));
+
+    let repaint_ctx = egui::Context::default();
+    context.apply_history_navigation_now(false, &repaint_ctx);
+
+    assert!(
+        repaint_ctx.has_requested_repaint(),
+        "a status-only history refusal must repaint the status line"
+    );
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(
+            context
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("undo-nothing"))
+                .as_str()
+        )
+    );
+}
+
+#[test]
 fn cancel_session_restores_the_scene_and_the_pre_session_metadata() {
     let ctx = egui::Context::default();
     let (mut app, _) = scene_with_marked_faces(&ctx);
@@ -491,4 +520,39 @@ fn ctrl_shift_z_applies_a_pending_redo() {
         .meshes()
         .iter()
         .all(|entry| entry.mesh.triangle_count() == 1)));
+}
+
+#[test]
+fn ctrl_shift_z_without_a_redo_step_does_not_undo() {
+    let ctx = egui::Context::default();
+    let (mut app, _) = scene_with_marked_faces(&ctx);
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.request_edit_session_action(LayerContextAction::DeleteSelectedFaces, &ctx);
+
+    let raw = egui::RawInput {
+        events: vec![egui::Event::Key {
+            key: egui::Key::Z,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+        }],
+        ..Default::default()
+    };
+    ctx.run_ui(raw, |ui| {
+        context.handle_edit_shortcuts_unguarded(ui.ctx());
+    })
+    .drop_without_applying_deltas();
+
+    assert!(context.document.scene.as_ref().is_some_and(|scene| scene
+        .meshes()
+        .iter()
+        .all(|entry| entry.mesh.triangle_count() == 1)));
+    assert!(context
+        .document
+        .edit_mode
+        .next_history_step(HistoryDirection::Redo)
+        .is_none());
 }
