@@ -9,6 +9,8 @@ use crate::ClosestTriangleFeature;
 use super::control::allocated_vec;
 use super::{GeometryControl, GeometryStop};
 
+/// Triangle data, welded-vertex normals and border flags, including connector-only vertices.
+#[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
     pub(super) triangle_vertices: Vec<[u32; 3]>,
     pub(super) edge_normals: Vec<[Vec3; 3]>,
@@ -72,11 +74,8 @@ impl Topology {
 
 #[derive(Clone, Copy, Default)]
 struct EdgeUse {
-    /// Uses by kept and connector triangles.
     count: u32,
-    /// Sum of the unit face normals of the kept uses.
     normal_sum: DVec3,
-    /// Kept uses from the lower to the higher dense id minus the reverse uses.
     direction_sum: i32,
 }
 
@@ -89,7 +88,6 @@ pub(super) struct TopologyBuilder {
 }
 
 impl TopologyBuilder {
-    /// Reserve for `vertices` welded vertices and `triangles` triangles; a refusal returns a stop.
     pub(super) fn with_capacity(
         vertices: usize,
         triangles: usize,
@@ -125,8 +123,7 @@ impl TopologyBuilder {
         (a.min(b), a.max(b))
     }
 
-    /// Record a zero-area triangle: its corners may add dense vertex ids and its edges
-    /// add a use, but it adds no normal or direction.
+    /// Record a zero-area triangle: its corners may add dense vertex ids and its edges add a use, but no normal or direction.
     pub(super) fn add_connector(
         &mut self,
         vertices: [usize; 3],
