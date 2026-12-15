@@ -2,16 +2,20 @@
 //! mesh-editor tab. Stale worker results are rejected at the tool boundary.
 //! Selection and undo live in `DocumentState`.
 
-use super::{egui, SceneContext};
+use eframe::egui;
+use occluview_core::SceneMeshId;
+
 use crate::align::state::AlignState;
 use crate::bridge_split::{BridgeSplitController, BridgeSplitMode};
+use crate::contact::state::ContactState;
 use crate::cut::cut_manipulator::CutManipulator;
 use crate::cut::cut_tool::CutTool;
 use crate::cut::section_view::SectionView;
 use crate::measure::measure_tool::MeasureTool;
 use crate::mesh_editor::overlay::EditorTab;
 use crate::sculpt::tool::SculptTool;
-use occluview_core::SceneMeshId;
+
+use super::SceneContext;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum ViewportTool {
@@ -109,8 +113,9 @@ impl SceneContext<'_> {
         if !self.prepare_viewport_tool_entry(ViewportTool::Edit, &ctx) {
             return false;
         }
-        // Teardown drops alignment display state; capture it so Cancel keeps this document.
-        let Some(scene) = self.document.scene.as_deref().cloned() else {
+        // Capture the scene after tool teardown; the edit checkpoint stores it
+        // so Cancel restores this document.
+        let Some(scene) = self.document.scene.clone() else {
             return false;
         };
         let Some(entry) = scene.meshes().iter().find(|entry| entry.id() == layer_id) else {
@@ -143,7 +148,7 @@ pub(super) struct ToolState {
     pub(super) measure: MeasureTool,
     pub(super) sculpt: SculptTool,
     pub(super) align: AlignState,
-    pub(super) contacts: crate::contact::state::ContactState,
+    pub(super) contacts: ContactState,
     pub(super) editor_tab: EditorTab,
 }
 
@@ -157,7 +162,7 @@ impl ToolState {
             measure: MeasureTool::default(),
             sculpt: SculptTool::default(),
             align: AlignState::default(),
-            contacts: crate::contact::state::ContactState::default(),
+            contacts: ContactState::default(),
             editor_tab: EditorTab::default(),
         }
     }
@@ -177,5 +182,9 @@ mod tests {
 
         assert!(!tools.bridge_split_active());
         assert!(tools.sculpt.armed.is_none());
+        assert!(!tools.bridge_split_disc.is_active());
+        assert!(!tools.cut_view.is_active());
+        assert!(!tools.measure.is_active());
+        assert!(!tools.align.tool.is_armed());
     }
 }
