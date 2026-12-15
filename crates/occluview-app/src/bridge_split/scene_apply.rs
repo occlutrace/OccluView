@@ -1,9 +1,10 @@
 //! Builds the post-split scene for an accepted Bridge Split preview: the source
 //! layer becomes part A and part B is inserted directly after it.
 
+use std::sync::Arc;
+
 use occluview_core::{Scene, SceneMeshId};
 use occluview_mesh_edit::CoreBridgeSplitResult;
-use std::sync::Arc;
 
 use crate::layer_actions::clone_layer_with_mesh;
 use super::BridgeSplitTarget;

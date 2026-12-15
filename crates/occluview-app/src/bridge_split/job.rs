@@ -187,8 +187,8 @@ fn worker_scheduler() -> Arc<BridgeSplitScheduler> {
     }
 }
 
-/// Lock a worker mutex; a poisoned lock is recovered so one failed job cannot
-/// stop later ones.
+/// Lock one of this module's mutexes; a poisoned lock is recovered so one
+/// failed job cannot stop later ones.
 fn lock_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
