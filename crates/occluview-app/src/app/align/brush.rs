@@ -229,7 +229,6 @@ impl SceneContext<'_> {
         let sides = self.tools.align.brush.target().sides();
         let mut reached_sides = Vec::new();
         for side in sides {
-            // One side at a time: a `SceneMesh` clone is a whole vertex array.
             let taken = {
                 let Some(scene) = self.document.scene.clone() else {
                     return;
@@ -304,7 +303,7 @@ impl SceneContext<'_> {
             .tr_with(command.report_side_key(), &[("name", &name)])
     }
 
-    /// Run one command against one side; `None` when the transform is not rigid.
+    /// Run one command against one side.
     fn apply_mask_command_to_side(
         &mut self,
         command: MaskCommand,

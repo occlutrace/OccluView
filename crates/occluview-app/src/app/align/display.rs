@@ -158,6 +158,9 @@ impl SceneContext<'_> {
             .align
             .overlay_colors
             .retain(|(id, _)| *id != layer);
+        if self.tools.align.overlay_colors.is_empty() {
+            self.tools.align.overlay = AlignOverlay::Nothing;
+        }
         let Some(live) = self.document.live_scene_mut() else {
             return;
         };
@@ -212,7 +215,7 @@ impl SceneContext<'_> {
         wrote
     }
 
-    /// Drop every overlay and its stats, unghost the companion scan, and restore the meshes' own colors.
+    /// Drop every overlay, unghost the companion scan, and restore the meshes' own colors.
     pub(in crate::app) fn clear_deviation_overlay(&mut self) {
         self.tools.align.overlay = AlignOverlay::Nothing;
         self.unghost_layers();
