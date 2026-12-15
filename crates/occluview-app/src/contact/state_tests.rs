@@ -1,12 +1,14 @@
 //! Tests for contact state.
 
-// Exact float comparisons are intentional: law load depths.
+// Exact float comparisons are intentional.
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
-use occluview_core::SceneMesh;
+use occluview_contact::{ContactStats, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS};
+use occluview_core::{SceneMesh, SceneMeshId};
 
 use crate::contact::contact_job_keys;
 use crate::contact::test_fixtures::{field, request, scene_of, slab};
+use crate::contact::worker::ContactFailure;
 use super::*;
 
 #[test]
