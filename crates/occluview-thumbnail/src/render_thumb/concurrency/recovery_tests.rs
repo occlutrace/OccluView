@@ -1,12 +1,10 @@
 //! Poisoned locks, renderer panics, stalled workers, arrival order, and lane capacity.
 
-use super::*;
-
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use crate::ThumbnailError;
+use super::*;
 
 mod capacity_tests {
     use super::*;
@@ -79,8 +77,11 @@ mod capacity_tests {
 }
 
 mod poison_recovery_tests {
-    use super::*;
     use occluview_render::RenderError;
+
+    use crate::ThumbnailError;
+
+    use super::*;
 
     fn poison<T>(mutex: &Mutex<T>) {
         let _ = panic::catch_unwind(AssertUnwindSafe(|| {
@@ -152,9 +153,10 @@ mod poison_recovery_tests {
 }
 
 mod bounded_worker_tests {
-    use super::super::{run_thumbnail_job_with_permit, ThumbnailJobGate, ThumbnailJobOutcome};
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
+
+    use super::super::{run_thumbnail_job_with_permit, ThumbnailJobGate, ThumbnailJobOutcome};
 
     #[test]
     fn a_blocked_read_keeps_its_bounded_lane_after_the_caller_times_out() {
@@ -196,16 +198,17 @@ mod bounded_worker_tests {
 }
 
 mod panic_recovery_tests {
-    use super::super::{
-        ThumbnailJobGate, ThumbnailJobOutcome, render_coalesced_thumbnail,
-        run_thumbnail_job_with_permit,
-    };
     use std::time::{Duration, Instant};
 
     use occluview_formats::FormatKind;
 
     use crate::render_thumb::ThumbnailAttempt;
     use crate::render_thumb::cache::{ThumbnailRequestKey, ThumbnailStreamCacheKey};
+
+    use super::super::{
+        ThumbnailJobGate, ThumbnailJobOutcome, render_coalesced_thumbnail,
+        run_thumbnail_job_with_permit,
+    };
 
     #[test]
     fn a_panicking_worker_releases_its_lane_and_reports_failed() {
@@ -245,9 +248,13 @@ mod panic_recovery_tests {
 }
 
 mod renderer_pool_recovery_tests {
-    use super::{ThumbnailError, ThumbnailRendererPool, lock_recover};
-    use occluview_render::{AdapterPolicy, RenderDeadline, RenderError};
     use std::time::{Duration, Instant};
+
+    use occluview_render::{AdapterPolicy, RenderDeadline, RenderError};
+
+    use crate::ThumbnailError;
+
+    use super::{ThumbnailRendererPool, lock_recover};
 
     fn refuses(
         _deadline: RenderDeadline,
@@ -358,11 +365,12 @@ mod renderer_pool_recovery_tests {
 }
 
 mod one_budget_tests {
+    use std::time::{Duration, Instant};
+
     use super::super::{
         default_thumbnail_job_capacity, run_thumbnail_job_within, ThumbnailJobGate,
         ThumbnailJobOutcome, ThumbnailJobProgress,
     };
-    use std::time::{Duration, Instant};
 
     #[test]
     fn a_wait_for_a_slot_comes_out_of_the_request_budget() {

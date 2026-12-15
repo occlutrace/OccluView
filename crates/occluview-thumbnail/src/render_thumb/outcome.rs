@@ -10,7 +10,7 @@ use super::fallback::placeholder_kind_for_error;
 use super::ThumbnailJobOutcome;
 
 /// Result of one request; a transient failure is never cached.
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ThumbnailAttempt {
     /// RGBA8 pixels of one square image, rows top to bottom.
     Bitmap(Vec<u8>),

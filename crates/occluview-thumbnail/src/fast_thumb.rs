@@ -10,12 +10,12 @@
     clippy::many_single_char_names
 )]
 
-use std::path::Path;
-
 mod cluster;
 mod obj;
 mod ply;
 mod stl;
+
+use std::path::Path;
 
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_formats::dispatch::{MAX_IMPORT_BYTES, read_file_bytes_with_limit};
