@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use glam::Vec3;
+use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::Rigid;
 
 use crate::edit_mode::EditModeCommand;
@@ -54,7 +54,7 @@ fn a_pose_equal_to_the_current_one_records_nothing() {
 fn exported_align_pose_keeps_undo_without_an_unsaved_guard() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-export-guard");
     let mut scene = app.active_context().expect("live test scene");
-    assert!(scene.commit_align_affine(glam::Affine3A::from_translation(Vec3::Y)));
+    assert!(scene.commit_align_affine(Affine3A::from_translation(Vec3::Y)));
     assert!(!scene.document.edit_mode.has_active_session());
     assert!(scene.document.edit_mode.is_dirty());
     assert!(scene.document.close_needs_guard());
@@ -92,7 +92,7 @@ fn a_pose_is_refused_when_the_moving_layer_is_gone() {
 
     let mut scene = app.active_context().expect("live test scene");
     assert!(
-        !scene.commit_align_affine(glam::Affine3A::from_translation(Vec3::Y)),
+        !scene.commit_align_affine(Affine3A::from_translation(Vec3::Y)),
         "a layer that left the scene cannot be posed"
     );
     assert_eq!(
@@ -124,7 +124,7 @@ fn a_pose_is_refused_while_another_edit_owns_the_transaction() {
         .begin_scene_edit(&current, moving_id, EditModeCommand::MoveLayer)
         .expect("another edit owns the scene");
     drop(current);
-    let pose = glam::Affine3A::from_translation(Vec3::Y);
+    let pose = Affine3A::from_translation(Vec3::Y);
 
     assert!(
         !scene.commit_align_affine(pose),
@@ -167,8 +167,8 @@ fn resetting_the_align_state_discards_a_queued_completion() {
     worker.publish_for_tests(
         stale_generation,
         AlignOutcome::Candidates(candidate_result(Rigid::new(
-            glam::DQuat::IDENTITY,
-            glam::DVec3::X,
+            DQuat::IDENTITY,
+            DVec3::X,
         ))),
     );
 

@@ -2,11 +2,15 @@
 //! run the fit, measure, swap, history and Done actions.
 
 use eframe::egui;
+use occluview_align::Confidence;
 
 use super::super::SceneContext;
-use crate::align::panel::{AlignPanelAction, AlignTab};
-use crate::align::worker::AlignWorker;
+use crate::align::panel::brush::{self, BrushPanelAction, BrushPanelView};
+use crate::align::panel::roles::AlignRoles;
+use crate::align::panel::{show, AlignPanelAction, AlignPanelView, AlignTab};
 use crate::align::settings::fit_inputs_changed;
+use crate::align::worker::AlignWorker;
+use crate::i18n::message_id;
 
 fn heatmap_is_authorized(tab: AlignTab, fit_ready: bool) -> bool {
     tab == AlignTab::Automatically && fit_ready
@@ -90,11 +94,11 @@ impl SceneContext<'_> {
         let mut drop_pending = false;
         let moved = self.align_session_moved();
         let roles = self.align_roles();
-        let action = crate::align::panel::show(
+        let action = show(
             ctx,
             viewport_rect,
             egui::Id::new(self.scene_key),
-            crate::align::panel::AlignPanelView {
+            AlignPanelView {
                 tool: &self.tools.align.tool,
                 layer_count: self
                     .document
@@ -106,7 +110,7 @@ impl SceneContext<'_> {
                 fit_unsure: self.tools.align.fitted.as_ref().is_some_and(|fitted| {
                     matches!(
                         fitted.confidence,
-                        occluview_align::Confidence::Ambiguous | occluview_align::Confidence::Weak
+                        Confidence::Ambiguous | Confidence::Weak
                     )
                 }),
                 fit_ready: heatmap_is_authorized(
@@ -129,10 +133,10 @@ impl SceneContext<'_> {
 
         let mut mask_command = None;
         if brush_armed {
-            match crate::align::panel::brush::show(
+            match brush::show(
                 ctx,
                 egui::Id::new(self.scene_key),
-                crate::align::panel::brush::BrushPanelView {
+                BrushPanelView {
                     viewport_rect,
                     brush: &mut brush,
                     roles: roles.as_ref(),
@@ -140,10 +144,10 @@ impl SceneContext<'_> {
                     locale: &self.ui.locale,
                 },
             ) {
-                Some(crate::align::panel::brush::BrushPanelAction::Mask(command)) => {
+                Some(BrushPanelAction::Mask(command)) => {
                     mask_command = Some(command);
                 }
-                Some(crate::align::panel::brush::BrushPanelAction::Close) => brush_armed = false,
+                Some(BrushPanelAction::Close) => brush_armed = false,
                 None => {}
             }
         }
@@ -154,7 +158,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-half-dropped")),
+                    .tr(message_id!("align-status-half-dropped")),
             );
         }
         self.tools.align.settings = settings;
@@ -167,7 +171,7 @@ impl SceneContext<'_> {
                     &self
                         .ui
                         .locale
-                        .tr(crate::i18n::message_id!("align-status-settings-changed")),
+                        .tr(message_id!("align-status-settings-changed")),
                 );
             } else {
                 self.abandon_align_jobs();
@@ -212,10 +216,8 @@ impl SceneContext<'_> {
     }
 
     /// The two layer names the role row shows; `None` until both roles resolve in the scene.
-    pub(super) fn align_roles(
-        &self,
-    ) -> Option<crate::align::panel::roles::AlignRoles> {
-        Some(crate::align::panel::roles::AlignRoles {
+    pub(super) fn align_roles(&self) -> Option<AlignRoles> {
+        Some(AlignRoles {
             moving: self.layer_display_name(self.tools.align.tool.moving_layer()?)?,
             fixed: self.layer_display_name(self.tools.align.tool.fixed_layer()?)?,
             implied: self.tools.align.tool.roles_are_implied(),
@@ -230,17 +232,17 @@ impl SceneContext<'_> {
         self.adopt_swapped_roles(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-turned")),
+                .tr(message_id!("align-status-turned")),
         );
         let named = self.align_roles().map_or_else(
             || {
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-turned"))
+                    .tr(message_id!("align-status-turned"))
             },
             |roles| {
                 self.ui.locale.tr_with(
-                    crate::i18n::message_id!("align-roles-swapped"),
+                    message_id!("align-roles-swapped"),
                     &[
                         ("moving", roles.moving.as_str()),
                         ("fixed", roles.fixed.as_str()),
@@ -266,12 +268,12 @@ impl SceneContext<'_> {
             &self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-cleared")),
+                .tr(message_id!("align-status-cleared")),
         );
         self.tools.align.status = Some(
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-click-moving")),
+                .tr(message_id!("align-status-click-moving")),
         );
     }
 
@@ -286,9 +288,9 @@ impl SceneContext<'_> {
             0 if self.tools.align.tool.pending().is_none() => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-click-alternate")),
+                .tr(message_id!("align-status-click-alternate")),
             remaining => self.ui.locale.tr_plural(
-                crate::i18n::message_id!("align-arrow-removed"),
+                message_id!("align-arrow-removed"),
                 &[],
                 &[("n", remaining)],
             ),

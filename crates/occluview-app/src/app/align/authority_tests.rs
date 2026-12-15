@@ -427,6 +427,25 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
     );
 }
 
+fn wait_until_idle(app: &OccluViewApp) -> bool {
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        let worker = app.workspace.scenes[0]
+            .tools
+            .align
+            .worker
+            .as_ref()
+            .expect("worker");
+        if !worker.is_busy() {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 #[test]
 fn dropping_a_stale_map_also_drops_the_work_behind_it() {
     let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("align-stale-map-drops-work");
@@ -440,23 +459,7 @@ fn dropping_a_stale_map_also_drops_the_work_behind_it() {
         .run_align_measure();
 
     // Wait until the completion is queued.
-    let deadline = std::time::Instant::now() + Duration::from_secs(30);
-    loop {
-        let worker = app.workspace.scenes[0]
-            .tools
-            .align
-            .worker
-            .as_ref()
-            .expect("worker");
-        if !worker.is_busy() {
-            break;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the measurement never ran"
-        );
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    assert!(wait_until_idle(&app), "the measurement never ran");
 
     let reason = app
         .ui
@@ -489,23 +492,7 @@ fn dropping_a_stale_map_also_drops_the_work_behind_it() {
     app.active_context()
         .expect("live test scene")
         .run_align_measure();
-    let deadline = std::time::Instant::now() + Duration::from_secs(30);
-    loop {
-        let worker = app.workspace.scenes[0]
-            .tools
-            .align
-            .worker
-            .as_ref()
-            .expect("worker");
-        if !worker.is_busy() {
-            break;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the second measurement never ran"
-        );
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    assert!(wait_until_idle(&app), "the second measurement never ran");
     assert!(
         !app.workspace.scenes[0]
             .tools
