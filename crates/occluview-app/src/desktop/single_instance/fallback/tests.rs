@@ -194,3 +194,28 @@ fn disk_fallback_listener_exits_when_listener_is_dropped() {
         "disk fallback poller did not exit within 5 s of its listener being dropped"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn disk_queue_directory_and_files_are_owner_only() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-private-queue-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    publish_new_open_request_in(&dir, b"payload")?;
+
+    let dir_mode = std::fs::metadata(&dir)?.permissions().mode() & 0o777;
+    assert_eq!(dir_mode, 0o700, "the queue directory must be owner-only");
+    let entries = std::fs::read_dir(&dir)?
+        .filter_map(std::result::Result::ok)
+        .collect::<Vec<_>>();
+    assert_eq!(entries.len(), 1);
+    let file_mode = entries[0].metadata()?.permissions().mode() & 0o777;
+    assert_eq!(file_mode, 0o600, "queued request files must be owner-only");
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}

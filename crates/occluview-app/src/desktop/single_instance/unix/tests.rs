@@ -245,3 +245,26 @@ fn live_lock_file_is_treated_as_secondary() {
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_dir(parent);
 }
+
+#[test]
+fn listener_socket_and_directory_are_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-socket-permissions-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join(SOCKET_NAME);
+    let listener = bind_listener_at(&path);
+    assert!(listener.is_ok(), "socket bind failed");
+    let Ok(_listener) = listener else {
+        panic!("socket bind failed");
+    };
+    let dir_mode = std::fs::metadata(&dir).map(|meta| meta.permissions().mode() & 0o777);
+    let socket_mode = std::fs::metadata(&path).map(|meta| meta.permissions().mode() & 0o777);
+    assert_eq!(dir_mode.ok(), Some(0o700), "the runtime directory must be owner-only");
+    assert_eq!(socket_mode.ok(), Some(0o600), "the socket must be owner-only");
+    drop(_listener);
+    let _ = std::fs::remove_dir_all(&dir);
+}
