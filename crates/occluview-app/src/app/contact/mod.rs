@@ -93,7 +93,7 @@ impl SceneContext<'_> {
         if self.tools.align.settings.show_deviation
             || !matches!(
                 self.tools.align.overlay,
-                super::align::display::AlignOverlay::Nothing
+                crate::align::state::AlignOverlay::Nothing
             )
         {
             self.tools.align.settings.show_deviation = false;

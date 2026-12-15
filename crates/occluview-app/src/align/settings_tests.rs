@@ -5,7 +5,6 @@ use super::{
     WORKING_SCALE_MIN_MM,
 };
 
-/// The default display keeps the 100-micrometer range fixed across fits.
 #[test]
 fn the_window_opens_with_a_fixed_hundred_micrometre_range() {
     let settings = AlignSettings::default();
@@ -99,4 +98,26 @@ fn a_minimum_above_the_display_maximum_clamps_to_the_maximum() {
     };
     let (min_mm, scale_mm) = settings.display_limits();
     assert_eq!((min_mm, scale_mm), (0.05, 0.05));
+}
+
+#[test]
+fn best_fit_runs_the_full_search_not_a_local_only_refinement() {
+    let settings = AlignSettings::default().search();
+    assert_eq!(
+        settings.profile,
+        occluview_align::SearchProfile::Standard,
+        "Best fit must be allowed to search; local_only removes the global seed \
+         and the radius ladder, which is what made it stop finding a scan that \
+         was more than a couple of millimetres out"
+    );
+    let inverted = AlignSettings {
+        orientation: Orientation::Inverted,
+        ..AlignSettings::default()
+    }
+    .search();
+    assert_eq!(
+        inverted.normal_policy,
+        occluview_align::NormalPolicy::Opposed
+    );
+    assert_eq!(inverted.profile, occluview_align::SearchProfile::Standard);
 }

@@ -9,6 +9,7 @@ use crate::align::drag::{
     constrain_translation, mm_per_pixel, rotation_about_pivot, screen_delta_to_world,
     turn_following_grab, TurnFrame,
 };
+use crate::align::state::AlignDrag;
 use crate::edit_mode::EditModeCommand;
 use crate::i18n::message_id;
 use crate::viewer::pick_scene_hit;
@@ -67,17 +68,6 @@ impl DragReplayState {
             saw_pointer_move: false,
         }
     }
-}
-
-/// An open hand drag: the layer, its start pose, and the grabbed surface point.
-#[derive(Clone, Copy)]
-pub(crate) struct AlignDrag {
-    /// The layer the gesture moves.
-    pub(in crate::app) layer: SceneMeshId,
-    /// Its pose when the gesture began, so the whole drag is one undo step.
-    pub(in crate::app) start: Affine3A,
-    /// The grabbed surface point in the layer's local frame; Ctrl steps map it through the live pose.
-    pub(in crate::app) grab_local: Vec3,
 }
 
 impl SceneContext<'_> {

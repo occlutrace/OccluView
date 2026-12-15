@@ -2,7 +2,7 @@
 //! and which edits revoke a landed fit.
 //!
 //! A `#[path]` child of `results.rs`, so it reaches the module's private apply path.
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used, reason = "Fixtures and assertions expect live scenes and test lookups.")]
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,7 +13,7 @@ use occluview_align::{DeviationStats, DeviationSummary, Observability, Rigid, Un
 use occluview_core::SceneMeshId;
 
 use crate::align::worker::{AlignOutcome, AlignWorker};
-use crate::app::align::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 

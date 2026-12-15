@@ -6,7 +6,7 @@ use occluview_core::Vertex;
 
 use crate::align::brush::AlignBrush;
 use crate::align::markings::MARKED_OUT_COLOR;
-use crate::app::align::display::AlignOverlay;
+use crate::align::state::AlignOverlay;
 use crate::app::align::test_support::candidate_result;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
