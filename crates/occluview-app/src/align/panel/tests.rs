@@ -66,6 +66,15 @@ fn previously_opened_align_window_reanchors_after_narrowing() {
     assert!(!super::panel_needs_reanchor(Some(new_rect), viewport, 2));
 }
 
+#[test]
+fn a_saved_panel_inside_the_viewport_but_over_the_layer_list_reanchors() {
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1024.0, 768.0));
+    let layers = crate::layers_overlay::layer_overlay_rect(viewport, 2);
+    let over_layers = egui::Rect::from_min_size(layers.min, egui::vec2(1.0, 1.0));
+    assert!(viewport.contains_rect(over_layers));
+    assert!(super::panel_needs_reanchor(Some(over_layers), viewport, 2));
+}
+
 /// Labels AccessKit received for one render.
 fn panel_control_labels(
     ctx: &egui::Context,

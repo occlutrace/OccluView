@@ -17,6 +17,7 @@ use crate::align::worker::AlignWorker;
 use crate::app::align::display::AlignOverlay;
 use crate::app::align::drag::AlignDrag;
 
+/// Align Scans session state for one scene.
 #[derive(Default)]
 pub(crate) struct AlignState {
     pub(crate) tool: AlignTool,
