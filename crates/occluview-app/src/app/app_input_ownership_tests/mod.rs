@@ -2,7 +2,9 @@
 //! pointer and overlay gates, and how modifiers shape a queued brush sample.
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
-use super::app_test_support::{push_named_layer, test_app};
+mod gesture_routing;
+
+use super::app_test_support::test_app;
 use super::*;
 use crate::mesh_editor::overlay::EditorTab;
 use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession};
@@ -78,225 +80,6 @@ fn press_key(app: &mut OccluViewApp, key: egui::Key, modifiers: egui::Modifiers)
     consumed
 }
 
-#[test]
-fn brush_hotkeys_survive_a_held_shift() {
-    for (key, expected) in [
-        (egui::Key::Num1, SculptToolKind::AddRemove),
-        (egui::Key::Num2, SculptToolKind::Smooth),
-    ] {
-        let mut app = app_with_an_edit_session("sculpt-hotkey-shift");
-
-        assert!(
-            press_key(&mut app, key, egui::Modifiers::SHIFT),
-            "{key:?} with shift must be consumed as the brush hotkey"
-        );
-        assert_eq!(
-            app.workspace.scenes[0].tools.sculpt.armed,
-            Some(expected),
-            "{key:?} with shift must arm the same brush as the bare digit"
-        );
-    }
-}
-
-#[test]
-fn sculpt_hotkeys_switch_to_sculpt_from_edit_mesh() {
-    let mut app = app_with_an_edit_session("sculpt-hotkey-tab");
-    assert_eq!(
-        app.workspace.scenes[0].tools.editor_tab,
-        EditorTab::EditMesh
-    );
-    assert!(app.workspace.scenes[0].tools.sculpt.armed.is_none());
-
-    assert!(
-        press_key(&mut app, egui::Key::Num1, egui::Modifiers::NONE),
-        "the digit must be consumed from the Edit Mesh tab"
-    );
-    assert_eq!(
-        app.workspace.scenes[0].tools.sculpt.armed,
-        Some(SculptToolKind::AddRemove),
-        "the hotkey arms the brush"
-    );
-    assert_eq!(
-        app.workspace.scenes[0].tools.editor_tab,
-        EditorTab::Sculpt,
-        "and the tab follows the brush, or the armed tool has no panel"
-    );
-}
-
-#[test]
-fn arming_align_stands_the_other_tools_down() {
-    let mut app = test_app("align-arms-alone");
-    let mut scene = Scene::new();
-    push_named_layer(&mut scene, "lower", 0.0);
-    push_named_layer(&mut scene, "upper", 5.0);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-
-    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    app.workspace.scenes[0]
-        .tools
-        .measure
-        .arm(crate::measure::tool::MeasureMode::Ruler);
-    app.workspace.scenes[0].tools.cut_view.enable();
-    assert!(
-        app.workspace.scenes[0].tools.measure.is_active(),
-        "measure is armed to start"
-    );
-    assert!(
-        app.workspace.scenes[0].tools.cut_view.is_active(),
-        "cut is armed to start"
-    );
-
-    let ctx = egui::Context::default();
-    app.active_context()
-        .expect("live test scene")
-        .arm_align_tool(&ctx);
-
-    assert!(
-        app.workspace.scenes[0].tools.align.tool.is_armed(),
-        "align takes the pointer"
-    );
-    assert!(
-        app.workspace.scenes[0].tools.sculpt.armed.is_none(),
-        "the sculpt brush is stood down"
-    );
-    assert!(
-        !app.workspace.scenes[0].tools.measure.is_active(),
-        "the measure tool is stood down"
-    );
-    assert!(
-        !app.workspace.scenes[0].tools.cut_view.is_active(),
-        "the cut tool is stood down"
-    );
-}
-
-#[test]
-fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
-    let mut app = app_with_an_edit_session("sculpt-pointer-left");
-    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    let scene = app.workspace.scenes[0]
-        .document
-        .scene
-        .clone()
-        .expect("scene");
-    let layer_id = scene.meshes()[0].id();
-    let ctx = egui::Context::default();
-    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
-
-    let press = egui::RawInput {
-        screen_rect: Some(screen),
-        events: vec![
-            egui::Event::PointerMoved(screen.center()),
-            egui::Event::PointerButton {
-                pos: screen.center(),
-                button: egui::PointerButton::Primary,
-                pressed: true,
-                modifiers: egui::Modifiers::NONE,
-            },
-        ],
-        ..Default::default()
-    };
-    ctx.run_ui(press, |ui| {
-        ui.allocate_response(ui.available_size(), egui::Sense::click_and_drag());
-    })
-    .drop_without_applying_deltas();
-
-    app.workspace.scenes[0].tools.sculpt.stroke = Some(StrokeState {
-        layer_id,
-        last_pointer: [0.0, 0.0],
-        input_pointer: [0.0, 0.0],
-        last_ray: None,
-        hold_seconds: 0.0,
-        path_break_pending: false,
-        release_pending: false,
-        retained_samples: VecDeque::new(),
-    });
-    app.workspace.scenes[0].document.unsaved_sculpt_stroke = true;
-
-    let outside = egui::RawInput {
-        screen_rect: Some(screen),
-        events: vec![egui::Event::PointerMoved(egui::pos2(900.0, 900.0))],
-        ..Default::default()
-    };
-    let mut owned = None;
-    ctx.run_ui(outside, |ui| {
-        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(80.0, 80.0));
-        let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-        assert!(
-            !response.contains_pointer(),
-            "the fixture must put the pointer outside the viewport"
-        );
-        assert!(
-            ui.ctx()
-                .input(|input| input.pointer.button_down(egui::PointerButton::Primary)),
-            "the primary button must still be held, or this is a release frame"
-        );
-        owned = Some(
-            app.active_context()
-                .expect("live test scene")
-                .handle_sculpt_drag(ui.ctx(), &response, false),
-        );
-    })
-    .drop_without_applying_deltas();
-
-    assert_eq!(
-        owned,
-        Some(true),
-        "the held gesture still belongs to the tool while the pointer is out"
-    );
-    assert!(
-        app.workspace.scenes[0].tools.sculpt.stroke.is_some(),
-        "leaving the viewport must pause the drag, not end it"
-    );
-    let worker_pending = app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .worker
-        .as_ref()
-        .is_some_and(|worker| {
-            worker.has_pending_vertex_update() || worker.has_pending_topology_delta()
-        });
-    assert!(
-        !worker_pending,
-        "no dab may be committed while the pointer is outside the viewport"
-    );
-}
-
-#[test]
-fn a_press_on_the_layers_overlay_does_not_start_sculpting() {
-    let mut app = app_with_an_edit_session("sculpt-layers-overlay-ownership");
-    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    app.workspace.scenes[0].render.camera = Some(Camera::default());
-    let ctx = egui::Context::default();
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
-    let panel_click = layers_overlay::layer_overlay_rect(viewport, 1).center();
-    let input = egui::RawInput {
-        screen_rect: Some(viewport),
-        events: vec![egui::Event::PointerButton {
-            pos: panel_click,
-            button: egui::PointerButton::Primary,
-            pressed: true,
-            modifiers: egui::Modifiers::NONE,
-        }],
-        ..Default::default()
-    };
-
-    ctx.run_ui(input, |ui| {
-        let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-        let _ = app
-            .active_context()
-            .expect("live test scene")
-            .handle_sculpt_drag(ui.ctx(), &response, false);
-    })
-    .drop_without_applying_deltas();
-
-    assert!(app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .pending_presses
-        .is_empty());
-    assert!(app.workspace.scenes[0].tools.sculpt.stroke.is_none());
-}
-
 fn flat_sculpt_fixture() -> (OccluViewApp, Arc<occluview_core::Mesh>) {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -326,7 +109,6 @@ fn flat_sculpt_fixture() -> (OccluViewApp, Arc<occluview_core::Mesh>) {
     let entry = &scene.meshes()[0];
     let layer_id = entry.id();
     let base = Arc::clone(&entry.mesh);
-    let session = BrushSession::prepare(&mesh_edit_buffers_from_mesh(&base)).expect("prepare");
     let mut app = test_app("sculpt-overlay-gap-replay");
     assert!(app.workspace.scenes[0]
         .document
@@ -334,32 +116,43 @@ fn flat_sculpt_fixture() -> (OccluViewApp, Arc<occluview_core::Mesh>) {
         .begin_face_selection(entry, &scene));
     app.workspace.scenes[0].document.scene = Some(Arc::clone(&scene));
     app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    app.workspace.scenes[0].render.camera = Some(occluview_core::Camera {
+    app.workspace.scenes[0].render.camera = Some(sculpt_camera(8.0));
+    app.workspace.scenes[0].tools.sculpt.worker = Some(spawn_sculpt_worker(entry));
+    (app, base)
+}
+
+fn sculpt_camera(orthographic_height: f32) -> Camera {
+    Camera {
         target: Vec3::ZERO,
         distance: 100.0,
         orientation: Some(Quat::IDENTITY),
-        orthographic_height: 8.0,
+        orthographic_height,
         near: 0.1,
         far: 200.0,
         ..Default::default()
-    });
-    app.workspace.scenes[0].tools.sculpt.worker = Some(SculptWorker::spawn(SculptSession {
-        layer_id,
-        topology_id: base.topology_id(),
+    }
+}
+
+fn spawn_sculpt_worker(entry: &SceneMesh) -> SculptWorker {
+    let mesh = Arc::clone(&entry.mesh);
+    mesh.warm_bvh();
+    let session = BrushSession::prepare(&mesh_edit_buffers_from_mesh(&mesh)).expect("prepare");
+    SculptWorker::spawn(SculptSession {
+        layer_id: entry.id(),
+        topology_id: mesh.topology_id(),
         session,
-        base_mesh: Arc::clone(&base),
-        shadow: Arc::new(RwLock::new(base.vertices().to_vec())),
-        topology: PreparedSceneTopology::from_mesh(&base),
+        base_mesh: Arc::clone(&mesh),
+        shadow: Arc::new(RwLock::new(mesh.vertices().to_vec())),
+        topology: PreparedSceneTopology::from_mesh(&mesh),
         world_to_local: Affine3A::IDENTITY,
         local_per_world: 1.0,
         dirty_stroke: false,
         topology_dirty_stroke: false,
         stroke_start_mesh: None,
-    }));
-    (app, base)
+    })
 }
 
-fn drain_sculpt_worker(app: &mut OccluViewApp, ctx: &egui::Context) {
+fn drain_sculpt_worker(app: &mut OccluViewApp, ctx: &egui::Context, failure_message: &str) {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         app.active_context()
@@ -385,7 +178,7 @@ fn drain_sculpt_worker(app: &mut OccluViewApp, ctx: &egui::Context) {
             .expect("sculpt worker");
         assert!(
             worker.wait_until_idle(deadline.saturating_duration_since(Instant::now())),
-            "worker finishes the ray path"
+            "{failure_message}"
         );
     }
 }
@@ -463,7 +256,7 @@ fn sculpt_reentry_after_an_overlay_leaves_the_hidden_surface_untouched() {
             },
         )
         .drop_without_applying_deltas();
-        drain_sculpt_worker(&mut app, &ctx);
+        drain_sculpt_worker(&mut app, &ctx, "worker finishes the ray path");
     }
     assert!(app.workspace.scenes[0].tools.sculpt.stroke.is_none());
     let committed = Arc::clone(
@@ -518,149 +311,6 @@ fn sculpt_reentry_after_an_overlay_leaves_the_hidden_surface_untouched() {
 }
 
 #[test]
-fn a_same_frame_press_move_outside_and_release_retains_the_press_ray() {
-    let mut app = app_with_an_edit_session("sculpt-press-release-same-frame");
-    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    app.workspace.scenes[0].render.camera = Some(Camera::default());
-    let ctx = egui::Context::default();
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
-    let press = egui::pos2(350.0, 200.0);
-    let outside = egui::pos2(450.0, 450.0);
-    let input = egui::RawInput {
-        screen_rect: Some(viewport),
-        events: vec![
-            egui::Event::PointerMoved(press),
-            egui::Event::PointerButton {
-                pos: press,
-                button: egui::PointerButton::Primary,
-                pressed: true,
-                modifiers: egui::Modifiers::NONE,
-            },
-            egui::Event::PointerMoved(outside),
-            egui::Event::PointerButton {
-                pos: outside,
-                button: egui::PointerButton::Primary,
-                pressed: false,
-                modifiers: egui::Modifiers::NONE,
-            },
-        ],
-        ..Default::default()
-    };
-
-    ctx.run_ui(input, |ui| {
-        let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-        let _ = app
-            .active_context()
-            .expect("live test scene")
-            .handle_sculpt_drag(ui.ctx(), &response, false);
-    })
-    .drop_without_applying_deltas();
-
-    let pending = app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .pending_presses
-        .front()
-        .expect("the raw press must survive a same-frame release");
-    assert!(pending.released);
-    assert_eq!(pending.press_pointer, [press.x, press.y]);
-    assert_eq!(pending.latest_pointer, [press.x, press.y]);
-    assert!(pending.break_before_latest);
-}
-
-#[test]
-fn a_pending_drag_marks_overlay_gap_before_its_latest_ray() {
-    let mut app = app_with_an_edit_session("sculpt-pending-path-break");
-    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    app.workspace.scenes[0].tools.sculpt.pending_history = Some(false);
-    app.workspace.scenes[0].render.camera = Some(Camera::default());
-    let ctx = egui::Context::default();
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
-    let press = egui::pos2(150.0, 150.0);
-    let reentry = egui::pos2(165.0, 160.0);
-
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            events: vec![
-                egui::Event::PointerMoved(press),
-                egui::Event::PointerButton {
-                    pos: press,
-                    button: egui::PointerButton::Primary,
-                    pressed: true,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-            assert!(app
-                .active_context()
-                .expect("live test scene")
-                .handle_sculpt_drag(ui.ctx(), &response, false));
-        },
-    )
-    .drop_without_applying_deltas();
-
-    let start_ray = app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .pending_presses
-        .front()
-        .expect("the press waits behind pending history")
-        .start_step
-        .clone();
-
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            events: vec![egui::Event::PointerMoved(egui::pos2(600.0, 600.0))],
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-            assert!(ui
-                .ctx()
-                .input(|input| input.pointer.button_down(egui::PointerButton::Primary)));
-            assert!(app
-                .active_context()
-                .expect("live test scene")
-                .handle_sculpt_drag(ui.ctx(), &response, false));
-        },
-    )
-    .drop_without_applying_deltas();
-
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            events: vec![egui::Event::PointerMoved(reentry)],
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-            assert!(app
-                .active_context()
-                .expect("live test scene")
-                .handle_sculpt_drag(ui.ctx(), &response, false));
-        },
-    )
-    .drop_without_applying_deltas();
-
-    let pending = app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .pending_presses
-        .front()
-        .expect("the pending gesture remains queued");
-    assert!(pending.break_before_latest);
-    assert!(pending.moved);
-    assert_eq!(pending.press_pointer, [press.x, press.y]);
-    assert_eq!(pending.latest_pointer, [reentry.x, reentry.y]);
-    assert_eq!(pending.start_step, start_ray, "the first ray stays frozen");
-}
-
-#[test]
 #[expect(
     clippy::too_many_lines,
     reason = "The event batch and resulting worker samples are asserted in one scenario."
@@ -668,15 +318,7 @@ fn a_pending_drag_marks_overlay_gap_before_its_latest_ray() {
 fn active_move_uses_its_modifier_state_even_when_release_clears_shift_same_frame() {
     let mut app = app_with_an_edit_session("sculpt-active-modifier-order");
     app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::Smooth);
-    app.workspace.scenes[0].render.camera = Some(Camera {
-        target: Vec3::ZERO,
-        distance: 100.0,
-        orientation: Some(Quat::IDENTITY),
-        orthographic_height: 2.0,
-        near: 0.1,
-        far: 200.0,
-        ..Default::default()
-    });
+    app.workspace.scenes[0].render.camera = Some(sculpt_camera(2.0));
     let scene = app.workspace.scenes[0]
         .document
         .scene
@@ -684,22 +326,7 @@ fn active_move_uses_its_modifier_state_even_when_release_clears_shift_same_frame
         .expect("scene");
     let entry = &scene.meshes()[0];
     let layer_id = entry.id();
-    let mesh = Arc::clone(&entry.mesh);
-    mesh.warm_bvh();
-    let session = BrushSession::prepare(&mesh_edit_buffers_from_mesh(&mesh)).expect("prepare");
-    app.workspace.scenes[0].tools.sculpt.worker = Some(SculptWorker::spawn(SculptSession {
-        layer_id,
-        topology_id: mesh.topology_id(),
-        session,
-        base_mesh: Arc::clone(&mesh),
-        shadow: Arc::new(RwLock::new(mesh.vertices().to_vec())),
-        topology: PreparedSceneTopology::from_mesh(&mesh),
-        world_to_local: Affine3A::IDENTITY,
-        local_per_world: 1.0,
-        dirty_stroke: false,
-        topology_dirty_stroke: false,
-        stroke_start_mesh: None,
-    }));
+    app.workspace.scenes[0].tools.sculpt.worker = Some(spawn_sculpt_worker(entry));
     drop(scene);
 
     let ctx = egui::Context::default();
@@ -797,34 +424,7 @@ fn active_move_uses_its_modifier_state_even_when_release_clears_shift_same_frame
     .drop_without_applying_deltas();
     assert!(app.workspace.scenes[0].tools.sculpt.stroke.is_none());
 
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        app.active_context()
-            .expect("live test scene")
-            .poll_sculpt_worker(&ctx);
-        if app.workspace.scenes[0]
-            .tools
-            .sculpt
-            .worker
-            .as_ref()
-            .is_some_and(SculptWorker::is_quiescent)
-        {
-            app.active_context()
-                .expect("live test scene")
-                .poll_sculpt_worker(&ctx);
-            break;
-        }
-        let worker = app.workspace.scenes[0]
-            .tools
-            .sculpt
-            .worker
-            .as_ref()
-            .expect("worker");
-        assert!(
-            worker.wait_until_idle(deadline.saturating_duration_since(Instant::now())),
-            "the worker did not finish the ray"
-        );
-    }
+    drain_sculpt_worker(&mut app, &ctx, "the worker did not finish the ray");
     assert!(app.ui.app_error.is_none(), "the worker accepted the ray");
 }
 
@@ -836,15 +436,7 @@ fn active_move_uses_its_modifier_state_even_when_release_clears_shift_same_frame
 fn saturated_active_input_retains_modifier_samples_across_a_path_break_before_finish() {
     let mut app = app_with_an_edit_session("sculpt-retained-modifier-boundary");
     app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    app.workspace.scenes[0].render.camera = Some(Camera {
-        target: Vec3::ZERO,
-        distance: 100.0,
-        orientation: Some(Quat::IDENTITY),
-        orthographic_height: 2.0,
-        near: 0.1,
-        far: 200.0,
-        ..Default::default()
-    });
+    app.workspace.scenes[0].render.camera = Some(sculpt_camera(2.0));
     let scene = app.workspace.scenes[0]
         .document
         .scene
@@ -852,22 +444,7 @@ fn saturated_active_input_retains_modifier_samples_across_a_path_break_before_fi
         .expect("scene");
     let entry = &scene.meshes()[0];
     let layer_id = entry.id();
-    let mesh = Arc::clone(&entry.mesh);
-    mesh.warm_bvh();
-    let session = BrushSession::prepare(&mesh_edit_buffers_from_mesh(&mesh)).expect("prepare");
-    let worker = SculptWorker::spawn(SculptSession {
-        layer_id,
-        topology_id: mesh.topology_id(),
-        session,
-        base_mesh: Arc::clone(&mesh),
-        shadow: Arc::new(RwLock::new(mesh.vertices().to_vec())),
-        topology: PreparedSceneTopology::from_mesh(&mesh),
-        world_to_local: Affine3A::IDENTITY,
-        local_per_world: 1.0,
-        dirty_stroke: false,
-        topology_dirty_stroke: false,
-        stroke_start_mesh: None,
-    });
+    let worker = spawn_sculpt_worker(entry);
     worker.set_queue_paused_for_tests(true);
     let make_step = |mode, x| BrushRayStep {
         origin: [x, 0.25, 10.0],
@@ -1075,94 +652,10 @@ fn saturated_active_input_retains_modifier_samples_across_a_path_break_before_fi
 }
 
 #[test]
-fn modified_wheel_does_not_change_brush_settings_during_a_stroke() {
-    let mut app = app_with_an_edit_session("sculpt-held-wheel-settings");
-    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    let layer_id = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("scene")
-        .meshes()[0]
-        .id();
-    app.workspace.scenes[0].tools.sculpt.stroke = Some(StrokeState {
-        layer_id,
-        last_pointer: [180.0, 180.0],
-        input_pointer: [180.0, 180.0],
-        last_ray: None,
-        hold_seconds: 0.0,
-        path_break_pending: false,
-        release_pending: false,
-        retained_samples: VecDeque::new(),
-    });
-    let ctx = egui::Context::default();
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
-    let center = egui::pos2(200.0, 200.0);
-    let ctrl = egui::Modifiers {
-        ctrl: true,
-        command: false,
-        ..Default::default()
-    };
-    let input = egui::RawInput {
-        screen_rect: Some(viewport),
-        events: vec![
-            egui::Event::PointerMoved(center),
-            egui::Event::ModifiersChanged(ctrl),
-            egui::Event::MouseWheel {
-                unit: egui::MouseWheelUnit::Point,
-                delta: egui::vec2(0.0, 50.0),
-                phase: egui::TouchPhase::Move,
-                modifiers: ctrl,
-            },
-        ],
-        ..Default::default()
-    };
-    let mut used = true;
-
-    ctx.run_ui(input, |ui| {
-        let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-        used = app
-            .active_context()
-            .expect("live test scene")
-            .adjust_sculpt_brush_from_wheel(ui.ctx(), &response);
-    })
-    .drop_without_applying_deltas();
-
-    assert!(
-        !used,
-        "the setting wheel is only active while Sculpt is idle"
-    );
-    assert_eq!(
-        overlay::sculpt_strength(
-            &ctx,
-            workspace::id::SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
-        SculptToolKind::AddRemove.default_strength()
-    );
-    assert_eq!(
-        overlay::sculpt_radius_mm(
-            &ctx,
-            workspace::id::SceneKey::INITIAL,
-            SculptTip::Ball
-        ),
-        SculptTip::Ball.default_radius_mm()
-    );
-}
-
-#[test]
 fn sculpt_press_keeps_its_ray_while_the_surface_session_prepares() {
     let mut app = app_with_an_edit_session("sculpt-cursor-readiness");
     app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    app.workspace.scenes[0].render.camera = Some(Camera {
-        target: Vec3::ZERO,
-        distance: 100.0,
-        orientation: Some(Quat::IDENTITY),
-        orthographic_height: 2.0,
-        near: 0.1,
-        far: 200.0,
-        ..Default::default()
-    });
+    app.workspace.scenes[0].render.camera = Some(sculpt_camera(2.0));
     let scene = app.workspace.scenes[0]
         .document
         .scene

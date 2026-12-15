@@ -17,7 +17,7 @@ use super::{explode_mesh_to_soup, grid_mesh, request, scene_with_mesh, separate_
 use crate::edit_mode::{EditModeCommand, EditModeController};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use glam::Vec3;
-use occluview_core::{Mesh, Scene, ScenePickHit, Vertex};
+use occluview_core::{Mesh, MeshTexture, Scene, ScenePickHit, Vertex};
 use occluview_mesh_edit::FaceSelection;
 
 fn select_faces(scene: &Scene, edit_mode: &mut EditModeController, triangles: &[usize]) {
@@ -353,4 +353,34 @@ fn partition_rejects_invalid_and_overlapping_components() {
         .expect("a disjoint partition is valid");
     assert_eq!(split.components.len(), 2);
     assert_eq!(split.remainder.triangle_count(), 2);
+}
+
+#[test]
+fn separate_keeps_the_source_texture_only_on_parts_with_uvs() {
+    let mut mesh = grid_mesh(2, 1);
+    let vertices: Vec<Vertex> = mesh
+        .vertices()
+        .iter()
+        .map(|vertex| {
+            let mut vertex = *vertex;
+            vertex.uv = [0.5, 0.5];
+            vertex
+        })
+        .collect();
+    let mut textured = Mesh::new(Some("grid".into()), vertices, mesh.indices().to_vec())
+        .expect("grid with uvs");
+    textured.set_texture(MeshTexture::new(1, 1, vec![10, 20, 30, 255]));
+    let split = split_selection_into_meshes(&textured, &[vec![0]]).expect("split");
+    assert!(split.components[0]
+        .texture()
+        .is_some_and(|texture| texture.rgba.as_slice() == [10, 20, 30, 255].as_slice()));
+    assert!(split.remainder
+        .texture()
+        .is_some_and(|texture| texture.rgba.as_slice() == [10, 20, 30, 255].as_slice()));
+
+    let mut plain = grid_mesh(2, 1);
+    plain.set_texture(MeshTexture::new(1, 1, vec![10, 20, 30, 255]));
+    let split = split_selection_into_meshes(&plain, &[vec![0]]).expect("split");
+    assert!(split.components[0].texture().is_none());
+    assert!(split.remainder.texture().is_none());
 }
