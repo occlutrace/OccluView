@@ -24,7 +24,9 @@ use super::whole_mesh::{
 /// reports, source layers edited in place, and removed layer count.
 #[derive(Debug)]
 pub(crate) struct SelectionBatchOutcome {
+    /// Scene-change flags reported for this batch.
     pub(crate) apply: LayerContextApply,
+    /// First refusal reason when the batch changed nothing.
     pub(super) refusal: Option<SelectionBatchRefusal>,
     /// Close Holes report per targeted layer.
     pub(super) holes: Vec<(SceneMeshId, MeshEditReport)>,

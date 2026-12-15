@@ -45,45 +45,13 @@ pub(super) fn apply_layer_repair_action_with_status(
     };
 
     // Repair always runs on the whole layer; the live face selection is ignored.
-    match apply_layer_repair_action(scene, request) {
-        Ok(LayerRepairOutcome::Repaired(report)) => {
-            let status = repaired_status(&layer_label, &report, &app.ui.locale);
-            commit_layer_edit(
-                app.document,
-                app.scene_ui,
-                &app.ui.locale,
-                &mut app.ui.app_error,
-                token,
-                request.layer_id,
-                LayerEditResolution::Applied {
-                    changed: true,
-                    status,
-                },
-            );
-            app.scene_ui.repair_report.present(&layer_label, report);
-            structural_apply()
-        }
-        Ok(LayerRepairOutcome::Clean(report)) => {
-            // A content no-op keeps the mesh and leaves the session clean.
-            let status = clean_mesh_status(&layer_label, &report, &app.ui.locale);
-            commit_layer_edit(
-                app.document,
-                app.scene_ui,
-                &app.ui.locale,
-                &mut app.ui.app_error,
-                token,
-                request.layer_id,
-                LayerEditResolution::Applied {
-                    changed: false,
-                    status,
-                },
-            );
-            app.scene_ui.repair_report.present(&layer_label, report);
-            LayerContextApply::default()
-        }
+    let (report, changed) = match apply_layer_repair_action(scene, request) {
+        Ok(LayerRepairOutcome::Repaired(report)) => (report, true),
+        // A content no-op keeps the mesh and leaves the session clean.
+        Ok(LayerRepairOutcome::Clean(report)) => (report, false),
         Ok(LayerRepairOutcome::Stale) => {
             let _ = app.document.edit_mode.finish_edit_noop(token);
-            LayerContextApply::default()
+            return LayerContextApply::default();
         }
         Err(error) => {
             commit_layer_edit(
@@ -95,8 +63,28 @@ pub(super) fn apply_layer_repair_action_with_status(
                 request.layer_id,
                 LayerEditResolution::Failed { error, layer_label },
             );
-            LayerContextApply::default()
+            return LayerContextApply::default();
         }
+    };
+    let status = if changed {
+        repaired_status(&layer_label, &report, &app.ui.locale)
+    } else {
+        clean_mesh_status(&layer_label, &report, &app.ui.locale)
+    };
+    commit_layer_edit(
+        app.document,
+        app.scene_ui,
+        &app.ui.locale,
+        &mut app.ui.app_error,
+        token,
+        request.layer_id,
+        LayerEditResolution::Applied { changed, status },
+    );
+    app.scene_ui.repair_report.present(&layer_label, report);
+    if changed {
+        structural_apply()
+    } else {
+        LayerContextApply::default()
     }
 }
 

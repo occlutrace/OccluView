@@ -262,10 +262,17 @@ fn explode_mesh_to_soup(mesh: &Mesh) -> Mesh {
 }
 
 mod batch;
+
 mod commit;
+
 mod context;
+
 mod holes;
+
 mod operations;
+
 mod repair;
+
 mod structural;
+
 mod structural_perf;

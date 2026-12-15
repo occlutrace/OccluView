@@ -11,7 +11,6 @@ use occluview_mesh_edit::{
     selected_connected_components_in_mesh, CoreMeshEditResult, FaceSelection, MeshEditOptions,
 };
 
-use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::SceneContext;
 use crate::edit_mode::EditModeController;
 use crate::i18n::{message_id, LocaleManager};
@@ -28,12 +27,13 @@ use super::selection_batch::{
 use super::whole_mesh::{batch_action_label, close_holes_status};
 #[cfg(test)]
 use super::whole_mesh::edit_command_for_layer_action;
-use super::resolve_layer;
+use super::{report_selection_edit_failure, resolve_layer};
 #[cfg(test)]
 use super::{structural_apply, SelectedFaceEditContext};
 
 /// One requested layer action and the millimeter limit used by its status.
 pub(in crate::app) struct SelectionActionOptions {
+    /// Action whose outcome the status line describes.
     pub(in crate::app) action: LayerContextAction,
     /// Rim perimeter limit in millimeters shown in the Close Holes status.
     pub(in crate::app) close_holes_limit_mm: Option<f32>,
@@ -239,17 +239,12 @@ pub(super) fn apply_visible_selection_batch_with_status(
             apply
         }
         Err(error) => {
-            let summary = app.ui.locale.tr_with(
-                message_id!("edit-apply-failed-summary"),
-                &[("detail", &error.to_string())],
+            report_selection_edit_failure(
+                &app.ui.locale,
+                app.scene_ui,
+                &mut app.ui.app_error,
+                &error,
             );
-            app.scene_ui.status_message = Some(summary.clone());
-            app.ui.app_error = Some(AppErrorDialog {
-                title: app.ui.locale.tr(message_id!("edit-apply-failed-title")),
-                summary,
-                details: format!("Multi-layer selection edit failed\n\nError:\n{error:#}"),
-                action: AppErrorAction::None,
-            });
             LayerContextApply::default()
         }
     }
@@ -284,7 +279,6 @@ pub(super) fn apply_selection_action(
     if selection.selected_count() == 0 {
         return Ok(LayerContextApply::default());
     }
-    // Refuse a whole-mesh selection.
     if selection_covers_whole_mesh(scene, &request, edit_mode) {
         return Ok(LayerContextApply::default());
     }
