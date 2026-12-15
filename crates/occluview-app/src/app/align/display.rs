@@ -181,8 +181,8 @@ impl SceneContext<'_> {
     }
 
     /// Upload the retained overlay colors for every overlaid layer.
-    /// Returns true when none is retained, false when a layer or the renderer is not
-    /// ready, so the caller keeps the request pending.
+    /// Returns false when the scene, a layer, or the renderer is not ready, so the
+    /// caller keeps the request pending.
     pub(in crate::app) fn push_deviation_colors(&mut self) -> bool {
         let (Some(scene), Some(live_viewport)) = (
             self.document.scene.clone(),
