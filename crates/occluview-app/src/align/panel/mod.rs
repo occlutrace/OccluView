@@ -21,6 +21,7 @@ use crate::ui::ui_theme;
 const WINDOW_WIDTH: f32 = 320.0;
 const FIT_BUTTON_HEIGHT: f32 = 34.0;
 
+/// The tab open in the Align window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum AlignTab {
     #[default]
@@ -584,7 +585,6 @@ fn fit_button(
     response
 }
 
-/// A tall commit button.
 fn tall_button(ui: &mut egui::Ui, width: f32, label: &str, primary: bool) -> egui::Response {
     if primary {
         let button = egui::Button::new(

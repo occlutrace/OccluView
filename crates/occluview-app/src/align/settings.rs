@@ -36,6 +36,7 @@ impl Default for AlignSettings {
 }
 
 impl AlignSettings {
+    /// Best-fit search settings with the normal policy implied by `orientation`.
     pub(in crate::align) fn search(self) -> occluview_align::SearchSettings {
         use occluview_align::{NormalPolicy, SearchSettings};
         SearchSettings {
@@ -48,6 +49,7 @@ impl AlignSettings {
         }
     }
 
+    /// Deviation settings from the influence radius and orientation.
     pub(in crate::align) fn deviation(self) -> DeviationSettings {
         DeviationSettings {
             influence_radius_mm: self.influence_radius_mm,
@@ -72,6 +74,7 @@ impl AlignSettings {
         (min_mm, scale_mm)
     }
 
+    /// Heatmap color ramp from the clamped display range, tolerance, and ramp mode.
     pub(in crate::align) fn ramp(self) -> RampSettings {
         let (min_mm, scale_mm) = self.display_limits();
         RampSettings {
@@ -92,4 +95,4 @@ pub(crate) fn fit_inputs_changed(before: AlignSettings, after: AlignSettings) ->
 
 #[cfg(test)]
 #[path = "settings_tests.rs"]
-mod settings_tests;
+mod tests;

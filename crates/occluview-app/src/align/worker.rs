@@ -93,7 +93,7 @@ pub(crate) enum AlignFailure {
     Fit(FitRejection),
     FixedSurfaceMissing,
     MovingSurfaceMissing,
-    /// No map to show: the surface build was partial, the job was cancelled, or no
+    /// No map to show: the surface build was partial, the job was canceled, or no
     /// cached map was available.
     MeasurementUnavailable,
     /// The map does not expose enough rigid motion to confirm the match.
@@ -249,7 +249,11 @@ impl AlignWorker {
     }
 
     #[cfg(test)]
-    #[allow(clippy::expect_used, clippy::panic)]
+    #[expect(
+        clippy::expect_used,
+        clippy::panic,
+        reason = "The poisoning helper must panic while holding the lock."
+    )]
     pub(crate) fn poison_queue_for_tests(&mut self) {
         let queue = Arc::clone(&self.queue);
         let _ = thread::spawn(move || {
@@ -268,7 +272,7 @@ impl AlignWorker {
         self.failed.load(Ordering::Acquire)
     }
 
-    /// Move to a new generation, cancelling the running job and dropping the queue and
+    /// Move to a new generation, canceling the running job and dropping the queue and
     /// completions, so every result still in flight is discarded. Returns the new generation.
     pub(crate) fn bump_generation(&self) -> u64 {
         let Ok(mut state) = self.queue.state.lock() else {
@@ -308,7 +312,7 @@ impl AlignWorker {
         self.generation.load(Ordering::SeqCst)
     }
 
-    /// Whether anything is queued or running. A failed worker is never busy.
+    /// Whether anything is queued or running; a failed worker reports false.
     pub(crate) fn is_busy(&self) -> bool {
         if self.has_failed() {
             return false;
@@ -644,7 +648,7 @@ fn surface_outcome(outcome: BuildOutcome<SurfaceIndex>) -> Result<SurfaceIndex, 
     }
 }
 
-/// Cached fixed-surface index, rebuilt on a key change; a cancelled or partial build is dropped.
+/// Cached fixed-surface index, rebuilt on a key change; a canceled or partial build is dropped.
 fn surface_index<'a>(
     cached: &'a mut Option<(SurfaceKey, SurfaceIndex)>,
     job: &AlignJob,
