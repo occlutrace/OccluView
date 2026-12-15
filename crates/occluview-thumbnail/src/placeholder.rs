@@ -158,7 +158,6 @@ fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
     let sub_total = (ss * ss) as f32;
     let inv = 1.0 / ss as f32;
 
-    // Badge bounds plus 1 px slack for the antialiased rim.
     let lo_x = ((bcx - br - 1.0).floor().max(0.0)) as usize;
     let lo_y = ((bcy - br - 1.0).floor().max(0.0)) as usize;
     let hi_x = ((bcx + br + 1.0).ceil() as usize).min(size);
