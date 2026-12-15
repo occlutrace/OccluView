@@ -214,6 +214,33 @@ fn expired_stream_request_does_not_return_a_stream_cache_hit() {
 }
 
 #[test]
+fn live_stream_cache_hit_is_served_without_rendering() {
+    let spec = spec_64();
+    let mut bytes = fixtures::binary_stl_cube();
+    fixtures::tag_stl_header(&mut bytes, b"livehit1");
+    let plan =
+        prepare_stream_thumbnail_render(Some("stl"), &bytes).expect("fixture stream preflight");
+    let cached_pixels = vec![61_u8; usize::from(spec.size_px).pow(2) * 4];
+    thumbnail_stream_cache()
+        .lock()
+        .expect("stream cache lock")
+        .insert_with_background(
+            plan.cache_key,
+            spec.size_px,
+            thumbnail_background_key(spec.background),
+            &cached_pixels,
+        );
+    let attempt = try_render_thumbnail_shared_with_request(
+        Some("stl".to_string()),
+        Arc::<[u8]>::from(bytes),
+        spec,
+        ThumbnailRenderRequest::new(Duration::from_secs(5)),
+    );
+
+    assert_eq!(attempt, ThumbnailAttempt::Bitmap(cached_pixels));
+}
+
+#[test]
 fn blocked_stream_preflight_stays_bounded_and_a_late_cache_hit_is_fenced() {
     let spec = spec_64();
     let mut bytes = fixtures::binary_stl_cube();
@@ -349,6 +376,23 @@ fn a_finished_bitmap_after_the_response_deadline_is_transient() {
     let attempt = thumbnail_attempt_for_worker_outcome(outcome, request, "file");
 
     assert_eq!(attempt, ThumbnailAttempt::TransientFailure);
+}
+
+#[test]
+fn timed_out_and_failed_worker_outcomes_are_transient() {
+    let request = ThumbnailRenderRequest::new(Duration::from_secs(1));
+    let outcomes: [ThumbnailJobOutcome<ThumbnailAttempt>; 3] = [
+        ThumbnailJobOutcome::SetupTimedOut,
+        ThumbnailJobOutcome::RenderTimedOut,
+        ThumbnailJobOutcome::Failed,
+    ];
+
+    for outcome in outcomes {
+        assert_eq!(
+            thumbnail_attempt_for_worker_outcome(outcome, request, "file"),
+            ThumbnailAttempt::TransientFailure
+        );
+    }
 }
 
 #[test]

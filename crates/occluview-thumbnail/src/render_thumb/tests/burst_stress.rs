@@ -1,8 +1,14 @@
 //! Concurrent request bursts over the shared job gate and thumbnail caches.
 
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::thread;
+use std::time::Duration;
 
-use crate::placeholder::PlaceholderKind;
+use occluview_render::ThumbnailSpec;
+
+use crate::placeholder::{PlaceholderKind, placeholder_thumbnail, placeholder_thumbnail_kind};
 
 use super::fixtures::write_mixed_folder_fixture;
 use super::*;
@@ -242,17 +248,6 @@ fn render_that_outran_the_callers_deadline_still_populates_the_cache() {
     let _ = fs::remove_file(path);
 }
 
-type BurstRequest = (
-    &'static str,
-    Box<dyn FnOnce() -> ThumbnailAttempt + Send>,
-    BurstExpectation,
-);
-
-enum BurstExpectation {
-    RealBitmap,
-    ExactPlaceholder(Vec<u8>),
-}
-
 #[test]
 fn mixed_format_burst_resolves_every_verdict_concurrently() {
     let spec = ThumbnailSpec {
@@ -285,6 +280,80 @@ fn mixed_format_burst_resolves_every_verdict_concurrently() {
     for path in [stl_path, obj_path, corrupt_path] {
         let _ = fs::remove_file(path);
     }
+}
+
+#[test]
+fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
+    let spec = ThumbnailSpec {
+        size_px: 96,
+        ..Default::default()
+    };
+    let timeout = Duration::from_secs(5);
+    let mut paths = Vec::new();
+
+    for index in 0..24 {
+        paths.push(fixtures::write_mixed_folder_fixture(
+            &format!("noise-{index}.txt"),
+            b"not a mesh",
+        ));
+    }
+    paths.push(fixtures::write_mixed_folder_fixture(
+        "scan-a.obj",
+        fixtures::colored_obj_cube().as_bytes(),
+    ));
+    paths.push(fixtures::write_mixed_folder_fixture(
+        "scan-b.stl",
+        &fixtures::binary_stl_cube(),
+    ));
+    paths.push(fixtures::write_mixed_folder_fixture(
+        "scan-c.ply",
+        fixtures::colored_ply_cube(),
+    ));
+
+    let handles = paths
+        .iter()
+        .cloned()
+        .map(|path| {
+            thread::spawn(move || {
+                let pixels =
+                    render_thumbnail_file_or_placeholder_with_timeout(&path, spec, timeout);
+                (path, pixels)
+            })
+        })
+        .collect::<Vec<_>>();
+
+    let mut supported_count = 0;
+    for handle in handles {
+        let (path, pixels) = handle
+            .join()
+            .expect("thumbnail worker thread should not panic");
+        let extension = path.extension().and_then(|extension| extension.to_str());
+        if matches!(extension, Some("obj" | "stl" | "ply")) {
+            supported_count += 1;
+            assert_ne!(
+                pixels,
+                placeholder_thumbnail(spec),
+                "supported thumbnail fell back to placeholder in mixed folder burst: {}",
+                path.display()
+            );
+            assert_transparent_thumbnail_with_mesh_pixels(&pixels, spec);
+        } else {
+            assert_eq!(pixels, placeholder_thumbnail(spec));
+        }
+        let _ = fs::remove_file(path);
+    }
+    assert_eq!(supported_count, 3);
+}
+
+type BurstRequest = (
+    &'static str,
+    Box<dyn FnOnce() -> ThumbnailAttempt + Send>,
+    BurstExpectation,
+);
+
+enum BurstExpectation {
+    RealBitmap,
+    ExactPlaceholder(Vec<u8>),
 }
 
 fn burst_round(
@@ -375,67 +444,4 @@ fn assert_burst_verdict(
             assert_eq!(&pixels, expected, "{label} verdict drifted");
         }
     }
-}
-
-#[test]
-fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
-    let spec = ThumbnailSpec {
-        size_px: 96,
-        ..Default::default()
-    };
-    let timeout = Duration::from_secs(5);
-    let mut paths = Vec::new();
-
-    for index in 0..24 {
-        paths.push(fixtures::write_mixed_folder_fixture(
-            &format!("noise-{index}.txt"),
-            b"not a mesh",
-        ));
-    }
-    paths.push(fixtures::write_mixed_folder_fixture(
-        "scan-a.obj",
-        fixtures::colored_obj_cube().as_bytes(),
-    ));
-    paths.push(fixtures::write_mixed_folder_fixture(
-        "scan-b.stl",
-        &fixtures::binary_stl_cube(),
-    ));
-    paths.push(fixtures::write_mixed_folder_fixture(
-        "scan-c.ply",
-        fixtures::colored_ply_cube(),
-    ));
-
-    let handles = paths
-        .iter()
-        .cloned()
-        .map(|path| {
-            thread::spawn(move || {
-                let pixels =
-                    render_thumbnail_file_or_placeholder_with_timeout(&path, spec, timeout);
-                (path, pixels)
-            })
-        })
-        .collect::<Vec<_>>();
-
-    let mut supported_count = 0;
-    for handle in handles {
-        let (path, pixels) = handle
-            .join()
-            .expect("thumbnail worker thread should not panic");
-        let extension = path.extension().and_then(|extension| extension.to_str());
-        if matches!(extension, Some("obj" | "stl" | "ply")) {
-            supported_count += 1;
-            assert_ne!(
-                pixels,
-                placeholder_thumbnail(spec),
-                "supported thumbnail fell back to placeholder in mixed folder burst: {}",
-                path.display()
-            );
-            assert_transparent_thumbnail_with_mesh_pixels(&pixels, spec);
-        } else {
-            assert_eq!(pixels, placeholder_thumbnail(spec));
-        }
-        let _ = fs::remove_file(path);
-    }
-    assert_eq!(supported_count, 3);
 }
