@@ -1,4 +1,5 @@
-//! Desktop viewer library behind the `occluview` binary.
+//! Desktop viewer library behind the `occluview` binary; `main.rs` is the platform
+//! shim that calls [`main_entry`].
 
 // Test setup failures must fail the test instead of passing through an early return.
 #![cfg_attr(test, allow(clippy::panic))]

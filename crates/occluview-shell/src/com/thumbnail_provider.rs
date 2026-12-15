@@ -344,6 +344,11 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                     );
                     return Err(e_pointer());
                 }
+                // SAFETY: both pointers were checked non-null and are caller-owned out-slots.
+                unsafe {
+                    *phbmp = HBITMAP::default();
+                    *pdwalpha = WTS_ALPHATYPE::default();
+                }
                 let result = self.this.render_to_hbitmap(
                     cx,
                     #[cfg(feature = "diagnostic-logs")]
@@ -412,7 +417,7 @@ impl IInitializeWithFile_Impl for ThumbnailProvider_Impl {
                 if pszfilepath.is_null() {
                     return Err(e_pointer());
                 }
-                // SAFETY: an OS string keeps the path where `to_string()` would return E_FAIL.
+                // SAFETY: COM supplies `pszfilepath` as a NUL-terminated wide path.
                 let path = std::ffi::OsString::from_wide(unsafe { pszfilepath.as_wide() });
                 self.this.initialize_path(PathBuf::from(path));
                 Ok(())
@@ -459,6 +464,11 @@ impl IClassFactory_Impl for ThumbnailProvider_Impl {
                 if ppvobject.is_null() {
                     return Err(e_pointer());
                 }
+                // SAFETY: ppvobject is a checked non-null out-parameter owned by the caller.
+                unsafe { *ppvobject = std::ptr::null_mut() };
+                if riid.is_null() {
+                    return Err(e_pointer());
+                }
                 if !punkouter.is_null() {
                     return Err(windows::core::Error::from_hresult(CLASS_E_NOAGGREGATION));
                 }
@@ -493,5 +503,49 @@ mod tests {
         // SAFETY: null is the rejected input under test.
         assert!(unsafe { initialize.Initialize(&PCWSTR::null(), 0) }.is_err());
         assert!(provider.source.borrow().path().is_none());
+    }
+
+    #[test]
+    fn thumbnail_get_thumbnail_failure_clears_out_parameters() {
+        let provider = ComObject::new(ThumbnailProvider::new());
+        let thumbnail: IThumbnailProvider = provider.to_interface();
+        let mut hbmp = HBITMAP(std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr());
+        let mut alpha = WTSAT_ARGB;
+        // SAFETY: the interface stays live and both slots are writable out-parameters.
+        let result = unsafe { thumbnail.GetThumbnail(64, &mut hbmp, &mut alpha) };
+        assert!(result.is_err());
+        assert!(hbmp.0.is_null());
+        assert_eq!(alpha, WTS_ALPHATYPE::default());
+    }
+
+    #[test]
+    fn thumbnail_create_instance_rejects_a_null_interface_id_and_clears_the_out_pointer() {
+        let factory: IClassFactory = ThumbnailProvider::new().into();
+        let aggregate: IUnknown = ThumbnailProvider::new().into();
+        let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+        // SAFETY: the factory stays live; `out` is a writable slot.
+        let hr = unsafe {
+            (Interface::vtable(&factory).CreateInstance)(
+                Interface::as_raw(&factory),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                &mut out,
+            )
+        };
+        assert_eq!(hr, windows::Win32::Foundation::E_POINTER);
+        assert!(out.is_null());
+
+        out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+        // SAFETY: the factory and aggregate stay live; `out` is a writable slot.
+        let hr = unsafe {
+            (Interface::vtable(&factory).CreateInstance)(
+                Interface::as_raw(&factory),
+                aggregate.as_raw(),
+                &IUnknown::IID,
+                &mut out,
+            )
+        };
+        assert_eq!(hr, CLASS_E_NOAGGREGATION);
+        assert!(out.is_null());
     }
 }

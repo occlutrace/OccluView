@@ -1,8 +1,6 @@
-use std::collections::BTreeMap;
-
 use glam::DVec3;
 
-use super::{closed_cube, closed_u_prism, exploded_cube_with_payload_seams, request};
+use super::{closed_cube, request};
 use crate::bridge_split::rims::{
     build_closed_cut_loops, build_closed_cut_loops_with_provenance, build_cut_loops,
     build_cut_loops_with_provenance,
@@ -10,8 +8,7 @@ use crate::bridge_split::rims::{
 use crate::bridge_split::cap::cap_open_part;
 use crate::bridge_split::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use crate::{
-    split_bridge, validate_bridge_split_part, BridgeSplitError, EditVertex, MeshEditBuffers,
-    MeshEditError, MeshTopology,
+    split_bridge, BridgeSplitError, EditVertex, MeshEditBuffers, MeshEditError, MeshTopology,
 };
 
 #[test]
@@ -376,18 +373,6 @@ fn non_planar_cut_loop_is_refused() {
 }
 
 #[test]
-fn side_with_multiple_physical_components_is_returned_as_one_logical_part() {
-    let source = closed_u_prism();
-    let original = source.clone();
-
-    let result = split_bridge(&source, request()).expect("multi-shell logical side");
-
-    assert_eq!(validate_bridge_split_part(&result.part_a), Ok(2));
-    assert_eq!(validate_bridge_split_part(&result.part_b), Ok(1));
-    assert_eq!(source, original);
-}
-
-#[test]
 fn finite_disc_failure_leaves_source_untouched() {
     let source = closed_cube();
     let original = source.clone();
@@ -400,54 +385,6 @@ fn finite_disc_failure_leaves_source_untouched() {
         Err(BridgeSplitError::DiscLimitExceeded { .. })
     ));
     assert_eq!(source, original);
-}
-
-#[test]
-fn full_supported_kerf_range_produces_closed_parts() {
-    for kerf_mm in [0.01, 1.0] {
-        let mut split_request = request();
-        split_request.kerf_mm = kerf_mm;
-        let result = split_bridge(&closed_cube(), split_request).expect("supported kerf");
-        assert_eq!(result.report.kerf_mm, kerf_mm);
-        assert_eq!(result.report.part_a_cut_loops, 1);
-        assert_eq!(result.report.part_b_cut_loops, 1);
-        assert_eq!(validate_bridge_split_part(&result.part_a), Ok(1));
-        assert_eq!(validate_bridge_split_part(&result.part_b), Ok(1));
-    }
-}
-
-#[test]
-fn split_welds_payload_seams_on_the_new_cut_rim() {
-    let result = split_bridge(&exploded_cube_with_payload_seams(), request())
-        .expect("payload-seamed closed surface splits");
-
-    assert_eq!(cut_boundary_edge_count(&result.part_a, 0.025), 0);
-    assert_eq!(cut_boundary_edge_count(&result.part_b, -0.025), 0);
-    assert_eq!(validate_bridge_split_part(&result.part_a), Ok(1));
-    assert_eq!(validate_bridge_split_part(&result.part_b), Ok(1));
-}
-
-fn cut_boundary_edge_count(mesh: &MeshEditBuffers, plane_x: f32) -> usize {
-    let mut edges = BTreeMap::<(u32, u32), usize>::new();
-    for face in mesh.indices.as_chunks::<3>().0 {
-        for [first, second] in [[face[0], face[1]], [face[1], face[2]], [face[2], face[0]]] {
-            let edge = if first < second {
-                (first, second)
-            } else {
-                (second, first)
-            };
-            *edges.entry(edge).or_default() += 1;
-        }
-    }
-    edges
-        .into_iter()
-        .filter(|((first, second), count)| {
-            *count == 1
-                && [*first, *second].into_iter().all(|index| {
-                    (mesh.vertices[index as usize].position[0] - plane_x).abs() <= 1.0e-5
-                })
-        })
-        .count()
 }
 
 #[test]

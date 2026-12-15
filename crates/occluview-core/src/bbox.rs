@@ -127,7 +127,7 @@ impl Aabb {
     #[must_use]
     pub fn dimensions_mm(self) -> [Millimeters; 3] {
         let s = self.size();
-        [Millimeters(s.x), Millimeters(s.y), Millimeters(s.z)]
+        [Millimeters::new(s.x), Millimeters::new(s.y), Millimeters::new(s.z)]
     }
 
     /// Radius of the tightest sphere around the box; non-finite for [`Aabb::EMPTY`].

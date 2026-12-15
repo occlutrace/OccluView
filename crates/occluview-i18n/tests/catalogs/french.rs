@@ -1,5 +1,7 @@
 use occluview_i18n::{Catalog, args, embedded_source};
 
+use super::assert_no_ascii_apostrophes;
+
 #[test]
 fn french_uses_calque_for_a_layer() {
     let catalog = Catalog::build("fr").expect("fr catalog builds");
@@ -18,12 +20,7 @@ fn french_uses_calque_for_a_layer() {
 #[test]
 fn french_messages_use_typographic_apostrophes() {
     let source = embedded_source("fr").expect("fr catalog is embedded");
-    for line in source.lines() {
-        if line.trim_start().starts_with('#') {
-            continue;
-        }
-        assert!(!line.contains('\''), "{line}");
-    }
+    assert_no_ascii_apostrophes(source);
 }
 
 #[test]
@@ -191,4 +188,24 @@ fn french_installer_verification_names_the_installer() {
         .expect("message is present");
     assert!(text.contains("Installateur vérifié"), "{text}");
     assert!(!text.contains("Programme vérifié"), "{text}");
+}
+
+#[test]
+fn french_contact_marks_hint_does_not_repeat_reste() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .format("contact-mode-marks-hint", None)
+        .expect("message is present");
+    assert!(text.contains("le reste demeure nu"), "{text}");
+    assert!(!text.contains("reste reste"), "{text}");
+}
+
+#[test]
+fn french_pose_refused_status_names_a_finished_fit() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .text("align-status-pose-refused")
+        .expect("message is present");
+    assert!(text.contains("Ajustement terminé"), "{text}");
+    assert!(!text.contains("Ajustement fini"), "{text}");
 }

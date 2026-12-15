@@ -99,6 +99,28 @@ fn an_empty_soup_has_no_extent_and_no_samples() {
 }
 
 #[test]
+fn bounds_ignore_non_finite_vertices() {
+    let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, f32::NAN, 4.0, 0.0];
+    let soup = Soup {
+        positions: &positions,
+        indices: &[],
+        mask: None,
+    };
+    let Some((center, diagonal)) = bounds_of(soup) else {
+        panic!("two finite vertices have bounds");
+    };
+    assert_eq!(center, DVec3::new(0.5, 0.0, 0.0));
+    assert!((diagonal - 1.0).abs() < 1e-9);
+    let all_nan = [f32::NAN; 6];
+    let unusable = Soup {
+        positions: &all_nan,
+        indices: &[],
+        mask: None,
+    };
+    assert!(bounds_of(unusable).is_none());
+}
+
+#[test]
 fn masked_geometry_does_not_influence_bounds() {
     let (positions, indices) = quad();
     let mask = [1, 1, 0, 0];
@@ -158,4 +180,27 @@ fn an_unusable_soup_is_empty_at_every_budget() {
     for budget in [8_000usize, 40_000] {
         assert!(sample_vertices(soup, budget).is_empty());
     }
+}
+
+#[test]
+fn a_zero_budget_samples_nothing() {
+    let (positions, indices) = quad();
+    let soup = Soup {
+        positions: &positions,
+        indices: &indices,
+        mask: None,
+    };
+    assert!(sample_vertices(soup, 0).is_empty());
+}
+
+#[test]
+fn bounds_of_returns_none_when_every_vertex_is_excluded() {
+    let (positions, indices) = quad();
+    let mask = [1, 1, 1, 1];
+    let soup = Soup {
+        positions: &positions,
+        indices: &indices,
+        mask: Some(&mask),
+    };
+    assert!(bounds_of(soup).is_none());
 }

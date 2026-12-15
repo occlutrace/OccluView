@@ -1,11 +1,12 @@
 //! Adapter policy and offscreen renderer construction for thumbnail jobs.
-//! `cfg(test)` builds use software only; production prefers hardware with a software fallback.
+//! `cfg(test)` builds use fallback-only adapters; production tries hardware, then fallback.
 
-use crate::ThumbnailError;
 use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};
 
-/// Production policy: hardware first, software fallback.
-const fn shell_adapter_policy() -> AdapterPolicy {
+use crate::ThumbnailError;
+
+/// Production policy: hardware first, then fallback.
+const fn production_adapter_policy() -> AdapterPolicy {
     AdapterPolicy::HardwareThenFallback
 }
 
@@ -13,12 +14,12 @@ const fn test_adapter_policy() -> AdapterPolicy {
     AdapterPolicy::FallbackOnly
 }
 
-/// The shell policy normally; the fallback-only policy in `cfg(test)` builds.
+/// Hardware first with fallback; fallback-only in `cfg(test)` builds.
 pub(crate) const fn default_thumbnail_adapter_policy() -> AdapterPolicy {
     if cfg!(test) {
         test_adapter_policy()
     } else {
-        shell_adapter_policy()
+        production_adapter_policy()
     }
 }
 

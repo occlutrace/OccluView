@@ -25,6 +25,20 @@ fn signature_roundtrip_accepts_signed_and_rejects_tampered() {
 }
 
 #[test]
+fn a_malformed_signature_is_refused() {
+    let (_, pubkey) = test_keypair();
+    let message = b"manifest payload";
+    assert!(matches!(
+        verify_signature(&[pubkey.as_str()], message, b"not a minisign signature"),
+        Err(UpdateError::BadSignature)
+    ));
+    assert!(matches!(
+        verify_signature(&[pubkey.as_str()], message, &[0xff]),
+        Err(UpdateError::BadSignature)
+    ));
+}
+
+#[test]
 fn an_unparseable_trusted_key_is_skipped_without_blocking_a_valid_one() {
     let (keypair, pubkey) = test_keypair();
     let message = b"manifest payload";

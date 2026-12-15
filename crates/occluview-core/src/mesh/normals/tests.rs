@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use occluview_geometry::{DUPLICATE_NORMAL_DOT, MAX_PAIRWISE_DUPLICATE_GROUP};
+
 use super::*;
 
 #[test]
@@ -261,7 +263,7 @@ fn a_flat_facet_field_on_a_curved_mesh_is_replaced_by_the_smoothed_normals() {
     let (mut vertices, indices) = curved_strip(60);
     assert!(vertices.len() > 100, "the flat-facet gate needs a large mesh");
 
-    repair_missing_normals(&mut vertices, &indices);
+    repair_vertex_normals(&mut vertices, &indices);
 
     let rim = Vec3::from_array(vertices[0].normal);
     assert!(

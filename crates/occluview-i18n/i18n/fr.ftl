@@ -36,7 +36,7 @@ update-dismiss = Rejeter
 error-open-title = Impossible d’ouvrir le fichier
 error-add-title = Impossible d’ajouter le fichier
 
-## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
+## Help surface.
 
 help-title = Commandes clavier et souris
 help-close = Fermer
@@ -543,7 +543,7 @@ align-status-wrong-scan = Ce scan n’est pas de la paire — Effacer et recomme
 align-status-one-scan = L’un des scans
 align-status-place-first = D’abord un point sur chaque scan
 align-status-scaled = Ce scan porte un placement à l’échelle, non alignable
-align-status-pose-refused = Ajustement fini, mais son scan n’est plus là
+align-status-pose-refused = Ajustement terminé, mais son scan n’est plus là
 align-status-worker-unavailable = Le processus d’alignement s’est arrêté — relancez l’outil
 align-fit-busy = Un ajustement est déjà en cours — la fenêtre se débloque à la fin
 align-status-measure-dropped = Mesure jetée — le pinceau possède les couleurs
@@ -556,8 +556,8 @@ align-status-measured = Carte de chaleur mise à jour
 align-status-aligned-points = Aligné par points
 align-status-aligned = Aligné par points — lancez Ajustement fin pour caler les surfaces.
 align-status-refined = Ajustement fin prêt
-align-status-remeasure = { $reason } — relancer l’ajustement fin pour mesurer
-align-status-settings-changed = Réglages du matching modifiés
+align-status-remeasure = { $reason } — relancer Ajustement fin pour mesurer
+align-status-settings-changed = Réglages de correspondance modifiés
 align-status-visibility-changed = Visibilité d’un scan sélectionné modifiée
 align-drag-moving = Déplacement de { $name } à la main
 align-drag-unrecorded = Déplacé à la main, mais cette étape n’a pas rejoint l’historique — Ctrl+Z ne l’annulera pas
@@ -901,7 +901,6 @@ align-status-stepped = Parcours de l’historique
 align-status-moving-hand = Déplacé à la main
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.
-## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Afficher les contacts
 layer-menu-hide-contacts = Masquer les contacts
 
@@ -911,7 +910,7 @@ contact-against = { $subject } contre { $antagonist }
 contact-unknown-layer = un scan qui n’est plus ouvert
 
 contact-mode-marks = Contacts
-contact-mode-marks-hint = Là où les surfaces se rencontrent, coloré par profondeur de contact — le reste reste nu, comme le laisse le papier d’articulation
+contact-mode-marks-hint = Là où les surfaces se rencontrent, coloré par profondeur de contact — le reste demeure nu, comme le laisse le papier d’articulation
 contact-mode-approach = Approche
 contact-mode-approach-hint = À quelle distance se trouve l’autre scan partout, y compris la profondeur de contact
 

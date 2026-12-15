@@ -4,13 +4,13 @@
 pub const FALLBACK_TAG: &str = "en";
 
 /// Canonical tags the resolver may return; unavailable ones render English.
-pub const KNOWN_TAGS: &[&str] = &[
+const KNOWN_TAGS: &[&str] = &[
     "en", "ru", "de", "es", "fr", "it", "pt-BR", "zh-Hans", "ja", "ko",
 ];
 
 const DENYLIST: &[&str] = &["c", "posix"];
 
-/// Canonicalize a raw locale identifier; `None` for empty, over-long or malformed tags, `C`, and `POSIX`.
+/// Canonicalize a raw locale identifier; `None` for empty, over-long or shape-invalid tags, `C`, and `POSIX`.
 pub fn canonicalize(raw: &str) -> Option<String> {
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
     let mut parts: Vec<&str> = without_suffix
@@ -125,7 +125,7 @@ pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     FALLBACK_TAG
 }
 
-/// Canonical tag from [`KNOWN_TAGS`], or `None`.
+/// Canonical tag from `KNOWN_TAGS`, or `None`.
 pub fn validate_explicit(raw: &str) -> Option<&'static str> {
     let canonical = canonicalize(raw.trim())?;
     KNOWN_TAGS

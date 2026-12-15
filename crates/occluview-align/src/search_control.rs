@@ -6,7 +6,7 @@ use occluview_geometry::surface::{CancelFlag, GeometryControl, GeometryLimits};
 
 use crate::{Completion, SearchSettings};
 
-/// Memory ceiling of one scan's exact surface; larger scans are sampled.
+/// Resident bytes ceiling for one scan's exact surface; excess stops the index and clouds remain.
 const SURFACE_MEMORY_BYTES: usize = 1 << 30;
 
 /// Cancellation flag and wall clock that bound one alignment search.
@@ -48,7 +48,8 @@ impl SearchControl {
         self.started.elapsed()
     }
 
-    /// Geometry admission for one scan's index: shared deadline, limited resident memory.
+    /// Geometry admission: shared cancel flag, the smaller of both wall limits, no work or
+    /// input limits, and a `SURFACE_MEMORY_BYTES` memory ceiling.
     pub(crate) fn surface_control(&self, settings: &SearchSettings) -> GeometryControl {
         GeometryControl::from_start(
             self.cancel.clone(),

@@ -4,6 +4,7 @@ use crate::cap_support::TakenTriangles;
 
 const EAR_NEEDLE_FRACTION: f32 = 0.02;
 
+/// Cyclic doubly linked rim; `across[i]` is the unit support normal across edge `i -> next`.
 pub(super) struct EarRing {
     prev: Vec<usize>,
     next: Vec<usize>,
@@ -63,6 +64,7 @@ impl EarRing {
     }
 }
 
+/// Clip ears into `triangles` while `ring` exceeds `target`; best straightness first; may stall.
 pub(super) fn clip_ears(
     points: &[Vec3],
     ring: &mut EarRing,

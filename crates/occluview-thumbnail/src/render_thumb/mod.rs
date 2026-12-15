@@ -1,6 +1,4 @@
-//! Platform-neutral thumbnail pipeline: load, frame occlusally, render offscreen RGBA8.
-
-use std::sync::{Arc, Mutex, OnceLock};
+//! Platform-neutral thumbnail pipeline: load, frame, render offscreen RGBA8.
 
 use occluview_render::{RenderDeadline, ThumbnailSpec};
 
@@ -52,16 +50,6 @@ pub use stream::{
 };
 
 pub use limits::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES};
-
-static THUMBNAIL_INFLIGHT: OnceLock<
-    Mutex<std::collections::HashMap<ThumbnailRequestKey, Arc<concurrency::InflightThumbnail>>>,
-> = OnceLock::new();
-static THUMBNAIL_FILE_CACHE: OnceLock<Mutex<cache::ThumbnailFileCache>> = OnceLock::new();
-static THUMBNAIL_FILE_CONTENT_CACHE: OnceLock<Mutex<cache::ThumbnailFileContentCache>> =
-    OnceLock::new();
-static THUMBNAIL_STREAM_CACHE: OnceLock<Mutex<cache::ThumbnailStreamCache>> = OnceLock::new();
-static THUMBNAIL_RENDERER_POOL: OnceLock<ThumbnailRendererPool> = OnceLock::new();
-static THUMBNAIL_JOB_GATE: OnceLock<concurrency::ThumbnailJobGate> = OnceLock::new();
 
 /// Render `bytes` as format `extension` to a `spec`-sized RGBA8 image.
 /// # Errors

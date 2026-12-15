@@ -20,7 +20,7 @@ impl CoverWeight {
         area: f64::INFINITY,
     };
 
-    /// Whether this cover folds less, and of two that fold alike, is smaller.
+    /// Whether this cover folds less than `other`, or folds the same and has smaller area.
     fn beats(self, other: Self) -> bool {
         // Equal straightness means both covers share their sharpest fold.
         #[expect(clippy::float_cmp)]
@@ -63,9 +63,9 @@ impl CoverTable {
     }
 }
 
-/// Triangulate rim `points` (ring order) at minimum weight, avoiding `taken`;
-/// triangles are `[i, j, k]` with `i < k < j`. `None` outside `3..=MIN_WEIGHT_MAX_RIM`
-/// or when no positive-area cover avoids `taken`.
+/// Triangulate rim `points` (ring order) at minimum weight, avoiding `taken`; triangles
+/// are `[i, j, k]` with `i < k < j`. `rim_index` maps points to caller indices; `edges[i]`
+/// is the support across edge `i -> i + 1`. `None` outside `3..=MIN_WEIGHT_MAX_RIM` or degenerate.
 pub(super) fn min_weight_triangulation(
     points: &[Vec3],
     rim_index: &[usize],

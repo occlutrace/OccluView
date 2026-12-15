@@ -39,6 +39,11 @@ fn windows_handoff_runs_the_system_msiexec_and_not_a_path_lookup() {
         "msiexec must come from %SystemRoot%\\System32"
     );
     assert_eq!(command.get_args().next(), Some(OsStr::new("/i")));
+    assert_eq!(
+        command.get_args().nth(1),
+        Some(OsStr::new(r"C:\Temp\occluview.msi")),
+        "the installer path must follow /i"
+    );
 }
 
 #[test]
@@ -74,4 +79,54 @@ fn an_installer_swapped_after_download_is_caught_before_launch() {
     );
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn verify_installer_with_rejects_a_matching_payload_signed_by_an_untrusted_key() {
+    let (_trusted_keypair, trusted_pubkey) = test_keypair();
+    let (untrusted_keypair, _) = test_keypair();
+    let payload = b"the installer bytes";
+    let update = AvailableUpdate {
+        version: semver::Version::new(9, 9, 9),
+        notes: None,
+        artifact: Some(PlatformArtifact {
+            url: "https://example.invalid/occluview.deb".to_string(),
+            signature: sign(&untrusted_keypair, payload),
+            sha256: sha256_hex(payload),
+        }),
+    };
+
+    let installer = std::env::temp_dir().join(format!(
+        "occluview-update-untrusted-{}",
+        std::process::id()
+    ));
+    std::fs::write(&installer, payload).expect("write the test installer");
+
+    let result = verify_installer_with(&update, &[trusted_pubkey.as_str()], &installer);
+    assert!(
+        matches!(result, Err(UpdateError::BadSignature)),
+        "a matching hash must not bypass signature verification, got {result:?}"
+    );
+
+    let _ = std::fs::remove_file(&installer);
+}
+
+#[test]
+fn verify_installer_without_platform_artifact_is_refused_before_opening_the_file() {
+    let update = AvailableUpdate {
+        version: semver::Version::new(9, 9, 9),
+        notes: None,
+        artifact: None,
+    };
+    let missing = std::env::temp_dir().join(format!(
+        "occluview-update-missing-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&missing);
+
+    let result = verify_installer_with(&update, &[], &missing);
+    assert!(
+        matches!(result, Err(UpdateError::NoPlatformAsset)),
+        "the missing artifact must be refused before file access, got {result:?}"
+    );
 }

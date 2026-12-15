@@ -55,7 +55,7 @@ fn confidence_cutoffs_and_precedence_are_fixed() {
     let mut good = base.clone();
     classify(&mut good);
     assert_eq!(good.confidence, Confidence::Verified);
-    let weak: [fn(&mut CandidateEvidence); 10] = [
+    let weak: [fn(&mut CandidateEvidence); 12] = [
         |e| e.overlap_smaller = Metric::Measured(0.19),
         |e| e.common_area_mm2 = Metric::Measured(24.),
         |e| e.effective_cells = Metric::Measured(63),
@@ -64,6 +64,20 @@ fn confidence_cutoffs_and_precedence_are_fixed() {
                 median: 0.16,
                 rms: 0.20,
                 p95: 0.3,
+            });
+        },
+        |e| {
+            e.euclidean_mm = Metric::Measured(ResidualSummary {
+                median: 0.01,
+                rms: 0.26,
+                p95: 0.04,
+            });
+        },
+        |e| {
+            e.euclidean_mm = Metric::Measured(ResidualSummary {
+                median: 0.01,
+                rms: 0.02,
+                p95: 0.51,
             });
         },
         |e| e.inlier_ratio = Metric::Measured(0.69),

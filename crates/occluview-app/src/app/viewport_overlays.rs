@@ -48,7 +48,7 @@ impl SceneContext<'_> {
                     egui::RichText::new(
                         self.ui
                             .locale
-                            .text(crate::i18n::message_id!("empty-open-file")),
+                            .tr(crate::i18n::message_id!("empty-open-file")),
                     )
                     .color(crate::ui::ui_theme::ThemeTokens::from_ui(ui).text())
                     .size(14.0)
@@ -58,7 +58,7 @@ impl SceneContext<'_> {
                     egui::RichText::new(
                         self.ui
                             .locale
-                            .text(crate::i18n::message_id!("empty-formats-hint")),
+                            .tr(crate::i18n::message_id!("empty-formats-hint")),
                     )
                     .color(crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_weak())
                     .size(11.5),
@@ -110,7 +110,6 @@ impl SceneContext<'_> {
                 } else if pointer_over_viewport {
                     render_contextual_hint(
                         ui,
-                        rect,
                         ContextualHint {
                             context: self.interaction_hint_context(),
                             scroll_behavior: self.persistence.settings.scroll_behavior,

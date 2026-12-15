@@ -1,7 +1,11 @@
-//! Session construction, accessors, scratch helpers, the wall-thickness memo and dab safety
-//! checks. Stroke and undo logic live in `history.rs`.
+//! Session construction, accessors, scratch helpers, normal rebuilds, the
+//! wall-thickness memo and dab safety checks.
+//!
+//! Stroke lifecycle and undo records live in `history.rs`; low-level stroke
+//! marking and dirty-batch helpers live here.
 
 use glam::{DVec3, Vec3};
+use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
 
 use super::*;
 use crate::TopologyRevision;
@@ -208,7 +212,7 @@ impl SculptSession {
         self.topo_revision.0
     }
 
-    /// Number of live vertices.
+    /// Number of stored vertices, including retired collapse slots.
     pub fn vertex_count(&self) -> usize {
         self.verts.len() / 3
     }
@@ -218,7 +222,9 @@ impl SculptSession {
         self.brush_tip = tip;
     }
 
-    /// Set the bearing for the next dab, mesh-local; a zero or non-finite axis is ignored.
+    /// Set the knife bearing for the next [`Self::dab`] call, mesh-local. An axis
+    /// that is absent, has a non-finite coordinate, or has length at most 1e-12
+    /// stores `None`.
     pub fn set_dab_axis(&mut self, axis: Option<DVec3>) {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
@@ -336,8 +342,6 @@ impl SculptSession {
     }
 
     fn refresh_all_display_normals(&mut self) {
-        use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
-
         let vertex_count = self.verts.len() / 3;
         let mut source_normals = accumulate_smooth_normals(vertex_count, &self.tris, |index| {
             let offset = index * 3;
@@ -383,7 +387,7 @@ impl SculptSession {
         };
     }
 
-    /// Enable the footprint report. Never changes a geometry verdict.
+    /// Enable the footprint report in later live traces; it does not change geometry.
     pub fn set_live_trace_audit(&mut self, enabled: bool) {
         self.live_trace_audit = enabled;
     }
@@ -494,7 +498,7 @@ impl SculptSession {
         computed
     }
 
-    pub(super) fn ensure_wall_probe(&mut self) {
+    fn ensure_wall_probe(&mut self) {
         if self.wall_probe.is_none() {
             let opening_verts = std::mem::take(&mut self.opening_verts);
             let opening_tris = std::mem::take(&mut self.opening_tris);
@@ -508,8 +512,9 @@ impl SculptSession {
         }
     }
 
-    /// Opening thickness for one welded group, in millimeters, memoized at its material pose;
-    /// drift is subtracted and a larger drift re-probes every member.
+    /// Opening thickness for one welded group, in millimeters, at its material pose.
+    /// Drift up to `WALL_REPROBE_DRIFT_MM` is subtracted and floored at zero; a larger drift
+    /// re-probes every member, keeping the smallest reading or `WALL_PROBE_CAP_MM`.
     pub(super) fn reference_group_wall_mm(&mut self, group: u32) -> f64 {
         let index = group as usize;
         let cached = self.reference_wall_mm[index];
@@ -595,7 +600,11 @@ impl SculptSession {
         &self.topology
     }
 
-    /// Whether this dab would give any region point a nonzero weight.
+    /// Whether any point in `dab`'s footprint has a nonzero weight.
+    ///
+    /// Prepares the dab like [`SculptSession::dab`]: it may reseed the cached
+    /// hit, snapshot the footprint and update sheet axes and diagnostics, but it
+    /// moves no vertex. An invalid dab returns `false`.
     pub fn dab_reaches_surface(&mut self, dab: &Dab) -> bool {
         if !self.prepare_dab(dab) {
             return false;
@@ -659,7 +668,7 @@ fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
 }
 
 #[derive(Clone)]
-pub(super) struct GroupPositionIter<'a> {
+struct GroupPositionIter<'a> {
     verts: &'a [f32],
     topology: &'a SurfaceTopology,
     next: u32,

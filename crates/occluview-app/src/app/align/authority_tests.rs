@@ -19,9 +19,7 @@ use crate::app::OccluViewApp;
 
 use super::super::test_support::{app_with_a_landed_fit, candidate_result};
 
-#[test]
-fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
-    let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-manual-pairs");
+fn place_two_pairs(app: &mut OccluViewApp, moving_id: SceneMeshId, fixed_id: SceneMeshId) {
     for (moving, fixed) in [
         (Vec3::new(0.1, 0.2, 0.0), Vec3::new(5.1, 0.2, 0.0)),
         (Vec3::new(0.2, 0.8, 0.0), Vec3::new(5.2, 0.8, 0.0)),
@@ -45,6 +43,12 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
                 normal: Vec3::Z,
             });
     }
+}
+
+#[test]
+fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
+    let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-manual-pairs");
+    place_two_pairs(&mut app, moving_id, fixed_id);
     assert_eq!(app.workspace.scenes[0].tools.align.tool.pairs().len(), 2);
     let pairs = app.workspace.scenes[0].tools.align.tool.pairs().to_vec();
 
@@ -89,29 +93,7 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
 #[test]
 fn a_failed_align_worker_recovers_without_disabling_the_coarse_fit() {
     let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-failed-worker-recovery");
-    for (moving, fixed) in [
-        (Vec3::new(0.1, 0.2, 0.0), Vec3::new(5.1, 0.2, 0.0)),
-        (Vec3::new(0.2, 0.8, 0.0), Vec3::new(5.2, 0.8, 0.0)),
-    ] {
-        app.workspace.scenes[0]
-            .tools
-            .align
-            .tool
-            .click(crate::align::tool::AlignPoint {
-                layer: moving_id,
-                local: moving,
-                normal: Vec3::Z,
-            });
-        app.workspace.scenes[0]
-            .tools
-            .align
-            .tool
-            .click(crate::align::tool::AlignPoint {
-                layer: fixed_id,
-                local: fixed,
-                normal: Vec3::Z,
-            });
-    }
+    place_two_pairs(&mut app, moving_id, fixed_id);
     assert!(app.workspace.scenes[0].tools.align.tool.can_align());
 
     app.active_context()
@@ -398,7 +380,7 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("align-status-measured"))
+                .tr(crate::i18n::message_id!("align-status-measured"))
                 .as_str()
         )
     );
@@ -439,7 +421,7 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("align-status-no-summary"))
+                .tr(crate::i18n::message_id!("align-status-no-summary"))
                 .as_str()
         )
     );
@@ -571,7 +553,7 @@ fn measurement_requires_a_landed_refined_match() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("align-job-measure"))
+                .tr(crate::i18n::message_id!("align-job-measure"))
                 .as_str()
         ),
         "the same call does submit once the refined match has landed"
@@ -706,7 +688,7 @@ fn returning_to_automatic_does_not_measure_implicitly() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("align-job-measure"))
+                .tr(crate::i18n::message_id!("align-job-measure"))
                 .as_str()
         ),
         "returning to the tab must not submit a measurement"

@@ -1,12 +1,22 @@
 use std::sync::atomic::Ordering;
 
 use windows::core::{BOOL, GUID};
+use windows::Win32::Foundation::E_POINTER;
 use windows::Win32::System::Com::IClassFactory;
 
 use super::{
-    OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_PREVIEW_GUID, OCCLUVIEW_THUMBNAIL_CLSID,
-    OCCLUVIEW_THUMBNAIL_GUID, SERVER_LOCKS, ThumbnailProvider, com_entry,
+    DllGetClassObject, OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_PREVIEW_GUID,
+    OCCLUVIEW_THUMBNAIL_CLSID, OCCLUVIEW_THUMBNAIL_GUID, SERVER_LOCKS, ThumbnailProvider,
+    com_entry,
 };
+
+#[test]
+fn dll_get_class_object_clears_the_out_pointer_on_rejected_arguments() {
+    let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+    let hr = DllGetClassObject(std::ptr::null(), std::ptr::null(), &mut out);
+    assert_eq!(hr, E_POINTER);
+    assert!(out.is_null());
+}
 
 #[test]
 fn com_entry_returns_the_fallback_when_the_body_panics() {

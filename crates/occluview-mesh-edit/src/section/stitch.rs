@@ -40,6 +40,7 @@ fn ordered_ends(segment: &Segment) -> (DVec3, DVec3) {
     }
 }
 
+/// Lexicographic total order on coordinates; canonicalizes segment endpoints and polyline order.
 pub(super) fn cmp_point(a: DVec3, b: DVec3) -> Ordering {
     a.x.total_cmp(&b.x)
         .then_with(|| a.y.total_cmp(&b.y))

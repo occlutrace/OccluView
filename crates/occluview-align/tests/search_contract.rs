@@ -261,6 +261,9 @@ fn seed_limit_returns_partial_without_scanning_extra_seeds() {
         .reasons
         .contains(&EvidenceReason::UnvalidatedInput));
     assert_well_formed(&result);
+    assert_eq!(result.work.examined_poses, 0);
+    assert_eq!(result.work.iterations, 0);
+    assert!(result.work.families.is_empty());
 }
 
 #[test]
@@ -274,6 +277,36 @@ fn nonfinite_first_seed_uses_finite_partial_pose_when_seed_limit_is_hit() {
     seeds[0].translation.x = f64::NAN;
     let mut request = input(empty, empty);
     request.seeds = &seeds;
+
+    let result = search(&request);
+    assert_eq!(result.completion, Completion::ResourceLimit);
+    assert_eq!(result.candidates[0].confidence, Confidence::Weak);
+    assert!(matches!(
+        result.input_check,
+        InputCheck::Partial { checked: 0, .. }
+    ));
+    assert_eq!(result.candidates[0].pose, Rigid::IDENTITY);
+    assert!(result.candidates[0]
+        .reasons
+        .contains(&EvidenceReason::UnvalidatedInput));
+    assert_well_formed(&result);
+}
+
+#[test]
+fn landmark_limit_returns_partial_without_scanning_extra_landmarks() {
+    let empty = Soup {
+        positions: &[],
+        indices: &[],
+        mask: None,
+    };
+    let pair = PointPair {
+        moving_local: DVec3::ZERO,
+        fixed_local: DVec3::ZERO,
+        normals_local: None,
+    };
+    let landmarks = vec![pair; 129];
+    let mut request = input(empty, empty);
+    request.landmarks = &landmarks;
 
     let result = search(&request);
     assert_eq!(result.completion, Completion::ResourceLimit);
@@ -463,7 +496,7 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
         DVec3::new(20., 8., -11.),
     );
     let moving = operators::rigid_offset(&operators::resample_density(&fixed, 1.), truth);
-    // Three clicked places of the moving scan, each a fraction of a millimeter off.
+    // Three clicked places of the moving scan, with the outer two a fraction of a millimeter off.
     let count = moving.positions.len() / 3;
     let pairs: Vec<PointPair> = [count / 7, count / 2, count * 6 / 7]
         .into_iter()
@@ -486,6 +519,7 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
     request.landmarks = &pairs;
     let result = search(&request);
     assert_well_formed(&result);
+    assert_eq!(result.completion, Completion::Complete);
     assert!(result
         .work
         .families
@@ -514,6 +548,7 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
     request.landmarks = &line;
     let result = search(&request);
     assert_well_formed(&result);
+    assert_eq!(result.completion, Completion::Complete);
     assert!(result.candidates[0].reasons.iter().any(|reason| matches!(
         reason,
         EvidenceReason::LandmarkRejected(FitRejection::Degenerate { .. })

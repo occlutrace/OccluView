@@ -16,7 +16,7 @@ pub(in crate::render_thumb) enum ThumbnailJobProgress<T> {
 
 pub(in crate::render_thumb) enum ThumbnailJobOutcome<T> {
     Finished(T),
-    /// No lane acquired and no `Prepared` before the deadline.
+    /// No `Prepared` before the deadline.
     SetupTimedOut,
     /// `Prepared` arrived but no verdict before the deadline.
     RenderTimedOut,
@@ -94,11 +94,7 @@ where
     loop {
         let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
             timed_out.store(true, Ordering::Relaxed);
-            return if prepared {
-                ThumbnailJobOutcome::RenderTimedOut
-            } else {
-                ThumbnailJobOutcome::SetupTimedOut
-            };
+            return timeout_outcome(prepared);
         };
         match rx.recv_timeout(remaining) {
             Ok(ThumbnailJobProgress::Prepared) => prepared = true,
@@ -111,14 +107,18 @@ where
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 timed_out.store(true, Ordering::Relaxed);
-                return if prepared {
-                    ThumbnailJobOutcome::RenderTimedOut
-                } else {
-                    ThumbnailJobOutcome::SetupTimedOut
-                };
+                return timeout_outcome(prepared);
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => return ThumbnailJobOutcome::Failed,
         }
+    }
+}
+
+fn timeout_outcome<T>(prepared: bool) -> ThumbnailJobOutcome<T> {
+    if prepared {
+        ThumbnailJobOutcome::RenderTimedOut
+    } else {
+        ThumbnailJobOutcome::SetupTimedOut
     }
 }
 
