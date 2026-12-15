@@ -110,7 +110,6 @@ fn finish_stroke(
             state.set_error(SculptFailure::ShadowPoisoned);
             return finish_geometry_and_stop(state, queue);
         };
-        let vertices = shadow.clone();
         let mesh = if topology_dirty {
             occluview_mesh_edit::mesh_from_sculpt_session_like(
                 &session.base_mesh,
@@ -123,7 +122,7 @@ fn finish_stroke(
         } else {
             session
                 .base_mesh
-                .with_sculpted_vertices(vertices)
+                .with_sculpted_vertices(shadow.clone())
                 .map(Arc::new)
                 .ok_or(SculptFailure::VertexCountChanged)
         };

@@ -205,7 +205,7 @@ impl SculptCommandQueue {
     }
 
     #[cfg(test)]
-    #[expect(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "Test-only push takes every dab parameter.")]
     pub(super) fn push_apply(
         &self,
         stroke: BrushStroke,

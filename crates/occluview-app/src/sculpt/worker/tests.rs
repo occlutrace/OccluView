@@ -1,5 +1,5 @@
 //! White-box tests for the sculpt command queue and worker.
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
+#![expect(clippy::expect_used, clippy::float_cmp, clippy::panic, reason = "Worker fixtures call expect on known values, compare exact dose times and panic when a delta never arrives.")]
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, RwLock};
