@@ -2,9 +2,6 @@ use eframe::egui;
 use glam::{Vec2, Vec3};
 use occluview_core::{orbit_delta_from_pointer_motion, Camera, Scene, ScenePickHit};
 
-// One zoom law for the viewport and the shell preview.
-pub(crate) use occluview_core::zoom_factor_from_scroll;
-
 pub(crate) fn orbit_delta_from_drag(
     delta_px: egui::Vec2,
     viewport_size: egui::Vec2,

@@ -21,7 +21,7 @@ use super::scene_loading::{
 use super::viewer::{
     desired_render_extent_px, home_camera_for_scene, orbit_delta_from_drag, pick_scene_hit,
     pick_scene_point, render_extent_change_requires_rerender, viewport_orbit_drag_active,
-    viewport_pan_drag_active, zoom_factor_from_scroll,
+    viewport_pan_drag_active,
 };
 
 /// File extensions offered by the open dialog.

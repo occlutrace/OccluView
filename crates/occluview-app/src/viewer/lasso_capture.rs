@@ -279,4 +279,42 @@ mod tests {
         };
         assert_eq!(decide(&input), LassoEvent::Drop);
     }
+
+    #[test]
+    fn close_radius_and_freehand_spacing_include_their_boundaries() {
+        let points = [pos2(100.0, 100.0), pos2(200.0, 100.0), pos2(150.0, 200.0)];
+        let at_close_radius = LassoFrameInput {
+            pressed: true,
+            pointer_pos: Some(pos2(108.0, 100.0)),
+            ..frame(&points)
+        };
+        assert_eq!(decide(&at_close_radius), LassoEvent::Close);
+
+        let outside_close_radius = LassoFrameInput {
+            pressed: true,
+            pointer_pos: Some(pos2(108.1, 100.0)),
+            ..frame(&points)
+        };
+        assert_eq!(
+            decide(&outside_close_radius),
+            LassoEvent::AddPoint(pos2(108.1, 100.0))
+        );
+
+        let at_freehand_spacing = LassoFrameInput {
+            down: true,
+            pointer_pos: Some(pos2(104.0, 100.0)),
+            ..frame(&[pos2(100.0, 100.0)])
+        };
+        assert_eq!(
+            decide(&at_freehand_spacing),
+            LassoEvent::Sample(pos2(104.0, 100.0))
+        );
+
+        let inside_freehand_spacing = LassoFrameInput {
+            down: true,
+            pointer_pos: Some(pos2(103.0, 100.0)),
+            ..frame(&[pos2(100.0, 100.0)])
+        };
+        assert_eq!(decide(&inside_freehand_spacing), LassoEvent::None);
+    }
 }

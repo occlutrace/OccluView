@@ -167,4 +167,32 @@ mod tests {
             [530, 416]
         ));
     }
+
+    #[test]
+    fn non_finite_or_non_positive_viewport_inputs_are_refused() {
+        assert_eq!(
+            desired_render_extent_px(egui::vec2(f32::NAN, 100.0), 1.0),
+            None
+        );
+        assert_eq!(
+            desired_render_extent_px(egui::vec2(100.0, f32::INFINITY), 1.0),
+            None
+        );
+        assert_eq!(
+            desired_render_extent_px(egui::vec2(0.0, 100.0), 1.0),
+            None
+        );
+        assert_eq!(
+            desired_render_extent_px(egui::vec2(100.0, -1.0), 1.0),
+            None
+        );
+        assert_eq!(
+            desired_render_extent_px(egui::vec2(100.0, 100.0), 0.0),
+            None
+        );
+        assert_eq!(
+            desired_render_extent_px(egui::vec2(100.0, 100.0), f32::NAN),
+            None
+        );
+    }
 }

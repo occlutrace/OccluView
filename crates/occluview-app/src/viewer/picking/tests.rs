@@ -26,13 +26,6 @@ fn orbit_delta_from_drag_is_relative_and_unbounded() {
 }
 
 #[test]
-fn zoom_factor_maps_scroll_direction_to_dolly() {
-    assert!((zoom_factor_from_scroll(0.0) - 1.0).abs() < 1e-6);
-    assert!(zoom_factor_from_scroll(120.0) < 1.0);
-    assert!(zoom_factor_from_scroll(-120.0) > 1.0);
-}
-
-#[test]
 fn combined_primary_secondary_drag_pans_on_any_drag_source() {
     assert!(viewport_combined_pan_drag_active(true, true));
     assert!(!viewport_combined_pan_drag_active(true, false));
@@ -251,6 +244,37 @@ fn orthographic_scene_pick_includes_visible_geometry_behind_the_eye() -> anyhow:
             .layer_id,
         target
     );
+    Ok(())
+}
+
+#[test]
+fn pick_layer_hit_ignores_nearer_layers() -> anyhow::Result<()> {
+    let camera = Camera {
+        distance: 100.0,
+        yaw: 0.0,
+        pitch: 0.0,
+        ..Camera::default()
+    };
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
+    let mut scene = Scene::new();
+    for z in [150.0, 0.0] {
+        let mesh = Mesh::new(
+            None,
+            vec![
+                Vertex::at(Vec3::new(-10.0, -10.0, z)),
+                Vertex::at(Vec3::new(10.0, -10.0, z)),
+                Vertex::at(Vec3::new(0.0, 10.0, z)),
+            ],
+            vec![0, 1, 2],
+        )?;
+        scene.add(SceneMesh::new(mesh));
+    }
+    let far = scene.meshes()[1].id();
+    let hit = pick_layer_hit(&camera, viewport, viewport.center(), &scene, far)
+        .ok_or_else(|| anyhow::anyhow!("named-layer surface pick"))?;
+    assert_eq!(hit.layer_index, 1);
+    assert_eq!(hit.layer_id, far);
+    assert!((hit.point - Vec3::ZERO).length() < 1e-4);
     Ok(())
 }
 
