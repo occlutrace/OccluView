@@ -1,5 +1,6 @@
 use eframe::egui;
 
+/// Default render target width and height in pixels.
 pub(crate) const DEFAULT_RENDER_EXTENT_PX: [u16; 2] = [768, 512];
 
 const MIN_RENDER_EXTENT_PX: u16 = 256;
@@ -7,7 +8,7 @@ const MAX_RENDER_EXTENT_PX: u16 = 2560;
 /// Axis change that triggers a rerender; smaller changes are hysteresis.
 const RENDER_SIZE_UPDATE_THRESHOLD_PX: u16 = 32;
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+/// Render target extent in pixels for a viewport in points and scale, clamped to the supported bounds, or `None` for non-finite, non-positive or overflowing input.
 pub(crate) fn desired_render_extent_px(
     viewport_points: egui::Vec2,
     pixels_per_point: f32,
@@ -24,7 +25,6 @@ pub(crate) fn desired_render_extent_px(
     Some(fitted_render_extent_px(width_px, height_px))
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn fitted_render_extent_px(width_px: f32, height_px: f32) -> [u16; 2] {
     let ceiling = f32::from(MAX_RENDER_EXTENT_PX);
     let floor = f32::from(MIN_RENDER_EXTENT_PX);

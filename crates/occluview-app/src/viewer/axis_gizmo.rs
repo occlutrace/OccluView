@@ -52,6 +52,7 @@ fn palette(background: ViewportBackground) -> AxisGizmoPalette {
     }
 }
 
+/// One frame of viewport state for painting and hit-testing the axis triad.
 pub(crate) struct AxisGizmoInput<'a> {
     pub(crate) ui: &'a egui::Ui,
     pub(crate) image_rect: egui::Rect,
