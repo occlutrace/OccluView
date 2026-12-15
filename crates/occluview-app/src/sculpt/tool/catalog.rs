@@ -84,7 +84,7 @@ struct DetentCatalog {
 }
 
 /// Step one wheel notch inward or outward and snap to the catalog step. The result
-/// stays within `min..=max` and moves at least one step unless already at an edge.
+/// stays within `min..=max`.
 #[allow(
     clippy::cast_possible_truncation,
     reason = "The value is clamped to the catalog's f32 bounds before conversion."

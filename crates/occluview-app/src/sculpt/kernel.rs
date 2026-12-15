@@ -81,8 +81,8 @@ impl BrushStrokeOutcome {
 }
 
 impl BrushSession {
-    /// Prepare a session over `mesh`'s vertices and indices; errors with
-    /// [`MeshEditError::MalformedMesh`] for bad topology or indices.
+    /// Prepare a session over `mesh`; errors with [`MeshEditError::MalformedMesh`]
+    /// for invalid topology, indices, positions or capacity.
     pub(crate) fn prepare(mesh: &MeshEditBuffers) -> Result<Self, MeshEditError> {
         if mesh.topology != MeshTopology::TriangleMesh {
             return Err(MeshEditError::MalformedMesh {
