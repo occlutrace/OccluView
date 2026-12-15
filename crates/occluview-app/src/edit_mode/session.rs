@@ -53,17 +53,12 @@ impl EditModeController {
 
     /// Close the session (Done): keep the edit steps, drop the checkpoint, marks and gesture.
     pub(crate) fn finish_edit_session(&mut self) {
-        self.selections.clear_all();
-        self.active_layer_id = None;
+        self.reset_session_members();
         if let Some(checkpoint_id) = self.edit_checkpoint.take() {
             self.history
                 .borrow_mut()
                 .finish_edit_checkpoint(checkpoint_id);
         }
-        self.session_dirty = false;
-        self.session_layer_id = None;
-        self.gesture = SelectGesture::default();
-        self.state.reset_inactive();
     }
 
     /// Revert the whole session (Cancel) and return the baseline scene captured on entry;
@@ -75,16 +70,11 @@ impl EditModeController {
             .history
             .borrow_mut()
             .cancel_edit_checkpoint(checkpoint_id);
-        self.selections.clear_all();
-        self.active_layer_id = None;
-        self.session_layer_id = None;
-        self.session_dirty = false;
+        self.reset_session_members();
         if let Some(command_id) = self.pending_history_command.take() {
             self.history.borrow_mut().discard_pending(command_id);
         }
         self.last_snapshot_stored = false;
-        self.gesture = SelectGesture::default();
-        self.state.reset_inactive();
         baseline
     }
 
@@ -98,7 +88,7 @@ impl EditModeController {
 
     /// End the session without reverting the scene and drop its history scope.
     pub(crate) fn clear(&mut self) {
-        self.state.reset_inactive();
+        self.reset_session_members();
         if let Some(checkpoint_id) = self.edit_checkpoint.take() {
             self.history
                 .borrow_mut()
@@ -108,12 +98,16 @@ impl EditModeController {
             self.history.borrow_mut().discard_pending(command_id);
         }
         self.history.borrow_mut().clear_scope(self.history_scope);
-        self.selections.clear_all();
-        self.active_layer_id = None;
-        self.gesture = SelectGesture::default();
-        self.session_dirty = false;
-        self.session_layer_id = None;
         self.last_snapshot_stored = false;
         self.session_start_failure = None;
+    }
+
+    fn reset_session_members(&mut self) {
+        self.selections.clear_all();
+        self.active_layer_id = None;
+        self.session_layer_id = None;
+        self.session_dirty = false;
+        self.gesture = SelectGesture::default();
+        self.state.reset_inactive();
     }
 }
