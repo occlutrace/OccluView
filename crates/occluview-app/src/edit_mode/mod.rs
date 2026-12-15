@@ -56,7 +56,9 @@ use state::EditModeState;
 #[cfg(test)]
 pub(in crate::edit_mode) use state::LayerKey;
 pub(crate) use state::{BusyFinish, EditModeCommand, EditSessionToken};
-pub(crate) use undo::{MeshEditUndoSnapshot, StructuralHistoryStep};
+#[cfg(test)]
+pub(crate) use undo::MeshEditUndoSnapshot;
+pub(crate) use undo::StructuralHistoryStep;
 
 /// Why begin_face_selection could not open an edit session.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

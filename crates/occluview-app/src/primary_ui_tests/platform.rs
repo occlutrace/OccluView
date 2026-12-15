@@ -101,11 +101,11 @@ fn macos_document_types_are_well_formed_and_match_the_open_formats() {
         !entries.is_empty(),
         "Finder has at least one supported type"
     );
-    assert_document_type_ranks(document_types, &entries);
+    assert_document_type_ranks(&entries);
     assert_document_type_mappings(document_types, &entries);
 }
 
-fn assert_document_type_ranks(document_types: Node<'_, '_>, entries: &[Node<'_, '_>]) {
+fn assert_document_type_ranks(entries: &[Node<'_, '_>]) {
     for entry in entries {
         assert_eq!(
             plist_value(*entry, "CFBundleTypeRole").and_then(|node| node.text()),

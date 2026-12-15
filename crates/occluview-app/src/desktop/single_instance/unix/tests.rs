@@ -32,7 +32,7 @@ fn socket_probe_gets_a_fixed_path_free_ack_without_queueing() {
     let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(&CAPABILITY_PROBE).is_ok());
-    assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
+    assert!(client.shutdown(Shutdown::Write).is_ok());
     let mut response = [0u8; CAPABILITY_ACK.len()];
     assert!(client.read_exact(&mut response).is_ok());
     assert_eq!(&response, CAPABILITY_ACK);
@@ -73,8 +73,8 @@ fn native_socket_ack_follows_queue_delivery() {
     let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(&payload).is_ok());
-    assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
-    let queued = receiver.recv_timeout(std::time::Duration::from_secs(1));
+    assert!(client.shutdown(Shutdown::Write).is_ok());
+    let queued = receiver.recv_timeout(Duration::from_secs(1));
     assert!(
         queued.is_ok(),
         "the request must enter the queue before its ack"
@@ -110,7 +110,7 @@ fn queued_native_request_repaints_when_disconnected_peer_rejects_ack() {
     let (receiver, handler) = spawn_socket_handler(server, &repaint_context);
 
     assert!(client.write_all(&payload).is_ok());
-    assert!(client.shutdown(std::net::Shutdown::Both).is_ok());
+    assert!(client.shutdown(Shutdown::Both).is_ok());
     drop(client);
 
     let result = handler.join();
@@ -297,7 +297,7 @@ fn socket_request_over_the_protocol_limit_is_rejected_without_queueing() {
     let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(&vec![b'x'; MAX_REQUEST_BYTES + 1]).is_ok());
-    assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
+    assert!(client.shutdown(Shutdown::Write).is_ok());
     assert!(matches!(handler.join(), Ok(Err(_))));
     assert!(
         receiver.try_recv().is_err(),
@@ -372,8 +372,8 @@ fn legacy_socket_request_is_queued_without_an_ack() {
     let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(b"/tmp/a.stl\n/tmp/b.obj\n").is_ok());
-    assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
-    let queued = receiver.recv_timeout(std::time::Duration::from_secs(1));
+    assert!(client.shutdown(Shutdown::Write).is_ok());
+    let queued = receiver.recv_timeout(Duration::from_secs(1));
     assert!(queued.is_ok(), "the legacy request must be queued");
     let Ok(queued) = queued else {
         panic!("legacy request was not queued");

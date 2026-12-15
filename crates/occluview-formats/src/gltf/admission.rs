@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn a_decoded_primitive_over_the_budget_is_refused() {
         let json = br#"{"accessors":[{"bufferView":0,"count":100000000,"type":"VEC3","componentType":5126}],"bufferViews":[{"buffer":0,"byteLength":12}],"buffers":[{"byteLength":12}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"#;
-        let glb = super::glb::build_glb(json, &[0; 12]);
+        let glb = glb::build_glb(json, &[0; 12]);
         let error = estimate_peak_bytes_with_limit(&glb, 0, 64 * 1024)
             .expect_err("a decoded primitive larger than the budget must be refused");
         assert!(matches!(error, FormatError::MemoryBudgetExceeded { .. }));
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn invalid_json_in_a_glb_is_malformed() {
-        let glb = super::glb::build_glb(b"{", &[]);
+        let glb = glb::build_glb(b"{", &[]);
         let error = estimate_peak_bytes_with_limit(&glb, 0, 1024)
             .expect_err("invalid JSON must be refused");
         assert!(matches!(error, FormatError::Malformed { .. }), "{error}");
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn reserved_bytes_count_toward_the_budget() {
-        let glb = super::glb::build_glb(b"{}", &[]);
+        let glb = glb::build_glb(b"{}", &[]);
         let error = estimate_peak_bytes_with_limit(&glb, 1023, 1024)
             .expect_err("reserved bytes must count toward the limit");
         assert!(matches!(
@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn reserved_bytes_stay_out_of_the_returned_estimate() {
-        let glb = super::glb::build_glb(b"{}", &[]);
+        let glb = glb::build_glb(b"{}", &[]);
         let unreserved = estimate_peak_bytes_with_limit(&glb, 0, 1024).expect("fits");
         let reserved =
             estimate_peak_bytes_with_limit(&glb, 512, 1024).expect("fits with reserved bytes");
@@ -221,7 +221,7 @@ mod tests {
     #[test]
     fn packed_accessor_copy_counts_toward_the_budget() {
         let json = br#"{"accessors":[{"bufferView":0,"count":10000,"type":"VEC4","componentType":5126}],"bufferViews":[{"buffer":0,"byteLength":12}],"buffers":[{"byteLength":12}],"meshes":[{"primitives":[{"attributes":{"COLOR_0":0}}]}]}"#;
-        let glb = super::glb::build_glb(json, &[0; 12]);
+        let glb = glb::build_glb(json, &[0; 12]);
         let error = estimate_peak_bytes_with_limit(&glb, 0, 64 * 1024)
             .expect_err("the packed copy of a float COLOR_0 accessor must be counted");
         assert!(matches!(error, FormatError::MemoryBudgetExceeded { .. }));

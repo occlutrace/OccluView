@@ -410,7 +410,7 @@ fn device_reuse_requires_one_unambiguous_native_gpu() {
     };
     let mut dx12 = vulkan.clone();
     dx12.backend = wgpu::Backend::Dx12;
-    let reusable = super::graphics::can_reuse_preflight_devices;
+    let reusable = graphics::can_reuse_preflight_devices;
     assert!(reusable(&[vulkan.clone(), dx12.clone()]));
     dx12.device_pci_bus_id = "0000:30:00.0".to_string();
     assert!(

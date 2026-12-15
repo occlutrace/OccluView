@@ -3,26 +3,29 @@
 //! submodules (workspace, scene, render, sculpt, mesh edit, contact, align,
 //! settings). Child modules reach the shared imports below through `super`.
 
+use std::time::Duration;
+
+#[cfg(test)]
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+#[cfg(test)]
+use std::time::Instant;
 
 use eframe::egui;
-use occluview_core::{Camera, Scene, SceneMesh};
+use occluview_core::Scene;
 
 use super::cut::cut_tool::CutTool;
-use super::edit_mode::{EditModeCommand, EditModeController};
-use super::layer_actions::{self, LayerContextAction, LayerContextApply, LayerContextRequest};
+use super::layer_actions::LayerContextAction;
+#[cfg(test)]
+use super::layer_actions::LayerContextRequest;
 use super::layers_overlay::{self, LayerOverlayChanges};
 use super::live_viewport;
 use super::mesh_editor::overlay;
 use super::scene_loading::{
     combine_loaded_scene, load_status_message, LoadQueueCameraReset, SceneLoadMode,
 };
-use super::viewer::{
-    desired_render_extent_px, home_camera_for_scene, orbit_delta_from_drag, pick_scene_hit,
-    pick_scene_point, render_extent_change_requires_rerender, viewport_orbit_drag_active,
-    viewport_pan_drag_active,
-};
+#[cfg(test)]
+use super::viewer::home_camera_for_scene;
+use super::viewer::pick_scene_hit;
 
 /// File extensions offered by the open dialog.
 const OPEN_DIALOG_EXTENSIONS: &[&str] = occluview_formats::V1_OPEN_EXTENSIONS;
@@ -136,15 +139,10 @@ mod wheel_input;
 
 pub(crate) mod workspace;
 
-use app_layer_edits::{
-    apply_last_mesh_edit_redo_with_status, apply_last_mesh_edit_undo_with_status,
-    apply_layer_context_action_with_status,
-    apply_visible_selected_face_mesh_edit_action_with_limit,
-};
+use app_layer_edits::apply_layer_context_action_with_status;
 use load_errors::{load_error_dialog, load_failure_summary};
 pub(crate) use state::OccluViewApp;
 use state::SceneContext;
 use state_document::MeshSelectionDrag;
 pub(crate) use state_platform::StartupHandles;
-use state_render::RenderedFrame;
 use state_ui::{AppErrorAction, AppErrorDialog, PendingReplaceOpen};

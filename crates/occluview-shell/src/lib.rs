@@ -7,6 +7,7 @@ mod deferred_source;
 
 pub mod error;
 
+#[cfg(any(windows, test))]
 mod offscreen_factory;
 
 #[cfg(any(windows, test))]

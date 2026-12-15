@@ -140,7 +140,7 @@ fn pointer_over_the_contact_bar_is_not_bare_viewport() {
     app.workspace.scenes[0].document.scene = Some(Arc::new(model));
     let ctx = egui::Context::default();
     let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
-    let mut scene = app.active_context().expect("scene");
+    let scene = app.active_context().expect("scene");
     scene.tools.contacts.open(ContactPair {
         subject: layer_id,
         antagonist: layer_id,

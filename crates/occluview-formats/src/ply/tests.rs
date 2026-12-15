@@ -378,7 +378,7 @@ fn a_payload_with_an_unknown_format_is_not_decoded() {
              property float x\nproperty float y\nproperty float z\n\
              property float s\nproperty float t\n\
              end_header\n0 0 0 0 1\n1 0 0 1 1\n0 1 0 0 0\n";
-    let mesh = crate::ply::read(header.as_bytes()).expect("the mesh still reads");
+    let mesh = read(header.as_bytes()).expect("the mesh still reads");
     assert!(
         mesh.texture().is_none(),
         "an unknown payload is not decoded"
@@ -401,7 +401,7 @@ fn a_legacy_embedded_ply_header_still_decodes_to_its_image() {
              property float s\nproperty float t\n\
              end_header\n0 0 0 0 1\n1 0 0 1 1\n0 1 0 0 0\n"
     );
-    let mesh = crate::ply::read(header.as_bytes()).expect("the legacy file still reads");
+    let mesh = read(header.as_bytes()).expect("the legacy file still reads");
     let texture = mesh.texture().expect("the legacy image decodes");
     assert_eq!((texture.width, texture.height), (1, 1));
     assert_eq!(texture.rgba, vec![255, 0, 0, 255]);
@@ -422,7 +422,7 @@ fn an_embedded_texture_keeps_face_texcoord_lists() {
              end_header\n0 0 0\n1 0 0\n0 1 0\n\
              3 0 1 2 6 0 0 1 0 0 1\n"
     );
-    let mesh = crate::ply::read(header.as_bytes()).expect("a textured PLY with corner UVs");
+    let mesh = read(header.as_bytes()).expect("a textured PLY with corner UVs");
     assert!(mesh.has_uvs());
     assert!(
         mesh.texture().is_some(),

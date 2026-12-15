@@ -8,7 +8,7 @@ fn settings_popup_wireframes_for_visual_review() -> anyhow::Result<()> {
 
     for tag in EMBEDDED_TAGS {
         let ctx = egui::Context::default();
-        let mut manager = crate::i18n::LocaleManager::for_tests();
+        let mut manager = LocaleManager::for_tests();
         if *tag != "en" {
             manager.set_preference(UiLanguagePreference::Explicit(tag));
         }

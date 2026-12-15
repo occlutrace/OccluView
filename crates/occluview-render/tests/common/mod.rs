@@ -1,6 +1,9 @@
 //! Shared helpers for render integration tests.
 
-#![allow(clippy::panic)]
+#![allow(
+    dead_code, // Each integration test uses a subset of the shared helpers.
+    clippy::panic,
+)]
 
 #[cfg(unix)]
 use std::path::{Path, PathBuf};

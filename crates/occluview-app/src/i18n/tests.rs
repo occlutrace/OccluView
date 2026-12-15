@@ -41,20 +41,17 @@ fn localized_shortcuts_use_the_host_command_modifier() {
 #[test]
 fn mac_command_modifier_is_not_doubled() {
     assert_eq!(
-        super::platform_shortcut_text_for("Strg/⌘+Ziehen", true),
+        platform_shortcut_text_for("Strg/⌘+Ziehen", true),
         "⌘+Ziehen"
     );
-    assert_eq!(super::platform_shortcut_text_for("Strg+Rad", true), "⌘+Rad");
+    assert_eq!(platform_shortcut_text_for("Strg+Rad", true), "⌘+Rad");
     assert_eq!(
-        super::platform_shortcut_text_for("Ctrl/Command+drag", true),
+        platform_shortcut_text_for("Ctrl/Command+drag", true),
         "⌘+drag"
     );
+    assert_eq!(platform_shortcut_text_for("Ctrl/⌘+Shift", true), "⌘+Shift");
     assert_eq!(
-        super::platform_shortcut_text_for("Ctrl/⌘+Shift", true),
-        "⌘+Shift"
-    );
-    assert_eq!(
-        super::platform_shortcut_text_for("Ctrl/⌘+Ziehen", true),
+        platform_shortcut_text_for("Ctrl/⌘+Ziehen", true),
         "⌘+Ziehen"
     );
 }
@@ -62,15 +59,15 @@ fn mac_command_modifier_is_not_doubled() {
 #[test]
 fn non_mac_shortcut_text_collapses_command_pairs() {
     assert_eq!(
-        super::platform_shortcut_text_for("Ctrl/Command+drag", false),
+        platform_shortcut_text_for("Ctrl/Command+drag", false),
         "Ctrl+drag"
     );
     assert_eq!(
-        super::platform_shortcut_text_for("Ctrl/⌘+Shift", false),
+        platform_shortcut_text_for("Ctrl/⌘+Shift", false),
         "Ctrl+Shift"
     );
     assert_eq!(
-        super::platform_shortcut_text_for("Strg/⌘+Ziehen", false),
+        platform_shortcut_text_for("Strg/⌘+Ziehen", false),
         "Strg+Ziehen"
     );
 }
@@ -256,7 +253,7 @@ fn layer_tint_palette_names_are_translated_in_all_embedded_locales() {
         ("ru", "Кобальт"),
     ];
     for (tag, value) in expected {
-        let mut locale = crate::i18n::LocaleManager::for_tests();
+        let mut locale = LocaleManager::for_tests();
         locale.set_preference(UiLanguagePreference::Explicit(tag));
         assert_eq!(
             locale.tr(crate::i18n::message_id!("tint-color-cobalt")),

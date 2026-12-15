@@ -6,8 +6,10 @@ mod state;
 
 pub(crate) use controller::BridgeSplitController;
 pub(crate) use scene_apply::apply_preview_to_scene;
+#[cfg(test)]
+pub(crate) use state::BridgeSplitSession;
 pub(crate) use state::{
-    BridgeSplitMode, BridgeSplitPose, BridgeSplitSession, BridgeSplitTarget, BridgeSplitToolError,
+    BridgeSplitMode, BridgeSplitPose, BridgeSplitTarget, BridgeSplitToolError,
     MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
 };
 

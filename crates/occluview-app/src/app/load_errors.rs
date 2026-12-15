@@ -81,7 +81,7 @@ pub(super) fn load_error_dialog(
 }
 
 /// Replace identifying file paths in a load failure before it reaches the crash log.
-pub(super) fn redact_paths_from_failure(error: &anyhow::Error, paths: &[PathBuf]) -> String {
+pub(super) fn redact_paths_from_failure(error: &Error, paths: &[PathBuf]) -> String {
     let mut text = format!("{error:#}");
     let mut rendered: Vec<(String, &PathBuf)> = paths
         .iter()

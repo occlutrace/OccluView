@@ -1,7 +1,5 @@
 //! Brush strength mapped to a per-dab rate and a layer depth in millimeters.
 
-use super::*;
-
 pub(super) fn smooth_rate(strength: f64) -> f64 {
     let strength = strength.clamp(0.0, 1.0);
     if !(strength > 0.0) {

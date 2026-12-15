@@ -292,20 +292,20 @@ fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
     let mut paths = Vec::new();
 
     for index in 0..24 {
-        paths.push(fixtures::write_mixed_folder_fixture(
+        paths.push(write_mixed_folder_fixture(
             &format!("noise-{index}.txt"),
             b"not a mesh",
         ));
     }
-    paths.push(fixtures::write_mixed_folder_fixture(
+    paths.push(write_mixed_folder_fixture(
         "scan-a.obj",
         fixtures::colored_obj_cube().as_bytes(),
     ));
-    paths.push(fixtures::write_mixed_folder_fixture(
+    paths.push(write_mixed_folder_fixture(
         "scan-b.stl",
         &fixtures::binary_stl_cube(),
     ));
-    paths.push(fixtures::write_mixed_folder_fixture(
+    paths.push(write_mixed_folder_fixture(
         "scan-c.ply",
         fixtures::colored_ply_cube(),
     ));

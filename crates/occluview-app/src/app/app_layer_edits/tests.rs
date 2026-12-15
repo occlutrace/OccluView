@@ -8,7 +8,6 @@ use crate::edit_mode::EditModeController;
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 
 use super::apply_visible_selected_face_mesh_edit_action_for_test;
-use super::undo_redo::apply_layer_undo;
 
 fn vertex(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))

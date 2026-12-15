@@ -415,7 +415,6 @@ mod tests {
         TRACKPAD_SCROLL_GESTURE,
     };
     use crate::app_settings::ScrollBehavior;
-    use crate::i18n::message_id;
 
     const fn contextual_line_english(
         context: HintContext,

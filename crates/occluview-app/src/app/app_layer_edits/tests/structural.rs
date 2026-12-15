@@ -386,7 +386,7 @@ fn partition_rejects_invalid_and_overlapping_components() {
 
 #[test]
 fn separate_keeps_the_source_texture_only_on_parts_with_uvs() {
-    let mut mesh = grid_mesh(2, 1);
+    let mesh = grid_mesh(2, 1);
     let vertices: Vec<Vertex> = mesh
         .vertices()
         .iter()

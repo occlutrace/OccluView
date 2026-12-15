@@ -773,7 +773,7 @@ mod tests {
         assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 1);
         assert_ne!(
             app.workspace.scenes[0].tools.bridge_split.session().mode(),
-            crate::bridge_split::BridgeSplitMode::Off
+            BridgeSplitMode::Off
         );
 
         app.active_context()
@@ -782,7 +782,7 @@ mod tests {
         assert!(app.workspace.scenes[0].tools.align.tool.is_armed());
         assert_eq!(
             app.workspace.scenes[0].tools.bridge_split.session().mode(),
-            crate::bridge_split::BridgeSplitMode::Off,
+            BridgeSplitMode::Off,
             "arming Align discards the other tool's preview and active session"
         );
         assert_eq!(

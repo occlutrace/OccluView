@@ -257,7 +257,7 @@ fn a_worker_without_a_thread_refuses_to_accept_work() {
 #[test]
 fn a_busy_hold_is_released_when_the_job_body_panics() {
     let counter = Arc::new(AtomicU64::new(0));
-    let panicked = std::panic::catch_unwind({
+    let panicked = catch_unwind({
         let counter = Arc::clone(&counter);
         move || {
             let _busy = BusyGuard::new(&counter);

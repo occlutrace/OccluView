@@ -58,15 +58,6 @@ pub fn file_extensions(files: &[PathBuf]) -> Vec<String> {
     extensions
 }
 
-/// Whether an incoming single-instance open request appends; true when a scene, load or queued load exists.
-pub fn should_append_incoming_open_state(
-    has_scene: bool,
-    has_active_load: bool,
-    queued_load_count: usize,
-) -> bool {
-    has_scene || has_active_load || queued_load_count != 0
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,13 +123,5 @@ mod tests {
         let parsed = parse_args_from([raw]);
         assert!(!parsed.version && !parsed.shell_refresh);
         assert_eq!(parsed.files, vec![PathBuf::from(raw)]);
-    }
-
-    #[test]
-    fn append_when_any_session_context_exists() {
-        assert!(should_append_incoming_open_state(true, false, 0));
-        assert!(should_append_incoming_open_state(false, true, 0));
-        assert!(should_append_incoming_open_state(false, false, 2));
-        assert!(!should_append_incoming_open_state(false, false, 0));
     }
 }

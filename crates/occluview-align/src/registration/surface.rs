@@ -2,7 +2,7 @@
 
 use glam::{DAffine3, DMat3, DVec3};
 
-use occluview_geometry::surface::{BuildOutcome, GeometryControl, Soup, SurfaceIndex};
+use occluview_geometry::surface::{BuildOutcome, GeometryControl, SurfaceIndex};
 
 use super::cloud::{Cloud, CloudBuilder};
 use super::seat::{Exact, Probe};

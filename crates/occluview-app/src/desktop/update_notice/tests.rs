@@ -10,7 +10,7 @@ fn worker_poll_schedule_requests_a_bounded_wakeup() {
 
     schedule_worker_poll(&ctx);
 
-    let delay = receiver.recv_timeout(std::time::Duration::from_secs(1));
+    let delay = receiver.recv_timeout(Duration::from_secs(1));
     assert!(
         delay.is_ok(),
         "repaint callback receives the worker wakeup: {delay:?}"
@@ -82,7 +82,7 @@ fn show_does_not_consume_worker_events() {
     let ctx = egui::Context::default();
     let mut notice = pending_manual_check();
     notice.phase = Phase::Failed("network unavailable".to_string());
-    let locale = crate::i18n::LocaleManager::for_tests();
+    let locale = LocaleManager::for_tests();
 
     ctx.run_ui(egui::RawInput::default(), |ui| {
         notice.show(ui.ctx(), &locale, true);

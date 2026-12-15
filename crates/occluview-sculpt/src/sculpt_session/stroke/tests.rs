@@ -54,7 +54,7 @@ fn stroke_ready_grid() -> SculptSession {
     let mut session = flat_grid();
     session.start_stroke();
     session.remesh_armed = false;
-    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
     session
 }
 
@@ -116,7 +116,7 @@ fn cancellable_path_cancels_between_path_raycasts_without_a_returned_journal() {
 #[test]
 fn cancellable_ray_call_separates_cancellation_from_a_true_miss() {
     let mut session = flat_grid();
-    let cancelled = std::sync::atomic::AtomicBool::new(true);
+    let cancelled = AtomicBool::new(true);
     let outcome = session.dab_at_ray_visible_cancellable(
         DVec3::new(0.0, 0.0, 5.0),
         -DVec3::Z,
@@ -133,7 +133,7 @@ fn cancellable_ray_call_separates_cancellation_from_a_true_miss() {
     );
 
     let mut session = flat_grid();
-    let live = std::sync::atomic::AtomicBool::new(false);
+    let live = AtomicBool::new(false);
     let outcome = session
         .dab_at_ray_visible_cancellable(
             DVec3::new(0.0, 0.0, 5.0),

@@ -156,24 +156,20 @@ fn an_empty_drag_produces_no_rotation() {
 fn the_ball_is_continuous_across_the_sphere_outline() {
     let radius = 20.0;
     let seam = radius * std::f32::consts::FRAC_1_SQRT_2;
-    let inside = ball_point(glam::Vec2::new(seam - 1e-3, 0.0), radius);
-    let outside = ball_point(glam::Vec2::new(seam + 1e-3, 0.0), radius);
+    let inside = ball_point(Vec2::new(seam - 1e-3, 0.0), radius);
+    let outside = ball_point(Vec2::new(seam + 1e-3, 0.0), radius);
     assert!(
         (inside.z - outside.z).abs() < 1e-2,
         "{inside:?} {outside:?}"
     );
-    assert!((ball_point(glam::Vec2::ZERO, radius).z - radius).abs() < 1e-6);
+    assert!((ball_point(Vec2::ZERO, radius).z - radius).abs() < 1e-6);
     // Far out the sheet flattens but never reaches the view plane.
-    assert!(ball_point(glam::Vec2::new(10.0 * radius, 0.0), radius).z > 0.0);
+    assert!(ball_point(Vec2::new(10.0 * radius, 0.0), radius).z > 0.0);
 }
 
 #[test]
 fn a_point_on_the_ball_follows_the_cursor() {
-    for offset in [
-        glam::Vec2::ZERO,
-        glam::Vec2::new(6.0, -3.0),
-        glam::Vec2::new(-9.0, 8.0),
-    ] {
+    for offset in [Vec2::ZERO, Vec2::new(6.0, -3.0), Vec2::new(-9.0, 8.0)] {
         let grabbed = ball_point(offset, 20.0);
         for travel in [
             Vec3::new(1.5, 0.0, 0.0),

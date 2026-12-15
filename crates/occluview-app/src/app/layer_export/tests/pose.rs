@@ -56,7 +56,7 @@ fn a_non_uniform_scale_transforms_normals_by_the_inverse_transpose() -> Result<(
         ],
         vec![0, 1, 2],
     )?;
-    scene.meshes_mut()[0].mesh = std::sync::Arc::new(tilted);
+    scene.meshes_mut()[0].mesh = Arc::new(tilted);
     scene.meshes_mut()[0].transform = Affine3A::from_scale(Vec3::new(2.0, 1.0, 1.0));
 
     let normal = posed_mesh(&scene.meshes()[0]).vertices()[0].normal;

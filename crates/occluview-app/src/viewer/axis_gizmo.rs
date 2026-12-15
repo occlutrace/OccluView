@@ -1,6 +1,7 @@
 //! Viewport axis triad and its snap targets.
 
 use eframe::egui;
+#[cfg(test)]
 use glam::Vec3;
 use occluview_core::{Camera, CameraAxisView};
 

@@ -206,9 +206,6 @@ fn pose_result(case: &Case, result: &AlignmentSearchResult) -> CaseResult {
     let candidate = &result.candidates[0];
     let mut passed =
         result.completion == Completion::Complete && result.input_check == InputCheck::Complete;
-    let mut rotation_error_deg = None;
-    let mut translation_error_mm = None;
-    let mut maximum_control_landmark_error_mm = None;
     let overlap_smaller = overlap_fraction(candidate.evidence.overlap_smaller);
     let (rms_mm, p95_mm) = residual_numbers(candidate.evidence.euclidean_mm);
 
@@ -233,8 +230,8 @@ fn pose_result(case: &Case, result: &AlignmentSearchResult) -> CaseResult {
     let relative = (candidate.pose.rotation * expected.rotation.conjugate()).normalize();
     let angle = 2.0 * relative.w.abs().clamp(-1.0, 1.0).acos().to_degrees();
     let translation = candidate.pose.translation.distance(expected.translation);
-    rotation_error_deg = Some(angle);
-    translation_error_mm = Some(translation);
+    let rotation_error_deg = Some(angle);
+    let translation_error_mm = Some(translation);
 
     let mut maximum_landmark_error = 0.0_f64;
     for landmark in control_landmarks {
@@ -242,7 +239,7 @@ fn pose_result(case: &Case, result: &AlignmentSearchResult) -> CaseResult {
         let error = moved.distance(DVec3::from_array(landmark.fixed_mm));
         maximum_landmark_error = maximum_landmark_error.max(error);
     }
-    maximum_control_landmark_error_mm = Some(maximum_landmark_error);
+    let maximum_control_landmark_error_mm = Some(maximum_landmark_error);
     passed &= angle <= transform_tolerance.rotation_deg
         && translation <= transform_tolerance.translation_mm
         && maximum_landmark_error <= *landmark_bound

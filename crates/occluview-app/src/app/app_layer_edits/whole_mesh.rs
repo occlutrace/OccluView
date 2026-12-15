@@ -169,7 +169,7 @@ pub(super) fn close_holes_in_mesh(
 
 /// Close Holes options: compacts output and heals cut rims; a millimeter limit caps rim perimeters.
 fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
-    let mut options = MeshEditOptions {
+    let options = MeshEditOptions {
         compact_vertices: true,
         max_rim_perimeter_mm: close_holes_limit_mm,
         // Heal jagged cut rims before capping.

@@ -23,7 +23,7 @@ const SCREEN: egui::Rect = egui::Rect::from_min_max(
 
 fn frame(name: &str, mut draw: impl FnMut(&egui::Context)) {
     let ctx = egui::Context::default();
-    ctx.set_visuals(crate::ui::app_chrome::viewer_visuals(
+    ctx.set_visuals(crate::ui::theme::viewer_visuals(
         crate::app_settings::ThemePreference::Light,
     ));
     ctx.all_styles_mut(|style| style.animation_time = 0.0);

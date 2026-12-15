@@ -219,7 +219,7 @@ mod tests {
     #[test]
     fn shift_returns_the_other_line_angle_and_keeps_the_setting() -> anyhow::Result<()> {
         let mut app = test_app("ruler-shift");
-        let mut scene = app
+        let scene = app
             .active_context()
             .ok_or_else(|| anyhow::anyhow!("live scene"))?;
         scene.persistence.settings.ruler_line_angle = RulerLineAngle::Free;

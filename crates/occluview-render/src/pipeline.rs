@@ -11,7 +11,9 @@ use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 use crate::gpu::GpuMesh;
 use crate::mesh_uniform::GpuMeshUniform;
-use crate::sculpt_cursor::{SculptBrushUniform, SculptToolShape, SculptToolUniform};
+#[cfg(test)]
+use crate::sculpt_cursor::SculptBrushUniform;
+use crate::sculpt_cursor::{SculptToolShape, SculptToolUniform};
 
 mod builders;
 mod headless;
@@ -120,6 +122,10 @@ pub struct Renderer {
     sculpt_brush_layout: wgpu::BindGroupLayout,
     sculpt_tool_layout: wgpu::BindGroupLayout,
 
+    #[allow(
+        dead_code,
+        reason = "backs the sculpt feedback bind group; only tests upload a brush"
+    )]
     sculpt_brush_buffer: wgpu::Buffer,
     sculpt_brush_bind_group: wgpu::BindGroup,
     sculpt_tool_buffer: wgpu::Buffer,
@@ -233,6 +239,7 @@ impl Renderer {
         })
     }
 
+    #[cfg(test)]
     pub(crate) fn set_sculpt_brush(&self, brush: &SculptBrushUniform) {
         self.queue
             .write_buffer(&self.sculpt_brush_buffer, 0, bytemuck::bytes_of(brush));

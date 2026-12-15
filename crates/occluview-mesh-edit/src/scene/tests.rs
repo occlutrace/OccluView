@@ -209,7 +209,7 @@ fn intersecting_section_keeps_a_local_offset_beyond_f32_range() {
     let mesh = Mesh::new(None, vertices, source.indices().to_vec()).expect("finite corners");
     let transform = Affine3A::from_scale_rotation_translation(
         Vec3::splat(1.0e-30),
-        glam::Quat::IDENTITY,
+        Quat::IDENTITY,
         Vec3::new(1.0e8, 2.0e8, -3.0e8),
     );
     let normal = Vec3::ONE.normalize();

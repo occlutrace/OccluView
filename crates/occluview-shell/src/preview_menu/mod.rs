@@ -2,6 +2,7 @@
 
 mod icons;
 
+#[cfg(windows)]
 pub(crate) use icons::PreviewMenuIcon;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,7 @@ impl PreviewMenuCommand {
             .find(|command| command.id() == id)
     }
 
+    #[cfg(windows)]
     pub(crate) const fn label_key(self) -> &'static str {
         match self {
             Self::Open => "shell-preview-open",
@@ -36,6 +38,7 @@ impl PreviewMenuCommand {
         }
     }
 
+    #[cfg(windows)]
     pub(crate) const fn icon(self) -> PreviewMenuIcon {
         match self {
             Self::Open => PreviewMenuIcon::Open,

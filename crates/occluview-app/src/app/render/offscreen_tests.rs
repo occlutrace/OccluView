@@ -383,7 +383,7 @@ fn an_armed_or_stroking_sculpt_brush_hides_the_selection_overlay() {
 
     let mut app = test_app("selection-overlay-sculpt");
     let layer = named_scene("scan", 0.0).meshes()[0].id();
-    let mut scene = app.active_context().expect("live test scene");
+    let scene = app.active_context().expect("live test scene");
 
     assert!(
         scene.selection_overlay_visible(),

@@ -126,7 +126,7 @@ fn painting_markings_rejects_an_old_fit_before_pointer_release() {
         pointer,
         generation,
     } = armed_brush_over_a_pair("align-paint-obsolete-fit");
-    let mut scene = app.active_context().expect("live scene");
+    let scene = app.active_context().expect("live scene");
     scene.tools.align.pending_fit = scene.current_fit_key();
     drop(scene);
     for events in [

@@ -319,7 +319,7 @@ mod renderer_pool_recovery_tests {
     fn waiting_for_a_renderer_gives_up_instead_of_parking_the_lane() {
         let pool = ThumbnailRendererPool::with_create(1, refuses);
         {
-            let mut state = super::lock_recover(&pool.state);
+            let mut state = lock_recover(&pool.state);
             state.total_renderers = 1;
         }
         let started = Instant::now();
@@ -371,7 +371,7 @@ mod renderer_pool_recovery_tests {
         }));
         assert!(panicked.is_err(), "the panic must reach the caller");
 
-        let state = super::lock_recover(&pool.state);
+        let state = lock_recover(&pool.state);
         assert!(
             state.idle.is_empty() && state.total_renderers == 0,
             "the suspect device must be retired, not parked: idle={} total={}",
@@ -408,7 +408,7 @@ mod renderer_pool_recovery_tests {
         );
         assert!(result.is_err(), "the render error must reach the caller");
 
-        let state = super::lock_recover(&pool.state);
+        let state = lock_recover(&pool.state);
         assert!(
             state.idle.is_empty() && state.total_renderers == 0,
             "the failed device must be retired, not parked: idle={} total={}",

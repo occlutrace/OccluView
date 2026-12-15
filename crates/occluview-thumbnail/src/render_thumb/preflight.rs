@@ -68,7 +68,7 @@ pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
 
     Ok(FileThumbnailRenderPlan {
         metadata,
-        cache_key: cache::ThumbnailFileCacheKey::new(path, &metadata),
+        cache_key: ThumbnailFileCacheKey::new(path, &metadata),
     })
 }
 
@@ -86,6 +86,6 @@ pub(in crate::render_thumb) fn prepare_stream_thumbnail_render(
 
     Ok(StreamThumbnailRenderPlan {
         kind,
-        cache_key: cache::ThumbnailStreamCacheKey::new(kind, bytes),
+        cache_key: ThumbnailStreamCacheKey::new(kind, bytes),
     })
 }

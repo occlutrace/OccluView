@@ -101,7 +101,7 @@ fn expired_file_request_does_not_return_a_content_cache_hit() {
     fixtures::tag_stl_header(&mut bytes, b"latefile");
     let path = fixtures::write_temp_fixture("deadline-file-cache-hit.stl", &bytes);
     let file_bytes = fs::read(&path).expect("fixture bytes");
-    let content_key = cache::thumbnail_file_content_key(&path, &file_bytes);
+    let content_key = thumbnail_file_content_key(&path, &file_bytes);
     let cached_pixels = vec![31_u8; usize::from(spec.size_px).pow(2) * 4];
     thumbnail_file_content_cache()
         .lock()

@@ -1,4 +1,8 @@
 //! Typed glTF 2.0 document for the GLB reader; animations, morph targets and sparse accessors are rejected.
+#![allow(
+    dead_code,
+    reason = "schema fields type-check optional glTF properties the reader ignores"
+)]
 
 use serde::Deserialize;
 

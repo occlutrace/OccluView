@@ -48,7 +48,7 @@ fn overwrite_resolves_relative_symlink_targets_against_the_link_directory() {
 #[cfg(unix)]
 #[test]
 fn an_uninspectable_destination_is_an_error_not_a_missing_file() {
-    let path = std::path::PathBuf::from("x".repeat(300));
+    let path = PathBuf::from("x".repeat(300));
     let error = resolve_overwrite_destination(&path)
         .expect_err("a path the platform cannot inspect must not be treated as absent");
     assert!(
