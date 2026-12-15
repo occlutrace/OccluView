@@ -3,15 +3,15 @@
 use crate::i18n::catalog::NumberFormat;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
-pub struct ScaleBar {
-    pub length_mm: f32,
-    pub width_px: f32,
+pub(crate) struct ScaleBar {
+    pub(crate) length_mm: f32,
+    pub(crate) width_px: f32,
 }
 
 impl ScaleBar {
     /// Picks a bar about 120 px wide, or `None` when `mm_per_px` is not positive and finite.
     #[must_use]
-    pub fn for_mm_per_px(mm_per_px: f32) -> Option<Self> {
+    pub(crate) fn for_mm_per_px(mm_per_px: f32) -> Option<Self> {
         if !mm_per_px.is_finite() || mm_per_px <= 0.0 {
             return None;
         }
@@ -29,7 +29,7 @@ impl ScaleBar {
     }
 
     #[must_use]
-    pub fn label(
+    pub(crate) fn label(
         self,
         unit: crate::app_settings::UnitDisplay,
         number_format: NumberFormat,

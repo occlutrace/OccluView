@@ -259,10 +259,8 @@ pub(crate) fn vertical_divider(ui: &mut egui::Ui, height: f32) {
 pub(crate) const TOOLBAR_HEIGHT_PX: f32 = 34.0;
 
 pub(crate) fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
-    use crate::ui::ui_theme::ThemeTokens;
-
     let tokens = ThemeTokens::from_preference(theme);
-    let dark = theme == ThemePreference::Dark;
+    let dark = tokens.is_dark();
     let mut visuals = if dark {
         egui::Visuals::dark()
     } else {
@@ -287,7 +285,7 @@ pub(crate) fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
     visuals.window_corner_radius = egui::CornerRadius::same(10);
     visuals.menu_corner_radius = egui::CornerRadius::same(8);
     visuals.window_stroke = egui::Stroke::new(1.0_f32, tokens.panel_stroke());
-    visuals.window_shadow = crate::ui::ui_theme::panel_shadow();
+    visuals.window_shadow = panel_shadow();
     visuals.popup_shadow = egui::epaint::Shadow {
         offset: [0, 3],
         blur: 12,
@@ -316,14 +314,7 @@ pub(crate) fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
     visuals.widgets.active.weak_bg_fill = accent;
     visuals.widgets.active.bg_fill = accent;
     visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0_f32, accent);
-    visuals.widgets.active.fg_stroke = egui::Stroke::new(
-        1.0_f32,
-        if dark {
-            egui::Color32::from_rgb(20, 22, 26)
-        } else {
-            egui::Color32::WHITE
-        },
-    );
+    visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0_f32, tokens.on_accent());
     visuals.widgets.active.corner_radius = egui::CornerRadius::same(4);
 
     visuals.widgets.open.weak_bg_fill = accent.gamma_multiply(0.12);
