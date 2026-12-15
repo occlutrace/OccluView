@@ -8,6 +8,12 @@ cognitive-complexity-threshold = 15
 # Max function arguments.
 too-many-arguments-threshold = 5
 
+# Tests may use expect/unwrap/panic; production code stays denied by
+# [workspace.lints.clippy].
+allow-expect-in-tests = true
+allow-unwrap-in-tests = true
+allow-panic-in-tests = true
+
 # Function length: `too_many_lines` keeps its default of 100; longer functions
 # carry a local allow. No file-length limit.
 
