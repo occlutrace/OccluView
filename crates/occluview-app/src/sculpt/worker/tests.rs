@@ -131,17 +131,7 @@ fn poisoned_live_shadow_stops_worker_without_publishing_a_stale_update() {
 #[test]
 fn poisoned_worker_publication_is_reported_instead_of_retried_forever() {
     let worker = test_worker();
-    thread::scope(|scope| {
-        let poison = scope.spawn(|| {
-            let _guard = worker
-                .state
-                .publish_boundary
-                .lock()
-                .expect("publication lock");
-            panic!("test poison");
-        });
-        assert!(poison.join().is_err());
-    });
+    worker.poison_publication_for_tests();
 
     assert!(worker.take_ordered_outputs().is_err());
     assert_eq!(
@@ -210,9 +200,6 @@ fn touched_escalation_leaves_a_warm_pick_tree() {
 }
 
 fn wait_for_topology_delta(worker: &SculptWorker) -> SculptTopologyDelta {
-    if let Ok(Some(delta)) = worker.try_take_topology_delta() {
-        return delta;
-    }
     let deadline = Instant::now() + Duration::from_secs(2);
     let remaining = deadline.saturating_duration_since(Instant::now());
     assert!(
@@ -557,6 +544,29 @@ fn worker_passes_its_cancellation_token_into_the_kernel() {
     assert!(worker.take_completion().is_none());
 }
 
+#[test]
+fn stopping_before_a_queued_dab_discards_the_command() {
+    let worker = test_worker();
+    let shadow = worker.shadow();
+    let before = shadow.read().expect("the display shadow").clone();
+    worker.state.stopping.store(true, Ordering::Release);
+    assert!(worker.try_apply(dab(), BrushMode::Add));
+    assert!(worker.wait_until_idle(Duration::from_secs(2)));
+    wait_for_worker_stop(&worker);
+    assert!(worker.take_error().is_none());
+    assert!(worker.take_update().is_none());
+    assert!(worker.take_completion().is_none());
+    let after = shadow.read().expect("the display shadow").clone();
+    assert_eq!(after.len(), before.len());
+    assert!(
+        after
+            .iter()
+            .zip(&before)
+            .all(|(now, then)| now.position == then.position),
+        "a command popped after the stop flag must not touch the display shadow"
+    );
+}
+
 fn wait_for_error(worker: &SculptWorker) -> Option<SculptFailure> {
     let Ok(queue_state) = worker.queue.state.lock() else {
         return worker.take_error();
@@ -651,6 +661,30 @@ fn a_rejected_face_update_leaves_pick_indices_unchanged() {
     });
     assert_eq!(worker.take_error(), Some(SculptFailure::InvalidVertexIndex));
     assert_eq!(worker.live_geometry().expect("geometry stays valid"), before);
+}
+
+#[test]
+fn a_face_update_past_live_indices_is_rejected_before_publication() {
+    let worker = test_worker();
+    let before = worker.live_geometry().expect("base live geometry");
+    worker.state.record_topology(SculptTopologyDelta {
+        base_vertex_count: before.0.len(),
+        appended_vertices: Vec::new(),
+        updated_vertices: Vec::new(),
+        base_index_count: before.1.len(),
+        live_index_count: before.1.len(),
+        face_updates: vec![SculptFaceUpdate {
+            triangle: (before.1.len() / 3) as u32,
+            indices: [0, 1, 2],
+        }],
+        dirty_triangles: Vec::new(),
+    });
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::ShadowShapeMismatch)
+    );
+    assert_eq!(worker.live_geometry().expect("geometry stays valid"), before);
+    assert!(!worker.has_pending_topology_delta());
 }
 
 #[test]
