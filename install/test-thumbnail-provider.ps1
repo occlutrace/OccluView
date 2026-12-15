@@ -218,7 +218,7 @@ function New-NoisyObj {
     return $path
 }
 
-# Add-Type keeps one type per name per session; the MSI lifecycle test runs this script twice.
+# Add-Type keeps one type per name per session.
 if (-not ("OccluViewShellThumbnailSmoke" -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot "OccluViewShellThumbnailSmoke.cs")
 }

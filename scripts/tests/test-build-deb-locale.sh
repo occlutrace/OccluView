@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression test for locale-independent changelog dates in install/linux/build-deb.sh.
+# Test for locale-independent changelog dates in install/linux/build-deb.sh.
 # Run after one normal install/linux/build-deb.sh so the release binaries and
 # their provenance exist.
 # Usage: bash scripts/tests/test-build-deb-locale.sh
@@ -9,14 +9,8 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repo_root"
 
-release_profile_dir="release-unwind"
-provenance_file="target/$release_profile_dir/.occluview-build-provenance"
-if [[ ! -x "target/$release_profile_dir/occluview" ||
-  ! -x "target/$release_profile_dir/occluview-cli" ||
-  ! -r "$provenance_file" ]]; then
-  echo "SKIP: run install/linux/build-deb.sh once before this test" >&2
-  exit 77
-fi
+source "$repo_root/scripts/tests/build_deb_common.sh"
+require_release_binaries
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
