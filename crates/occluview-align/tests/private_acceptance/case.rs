@@ -419,7 +419,7 @@ mod tests {
         ResidualSummary, Rigid, SearchProfile, SearchProvenance, SearchSettings, SearchWork,
     };
 
-    use super::{overlap_fraction, pose_result, residual_numbers};
+    use super::{overlap_fraction, pose_result, residual_numbers, verify_corpus_unchanged};
     use crate::{
         AssetSpec, Case, ConfidenceSpec, ExpectedReason, Expectation, NormalPolicySpec,
         ProfileSpec, RegionSpec, SearchSpec,
@@ -508,5 +508,72 @@ mod tests {
             residual_numbers(Metric::Missing(MissingReason::NoSupport)),
             (None, None)
         );
+    }
+
+    #[test]
+    fn pose_result_accepts_a_candidate_within_every_bound() {
+        let case = crate::valid_pose_case("case_0123456789ab");
+        let result = AlignmentSearchResult {
+            candidates: vec![AlignmentCandidate {
+                id: CandidateId { family: 0, proposal: 0 },
+                pose: Rigid::IDENTITY,
+                confidence: Confidence::Probable,
+                evidence: CandidateEvidence {
+                    overlap_smaller: Metric::Measured(0.75),
+                    euclidean_mm: Metric::Measured(ResidualSummary {
+                        median: 0.0,
+                        rms: 0.25,
+                        p95: 0.5,
+                    }),
+                    ..CandidateEvidence::default()
+                },
+                reasons: Vec::new(),
+                seeds: Vec::new(),
+                refinement: RefinementTermination::NotStarted,
+            }],
+            completion: Completion::Complete,
+            input_check: InputCheck::Complete,
+            work: SearchWork::default(),
+            provenance: SearchProvenance {
+                settings: SearchSettings::for_profile(SearchProfile::Standard),
+                threshold_set_id: "private-acceptance-test",
+                algorithm_version: 1,
+                input_revisions: [0, 0],
+                masked: [false, false],
+            },
+        };
+        let row = pose_result(&case, &result);
+        assert!(row.passed);
+        assert_eq!(row.rotation_error_deg, Some(0.0));
+        assert_eq!(row.translation_error_mm, Some(0.0));
+        assert_eq!(row.maximum_control_landmark_error_mm, Some(0.0));
+    }
+
+    #[test]
+    #[should_panic(expected = "private corpus changed during acceptance")]
+    fn a_changed_private_asset_fails_closed() {
+        let root = crate::TempDir::new();
+        let root_path = root.0.canonicalize().expect("fixture root canonicalizes");
+        std::fs::create_dir(root_path.join("arch")).expect("fixture directory creates");
+        let case = crate::valid_pose_case("case_0123456789ab");
+        let manifest = crate::manifest_with(vec![case]);
+        let moving = manifest.cases[0].moving.file.clone();
+        let fixed = manifest.cases[0].fixed.file.clone();
+        std::fs::write(root_path.join(&moving), b"solid moving\n")
+            .expect("fixture asset writes");
+        std::fs::write(root_path.join(&fixed), b"solid fixed\n")
+            .expect("fixture asset writes");
+        let case_id = manifest.cases[0].id.clone();
+        let records = vec![
+            (
+                case_id.clone(),
+                moving.clone(),
+                crate::receipt::sha256(b"solid moving\n"),
+            ),
+            (case_id, fixed, crate::receipt::sha256(b"solid fixed\n")),
+        ];
+        std::fs::write(root_path.join(&moving), b"solid changed\n")
+            .expect("fixture asset writes");
+        verify_corpus_unchanged(&manifest, &root_path, &records);
     }
 }

@@ -1,5 +1,5 @@
 #![no_main]
-//! STL target. Both readers sit behind the header and triangle-count checks, so the ASCII and binary loops only see input that starts from a valid file.
+//! STL target. Layout detection and header checks gate the ASCII and binary parsing loops.
 
 use libfuzzer_sys::fuzz_target;
 

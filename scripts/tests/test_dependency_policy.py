@@ -1,9 +1,15 @@
 from pathlib import Path
+import sys
+import tempfile
+import tomllib
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[2]
 CARGO = ROOT / "Cargo.toml"
 DEPENDABOT = ROOT / ".github" / "dependabot.yml"
+ABOUT = ROOT / "about.toml"
+DENY = ROOT / "deny.toml"
 
 
 def workspace_image_requirement() -> str:
@@ -11,7 +17,7 @@ def workspace_image_requirement() -> str:
         name, separator, value = line.partition("=")
         if separator and name.strip() == "image":
             return value
-    raise AssertionError("Cargo.toml declares an image requirement")
+    raise AssertionError("Cargo.toml does not declare an image requirement")
 
 
 class DependencyPolicyTests(unittest.TestCase):
@@ -21,6 +27,32 @@ class DependencyPolicyTests(unittest.TestCase):
             'dependency-name: "image"',
             DEPENDABOT.read_text(encoding="utf-8"),
         )
+
+    def test_missing_image_requirement_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "Cargo.toml"
+            missing.write_text("[workspace]\n", encoding="utf-8")
+            with unittest.mock.patch.object(sys.modules[__name__], "CARGO", missing):
+                with self.assertRaisesRegex(
+                    AssertionError,
+                    "Cargo.toml does not declare an image requirement",
+                ):
+                    workspace_image_requirement()
+
+    def test_about_and_deny_license_allow_lists_match(self):
+        about = tomllib.loads(ABOUT.read_text(encoding="utf-8"))
+        deny = tomllib.loads(DENY.read_text(encoding="utf-8"))
+        self.assertEqual(set(about["accepted"]), set(deny["licenses"]["allow"]))
+
+    def test_deny_skipped_versions_exist_in_lock(self):
+        deny = tomllib.loads(DENY.read_text(encoding="utf-8"))
+        skipped = {
+            (entry["name"], entry["version"].lstrip("="))
+            for entry in deny["bans"]["skip"]
+        }
+        lock = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))
+        packages = {(package["name"], package["version"]) for package in lock["package"]}
+        self.assertEqual(skipped - packages, set())
 
 
 if __name__ == "__main__":

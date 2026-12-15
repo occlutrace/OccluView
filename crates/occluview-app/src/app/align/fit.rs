@@ -2,12 +2,13 @@ use occluview_align::Rigid;
 
 use crate::align::state::FitKey;
 use crate::app::SceneContext;
+use crate::i18n::message_id;
 
 /// Largest accepted deviation of a correction quaternion's squared norm from 1.
 const UNIT_QUATERNION_TOLERANCE: f64 = 2e-12;
 
 impl SceneContext<'_> {
-    /// Everything a fit depends on; `None` until both roles name live, distinct layers.
+    /// Inputs a fit result is keyed to; `None` until both roles name live, distinct layers.
     pub(in crate::app::align) fn current_fit_key(&self) -> Option<FitKey> {
         let scene = self.document.scene.as_ref()?;
         let roles = [
@@ -42,11 +43,11 @@ impl SceneContext<'_> {
             && (correction.rotation.length_squared() - 1.).abs() <= UNIT_QUATERNION_TOLERANCE;
         let absolute = correction.to_affine() * key.transforms[0];
         let refusal = if self.current_fit_key().as_ref() != Some(&key) {
-            Some(crate::i18n::message_id!("align-fit-outdated"))
+            Some(message_id!("align-fit-outdated"))
         } else if !rigid_motion || !absolute.is_finite() {
-            Some(crate::i18n::message_id!("align-reject-nonfinite"))
+            Some(message_id!("align-reject-nonfinite"))
         } else if !self.commit_align_affine(absolute) {
-            Some(crate::i18n::message_id!("align-status-pose-refused"))
+            Some(message_id!("align-status-pose-refused"))
         } else {
             None
         };

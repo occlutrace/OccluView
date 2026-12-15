@@ -17,12 +17,16 @@ use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 use self::display::AlignOverlay;
 use super::SceneContext;
+use crate::align::drag::DragConstraint;
 use crate::align::geometry_cache::transform_key;
 use crate::align::markings::{AlignSide, MaskIdentity};
+use crate::align::overlay::{paint_pairs, PairPaint};
+use crate::align::panel::AlignTab;
 use crate::align::tool::{AlignPoint, ClickOutcome};
 use crate::align::worker::{
     AlignJob, AlignJobKind, AlignWorker, MeasureKey, SurfaceKey, WorldPair,
 };
+use crate::i18n::message_id;
 use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
@@ -50,9 +54,9 @@ impl SceneContext<'_> {
 
         let hover = ctx.input(|input| input.pointer.hover_pos());
         if let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) {
-            crate::align::overlay::paint_pairs(
+            paint_pairs(
                 ui.painter(),
-                &crate::align::overlay::PairPaint {
+                &PairPaint {
                     camera: &camera,
                     viewport_rect: response.rect,
                     scene: &scene,
@@ -134,11 +138,11 @@ impl SceneContext<'_> {
             Some(_) => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-two-scans")),
+                .tr(message_id!("align-status-two-scans")),
             None => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-click-moving")),
+                .tr(message_id!("align-status-click-moving")),
         });
         ctx.request_repaint();
     }
@@ -163,8 +167,8 @@ impl SceneContext<'_> {
         self.tools.align.session_poses.clear();
         self.tools.align.brush.set_armed(false);
         self.tools.align.brush.reset_target();
-        self.tools.align.tab = crate::align::panel::AlignTab::default();
-        self.tools.align.constraint = crate::align::drag::DragConstraint::default();
+        self.tools.align.tab = AlignTab::default();
+        self.tools.align.constraint = DragConstraint::default();
     }
 
     pub(super) fn layer_display_name(&self, layer: SceneMeshId) -> Option<String> {
@@ -208,7 +212,7 @@ impl SceneContext<'_> {
             return false;
         }
         // Only the Automatically tab places landmarks; the other tabs still consume the click.
-        if self.tools.align.tab != crate::align::panel::AlignTab::Automatically {
+        if self.tools.align.tab != AlignTab::Automatically {
             return true;
         }
         let Some(pointer) = response.interact_pointer_pos() else {
@@ -228,7 +232,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-no-surface")),
+                    .tr(message_id!("align-status-no-surface")),
             );
             return true;
         }
@@ -254,7 +258,7 @@ impl SceneContext<'_> {
             self.adopt_swapped_roles(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-turned")),
+                    .tr(message_id!("align-status-turned")),
             );
         }
         self.tools.align.status = Some(match outcome {
@@ -262,19 +266,19 @@ impl SceneContext<'_> {
             ClickOutcome::StartedPair => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-now-other")),
+                .tr(message_id!("align-status-now-other")),
             ClickOutcome::CompletedPair(index) => self.ui.locale.tr_with(
-                crate::i18n::message_id!("align-pair-placed"),
+                message_id!("align-pair-placed"),
                 &[("n", &(index + 1).to_string())],
             ),
             ClickOutcome::MovedPending => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-moved")),
+                .tr(message_id!("align-status-moved")),
             ClickOutcome::RefusedThirdLayer => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-status-wrong-scan")),
+                .tr(message_id!("align-status-wrong-scan")),
         });
         ctx.request_repaint();
         true
@@ -285,7 +289,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-reject-toomany")),
+                    .tr(message_id!("align-reject-toomany")),
             );
             return;
         }
@@ -301,7 +305,7 @@ impl SceneContext<'_> {
     }
 
     pub(in crate::app::align) fn run_align_measure(&mut self) {
-        if !self.alignment_measurement_ready() || !self.tools.align.settings.show_deviation {
+        if !self.align_measure_allowed(AlignJobKind::Measure) {
             return;
         }
         self.submit_align_job(AlignJobKind::Measure, Vec::new());
@@ -365,7 +369,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-place-first")),
+                    .tr(message_id!("align-status-place-first")),
             );
             return;
         };
@@ -379,10 +383,10 @@ impl SceneContext<'_> {
             let name = self.layer_display_name(hidden).unwrap_or_else(|| {
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-one-scan"))
+                    .tr(message_id!("align-status-one-scan"))
             });
             self.tools.align.status = Some(self.ui.locale.tr_with(
-                crate::i18n::message_id!("align-status-hidden"),
+                message_id!("align-status-hidden"),
                 &[("name", &name)],
             ));
             return;
@@ -393,7 +397,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-scaled")),
+                    .tr(message_id!("align-status-scaled")),
             );
             return;
         }
@@ -456,7 +460,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-status-worker-unavailable")),
+                    .tr(message_id!("align-status-worker-unavailable")),
             );
             return;
         }
@@ -476,7 +480,7 @@ impl SceneContext<'_> {
             self.tools.align.status = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("align-markings-dropped")),
+                    .tr(message_id!("align-markings-dropped")),
             );
             return;
         }
@@ -484,15 +488,15 @@ impl SceneContext<'_> {
             AlignJobKind::Align => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-job-align")),
+                .tr(message_id!("align-job-align")),
             AlignJobKind::Refine => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-job-refine")),
+                .tr(message_id!("align-job-refine")),
             AlignJobKind::Measure => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-job-measure")),
+                .tr(message_id!("align-job-measure")),
         });
     }
 

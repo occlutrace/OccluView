@@ -1,4 +1,7 @@
-use occluview_core::{Mesh, Vertex};
+use eframe::egui;
+use glam::Vec3;
+use occluview_core::test_support::two_triangle_mesh;
+use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 
 use super::super::screen_polygon::{
     polygon_contains, triangle_intersects_polygon, ScreenPoint,
@@ -7,7 +10,7 @@ use super::super::test_fixtures::{
     box_polygon, dense_lasso_fixture, grid_mesh, lasso_over_dense_mesh, ortho_camera,
     polygon_selected, viewport_rect,
 };
-use super::*;
+use super::{FaceSelectionState, ScreenPolygonSelectionRequest};
 
 fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
     let polygon: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
@@ -18,7 +21,7 @@ fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
 fn screen_polygon_selection_rejects_nonfinite_outlines_without_changing_marks() {
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(
-        occluview_core::test_support::two_triangle_mesh(Some("invalid outline"))
+        two_triangle_mesh(Some("invalid outline"))
             .unwrap_or_else(|| panic!("valid fixture mesh")),
     ));
     let Some(mut selection) = FaceSelectionState::empty_for_layer(scene.meshes()[0].id(), 2) else {
@@ -40,8 +43,8 @@ fn screen_polygon_selection_rejects_nonfinite_outlines_without_changing_marks() 
                         viewport_rect: viewport,
                         polygon_px: &polygon,
                         unmark,
-                        through_mesh: true
-                    }
+                        through_mesh: true,
+                    },
                 ),
                 None
             );

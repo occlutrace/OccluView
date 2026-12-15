@@ -1,5 +1,5 @@
 #![no_main]
-//! PLY target. The property and face loops are reached only after a parseable header, so the seed corpus carries one valid header per format variant.
+//! PLY target. The header gates the loops; seeds cover each format variant.
 
 use libfuzzer_sys::fuzz_target;
 

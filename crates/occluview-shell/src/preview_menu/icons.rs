@@ -20,7 +20,7 @@ pub(crate) enum PreviewMenuIcon {
 }
 
 impl PreviewMenuIcon {
-    /// Rasterize this glyph to a top-down RGBA buffer of `size_px * size_px * 4` bytes.
+    /// Rasterize this glyph to a top-down RGBA buffer; `size_px` is raised to at least 1.
     pub(crate) fn rasterize(self, size_px: u32) -> Vec<u8> {
         let mut raster = Raster::new(size_px.max(1) as usize);
         self.paint(&mut raster);

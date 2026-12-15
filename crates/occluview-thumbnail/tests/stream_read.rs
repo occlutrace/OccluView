@@ -61,6 +61,31 @@ fn stream_bounds_are_safe_at_zero_and_maximum_caps() {
 }
 
 #[test]
+fn maximum_cap_bounds_return_read_failed_instead_of_panicking() {
+    let declared = read_capped_stream(
+        StreamReadBounds {
+            declared_len: Some(u64::MAX),
+            max_bytes: usize::MAX,
+            min_buffer_bytes: 4,
+            chunk_bytes: 8,
+        },
+        |_| Ok(0),
+    );
+    assert_eq!(declared, StreamRead::ReadFailed);
+
+    let chunked = read_capped_stream(
+        StreamReadBounds {
+            declared_len: None,
+            max_bytes: usize::MAX,
+            min_buffer_bytes: 4,
+            chunk_bytes: usize::MAX,
+        },
+        |_| Ok(0),
+    );
+    assert_eq!(chunked, StreamRead::ReadFailed);
+}
+
+#[test]
 fn expired_deadline_prevents_the_next_shell_stream_read() {
     let mut read_started = false;
     let result = read_capped_stream_until(BOUNDS, Instant::now(), |_buf| {
@@ -95,6 +120,29 @@ fn stream_read_with_a_future_deadline_completes() {
             Ok(take)
         },
     );
+    assert_eq!(result, StreamRead::Complete(data.to_vec()));
+}
+
+#[test]
+fn stream_shorter_than_its_declared_length_completes_with_the_bytes_read() {
+    let data = *b"short";
+    let mut cursor = 0usize;
+    let result = read_capped_stream(
+        StreamReadBounds {
+            declared_len: Some(64),
+            ..BOUNDS
+        },
+        |buf| {
+            if cursor >= data.len() {
+                return Ok(0);
+            }
+            let take = (data.len() - cursor).min(buf.len());
+            buf[..take].copy_from_slice(&data[cursor..cursor + take]);
+            cursor += take;
+            Ok(take)
+        },
+    );
+
     assert_eq!(result, StreamRead::Complete(data.to_vec()));
 }
 
@@ -259,4 +307,53 @@ fn successful_stream_returns_complete_bytes() {
     );
 
     assert_eq!(result, StreamRead::Complete(data.to_vec()));
+}
+
+#[test]
+fn a_maximum_declared_length_reports_overcap_with_the_clamped_length() {
+    let mut called = false;
+    let result = read_capped_stream(
+        StreamReadBounds {
+            declared_len: Some(u64::MAX),
+            max_bytes: 1024,
+            min_buffer_bytes: 16,
+            chunk_bytes: 64,
+        },
+        |_buf| {
+            called = true;
+            Ok(0)
+        },
+    );
+
+    assert_eq!(result, StreamRead::OverCap { byte_len: usize::MAX });
+    assert!(!called, "an oversize declaration should fail before any read");
+}
+
+#[test]
+fn deadline_between_chunks_stops_before_the_next_read() {
+    let deadline = Instant::now() + Duration::from_millis(50);
+    let mut reads = 0usize;
+    let result = read_capped_stream_until(
+        StreamReadBounds {
+            declared_len: None,
+            ..BOUNDS
+        },
+        deadline,
+        |buf| {
+            reads += 1;
+            if reads == 1 {
+                while Instant::now() < deadline {
+                    std::thread::yield_now();
+                }
+            }
+            buf[0] = 1;
+            Ok(1)
+        },
+    );
+
+    assert_eq!(result, StreamRead::TimedOut);
+    assert!(
+        reads <= 1,
+        "a deadline reached during a read must stop the next chunk"
+    );
 }

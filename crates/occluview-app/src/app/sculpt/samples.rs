@@ -4,14 +4,14 @@ use eframe::egui;
 
 use crate::app::SceneContext;
 use crate::mesh_editor::overlay;
+use crate::sculpt::kernel::BrushRayStep;
+use crate::sculpt::tool::{uniform_scale_factor, PendingSculptPress, RetainedSculptSample};
 
 use super::geometry::sculpt_target;
 use super::input::{
     pointer_changed, SculptRaySample, SculptSampleAdmission, SculptTargetRaySample,
 };
 use super::stroke::{local_brush_ray_step, BrushSettings, LocalBrushRayInput};
-use crate::sculpt::kernel::BrushRayStep;
-use crate::sculpt::tool::{uniform_scale_factor, PendingSculptPress, RetainedSculptSample};
 
 impl SceneContext<'_> {
     /// Retries retained samples in order and stops at the first refused path break or step.
@@ -172,11 +172,9 @@ impl SceneContext<'_> {
         };
         let point = [sample.pointer.x, sample.pointer.y];
         let queue_drained = self.flush_retained_sculpt_samples();
-        if !queue_drained && !path_break_pending && !pointer_changed(input_pointer, point) {
-            return true;
-        }
-        if !path_break_pending && !pointer_changed(input_pointer, point) {
-            return false;
+        let moving = path_break_pending || pointer_changed(input_pointer, point);
+        if !moving {
+            return !queue_drained;
         }
         let Some(step) = self.sculpt_pointer_ray_step(ctx, sample) else {
             return false;

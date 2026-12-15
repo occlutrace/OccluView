@@ -40,7 +40,7 @@ pub(crate) fn field_value_at(
     )
 }
 
-/// Barycentric coordinates of `point`; `None` for a degenerate triangle or non-finite input.
+/// Barycentric coordinates of `point`; `None` for a degenerate triangle.
 fn barycentric(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)> {
     let v0 = b - a;
     let v1 = c - a;

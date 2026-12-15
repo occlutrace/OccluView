@@ -10,6 +10,7 @@ use eframe::egui;
 use glam::Vec3;
 use occluview_core::{Aabb, Camera, SceneMeshId};
 use occluview_mesh_edit::scene::{SceneSection, SectionPlane};
+use occluview_render::ClipPlane;
 
 const SLICE_ZOOM_STEP: f32 = 1.15;
 const SLICE_ZOOM_MIN: f32 = 0.4;
@@ -86,6 +87,10 @@ impl SectionViewFrame {
 
     pub(crate) fn normal(self) -> Vec3 {
         self.normal
+    }
+
+    pub(crate) fn clip_plane(self) -> ClipPlane {
+        ClipPlane::new(self.normal.to_array(), self.normal.dot(self.pose.center))
     }
 
     pub(crate) fn section_plane(self) -> Option<SectionPlane> {

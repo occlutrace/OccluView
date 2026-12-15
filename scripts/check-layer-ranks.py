@@ -19,6 +19,8 @@ import sys
 def check_ranks(metadata):
     """Return the layer-rank problems in cargo metadata, empty when ranks are sound."""
     ranks = (metadata.get("metadata") or {}).get("layer-ranks", {})
+    if not isinstance(ranks, dict):
+        return ["layer-ranks: must be a table of crate names to integer ranks"]
     members = {package["name"] for package in metadata["packages"]}
     problems = []
     for name in sorted(members - set(ranks)):
@@ -69,7 +71,11 @@ def main():
         )
         print(message, file=sys.stderr)
         return 2
-    metadata = json.loads(result.stdout)
+    try:
+        metadata = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        print(f"layer ranks: cargo metadata returned invalid JSON: {error}", file=sys.stderr)
+        return 2
     problems = check_ranks(metadata)
     for problem in problems:
         print(problem, file=sys.stderr)

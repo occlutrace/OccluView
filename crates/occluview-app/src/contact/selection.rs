@@ -72,16 +72,17 @@ fn world_center(entry: &SceneMesh) -> Vec3 {
     (min + max) * 0.5
 }
 
+/// Whether `layer` is a visible non-point-cloud mesh with at least one triangle.
+pub(crate) fn is_measurable_surface(scene: &Scene, layer: SceneMeshId) -> bool {
+    scene.meshes().iter().find(|entry| entry.id() == layer).is_some_and(|entry| {
+        entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.indices().len() >= 3
+    })
+}
+
 /// Whether `layer` is a visible triangle mesh with a visible triangle-mesh
 /// antagonist.
 pub(crate) fn can_read_contacts(scene: &Scene, layer: SceneMeshId) -> bool {
-    let Some(entry) = scene.meshes().iter().find(|entry| entry.id() == layer) else {
-        return false;
-    };
-    entry.visible
-        && !entry.mesh.is_point_cloud()
-        && entry.mesh.indices().len() >= 3
-        && antagonist_for(scene, layer).is_some()
+    is_measurable_surface(scene, layer) && antagonist_for(scene, layer).is_some()
 }
 
 /// Build the identity of a measurement from its pair, geometry, poses, and

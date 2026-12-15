@@ -8,6 +8,7 @@ use std::time::Duration;
 use occluview_formats::dispatch::read_opened_file_bytes_with_limit;
 use occluview_formats::probe::probe;
 use occluview_formats::FormatKind;
+use occluview_render::ThumbnailSpec;
 
 use crate::render_thumb::file::file_thumbnail_can_share_primary_bytes;
 use crate::render_thumb::loading::load_thumbnail_mesh_from_opened_file;
@@ -60,7 +61,34 @@ fn file_thumbnail_cache_downscales_the_smallest_divisible_larger_size() {
     let small = vec![7_u8; 4 * 4 * 4];
     cache.insert(key.clone(), 8, &large);
     cache.insert(key.clone(), 4, &small);
-    assert_eq!(cache.get(&key, 2), Some(vec![7_u8; 4]));
+    assert_eq!(cache.get(&key, 2), Some(vec![7_u8; 2 * 2 * 4]));
+}
+
+#[test]
+fn thumbnail_cache_get_refreshes_recency_before_eviction() {
+    let mut cache = cache::ThumbnailFileCache::new(2, 4 * 1024 * 1024);
+    let first = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/lru-first.stl"),
+        byte_len: 10,
+        modified_nanos: 1,
+    };
+    let second = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/lru-second.stl"),
+        byte_len: 11,
+        modified_nanos: 2,
+    };
+    let third = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/lru-third.stl"),
+        byte_len: 12,
+        modified_nanos: 3,
+    };
+    let pixels = vec![1_u8; 4 * 4 * 4];
+    cache.insert(first.clone(), 4, &pixels);
+    cache.insert(second.clone(), 4, &pixels);
+    assert_eq!(cache.get(&first, 4), Some(pixels.clone()));
+    cache.insert(third.clone(), 4, &pixels);
+    assert_eq!(cache.get(&first, 4), Some(pixels.clone()));
+    assert!(cache.get(&second, 4).is_none());
 }
 
 #[test]
@@ -85,6 +113,19 @@ fn thumbnail_cache_keeps_background_variants_isolated() {
 }
 
 #[test]
+fn thumbnail_cache_skips_larger_sizes_that_do_not_divide_evenly() {
+    let mut cache = cache::ThumbnailFileCache::default();
+    let key = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/nondivisible.stl"),
+        byte_len: 123,
+        modified_nanos: 456,
+    };
+    let pixels = vec![1_u8; 4 * 4 * 4];
+    cache.insert(key.clone(), 4, &pixels);
+    assert_eq!(cache.get(&key, 3), None);
+}
+
+#[test]
 fn file_thumbnail_cache_evicts_oldest_files_to_stay_bounded() {
     let mut cache = cache::ThumbnailFileCache::new(1, 4 * 1024 * 1024);
     let first = ThumbnailFileCacheKey {
@@ -105,23 +146,23 @@ fn file_thumbnail_cache_evicts_oldest_files_to_stay_bounded() {
 }
 
 #[test]
-fn file_thumbnail_cache_evicts_entries_to_stay_under_the_byte_budget() {
-    let mut cache = cache::ThumbnailFileCache::new(8, 1536);
+fn thumbnail_cache_evicts_oldest_entry_when_byte_budget_is_exceeded() {
+    let mut cache = cache::ThumbnailFileCache::new(4, 96);
     let first = ThumbnailFileCacheKey {
-        path: PathBuf::from("/tmp/byte-budget-first.stl"),
+        path: PathBuf::from("/tmp/byte-exceeded-first.stl"),
         byte_len: 10,
         modified_nanos: 1,
     };
     let second = ThumbnailFileCacheKey {
-        path: PathBuf::from("/tmp/byte-budget-second.stl"),
+        path: PathBuf::from("/tmp/byte-exceeded-second.stl"),
         byte_len: 11,
         modified_nanos: 2,
     };
-    let pixels = vec![1_u8; 16 * 16 * 4];
-    cache.insert(first.clone(), 16, &pixels);
-    cache.insert(second.clone(), 16, &pixels);
-    assert!(cache.get(&first, 16).is_none());
-    assert_eq!(cache.get(&second, 16), Some(pixels));
+    let pixels = vec![5_u8; 4 * 4 * 4];
+    cache.insert(first.clone(), 4, &pixels);
+    cache.insert(second.clone(), 4, &pixels);
+    assert!(cache.get(&first, 4).is_none());
+    assert_eq!(cache.get(&second, 4), Some(pixels));
 }
 
 #[test]
@@ -175,6 +216,35 @@ fn an_unchanged_path_serves_cached_pixels_without_reading_the_file() {
         "an unchanged path must be answered from the path cache, not read and rendered again"
     );
     let _ = fs::remove_file(path);
+}
+
+#[test]
+fn an_identical_copy_serves_content_cached_pixels() {
+    let bytes = fixtures::binary_stl_cube();
+    let source = fixtures::write_temp_fixture("content-share-source.stl", &bytes);
+    let copy = fixtures::write_temp_fixture("content-share-copy.stl", &bytes);
+    let spec = ThumbnailSpec {
+        size_px: 64,
+        ..Default::default()
+    };
+    let seeded = vec![0xCD_u8; 64 * 64 * 4];
+    thumbnail_file_content_cache()
+        .lock()
+        .expect("content cache lock")
+        .insert_with_background(
+            thumbnail_file_content_key(&copy, &bytes),
+            spec.size_px,
+            thumbnail_background_key(spec.background),
+            &seeded,
+        );
+
+    assert_eq!(
+        try_render_thumbnail_file(&source, spec, Duration::from_secs(2)),
+        ThumbnailAttempt::Bitmap(seeded),
+        "an identical copy must be answered from the content cache"
+    );
+    let _ = fs::remove_file(source);
+    let _ = fs::remove_file(copy);
 }
 
 #[test]
@@ -253,7 +323,7 @@ fn owned_primary_bytes_drive_both_digest_and_parse_after_path_changes() {
 
 #[test]
 fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
-    let unique = fixtures::unique_nanos();
+    let unique = fixtures::unique_fixture_id();
     let root = std::env::temp_dir().join(format!("occluview-companion-cache-{unique}"));
     let obj_a = root.join("obj-a");
     let obj_b = root.join("obj-b");
@@ -441,4 +511,19 @@ fn large_content_keys_track_geometry_across_moments_and_copies() {
     );
     let _ = fs::remove_file(copy_path);
     let _ = fs::remove_file(path);
+}
+
+#[test]
+fn thumbnail_cache_insert_replaces_the_same_size_and_background() {
+    let mut cache = cache::ThumbnailFileCache::new(4, 4 * 4 * 4);
+    let key = ThumbnailFileCacheKey {
+        path: PathBuf::from("/tmp/replacement.stl"),
+        byte_len: 123,
+        modified_nanos: 456,
+    };
+    let first = vec![1_u8; 4 * 4 * 4];
+    let second = vec![2_u8; 4 * 4 * 4];
+    cache.insert(key.clone(), 4, &first);
+    cache.insert(key.clone(), 4, &second);
+    assert_eq!(cache.get(&key, 4), Some(second));
 }

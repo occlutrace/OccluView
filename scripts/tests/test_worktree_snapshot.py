@@ -101,6 +101,11 @@ class WorktreeSnapshotTests(unittest.TestCase):
         note.unlink()
         self.assertEqual(self.snapshot(root), initial)
 
+    def test_snapshot_from_subdirectory_matches_repository_root(self):
+        root = self.create_repository({"sub/tracked.txt": "a"})
+        (root / "note.txt").write_text("note", encoding="utf-8")
+        self.assertEqual(self.snapshot(root / "sub"), self.snapshot(root))
+
     def test_tracked_and_staged_changes_change_the_digest(self):
         root = self.create_repository({"tracked.txt": "a"})
         initial = self.snapshot(root)

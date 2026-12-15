@@ -2,9 +2,11 @@
 
 use std::path::{Path, PathBuf};
 
+/// Activation generation; a token matches only the activation that issued it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceToken(u64);
 
+/// Staged stream or path for one shell activation; staging or clearing advances the token.
 #[derive(Debug)]
 pub(crate) struct DeferredSource<S> {
     pending_stream: Option<S>,

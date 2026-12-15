@@ -2,14 +2,15 @@
 
 use std::time::Instant;
 
+use windows::Win32::System::Com::{IStream, STATFLAG, STATSTG, STREAM_SEEK_SET};
+
 use occluview_thumbnail::render_thumb::MAX_THUMBNAIL_INPUT_BYTES;
 use occluview_thumbnail::stream_read::{
     read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds,
 };
 
-use windows::Win32::System::Com::{IStream, STATFLAG, STATSTG, STREAM_SEEK_SET};
-
 const MIN_STREAM_BUFFER_BYTES: usize = 16 * 1024;
+
 const STREAM_READ_CHUNK_BYTES: usize = 1024 * 1024;
 
 /// Seek `stream` back to its start.

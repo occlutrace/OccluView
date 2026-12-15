@@ -1,11 +1,14 @@
 //! Failure-to-placeholder mapping: corrupt files get the "!" badge, other failures a plain cube.
 
+use std::fs;
+
 use occluview_core::CoreError;
 use occluview_formats::FormatError;
 use occluview_render::RenderError;
 
-use crate::placeholder::PlaceholderKind;
+use crate::placeholder::{PlaceholderKind, placeholder_thumbnail_kind};
 use crate::render_thumb::fallback::placeholder_kind_for_error;
+use crate::ThumbnailError;
 
 use super::*;
 
@@ -125,12 +128,20 @@ fn unsupported_extension_returns_the_plain_placeholder() {
 #[test]
 fn over_budget_input_returns_the_plain_placeholder() {
     let spec = spec_256();
-    let pixels = placeholder_for_oversize_input(spec, 900 * 1024 * 1024);
+    let path = fixtures::write_temp_fixture("stl", b"");
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .expect("open sparse fixture")
+        .set_len(MAX_THUMBNAIL_FILE_BYTES as u64 + 1)
+        .expect("grow sparse fixture above the thumbnail cap");
+    let pixels = render_thumbnail_file_or_placeholder(&path, spec);
     assert_eq!(
         pixels,
         placeholder_thumbnail_kind(spec, PlaceholderKind::Plain),
         "over-budget files should get the plain placeholder, not the corrupt badge"
     );
+    let _ = fs::remove_file(path);
 }
 
 #[test]

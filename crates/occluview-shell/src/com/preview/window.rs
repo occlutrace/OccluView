@@ -22,6 +22,7 @@ use super::handler::PreviewDragMode;
 use super::PreviewHandler;
 
 const VK_F: u32 = 0x46;
+
 const VK_W: u32 = 0x57;
 
 /// Window class name of the preview child window.
@@ -259,12 +260,13 @@ fn wheel_delta_from_wparam(wparam: WPARAM) -> i16 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use windows::core::{ComObject, Interface};
     use windows::Win32::UI::Shell::IPreviewHandler;
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, WINDOW_EX_STYLE, WINDOW_STYLE,
     };
+
+    use super::*;
 
     #[test]
     fn auto_repeat_key_messages_are_recognized() {
