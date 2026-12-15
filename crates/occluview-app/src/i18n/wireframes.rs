@@ -146,6 +146,19 @@ fn collect_texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<(egui::Rect, Stri
     out
 }
 
+/// Center of the first text shape whose galley text matches `label`.
+pub(crate) fn text_center(output: &egui::FullOutput, label: &str) -> Option<egui::Pos2> {
+    output
+        .shapes
+        .iter()
+        .find_map(|shaped| match &shaped.shape {
+            egui::epaint::Shape::Text(shape) if shape.galley.text() == label => {
+                Some(shape.visual_bounding_rect().center())
+            }
+            _ => None,
+        })
+}
+
 /// Render one UI pass and save a wireframe PNG at 1 pixel per point.
 pub(crate) fn save_shot_with_texts(
     name: &str,

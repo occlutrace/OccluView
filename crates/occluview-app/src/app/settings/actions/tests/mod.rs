@@ -7,26 +7,13 @@ use crate::app_settings::ScrollBehavior;
 use crate::app_settings::Settings;
 use crate::desktop::recent_files::RecentFiles;
 use crate::desktop::update_notice::UpdateCheckStatus;
-use crate::i18n::os::OsLocaleSource;
 use crate::i18n::preference::UiLanguagePreference;
 use crate::i18n::LocaleManager;
 
 mod popup;
 mod language;
-mod modal;
+mod about;
 mod screenshot;
-
-struct FixedLocales(&'static [&'static str]);
-
-impl OsLocaleSource for FixedLocales {
-    fn preferred_languages(&self) -> Vec<String> {
-        self.0.iter().map(|tag| (*tag).to_owned()).collect()
-    }
-}
-
-fn locale_from_system_languages(tags: &'static [&'static str]) -> LocaleManager {
-    LocaleManager::startup(None, &FixedLocales(tags)).0
-}
 
 fn standard_screen() -> egui::Rect {
     egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(500.0, 384.0))
@@ -259,15 +246,7 @@ fn click_tall_screen_with_locale(
 }
 
 fn text_center(output: &egui::FullOutput, label: &str) -> anyhow::Result<egui::Pos2> {
-    output
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            egui::epaint::Shape::Text(text) if text.galley.text() == label => {
-                Some(text.visual_bounding_rect().center())
-            }
-            _ => None,
-        })
+    crate::i18n::wireframes::text_center(output, label)
         .ok_or_else(|| anyhow::anyhow!("the production Settings popup should render {label}"))
 }
 
