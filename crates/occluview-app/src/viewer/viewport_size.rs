@@ -37,7 +37,7 @@ fn fitted_render_extent_px(width_px: f32, height_px: f32) -> [u16; 2] {
     ]
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn clamped_render_dimension_px(px: f32) -> u16 {
     px.round()
         .clamp(f32::from(MIN_RENDER_EXTENT_PX), f32::from(MAX_RENDER_EXTENT_PX)) as u16

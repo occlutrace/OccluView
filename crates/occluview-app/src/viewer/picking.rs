@@ -145,7 +145,7 @@ impl OrthoProjector {
         })
     }
 
-    /// World point to screen pixel and depth; `None` if non-finite.
+    /// World point to viewport point and depth; `None` if non-finite.
     #[inline]
     pub(crate) fn project(&self, point: Vec3) -> Option<(egui::Pos2, f32)> {
         if !point.is_finite() {

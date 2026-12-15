@@ -11,7 +11,7 @@ pub(crate) struct ScaleBar {
 }
 
 impl ScaleBar {
-    /// Picks a bar about 120 px wide, or `None` when `mm_per_px` is not positive and finite.
+    /// Picks a bar about 120 px wide, or `None` when the width is not finite and positive.
     #[must_use]
     pub(crate) fn for_mm_per_px(mm_per_px: f32) -> Option<Self> {
         if !mm_per_px.is_finite() || mm_per_px <= 0.0 {

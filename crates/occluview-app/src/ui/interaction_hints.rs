@@ -339,6 +339,7 @@ const CONTACTS: &[HintRow] = &[
     },
 ];
 
+/// Help sections in display order, each with its gesture rows.
 pub(crate) const ALL_SECTIONS: &[HintSection] = &[
     HintSection {
         key: crate::i18n::message_id!("help-section-navigation"),

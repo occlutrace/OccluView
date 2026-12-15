@@ -13,7 +13,7 @@ const CLOSE_FIRST_RADIUS_PX: f32 = 8.0;
 const FREEHAND_MIN_SPACING_PX: f32 = 4.0;
 
 /// One frame of pointer and key input. Screen points.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct LassoFrameInput {
     pub pressed: bool,
