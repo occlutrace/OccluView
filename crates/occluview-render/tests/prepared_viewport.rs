@@ -5,6 +5,7 @@
 mod common;
 
 use glam::Vec3;
+
 use occluview_core::test_support::render_triangle_mesh;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{

@@ -17,8 +17,11 @@ use occluview_render::{
 use common::{camera_at, gpu_test_lock, identity_uniform};
 
 const SHARED_WIDTH: u32 = 32;
+
 const SHARED_HEIGHT: u32 = 24;
+
 const RGBA_BYTES_PER_PIXEL: usize = 4;
+
 /// `bytes_per_row` in a texture-to-buffer copy must be a multiple of 256.
 const SHARED_PADDED_BYTES_PER_ROW: u32 = 256;
 
