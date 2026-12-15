@@ -149,6 +149,7 @@ impl OccluViewApp {
         app
     }
 
+    /// Borrow the state of the scene with `key`, or `None` when no scene has that key.
     pub(super) fn scene_context(&mut self, key: SceneKey) -> Option<SceneContext<'_>> {
         let summaries = self.workspace.summaries();
         let append_blocked_scene_keys = self
@@ -224,6 +225,7 @@ impl OccluViewApp {
         })
     }
 
+    /// Borrow the state of the active scene, or `None` when the workspace has no active scene.
     pub(super) fn active_context(&mut self) -> Option<SceneContext<'_>> {
         let key = self.workspace.scene(self.workspace.active_id())?.key;
         self.scene_context(key)
@@ -256,6 +258,7 @@ impl SceneContext<'_> {
         self.handle_edit_shortcuts_unguarded(ctx);
     }
 
+    /// Fit the camera to the loaded scene, or clear it when no scene is loaded.
     pub(super) fn reset_camera_to_home(&mut self) {
         let Some(scene) = self.document.scene.as_ref() else {
             self.render.camera = None;
@@ -276,6 +279,7 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
+    /// True when a loaded scene has a bounding box the Cut View can render.
     pub(super) fn can_render_cut_view(&self) -> bool {
         self.document
             .scene
@@ -283,6 +287,7 @@ impl SceneContext<'_> {
             .is_some_and(|scene| CutTool::can_render_bbox(scene.bbox()))
     }
 
+    /// True when at least one visible layer is not a point cloud.
     pub(super) fn has_measurable_layer(&self) -> bool {
         self.document.scene.as_ref().is_some_and(|scene| {
             scene

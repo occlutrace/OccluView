@@ -13,6 +13,7 @@ use super::information_dialog::InformationDialog;
 use super::SceneContext;
 
 const THIRD_PARTY_NOTICES: &str = include_str!("../../../../THIRD-PARTY-NOTICES.md");
+
 const NATIVE_NOTICES: &str = include_str!("../../../../THIRD-PARTY-NOTICES-NATIVE.md");
 
 fn notice_lines() -> &'static [&'static str] {

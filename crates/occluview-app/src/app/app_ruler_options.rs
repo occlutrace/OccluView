@@ -14,9 +14,13 @@ use crate::ui::ui_theme;
 use super::SceneContext;
 
 const STRIP_ID: &str = "ruler-options-strip";
+
 const STRIP_GAP_PX: f32 = 10.0;
+
 const STRIP_FIRST_WIDTH_PX: f32 = 420.0;
+
 const CHIP_PADDING_PX: f32 = 22.0;
+
 /// Width the glyph adds in a chip, as `ui::chip::chip` draws it.
 const CHIP_GLYPH_PX: f32 = 20.0;
 

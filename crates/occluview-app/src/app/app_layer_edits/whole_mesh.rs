@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use occluview_core::{CoreError, Mesh, Scene};
 use occluview_mesh_edit::{
-    fill_selected_holes_in_mesh, invert_mesh_orientation, CLOSE_HOLES_EDGE_CEILING,
-    CoreMeshEditResult, FaceSelection, MeshEditOptions, MeshEditReport,
+    fill_selected_holes_in_mesh, invert_mesh_orientation, CoreMeshEditResult, FaceSelection,
+    MeshEditOptions, MeshEditReport,
 };
 
 use crate::app::SceneContext;
@@ -180,9 +180,6 @@ fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
         heal_boundary_rims: true,
         ..MeshEditOptions::default()
     };
-    if close_holes_limit_mm.is_some() {
-        options.max_boundary_loop = CLOSE_HOLES_EDGE_CEILING;
-    }
     options
 }
 

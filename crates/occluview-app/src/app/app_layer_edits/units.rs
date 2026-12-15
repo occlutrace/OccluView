@@ -8,7 +8,7 @@ use crate::edit_mode::EditModeCommand;
 use crate::i18n::message_id;
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
 
-use super::{structural_apply, with_undoable_note};
+use super::{refuse_busy_layer_edit, structural_apply, with_undoable_note};
 
 impl SceneContext<'_> {
     /// Confirm source units for every layer sharing the clicked layer's source.
@@ -36,7 +36,7 @@ impl SceneContext<'_> {
             || self.tools.sculpt.is_busy()
             || self.align_active()
         {
-            return super::refuse_busy_layer_edit(self.scene_ui, &self.ui.locale);
+            return refuse_busy_layer_edit(self.scene_ui, &self.ui.locale);
         }
         if !confirm_source_units(
             self.document,
