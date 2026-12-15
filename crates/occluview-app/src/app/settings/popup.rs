@@ -53,7 +53,7 @@ pub(in crate::app) fn show_settings_toolbar_toggle(
 
 /// Action chosen in the settings popup, applied by settings::actions.
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate::app) enum SettingsAction {
+pub(in crate::app::settings) enum SettingsAction {
     SetRememberExportDir(bool),
     SetUpdateCheckOnStart(bool),
     SetFrameSceneOnOpen(bool),
@@ -85,7 +85,7 @@ pub(in crate::app) enum SettingsAction {
     clippy::too_many_arguments,
     reason = "the UI boundary needs settings, locale, and persistence status"
 )]
-pub(in crate::app) fn settings_popup(
+pub(in crate::app::settings) fn settings_popup(
     trigger: &egui::Response,
     settings: &Settings,
     locale: &LocaleManager,

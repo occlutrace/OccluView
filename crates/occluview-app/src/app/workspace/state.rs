@@ -30,7 +30,7 @@ pub(in crate::app) struct WorkspaceState {
     pub(in crate::app) commands: VecDeque<WorkspaceCommand>,
     pub(in crate::app) layer_drag: Option<LayerDragPayload>,
     /// Target painted this frame; kept after the drag ends so the highlight can fade.
-    pub(in crate::app) layer_drop_target: Option<LayerDropTarget>,
+    pub(in crate::app::workspace) layer_drop_target: Option<LayerDropTarget>,
     pub(in crate::app) scene_tab_rects: Vec<(SceneKey, egui::Rect)>,
     pub(in crate::app) scene_create_rect: Option<egui::Rect>,
     pub(in crate::app) pending_drop: Option<Vec<PathBuf>>,

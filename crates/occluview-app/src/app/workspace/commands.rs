@@ -22,7 +22,7 @@ pub(in crate::app) enum TransferDestination {
     },
 }
 
-/// Ordered, non-empty layer IDs for one workspace transfer.
+/// Ordered layer IDs for one workspace transfer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app) struct LayerIds(Vec<SceneMeshId>);
 
@@ -54,7 +54,7 @@ pub(in crate::app) struct LayerDragPayload {
 
 /// Where a live layer drag would land; `rect` is the area to highlight.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate::app) enum LayerDropTarget {
+pub(in crate::app::workspace) enum LayerDropTarget {
     SceneTab { key: SceneKey, rect: egui::Rect },
     NewScene { rect: egui::Rect },
     Pane { key: SceneKey, rect: egui::Rect },
@@ -62,7 +62,7 @@ pub(in crate::app) enum LayerDropTarget {
 }
 
 impl LayerDropTarget {
-    pub(in crate::app) fn rect(self) -> egui::Rect {
+    pub(in crate::app::workspace) fn rect(self) -> egui::Rect {
         match self {
             Self::SceneTab { rect, .. }
             | Self::NewScene { rect }

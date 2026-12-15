@@ -183,12 +183,24 @@ fn a_single_visible_textured_layer_keeps_its_texture() -> Result<()> {
         !merge_drops_visible_texture(&scene),
         "a lone textured layer exports with its texture"
     );
+    let kept = merged_scene_mesh(&scene)
+        .expect("scene merge")
+        .expect("one visible layer exports");
+    assert!(
+        kept.texture().is_some(),
+        "a single visible layer export must keep its texture"
+    );
 
     let copy = scene.meshes()[0].mesh.clone();
     scene.add(SceneMesh::new(copy));
     assert!(
         merge_drops_visible_texture(&scene),
         "merging two visible layers drops the texture"
+    );
+    scene.meshes_mut()[1].visible = false;
+    assert!(
+        !merge_drops_visible_texture(&scene),
+        "a hidden textured layer must not trigger the texture warning"
     );
     Ok(())
 }
