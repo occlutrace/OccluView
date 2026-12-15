@@ -11,7 +11,6 @@ use crate::contact::state::{ContactMode, ContactStatus};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
-/// Height of the whole strip, frame included, in points.
 const BAR_HEIGHT: f32 = 42.0;
 
 const BAR_TOP_INSET: f32 = 10.0;
@@ -20,7 +19,6 @@ const LEGEND_HEIGHT: f32 = 10.0;
 
 const LEGEND_LABEL_HEIGHT: f32 = 11.0;
 
-/// Width below which the ramp paints no end labels.
 const LEGEND_LABEL_MIN_WIDTH: f32 = 150.0;
 
 /// Narrowest legend width, in points, at which the strip paints the legend.
@@ -28,7 +26,6 @@ pub(super) const LEGEND_MIN_WIDTH: f32 = 100.0;
 
 const LEGEND_MAX_WIDTH: f32 = 260.0;
 
-/// Cells painted along the ramp.
 const LEGEND_STEPS: usize = 96;
 
 const MODE_BUTTON_WIDTH: f32 = 88.0;
@@ -37,7 +34,6 @@ const SLIDER_WIDTH: f32 = 196.0;
 
 const LOAD_VALUE_WIDTH: f32 = 52.0;
 
-/// Height of one control row, matching `ui::chip::CHIP_HEIGHT`.
 const CHIP_HEIGHT: f32 = 26.0;
 
 const DETAILS_BUTTON_WIDTH: f32 = 92.0;
@@ -52,13 +48,10 @@ const BAR_LAYERS_GAP: f32 = 12.0;
 
 const CLOSE_BUTTON_WIDTH: f32 = 26.0;
 
-/// Horizontal inner margin of `ui_theme::overlay_frame()`.
 const FRAME_PADDING_X: f32 = 10.0;
 
-/// Horizontal spacing between controls in the strip.
 const BAR_ITEM_SPACING: f32 = 8.0;
 
-/// Actions the strip collects for the caller to apply after its closure.
 #[derive(Default)]
 struct ContactBarRequest {
     close: bool,
@@ -69,10 +62,7 @@ struct ContactBarRequest {
 }
 
 impl SceneContext<'_> {
-    /// Paints the strip when a reading is open and the details popover when it is
-    /// open. Clears both occupied rectangles in egui temp memory and publishes the
-    /// strip's; the popover publishes its own and viewport click ownership reads
-    /// both. Returns whether the pointer is over the strip.
+    /// Paint the strip and details popover; returns whether the pointer is over the strip.
     pub(in crate::app) fn show_contact_bar(
         &mut self,
         ui: &mut egui::Ui,
@@ -176,7 +166,6 @@ impl SceneContext<'_> {
         if request.open_details {
             self.tools.contacts.toggle_details();
         }
-        // Display-only changes update materials without re-measuring.
         let mode_changed = request
             .mode
             .is_some_and(|mode| self.tools.contacts.set_mode(mode));
@@ -190,7 +179,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// What the bar calls the reading it is showing.
     fn contact_bar_title(&self) -> String {
         let Some(pair) = self.tools.contacts.pair() else {
             return self.ui.locale.tr(crate::i18n::message_id!("contact-title"));
@@ -238,7 +226,6 @@ fn paint_strip(
         paint_mode_pair(ui, locale, view.mode, request);
         ui_theme::vertical_divider(ui, CHIP_HEIGHT - 8.0);
 
-        // Reserve the action group at the right edge.
         let actions_width = DETAILS_BUTTON_WIDTH
             + CLOSE_BUTTON_WIDTH
             + ui.spacing().item_spacing.x * 2.0
@@ -277,7 +264,6 @@ fn paint_strip(
             .on_hover_text(locale.tr(status_hint_key(status)));
         }
 
-        // Pin actions to the right so the close control remains available.
         let actions_rect = egui::Rect::from_min_size(
             egui::pos2(
                 rect.right() - FRAME_PADDING_X - actions_width,
@@ -499,7 +485,6 @@ fn paint_details_toggle(
     }
 }
 
-/// Paint the scale as a ramp and label its gap end and penetration end.
 fn paint_legend(
     ui: &mut egui::Ui,
     scale: ContactScale,
@@ -509,8 +494,7 @@ fn paint_legend(
     let law = scale.law();
     let far = law.paint_far_mm;
     let number_format = locale.number_format();
-    // The ramp's last stop, clamped no deeper than `SEARCH_RADIUS_MM` and never
-    // above the zero-gap stop.
+    // Clamped no deeper than the zero-gap stop.
     let deepest = scale.stop_mm(law.stops.len().saturating_sub(1)).min(0.0);
     let width = width.clamp(LEGEND_MIN_WIDTH, LEGEND_MAX_WIDTH);
     let (rect, response) = ui.allocate_exact_size(
@@ -553,7 +537,6 @@ fn paint_legend(
         egui::StrokeKind::Inside,
     );
 
-    // Narrow ramps keep the hover text and paint no end labels.
     if ramp.width() < LEGEND_LABEL_MIN_WIDTH {
         return;
     }

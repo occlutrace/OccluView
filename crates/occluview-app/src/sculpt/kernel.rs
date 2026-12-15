@@ -1,5 +1,4 @@
-//! Adapter between the app's sculpt contract and `occluview-sculpt`: mirrors render-side
-//! vertices and triangle rows while the kernel owns raycast, path, dose, and remeshing.
+//! Adapter between the app's sculpt contract and `occluview-sculpt`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -27,16 +26,12 @@ pub(crate) struct BrushRayStep {
     pub(crate) direction: [f32; 3],
     pub(crate) near_mm: f32,
     pub(crate) far_mm: f32,
-    /// Active section plane as `n·p + d >= 0`, matching the kernel's test.
     pub(crate) clip_plane: Option<[f64; 4]>,
     pub(crate) radius_mm: f32,
-    /// Kernel strength in `0.0..=1.0`.
     pub(crate) strength: f32,
     pub(crate) mode: BrushMode,
     pub(crate) tip: SculptTip,
-    /// Knife edge axis in local space; `None` for other tips or a degenerate camera right.
     pub(crate) axis: Option<[f32; 3]>,
-    /// Button down without travel; controls path stamping.
     pub(crate) hold: bool,
     pub(crate) preserve_skirt: bool,
 }
@@ -73,8 +68,7 @@ impl BrushStrokeOutcome {
 }
 
 impl BrushSession {
-    /// Prepare a session over `mesh`; invalid topology, indices, positions or capacity yield
-    /// [`MeshEditError::MalformedMesh`].
+    /// Prepare a session over `mesh`, rejecting invalid topology, indices, positions, or capacity.
     pub(crate) fn prepare(mesh: &MeshEditBuffers) -> Result<Self, MeshEditError> {
         if mesh.topology != MeshTopology::TriangleMesh {
             return Err(MeshEditError::MalformedMesh {
@@ -155,7 +149,6 @@ impl BrushSession {
         &self.vertices
     }
 
-    /// Current live triangle rows, including append and swap-delete updates.
     pub(in crate::sculpt) fn indices(&self) -> &[u32] {
         &self.indices
     }

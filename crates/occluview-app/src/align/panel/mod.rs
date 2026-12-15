@@ -1,5 +1,4 @@
-//! The Align Scans window: role row, point pairs, fits, and deviation heatmap.
-//! The Manual tab sets the drag constraint and history; dragging runs in the viewport.
+//! The Align Scans window: roles, point pairs, fits, and deviation heatmap.
 
 pub(crate) mod brush;
 mod map;
@@ -40,7 +39,6 @@ impl AlignTab {
 pub(crate) enum AlignPanelAction {
     Align,
     Refine,
-    /// Undo the last click: the pending point first, then the pair.
     Back,
     SwapRoles,
     Clear,

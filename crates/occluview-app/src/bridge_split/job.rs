@@ -27,7 +27,6 @@ pub(super) struct BridgeSplitJobInput {
     pub(super) guard: BridgeSplitGuard,
 }
 
-/// Preview result paired with the guard of the request it answers.
 #[derive(Debug)]
 pub(super) struct BridgeSplitJobOutput {
     pub(super) guard: BridgeSplitGuard,

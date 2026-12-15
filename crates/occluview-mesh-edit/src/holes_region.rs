@@ -29,7 +29,6 @@ impl MarkedFaces {
         self.marked.get(triangle) == Some(&true)
     }
 
-    /// Whether the face is at least [`EDGE_RINGS`] rings inside the border.
     pub(super) fn is_inside(&self, triangle: usize) -> bool {
         self.from_edge
             .get(triangle)
@@ -86,8 +85,7 @@ pub(super) struct MarkedRegion {
 }
 
 impl MarkedRegion {
-    /// Cut out every marked face plus the faces within a cap's reach. NaN corners do not
-    /// grow the box; a non-finite or zero mean edge leaves it unbounded.
+    /// Cut out marked faces plus faces within a cap's reach; NaN corners do not grow the box and a bad mean edge unbounds it.
     pub(super) fn from_selection(
         mesh: &MeshEditBuffers,
         selection: &FaceSelection,
@@ -302,8 +300,7 @@ pub(crate) struct HoleLeftovers {
 }
 
 /// Unmarked connected pieces (rags) with no region-edge face, at least one side against a
-/// marked face and at least as many open sides, inside one inclusive `(min, max)` box of
-/// `holes`; `mesh` must be welded.
+/// marked face and at least as many open sides, inside one inclusive `(min, max)` box of `holes`; `mesh` must be welded.
 pub(crate) fn hole_leftovers(
     mesh: &MeshEditBuffers,
     mark: &MarkedFaces,

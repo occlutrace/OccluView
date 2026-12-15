@@ -1,5 +1,4 @@
-//! Drop small disconnected components; the largest is always kept. Others go
-//! when both face count and bounding-box diagonal fall below their fractions.
+//! Drop small disconnected components, always keeping the largest.
 
 use glam::DVec3;
 
@@ -88,7 +87,6 @@ fn bbox_diagonal(positions: impl Iterator<Item = [f32; 3]>) -> f64 {
     }
 }
 
-/// Face count as `f64`; counts stay below 2^53, so the cast is exact.
 #[expect(
     clippy::cast_precision_loss,
     reason = "face counts stay below 2^53, so the cast is exact"

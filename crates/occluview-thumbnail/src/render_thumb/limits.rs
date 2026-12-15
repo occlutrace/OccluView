@@ -1,5 +1,3 @@
-//! Size caps on thumbnail input.
-
 use occluview_formats::FormatError;
 
 use crate::ThumbnailError;

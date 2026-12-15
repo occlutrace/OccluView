@@ -10,10 +10,8 @@ use super::cap_delaunay::{
 };
 use super::cap_support::TakenTriangles;
 
-/// Flip budget per triangle in the starting cap.
 const FLIP_BUDGET_PER_TRIANGLE: usize = 32;
 
-/// Minimum flip budget for one repair call.
 const MIN_FLIP_BUDGET: usize = 1024;
 
 #[inline]
@@ -112,8 +110,7 @@ impl CapMesh {
         }
     }
 
-    /// 2:4 bisection of interior edge `(u, v)` at fresh vertex `midpoint_index`; edges touching
-    /// `u`, `v`, `midpoint_index` or an apex join `suspects`.
+    /// 2:4 bisection of interior edge `(u, v)` at `midpoint_index`, adding affected edges to `suspects`.
     pub(super) fn bisect(
         &mut self,
         edge: (usize, usize),
@@ -156,7 +153,6 @@ impl CapMesh {
         });
     }
 
-    /// Same as `lawson`, with each candidate quad parameterized from 3D `positions`.
     pub(super) fn lawson_in_space(
         &mut self,
         positions: &[Vec3],

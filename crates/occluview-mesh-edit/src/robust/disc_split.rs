@@ -19,8 +19,7 @@ struct PhysicalComponent {
     cut_loops: usize,
 }
 
-/// Split a prepared solid at one placement.
-/// `transform` is a column-major 4x3 local-to-world matrix; part A is the positive side of `disc.normal`.
+/// Split a prepared solid at one placement; `transform` is a column-major 4x3 local-to-world matrix.
 /// # Errors
 /// `InvalidInput`, `InvalidTransform`, `SeparatorMiss`, `UnexpectedComponents`, `KerfSpanningComponent` or `Kernel`.
 pub fn split_prepared_with_separator_disc(

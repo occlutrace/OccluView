@@ -37,8 +37,7 @@ pub const KNIFE_CROSS_RADIUS_SHARE: f64 = 0.55;
 /// Axis length at or below which the knife falls back to a ball.
 pub const KNIFE_AXIS_MIN_LENGTH: f64 = 1e-12;
 
-/// Ball falloff `(1 - distance_mm / radius_mm)^2` clamped to `[0, 1]`; zero for a
-/// non-positive or non-finite radius or distance, or at or beyond the radius.
+/// Ball falloff `(1 - distance_mm / radius_mm)^2` clamped to `[0, 1]`; zero at or beyond the radius or on bad input.
 #[must_use]
 pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
@@ -52,8 +51,7 @@ pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     t * t
 }
 
-/// Oriented knife falloff; zero for non-finite or non-positive input or beyond the
-/// elliptic radius. Falls back to an equal-area ball without a usable axis.
+/// Oriented knife falloff; zero on bad input or beyond the elliptic radius, falling back to an equal-area ball without a usable axis.
 #[must_use]
 pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
     if !offset.is_finite() {
@@ -74,8 +72,7 @@ pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
     ball_weight(along.hypot(across / KNIFE_CROSS_RADIUS_SHARE), radius_mm)
 }
 
-/// Cylinder falloff: full weight to `CYLINDER_PLATEAU * radius_mm`, then smoothstep to
-/// zero at `radius_mm`; zero for non-finite input or non-positive radius.
+/// Cylinder falloff: full weight to `CYLINDER_PLATEAU * radius_mm`, then smoothstep to zero at `radius_mm`; zero on bad input.
 #[must_use]
 pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
@@ -93,8 +90,7 @@ pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
-/// Weight of the selected tip at `offset`; zero at or beyond the tip radius or for a bad
-/// radius. `distance_mm` must equal `offset.length()`; knife uses `offset` and `axis`.
+/// Weight of the selected tip at `offset`; zero at or beyond the tip radius or for a bad radius; `distance_mm` must equal `offset.length()`.
 #[must_use]
 pub fn stamp_weight(
     tip: TipStamp,

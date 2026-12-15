@@ -1,10 +1,5 @@
 //! Background thread that measures contact fields.
-//!
-//! One job runs at a time. A new submission replaces any queued job and
-//! cancels the running one. Results carry the generation and request they
-//! were produced for, and the viewer discards superseded answers. A spawn
-//! failure, a panic, or a poisoned lock makes the worker unusable; the next
-//! measurement request replaces it.
+//! One job runs at a time; a new submission replaces the queued job and cancels the running one.
 
 use std::collections::VecDeque;
 use std::io;
@@ -25,16 +20,13 @@ pub(crate) struct ContactJobKeys {
     pub(crate) subject: (u64, u64),
     /// `(geometry id, pose hash)` of the surface it is measured against.
     pub(crate) antagonist: (u64, u64),
-    /// Whether the measurement flattens each penetration patch to its deepest value.
     pub(crate) flatten_patches: bool,
 }
 
 /// Why a job produced no field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactFailure {
-    /// A layer carries no triangle.
     NoSurface,
-    /// The worker could not produce a field.
     WorkerFailed,
 }
 
@@ -273,8 +265,7 @@ impl ContactWorker {
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
 
-    /// Queue a job, replacing any queued job and canceling the current run.
-    /// Returns the request id, or `None` when the worker has failed or cannot be used.
+    /// Queue a job, replacing any queued job and canceling the current run; returns the request id or `None` if unusable.
     #[must_use]
     pub(crate) fn submit(&self, job: ContactJob) -> Option<u64> {
         self.submit_with_queue_hook(job, || {})
@@ -376,7 +367,6 @@ where
     }
 }
 
-/// The worker loop: take a job, run it, publish what came out.
 fn run_worker(
     queue: &Arc<JobQueue>,
     completions: &Arc<Mutex<Vec<ContactCompletion>>>,
@@ -419,8 +409,7 @@ where
             let Some(job) = state.jobs.pop_front() else {
                 continue;
             };
-            // Deterministic test seam; the queue lock stays held until the running token
-            // and busy hold are both visible.
+            // Test seam; the queue lock stays held until the running token and busy hold are visible.
             after_dequeue();
             let cancel = CancelFlag::new();
             let Ok(mut slot) = running.lock() else {
@@ -473,7 +462,6 @@ fn signal_waiters(queue: &JobQueue) {
     }
 }
 
-/// Wrap vertex slices as an unmasked surface for measurement.
 fn world_soup<'a>(positions: &'a [f32], indices: &'a [u32]) -> Soup<'a> {
     Soup {
         positions,
@@ -532,7 +520,6 @@ fn mark_failed(failed: &AtomicBool, reason: &'static str) {
     }
 }
 
-/// Whether the arrays have the shape of at least one triangle.
 fn carries_triangle(positions: &[f32], indices: &[u32]) -> bool {
     positions.len() >= 9 && positions.len().is_multiple_of(3) && indices.len() >= 3
 }

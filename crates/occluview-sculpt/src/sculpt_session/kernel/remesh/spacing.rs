@@ -1,8 +1,7 @@
 use super::*;
 
 /// Area-weighted median of each face's second-longest edge, in millimeters.
-/// `verts` is interleaved xyz; every `tris` corner must be in range.
-/// `NaN` when no face has positive finite area.
+/// `verts` is interleaved xyz, every `tris` corner must be in range; `NaN` when no face has positive finite area.
 pub(in crate::sculpt_session) fn input_spacing_mm(verts: &[f32], tris: &[u32]) -> f64 {
     let point = |v: u32| {
         let i = v as usize * 3;

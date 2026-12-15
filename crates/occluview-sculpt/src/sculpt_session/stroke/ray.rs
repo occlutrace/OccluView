@@ -84,8 +84,7 @@ impl SculptSession {
         self.raycast_visible(origin, dir, SculptRayConstraints::default())
     }
 
-    /// [`Self::raycast`] restricted to the visible interval and clip halfspaces.
-    /// Invalid constraints return `None`.
+    /// [`Self::raycast`] restricted to the visible interval and clip halfspaces; invalid constraints return `None`.
     pub fn raycast_visible(
         &mut self,
         origin: DVec3,

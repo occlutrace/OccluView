@@ -1,6 +1,5 @@
 //! Headless render-to-texture for the thumbnail worker, preview pane and app fallback.
-//! Pixels come back RGBA8, top row first, without padding; `_with_deadline` methods
-//! bound the render and readback with a [`RenderDeadline`].
+//! Pixels come back RGBA8, top row first, without padding; `_with_deadline` bounds the render and readback.
 
 use glam::Vec3;
 use occluview_core::{MeshBuilder, Vertex};

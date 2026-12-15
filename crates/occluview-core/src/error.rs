@@ -10,7 +10,7 @@ pub enum CoreError {
     IndexOutOfRange {
         /// Position of the offending entry in the index buffer.
         at_index: usize,
-        /// Index value that is at or beyond the vertex count.
+        /// Index value at or beyond the vertex count.
         value: u32,
         /// Number of vertices the index must stay below.
         vertex_count: u32,

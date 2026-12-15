@@ -8,7 +8,6 @@ use crate::sculpt_session::sheet::smoothstep;
 /// Outer share of the brush radius over which the clay denoise weight fades to zero.
 const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
 
-/// Taubin pass pairs per clay dab.
 const CLAY_AUTOSMOOTH_PASSES: usize = 2;
 
 const TAUBIN_LAMBDA: f64 = 0.36;
@@ -158,8 +157,7 @@ impl SculptSession {
         }
     }
 
-    /// Deposit/Erode moves each group along its transported sheet axis; Taubin filters the
-    /// displacement except at the knife tip. `direction` is +1 to deposit, -1 to erode.
+    /// Deposit/Erode moves each group along its transported sheet axis; Taubin filters the displacement except at the knife tip; `direction` +1 deposits, -1 erodes.
     #[allow(clippy::too_many_lines)]
     pub(super) fn dab_clay(
         &mut self,

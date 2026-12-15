@@ -63,8 +63,7 @@ pub struct FairingContactStats {
     pub projected_residual_mm: f64,
 }
 
-/// Fair one selection under `constrain(vertex, original, proposed)`, with all positions in
-/// millimeters; `out` receives the moved weighted targets in graph row order.
+/// Fair one selection under `constrain(vertex, original, proposed)`; `out` receives moved weighted targets in graph row order.
 #[expect(
     clippy::too_many_arguments,
     reason = "public entry point mirrors the fair_selection argument list"

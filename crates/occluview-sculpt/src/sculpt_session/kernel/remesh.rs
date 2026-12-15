@@ -10,7 +10,7 @@ mod spacing;
 pub(in crate::sculpt_session) use spacing::input_spacing_mm;
 pub(super) use local_surface::LocalSurface;
 
-/// Directed edges that bound the given corner triples, sorted; `None` when an edge is used by more than two faces or twice in the same direction.
+/// Directed edges bounding `raw`, sorted; `None` when an edge has more than two faces or repeats a direction.
 fn directed_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     let mut edges: Vec<((u32, u32), (u32, u32))> = Vec::with_capacity(raw.len() * 3);
     for &[a, b, c] in raw {
@@ -140,7 +140,6 @@ pub(in crate::sculpt_session::kernel) fn link_edges_are_one_fan(edges: &[(u32, u
 }
 
 impl SculptSession {
-    /// Faces on the undirected edge `(a, b)`, sorted and deduplicated.
     fn edge_faces(&self, a: u32, b: u32) -> Vec<u32> {
         let mut faces = self.topology.edge_triangles(a, b).to_vec();
         faces.extend_from_slice(&self.topology.edge_triangles(b, a));
@@ -149,12 +148,12 @@ impl SculptSession {
         faces
     }
 
-    /// Largest distance in millimeters a new remesh sample may lie from the pre-edit local surface.
+    /// Largest distance in millimeters a remesh sample may lie from the pre-edit local surface.
     pub(in crate::sculpt_session::kernel) fn tolerance_for_target_mm(target: f64) -> f64 {
         (0.25 * target).clamp(0.010, 0.100)
     }
 
-    /// Target edge length for a dab: positive finite input spacing capped by the policy target; `None` when the radius has no target.
+    /// Target edge length for a dab, capped by the policy target and input spacing; `None` when the radius has no target.
     pub(in crate::sculpt_session::kernel) fn target_edge_mm(
         &self,
         radius: f64,
@@ -170,13 +169,13 @@ impl SculptSession {
         )
     }
 
-    /// Normalized bisector of the two face normals; `None` when either face is missing or degenerate or the normals cancel.
+    /// Normalized bisector of the two face normals; `None` when a face is missing or degenerate or the normals cancel.
     fn edge_sheet_normal(&self, face0: u32, face1: u32) -> Option<DVec3> {
         let sum = self.triangle_normal(face0)? + self.triangle_normal(face1)?;
         (sum.length() > 1e-12).then(|| sum.normalize_or_zero())
     }
 
-    /// Whether `group` has fewer incident faces than neighbors, which marks an open boundary on a manifold fan.
+    /// Whether `group` is on an open boundary of a manifold fan.
     pub(super) fn group_is_boundary(&self, group: u32) -> bool {
         self.topology.incident_triangles(group).len() < self.topology.neighbors(group).len()
     }
@@ -306,7 +305,7 @@ impl SculptSession {
         inside_stamp
     }
 
-    /// Whether another edit fits the per-dab op budget and the per-dab and per-stroke journal byte caps.
+    /// Whether another edit fits the op budget and journal byte caps.
     pub(super) fn topology_operation_open(
         &self,
         policy: &RemeshPolicy,
@@ -319,7 +318,6 @@ impl SculptSession {
                 < policy.max_journal_bytes_per_dab as u64
     }
 
-    /// Operations allowed for the active stage, capped by the per-dab budget.
     pub(super) fn op_budget(&self, policy: &RemeshPolicy) -> usize {
         if self.op_stage_limit == 0 {
             policy.max_operations_per_dab
@@ -330,7 +328,7 @@ impl SculptSession {
         }
     }
 
-    /// Give the stage a share of the per-dab budget; the stage cap is at least one.
+    /// Give the stage a share of the per-dab budget; at least one operation.
     pub(super) fn begin_op_stage(&mut self, share: usize) {
         self.op_stage_base = self.dab_topo_ops;
         self.op_stage_limit = share.max(1);

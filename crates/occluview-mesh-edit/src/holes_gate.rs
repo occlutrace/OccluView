@@ -27,9 +27,7 @@ pub(super) struct MarkedCorners {
     pub(super) edge: Vec<bool>,
 }
 
-/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops. Updates
-/// `stats`: an open chain stopped at a region-edge vertex counts as partial once if it touches
-/// a marked corner; a short loop or other open chain counts as damaged if its start is marked.
+/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops and updating `stats`; partial chains count once per marked rim, damaged ones when their start is marked.
 pub(super) fn collect_boundary_loops(
     mesh: &MeshEditBuffers,
     next_boundary_vertex: &BoundaryNextMap,
@@ -156,7 +154,7 @@ pub(super) fn rim_exceeds_size_cap(
         .is_some_and(|limit_mm| perimeter_mm > f64::from(limit_mm))
 }
 
-/// How much a face selection covers a rim; see [`rim_hold`].
+/// How much a face selection covers a rim.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum RimHold {
     Held,
@@ -164,9 +162,7 @@ pub(super) enum RimHold {
     Untouched,
 }
 
-/// Whether `mark` holds a rim. `Held` when at least half the rim edges, rounded up, have a
-/// marked owner and every rim edge with an owner has it inside the mark's reach; `Partial`
-/// when at least one rim edge is marked but the rim is not held; `Untouched` when none are marked.
+/// Whether `mark` holds a rim: `Held` when at least half the edges are marked and every owned edge is inside its reach, `Partial` when some are marked, `Untouched` when none.
 pub(super) fn rim_hold(
     boundary_loop: &[usize],
     owner_by_edge: &DirectedEdgeOwners,

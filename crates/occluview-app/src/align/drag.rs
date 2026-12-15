@@ -49,8 +49,7 @@ pub(crate) fn mm_per_pixel(orthographic_height: f32, viewport_height: f32) -> f3
 /// Below this, Z-only drag stops and the XY plane slides along the view intersection.
 const MIN_CONSTRAINT_FORESHORTENING: f32 = 0.2;
 
-/// World translation in millimeters for cursor motion along `constraint`; `delta` is
-/// view-plane travel and `toward_viewer` the view-plane normal.
+/// World translation in millimeters for cursor motion along `constraint`; `delta` is view-plane travel and `toward_viewer` its normal.
 pub(crate) fn constrain_translation(
     delta: Vec3,
     constraint: DragConstraint,
@@ -152,8 +151,7 @@ fn ball_point(offset: Vec2, radius: f32) -> Vec3 {
     offset.extend(height)
 }
 
-/// Rotation moving the grabbed point by `travel`, capped at `MAX_TILT_STEP_RAD`; identity
-/// on an unusable frame or non-finite `travel`.
+/// Rotation moving the grabbed point by `travel`, capped at `MAX_TILT_STEP_RAD`; identity on an unusable frame or non-finite `travel`.
 pub(crate) fn turn_following_grab(grabbed: Vec3, travel: Vec3, frame: TurnFrame) -> Quat {
     let Some([right, up, toward]) = frame.axes() else {
         return Quat::IDENTITY;

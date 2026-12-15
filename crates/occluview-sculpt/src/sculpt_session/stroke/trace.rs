@@ -1,7 +1,5 @@
 //! One pointer step: endpoint raycast, pointer-path sampling, dab, journal slice.
-//!
-//! Sweep state carries between calls. A cancelled call may have edited the mesh,
-//! so the session must be discarded.
+//! Sweep state carries between calls; a cancelled call may have edited the mesh, so discard the session.
 
 use std::sync::atomic::AtomicBool;
 
@@ -9,13 +7,10 @@ use crate::sculpt_session::{diag, visible_ray};
 
 use super::*;
 
-/// Knife dab spacing as a share of the brush radius.
 const KNIFE_SPACING_SHARE: f64 = 0.10;
 
-/// Ball and cylinder dab spacing as a share of the brush radius.
 const BALL_SPACING_SHARE: f64 = 0.15;
 
-/// Floor for dab spacing and path sampling, in millimeters.
 const MIN_SPACING_MM: f64 = 0.03;
 
 /// Distance between dabs along the travel path in mm; the radius sign is ignored.
@@ -28,39 +23,31 @@ pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
     (radius_mm.abs() * share).max(MIN_SPACING_MM)
 }
 
-/// Path sample spacing as a share of the brush radius, floored at `MIN_SPACING_MM`.
 const PATH_SAMPLE_SHARE: f64 = 0.5;
 
-/// Reach limit in millimeters before the radius floor is applied.
 const STEP_TRAVEL_MM: f64 = 3.0;
 
 const MIN_STEP_TRAVEL_SHARE: f64 = 2.0;
 
 const MAX_STEP_TRAVEL_SHARE: f64 = 4.0;
 
-/// Tail-start raycasts attempted after a jump longer than the reach.
 const STRETCH_START_TRIES: usize = 3;
 
-/// Bisection depth for a path segment rejected by `hits_are_continuous`.
 const PATH_REFINE_DEPTH: u32 = 3;
 
 enum PathTrace {
     Continuous,
-    /// A sample missed the surface or crossed a gap; the prefix stands.
     Broken,
-    /// No sampled tail is within reach or the travel is not finite.
     TooFar,
 }
 
 impl SculptSession {
-    /// One step's sweep reach in millimeters.
     pub(super) fn step_reach_mm(radius: f64) -> f64 {
         STEP_TRAVEL_MM
             .min(radius * MAX_STEP_TRAVEL_SHARE)
             .max(radius * MIN_STEP_TRAVEL_SHARE)
     }
 
-    /// Whether `hit` is close enough to `previous` and its normal is compatible.
     fn hits_are_continuous(
         previous: (DVec3, DVec3),
         hit: DVec3,
@@ -418,8 +405,6 @@ impl SculptSession {
         ))
     }
 
-    /// Sample the pointer path into `dab_path`. A jump longer than the reach starts
-    /// at a tail within reach of `end` or returns `TooFar`.
     #[expect(
         clippy::too_many_arguments,
         reason = "the sample walk keeps the ray, scale and endpoint in one call"
@@ -504,7 +489,6 @@ impl SculptSession {
         Ok(PathTrace::Continuous)
     }
 
-    /// The surface under an interpolated ray and the face it hit.
     fn path_ray_hit<C: Cancellation>(
         &mut self,
         previous: StrokePathState,
@@ -542,8 +526,6 @@ impl SculptSession {
         Ok(Some((hit, normal, triangle)))
     }
 
-    /// Append `to` after `from`, bisecting the ray interval while `hits_are_continuous`
-    /// rejects the pair. Returns false on a persistent break or missed bisected ray.
     #[expect(
         clippy::too_many_arguments,
         reason = "recursion carries the same ray and scale context"

@@ -1,5 +1,4 @@
-//! "Repair mesh" pipeline: fixed pass order over a working copy; no vertex moves.
-//! Rims over `tiny_hole_max_edges` stay open; an unchanged run returns an exact clone.
+//! "Repair mesh" pipeline: fixed pass order over a working copy; rims over `tiny_hole_max_edges` stay open and an unchanged run returns an exact clone.
 
 use glam::DVec3;
 
