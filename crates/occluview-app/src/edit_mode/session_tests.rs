@@ -1,8 +1,14 @@
 #![allow(clippy::expect_used)]
 //! Session lifecycle, sync re-arming, redo and no-op controller tests.
 
+use std::sync::Arc;
+
+use glam::Vec3;
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
-use occluview_core::{Mesh, Scene, SceneMesh};
+use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+
+use crate::app::workspace::history::WorkspaceHistory;
+use crate::app::workspace::id::SceneKey;
 
 use super::*;
 
@@ -132,7 +138,7 @@ fn cancel_baseline_is_retained_even_above_the_history_target() {
         .cancel_edit_session()
         .expect("Cancel retains the baseline");
     assert_eq!(restored.meshes()[0].id(), layer.id());
-    assert!(std::sync::Arc::ptr_eq(
+    assert!(Arc::ptr_eq(
         &restored.meshes()[0].mesh,
         &layer.mesh
     ));
@@ -149,7 +155,7 @@ fn finish_edit_session_keeps_undo_history_for_stepwise_undo() {
     };
     let layer = SceneMesh::new(before_mesh);
     let mut current = layer.clone();
-    current.mesh = std::sync::Arc::new(after_mesh);
+    current.mesh = Arc::new(after_mesh);
     let mut scene = Scene::new();
     scene.add(layer.clone());
     let mut controller = EditModeController::new(4, 1_000_000);
@@ -254,7 +260,7 @@ fn begin_face_selection_refuses_empty_and_point_cloud_layers() {
     let empty = scene.add(SceneMesh::new(Mesh::empty()));
     let cloud = scene.add(SceneMesh::new(Mesh::point_cloud(
         Some("cloud".into()),
-        vec![occluview_core::Vertex::at(glam::Vec3::ZERO)],
+        vec![Vertex::at(Vec3::ZERO)],
     )));
     let mut controller = EditModeController::new(4, 1_000_000);
 
@@ -289,7 +295,7 @@ fn sync_to_scene_rearms_empty_selection_between_session_ops() {
     let Some(single_triangle) = simple_triangle_mesh(Some("after-op")) else {
         panic!("required test setup or expected result was missing");
     };
-    scene.meshes_mut()[layer_index].mesh = std::sync::Arc::new(single_triangle);
+    scene.meshes_mut()[layer_index].mesh = Arc::new(single_triangle);
     controller.sync_to_scene(&scene);
 
     assert_eq!(controller.selected_layer_id(), Some(layer_id));
@@ -321,7 +327,7 @@ fn redo_reapplies_undone_layer_edit_and_new_op_clears_redo() {
     };
     let layer = SceneMesh::new(before_mesh);
     let mut edited = layer.clone();
-    edited.mesh = std::sync::Arc::new(after_mesh);
+    edited.mesh = Arc::new(after_mesh);
     let mut controller = EditModeController::new(4, 1_000_000);
 
     let Some(token) = controller.begin_layer_edit(&layer, EditModeCommand::CloseHoles) else {
@@ -399,6 +405,26 @@ fn noop_finish_clears_busy_state() {
         BusyFinish::Applied
     );
     assert!(!controller.is_busy());
+}
+
+#[test]
+fn matching_error_discards_pending_snapshot_without_history() {
+    let layer = SceneMesh::new(Mesh::empty());
+    let mut controller = EditModeController::new(4, 1_000_000);
+    let token = controller
+        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
+        .expect("edit starts");
+    assert!(controller.pending_history_command.is_some());
+    assert!(controller.history.borrow().used_bytes() > 0);
+    assert_eq!(
+        controller.finish_edit_error(token, "failed".to_string()),
+        BusyFinish::Applied
+    );
+    assert!(controller.pending_history_command.is_none());
+    assert!(!controller.last_edit_undoable());
+    assert!(!controller.is_busy());
+    assert_eq!(controller.undo_len(), 0);
+    assert_eq!(controller.history.borrow().used_bytes(), 0);
 }
 
 #[test]
@@ -500,6 +526,26 @@ fn oversized_snapshot_keeps_undo_redo_and_noop_does_not_displace_it() {
 }
 
 #[test]
+fn noop_finish_keeps_an_already_dirty_session_dirty() {
+    let layer = SceneMesh::new(Mesh::empty());
+    let mut controller = EditModeController::new(4, 1_000_000);
+    let token = controller
+        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
+        .expect("first edit starts");
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    assert!(controller.is_dirty());
+    let token = controller
+        .begin_layer_edit(&layer, EditModeCommand::CloseHoles)
+        .expect("second edit starts");
+    assert_eq!(controller.finish_edit_noop(token), BusyFinish::Applied);
+    assert!(controller.is_dirty());
+    assert_eq!(controller.undo_len(), 1);
+}
+
+#[test]
 fn begin_face_selection_arms_lasso_by_default_and_resets_between_sessions() {
     let Some(mesh) = two_triangle_mesh(Some("armed")) else {
         panic!("required test setup or expected result was missing");
@@ -579,16 +625,16 @@ fn sync_to_scene_preserves_baseline_when_active_layer_disappears() {
 
 #[test]
 fn baseline_failure_leaves_no_half_open_session() {
-    let history = crate::app::workspace::history::WorkspaceHistory::shared(4, 1_000_000);
+    let history = WorkspaceHistory::shared(4, 1_000_000);
     let mut first = EditModeController::new_for_scene(
         history.clone(),
-        crate::app::workspace::id::SceneKey::INITIAL,
+        SceneKey::INITIAL,
         4,
         1_000_000,
     );
     let mut second = EditModeController::new_for_scene(
         history,
-        crate::app::workspace::id::SceneKey::INITIAL,
+        SceneKey::INITIAL,
         4,
         1_000_000,
     );
