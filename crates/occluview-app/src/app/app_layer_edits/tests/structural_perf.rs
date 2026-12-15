@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::print_stdout)]
+#![expect(clippy::expect_used, clippy::print_stdout, reason = "perf tests print timings and expect the label fixture to succeed")]
 
 use std::time::{Duration, Instant};
 

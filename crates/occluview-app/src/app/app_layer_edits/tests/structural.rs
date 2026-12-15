@@ -1,25 +1,23 @@
 //! Structural-op tests: Separate, Cut, Delete and Crop, and the component cap.
-#![allow(
+#![expect(
     clippy::expect_used,
-    // Exact float compares: grid coordinates and spawned tint arrays.
-    clippy::float_cmp
+    clippy::float_cmp,
+    reason = "tests expect valid fixtures and compare exact grid coordinates and tint arrays"
 )]
 
-use super::super::{
-    cut_separate::{
-        apply_separate_selected_components, split_selection_into_meshes,
-        MAX_SEPARATE_COMPONENTS,
-    },
-    selection_ops::apply_selection_action,
-    SelectedFaceEditContext,
-};
 use glam::Vec3;
+
 use occluview_core::{Mesh, MeshTexture, Scene, ScenePickHit, Vertex};
 use occluview_mesh_edit::FaceSelection;
 
 use crate::edit_mode::{EditModeCommand, EditModeController};
 use crate::layer_actions::LayerContextAction;
 
+use super::super::cut_separate::{
+    apply_separate_selected_components, split_selection_into_meshes, MAX_SEPARATE_COMPONENTS,
+};
+use super::super::selection_ops::apply_selection_action;
+use super::super::SelectedFaceEditContext;
 use super::{explode_mesh_to_soup, grid_mesh, request, scene_with_mesh, separate_directly};
 
 fn select_faces(scene: &Scene, edit_mode: &mut EditModeController, triangles: &[usize]) {
@@ -140,6 +138,8 @@ fn separate_refuses_selection_that_explodes_past_the_cap() {
     assert_eq!(scene.meshes().len(), 1, "no new layers were spawned");
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), count);
     assert_eq!(edit_mode.undo_layer_id(), None);
+    assert_eq!(edit_mode.undo_len(), 0);
+    assert!(!edit_mode.is_busy());
 }
 
 #[test]
@@ -168,6 +168,9 @@ fn separate_at_cap_still_runs() {
     assert!(apply.scene_changed);
     assert_eq!(scene.meshes().len(), count + 1);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
+    assert_eq!(edit_mode.undo_len(), 1);
+    assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
+    assert!(!edit_mode.is_busy());
 }
 
 #[test]
