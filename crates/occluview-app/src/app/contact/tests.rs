@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use eframe::egui;
-use glam::Vec3;
+use glam::{Affine3A, Vec3};
 use occluview_contact::{ContactDiagnostics, ContactStats};
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_render::ContactFieldTexels;
@@ -15,10 +15,12 @@ use occluview_render::ContactFieldTexels;
 use crate::app::OccluViewApp;
 use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::test_app;
+use crate::app::workspace::id::SceneKey;
 use crate::contact::state::{ContactLayerField, ContactRequest, ContactStatus};
 use crate::contact::worker::{ContactCompletion, ContactFailure, ContactOutcome, ContactWorker};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::layers_overlay::LayerOverlayChanges;
+use crate::viewer::home_camera_for_scene;
 
 pub(super) fn triangle(x: f32, z: f32) -> Mesh {
     Mesh::new(
@@ -168,7 +170,7 @@ fn an_answer_measured_before_the_scan_moved_is_not_applied() {
         .live_scene_mut()
         .expect("scene")
         .meshes_mut()[0]
-        .transform = glam::Affine3A::from_translation(Vec3::new(0.0, 0.0, 2.0));
+        .transform = Affine3A::from_translation(Vec3::new(0.0, 0.0, 2.0));
     app.workspace.scenes[0].tools.contacts.hold_for_drag();
     assert!(
         app.workspace.scenes[0].tools.contacts.fields().is_empty(),
@@ -385,7 +387,7 @@ fn a_dropped_answer_releases_the_request_so_the_scene_can_be_measured_again() {
         .live_scene_mut()
         .expect("scene")
         .meshes_mut()[0]
-        .transform = glam::Affine3A::from_translation(Vec3::new(0.0, 0.0, 2.0));
+        .transform = Affine3A::from_translation(Vec3::new(0.0, 0.0, 2.0));
     app.workspace.scenes[0].tools.contacts.hold_for_drag();
     deliver_answer(&app, request, ContactFailure::NoSurface);
     app.active_context()
@@ -406,7 +408,7 @@ fn a_dropped_answer_releases_the_request_so_the_scene_can_be_measured_again() {
         .live_scene_mut()
         .expect("scene")
         .meshes_mut()[0]
-        .transform = glam::Affine3A::IDENTITY;
+        .transform = Affine3A::IDENTITY;
     app.workspace.scenes[0].tools.contacts.resume_after_drag();
     assert!(
         app.workspace.scenes[0]
@@ -616,7 +618,8 @@ fn the_shader_is_told_the_width_the_field_was_packed_with() {
     assert!(open_contacts_on(&mut app, first));
     let request = pending(&app);
 
-    // A 7-texel-wide packed field, chosen to differ from the 1024 ceiling.
+    // A 7-texel-wide packed field, chosen to differ from `CONTACT_FIELD_TEXTURE_WIDTH`.
+    // `CONTACT_FIELD_TEXTURE_WIDTH` is the preferred width (`contact/packing.rs:1-2,18-20`), and `contact_field_width` widens past 1024 when the vertex count does not fit the granted texture limit rows.
     let texels =
         Arc::new(ContactFieldTexels::new(vec![0u8; 7 * 4], 7, 1).expect("a 7x1 packed field"));
     let subject_field = ContactLayerField {
@@ -742,7 +745,7 @@ fn hovering_the_reading_panels_paints_no_field_readout() {
     let subject_id = scene.meshes()[subject].id();
     // The antagonist lies behind, so the subject's nearest surface is a gap.
     scene.add(SceneMesh::new(square(-0.4)));
-    let mut camera = crate::viewer::home_camera_for_scene(&scene);
+    let mut camera = home_camera_for_scene(&scene);
     // The pair fills the viewport, so both panels cover measured triangles.
     camera.zoom_by(0.3);
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
@@ -800,7 +803,7 @@ fn hovering_the_reading_panels_paints_no_field_readout() {
         )
     };
     frame(None).drop_without_applying_deltas();
-    let scene_key = super::super::workspace::id::SceneKey::INITIAL;
+    let scene_key = SceneKey::INITIAL;
     let bar = super::occupied_contact_bar_rect(&ctx, scene_key)
         .expect("the strip publishes its rect");
     let details = super::contact_details_rect(&ctx, scene_key)

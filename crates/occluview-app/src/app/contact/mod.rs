@@ -28,14 +28,14 @@ use occluview_render::{
 
 use super::SceneContext;
 use crate::app_settings::UnitDisplay;
-use crate::contact::worker::{ContactCompletion, ContactFailure, ContactJob, ContactOutcome};
-use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::contact::state::{
     ContactLayerField, ContactPair, ContactRequest, ContactState, ContactStatus,
 };
+use crate::contact::worker::{ContactCompletion, ContactFailure, ContactJob, ContactOutcome};
 use crate::contact::{
     can_read_contacts, contact_job_keys, is_measurable_surface, CONTACT_FIELD_TEXTURE_WIDTH,
 };
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 impl SceneContext<'_> {
     pub(super) fn apply_contact_context_action(

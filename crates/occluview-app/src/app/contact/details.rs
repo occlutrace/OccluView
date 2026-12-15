@@ -118,7 +118,7 @@ impl SceneContext<'_> {
                     });
             });
         });
-        // Store the panel's real extent for viewport click ownership checks.
+        // Store the popover's extent for click ownership and hover checks.
         ui.ctx().data_mut(|data| {
             data.insert_temp(
                 egui::Id::new(("contact_details_occupied_rect", self.scene_key)),
