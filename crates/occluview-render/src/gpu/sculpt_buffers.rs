@@ -33,7 +33,7 @@ pub struct SculptTopologyDelta {
     pub appended_vertices: Vec<Vertex>,
     /// Moved vertices in the base range, strictly ascending by index.
     pub updated_vertices: Vec<SculptVertexUpdate>,
-    /// Index count the GPU buffer held before the delta.
+    /// Live index count before the delta.
     pub base_index_count: usize,
     /// Index count after the delta; a multiple of three.
     pub live_index_count: usize,
