@@ -100,6 +100,7 @@ pub(crate) struct ContactWorker {
 }
 
 impl ContactWorker {
+    /// Spawn the measurement thread; a spawn failure marks the worker failed.
     pub(crate) fn spawn() -> Self {
         Self::spawn_with(|queue, completions, running, busy, failed| {
             thread::Builder::new()
@@ -252,6 +253,7 @@ impl ContactWorker {
         }
     }
 
+    /// Current generation; completions from another generation are stale.
     pub(crate) fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
     }
@@ -271,7 +273,7 @@ impl ContactWorker {
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
 
-    /// Queue a job, replacing any queued job and cancelling the current run.
+    /// Queue a job, replacing any queued job and canceling the current run.
     /// Returns the request id, or `None` when the worker has failed or cannot be used.
     #[must_use]
     pub(crate) fn submit(&self, job: ContactJob) -> Option<u64> {
@@ -451,6 +453,7 @@ where
             keys: job.keys,
             outcome,
         });
+        drop(published);
         #[cfg(test)]
         signal_waiters(queue);
     }

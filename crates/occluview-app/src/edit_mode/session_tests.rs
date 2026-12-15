@@ -113,6 +113,15 @@ fn begin_face_selection_captures_baseline_scene_once_per_session() {
     let mut controller = EditModeController::new(4, 1_000_000);
 
     assert!(controller.begin_face_selection(&layer, &scene));
+    let Some(replacement) = simple_triangle_mesh(Some("replacement")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut changed_scene = scene.clone();
+    changed_scene.meshes_mut()[layer_index].mesh = Arc::new(replacement);
+    assert!(controller.begin_face_selection(
+        &changed_scene.meshes()[layer_index],
+        &changed_scene
+    ));
     let Some(restored) = controller.cancel_edit_session() else {
         panic!("required test setup or expected result was missing");
     };

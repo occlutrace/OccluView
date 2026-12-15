@@ -5,11 +5,9 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Scene, SceneMesh};
 use occluview_mesh_edit::{BridgeSplitReport, BridgeSplitRequest, CoreBridgeSplitResult};
 
+use super::job::{BridgeSplitJobInput, BridgeSplitJobOutput, BridgeSplitWorker};
 use super::state::{BridgeSplitGuard, DEFAULT_BRIDGE_SPLIT_KERF_MM};
-use super::{
-    BridgeSplitController, BridgeSplitJobInput, BridgeSplitJobOutput, BridgeSplitPose,
-    BridgeSplitTarget, BridgeSplitWorker,
-};
+use super::{BridgeSplitController, BridgeSplitPose, BridgeSplitTarget};
 
 pub(super) fn sample_scene() -> Scene {
     let mut scene = Scene::new();

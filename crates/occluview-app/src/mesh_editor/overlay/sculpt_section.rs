@@ -5,6 +5,7 @@ use eframe::egui;
 use crate::app::workspace::id::SceneKey;
 use crate::i18n::{message_id, LocaleManager};
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::ui::accessibility::slider;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme::{self, RADIUS_CELL};
 
@@ -199,9 +200,7 @@ fn sculpt_slider_row(
             egui::StrokeKind::Inside,
         );
     }
-    response.widget_info(|| {
-        egui::WidgetInfo::slider(enabled, f64::from(*control.value), control.label)
-    });
+    slider(&response, control.label, enabled, f64::from(*control.value));
     response.on_hover_text(control.tooltip)
 }
 

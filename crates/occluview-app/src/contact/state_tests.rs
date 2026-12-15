@@ -409,3 +409,22 @@ fn switching_the_patch_rule_back_clears_the_refusal_for_the_old_keys() {
         "returning to the old patch rule must retry those keys"
     );
 }
+
+#[test]
+fn replacing_an_overridden_status_ends_the_override() {
+    let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    let pair = ContactPair {
+        subject: ids[0],
+        antagonist: ids[1],
+    };
+    let keys = contact_job_keys(&scene, pair, false).expect("a pair in the scene");
+    let mut state = ContactState::default();
+    state.open(pair);
+    state.status_override(ContactStatus::NoOverlap);
+    state.mark_submitted(request(1, keys, pair), ContactStatus::Measuring);
+    assert!(!state.has_status_override());
+    state.status_override(ContactStatus::SubjectUnusable);
+    state.close();
+    assert!(!state.has_status_override());
+}

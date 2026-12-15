@@ -1,4 +1,3 @@
-#![allow(clippy::expect_used)]
 //! Controller state-machine, selection, and undo tests.
 
 use glam::Vec3;
@@ -467,14 +466,25 @@ fn controller_can_accumulate_invert_and_clear_selection_without_leaving_edit_mod
 fn controller_clear_resets_state_and_history() {
     let layer = SceneMesh::new(Mesh::empty());
     let mut controller = EditModeController::new(4, 1_000_000);
+    let first = controller
+        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(
+        controller.finish_layer_edit_success(first),
+        BusyFinish::Applied
+    );
+    assert_eq!(controller.undo_len(), 1);
     let token = controller.begin_layer_edit(&layer, EditModeCommand::InvertNormals);
     assert!(token.is_some());
+    assert!(controller.pending_history_command.is_some());
 
     controller.clear();
 
     assert!(matches!(controller.state(), EditModeState::Inactive));
     assert_eq!(controller.undo_len(), 0);
     assert_eq!(controller.selected_layer_id(), None);
+    assert!(controller.pending_history_command.is_none());
+    assert!(!controller.is_dirty());
 }
 
 #[test]
@@ -557,6 +567,11 @@ fn object_click_on_a_different_layer_is_a_noop() {
         false,
     ));
     assert_eq!(controller.selected_face_count(), 0);
+    assert_eq!(
+        controller.selected_layer_id(),
+        Some(scene.meshes()[layer_index].id()),
+        "a stale layer hit must not change the active layer"
+    );
 }
 
 #[test]

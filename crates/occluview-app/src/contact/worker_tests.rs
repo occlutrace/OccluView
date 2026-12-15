@@ -1,7 +1,5 @@
 //! Tests for the contact worker's queue, generations, and refusals.
 
-#![allow(clippy::expect_used)]
-
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
@@ -69,6 +67,35 @@ fn wait_for_completion(worker: &ContactWorker, deadline: Duration) -> Option<Con
             return None;
         }
     }
+}
+
+fn spawn_gated_worker(
+    thread_name: &'static str,
+) -> (ContactWorker, mpsc::Receiver<()>, mpsc::Sender<()>) {
+    let (started_tx, started_rx) = mpsc::channel::<()>();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
+        thread::Builder::new()
+            .name(thread_name.into())
+            .spawn(move || {
+                run_guarded(&failed, || {
+                    run_worker_with_hooks(
+                        &queue,
+                        &completions,
+                        &running,
+                        &busy,
+                        &failed,
+                        || {},
+                        move || {
+                            let _ = started_tx.send(());
+                            let _ = release_rx.recv();
+                        },
+                    );
+                });
+                signal_waiters(&queue);
+            })
+    });
+    (worker, started_rx, release_tx)
 }
 
 /// The worker's core contract: a value per vertex on both sides, plus counters.
@@ -204,6 +231,19 @@ fn a_completion_for_a_superseded_request_is_not_drained() {
 }
 
 #[test]
+fn a_completion_from_a_previous_generation_is_not_drained() {
+    let worker = ContactWorker::spawn();
+    worker.bump_generation();
+    let mut stale = completion_for(&worker, 1, 0.05);
+    stale.generation = worker.generation() - 1;
+    worker.publish_for_tests(stale);
+    assert!(
+        worker.drain().is_empty(),
+        "a completion from an older generation must not be delivered"
+    );
+}
+
+#[test]
 fn a_worker_without_a_thread_refuses_to_accept_work() {
     let worker = ContactWorker::spawn_failing();
     assert!(worker.has_failed());
@@ -310,25 +350,46 @@ fn a_poisoned_queue_lock_marks_the_worker_failed() {
 
 #[test]
 fn a_generation_bump_discards_in_flight_work() {
-    let worker = ContactWorker::spawn();
+    let (started_tx, started_rx) = mpsc::channel::<()>();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
+        thread::Builder::new()
+            .name("occluview-contacts-bump-test".into())
+            .spawn(move || {
+                run_guarded(&failed, || {
+                    run_worker_with_hooks(
+                        &queue,
+                        &completions,
+                        &running,
+                        &busy,
+                        &failed,
+                        || {},
+                        move || {
+                            let _ = started_tx.send(());
+                            let _ = release_rx.recv();
+                        },
+                    );
+                });
+                signal_waiters(&queue);
+            })
+    });
     let _ = worker.submit(make_job(&worker, 0, -0.1));
+    assert_eq!(
+        started_rx.recv_timeout(Duration::from_secs(5)),
+        Ok(()),
+        "the job must reach its execution gate"
+    );
     worker.bump_generation();
-    // Cancellation must suppress late publication for this window.
-    let deadline = Instant::now() + Duration::from_millis(300);
-    loop {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            break;
-        }
-        let notified = worker.wait_for_output(remaining);
-        assert!(
-            worker.drain().is_empty(),
-            "a superseded job must not republish a measurement"
-        );
-        if !notified || worker.has_failed() {
-            break;
-        }
+    assert!(release_tx.send(()).is_ok());
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while worker.is_busy() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
     }
+    assert!(!worker.is_busy(), "the cancelled job must finish");
+    assert!(
+        worker.completions.lock().expect("completion queue").is_empty(),
+        "a bumped job must not publish a completion"
+    );
     let _ = worker.submit(make_job(&worker, 2, -0.1));
     let completion = wait_for_completion(&worker, Duration::from_secs(20)).expect("a completion");
     assert_eq!(completion.keys, job_keys(2, false));
@@ -362,19 +423,19 @@ fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
     let pause_after_dequeue = Arc::new(AtomicBool::new(true));
     let pause_after_registration = Arc::new(AtomicBool::new(true));
     let worker = ContactWorker::spawn_with(
-        move |queue, completions, running, busy, unusable| {
+        move |queue, completions, running, busy, failed| {
             let pause_after_dequeue = Arc::clone(&pause_after_dequeue);
             let pause_after_registration = Arc::clone(&pause_after_registration);
             thread::Builder::new()
                 .name("occluview-contacts-handoff-test".into())
                 .spawn(move || {
-                    run_guarded(&unusable, || {
+                    run_guarded(&failed, || {
                         run_worker_with_hooks(
                             &queue,
                             &completions,
                             &running,
                             &busy,
-                            &unusable,
+                            &failed,
                             move || {
                                 if pause_after_dequeue.swap(false, Ordering::AcqRel) {
                                     let _ = dequeued_tx.send(());
@@ -451,29 +512,7 @@ fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
 
 #[test]
 fn the_worker_reports_itself_busy() {
-    let (started_tx, started_rx) = mpsc::channel();
-    let (release_tx, release_rx) = mpsc::channel::<()>();
-    let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
-        thread::Builder::new()
-            .name("occluview-contacts-busy-test".into())
-            .spawn(move || {
-                run_guarded(&failed, || {
-                    run_worker_with_hooks(
-                        &queue,
-                        &completions,
-                        &running,
-                        &busy,
-                        &failed,
-                        || {},
-                        move || {
-                            let _ = started_tx.send(());
-                            let _ = release_rx.recv();
-                        },
-                    );
-                });
-                signal_waiters(&queue);
-            })
-    });
+    let (worker, started_rx, release_tx) = spawn_gated_worker("occluview-contacts-busy-test");
 
     let _ = worker.submit(make_job(&worker, 0, -0.1));
     assert_eq!(
@@ -488,29 +527,8 @@ fn the_worker_reports_itself_busy() {
 
 #[test]
 fn a_busy_worker_with_a_poisoned_queue_lock_is_not_busy() {
-    let (started_tx, started_rx) = mpsc::channel();
-    let (release_tx, release_rx) = mpsc::channel::<()>();
-    let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
-        thread::Builder::new()
-            .name("occluview-contacts-busy-poison-test".into())
-            .spawn(move || {
-                run_guarded(&failed, || {
-                    run_worker_with_hooks(
-                        &queue,
-                        &completions,
-                        &running,
-                        &busy,
-                        &failed,
-                        || {},
-                        move || {
-                            let _ = started_tx.send(());
-                            let _ = release_rx.recv();
-                        },
-                    );
-                });
-                signal_waiters(&queue);
-            })
-    });
+    let (worker, started_rx, release_tx) =
+        spawn_gated_worker("occluview-contacts-busy-poison-test");
 
     let _ = worker.submit(make_job(&worker, 0, -0.05));
     assert_eq!(
@@ -533,4 +551,53 @@ fn a_busy_worker_with_a_poisoned_queue_lock_is_not_busy() {
         "a poisoned queue lock marks the worker failed"
     );
     assert!(release_tx.send(()).is_ok());
+}
+
+#[test]
+fn publishing_releases_the_completion_lock_before_the_queue_wake() {
+    let (started_tx, started_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
+        thread::Builder::new()
+            .name("occluview-contacts-publish-lock-test".into())
+            .spawn(move || {
+                run_guarded(&failed, || {
+                    run_worker_with_hooks(
+                        &queue,
+                        &completions,
+                        &running,
+                        &busy,
+                        &failed,
+                        || {},
+                        move || {
+                            let _ = started_tx.send(());
+                            let _ = release_rx.recv();
+                        },
+                    );
+                });
+                signal_waiters(&queue);
+            })
+    });
+
+    let _ = worker.submit(make_job(&worker, 0, -0.1));
+    assert_eq!(started_rx.recv_timeout(Duration::from_secs(5)), Ok(()));
+    let queue_guard = worker.queue.state.lock().expect("queue lock");
+    let _ = release_tx.send(());
+    let mut blocked = false;
+    let deadline = Instant::now() + Duration::from_secs(1);
+    loop {
+        if worker.completions.try_lock().is_err() {
+            blocked = true;
+            break;
+        }
+        if Instant::now() >= deadline {
+            break;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    drop(queue_guard);
+    assert!(
+        !blocked,
+        "completion publication must drop the completion lock before taking the queue lock"
+    );
 }

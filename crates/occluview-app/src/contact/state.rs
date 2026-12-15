@@ -213,6 +213,7 @@ impl ContactState {
         self.in_flight = None;
         self.failed = None;
         self.status = Some(ContactStatus::Measuring);
+        self.override_active = false;
     }
 
     /// Close the reading and return its pair; clears fields, request, status, and details.
@@ -221,6 +222,7 @@ impl ContactState {
         self.in_flight = None;
         self.failed = None;
         self.status = None;
+        self.override_active = false;
         self.details_open = false;
         self.pair.take()
     }
@@ -291,6 +293,7 @@ impl ContactState {
         self.forget_failure();
         self.in_flight = None;
         self.status = Some(ContactStatus::Measuring);
+        self.override_active = false;
         true
     }
 
@@ -307,6 +310,7 @@ impl ContactState {
     pub(crate) fn mark_submitted(&mut self, request: ContactRequest, status: ContactStatus) {
         self.in_flight = Some(request);
         self.status = Some(status);
+        self.override_active = false;
     }
 
     #[cfg(test)]
@@ -350,6 +354,7 @@ impl ContactState {
         self.failed = None;
         self.stats = Some(stats);
         self.status = None;
+        self.override_active = false;
         true
     }
 
@@ -361,6 +366,7 @@ impl ContactState {
         self.in_flight = None;
         if !matches!(self.status, Some(ContactStatus::Failed(_))) {
             self.status = Some(ContactStatus::Remeasuring);
+            self.override_active = false;
         }
     }
 
@@ -377,6 +383,7 @@ impl ContactState {
         self.drop_fields();
         self.failed = Some(keys);
         self.status = Some(ContactStatus::Failed(failure));
+        self.override_active = false;
         true
     }
 
@@ -386,6 +393,7 @@ impl ContactState {
         self.drop_fields();
         self.failed = Some(keys);
         self.status = Some(ContactStatus::Failed(ContactFailure::WorkerFailed));
+        self.override_active = false;
     }
 
     /// Next identity for a newly packed field.
@@ -452,6 +460,7 @@ impl ContactState {
         self.drop_fields();
         if !matches!(self.status, Some(ContactStatus::Failed(_))) {
             self.status = Some(ContactStatus::Remeasuring);
+            self.override_active = false;
         }
     }
 

@@ -50,12 +50,12 @@ use crate::app::workspace::id::SceneKey;
 
 pub(crate) use face_selection::ScreenPolygonSelectionRequest;
 use face_selection_set::FaceSelectionSet;
+pub(crate) use face_selection_set::VisibleFaceSelection;
 use gesture::SelectGesture;
 use state::EditModeState;
 pub(crate) use state::{BusyFinish, EditModeCommand, EditSessionToken};
 #[cfg(test)]
 pub(in crate::edit_mode) use state::LayerKey;
-pub(in crate::edit_mode) use undo::checkpoint_bytes;
 pub(crate) use undo::{MeshEditUndoSnapshot, StructuralHistoryStep};
 
 /// Why begin_face_selection could not open an edit session.
@@ -139,7 +139,7 @@ impl EditModeController {
         token
     }
 
-    /// Whether lasso capture is armed rather than marquee.
+    /// Whether lasso capture is armed.
     pub(crate) fn lasso_armed(&self) -> bool {
         matches!(self.gesture, SelectGesture::Lasso)
     }
@@ -195,7 +195,7 @@ impl EditModeController {
         self.session_start_failure.take()
     }
 
-    /// Toggle the surface/through-mesh mode. Returns true when changed.
+    /// Set the through-mesh mode; true when changed.
     pub(crate) fn set_through_mesh(&mut self, through_mesh: bool) -> bool {
         if self.through_mesh == through_mesh {
             return false;
