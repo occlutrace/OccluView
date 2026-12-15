@@ -95,14 +95,20 @@ ownership, or a failure that is not visible at the call site.
 // A click the axis gizmo snapped on never doubles as a measure anchor.
 // Normals transform by the inverse transpose; a placement may carry scale.
 // Area stays in mm²; depth follows the operator's unit preference.
-// The deferred retry has no other wake-up.
 ```
 
 Do not restate the next statement, narrate a change, or argue for a design.
 
 ## Unsafe code
 
-Most crates are `#![forbid(unsafe_code)]`. A crate with an FFI boundary uses `#![deny(unsafe_code)]` and relaxes the lint only in the boundary module or function, with a comment naming that boundary; `occluview-shell` denies unsafe code outside tests; `occluview-thumbnail` denies it throughout. Every `unsafe` block carries a `SAFETY:` comment that states the invariant that makes the call sound. Treat these as review requirements; the current workspace does not automatically check every crate gate or `SAFETY:` comment.
+Most crates are `#![forbid(unsafe_code)]`. A crate with an FFI boundary uses
+`#![deny(unsafe_code)]` and relaxes the lint only in the boundary module or
+function, with a comment naming that boundary; `occluview-shell` denies unsafe
+code at the crate root outside tests and re-enables it in its COM, registration,
+and diagnostic-log modules; `occluview-thumbnail` denies it in its library.
+Every `unsafe` block must carry a `SAFETY:` comment that states the invariant
+that makes the call sound. Treat these as review requirements; the current
+workspace does not automatically check every crate gate or `SAFETY:` comment.
 
 ## Logging
 
@@ -195,9 +201,10 @@ the implementation or its checks.
 
 ## Releases
 
-Bump the workspace version and tag `vX.Y.Z`. The release workflow builds and
-signs the distributable packages and publishes a short download list. Manual
-verification workflows are separate from packaging and are not release gates.
+Bump the workspace version and tag `vX.Y.Z`. The `Package` workflow builds and
+signs the distributable packages and publishes a short download list. The
+`Manual verification` workflow is separate from packaging and is not a release
+gate.
 Signing-key rotation is
 described in `SECURITY.md`.
 
@@ -221,7 +228,7 @@ package build does not establish clinical accuracy or operator acceptance.
 Patient scans stay out of the public repository.
 
 Every change to published runtime bytes requires a new patch version and tag;
-published releases are not replaced in place. The package workflow runs for a
+published releases are not replaced in place. The `Package` workflow runs for a
 tag push or a manual run started from that tag, and requires the tag to point at
 the exact source commit being packaged. It stages and checks the release assets
 as an unpublished draft before publishing. A failed upload remains a draft

@@ -18,8 +18,9 @@ confirmation does not apply it twice.
 An operator decision is recorded separately from format-declared certainty. The
 layer list marks each layer whose units are unresolved, and its context menu
 offers millimeters or meters.
-Exported STL/PLY/OBJ geometry uses the accepted scene transform; these
-formats still do not carry the GLB decision as a project history.
+Exported STL/PLY/OBJ geometry has the layer's current transform baked in,
+including any confirmed unit scale; these formats record no unit, so a re-import
+reads the coordinates as millimeters.
 
 ## Deviation
 
