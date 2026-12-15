@@ -1,5 +1,10 @@
 //! Sculpt cursor painting: pose, color, orientation and tool uniform.
 
+use eframe::egui;
+use glam::{DVec3, Mat4, Quat, Vec3};
+use occluview_core::{SceneMeshId, ScenePickHit};
+use occluview_render::{PreparedSceneTopology, SculptToolShape, SculptToolUniform};
+
 use super::super::{live_viewport, overlay, SceneContext};
 use super::cursor_style::{
     sculpt_cursor_action, sculpt_cursor_color, sculpt_cursor_height, sculpt_cursor_linear_rgba,
@@ -10,10 +15,6 @@ use crate::app::workspace::id::SceneKey;
 use crate::sculpt::kernel::BrushMode;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 use crate::sculpt::worker::SculptSurfaceQueryError;
-use eframe::egui;
-use glam::{DVec3, Mat4, Quat, Vec3};
-use occluview_core::{SceneMeshId, ScenePickHit};
-use occluview_render::{PreparedSceneTopology, SculptToolShape, SculptToolUniform};
 
 #[derive(Clone, Copy)]
 struct CursorSurface {
@@ -30,7 +31,7 @@ struct CursorAxis {
 }
 
 impl SceneContext<'_> {
-    /// Paint one live-surface pose; a miss clears it, a busy publication keeps the last.
+    /// Paint one live-surface pose; a miss clears it.
     pub(in crate::app) fn paint_sculpt_cursor_impl(
         &self,
         ui: &egui::Ui,
@@ -216,6 +217,7 @@ impl SceneContext<'_> {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     }
 
+    /// Publish `cursor`; `None` hides the tool and clears the cached pose and axis.
     pub(in crate::app) fn publish_sculpt_cursor(
         &self,
         cursor: Option<live_viewport::SculptCursor>,

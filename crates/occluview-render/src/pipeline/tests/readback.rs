@@ -6,7 +6,7 @@ pub(super) struct VisiblePixelStats {
     pub(super) mean_x: f64,
 }
 
-/// RGB value above which a pixel counts as drawn; targets clear to black.
+/// RGB value above which a pixel counts as drawn.
 const VISIBLE_CHANNEL_MIN: u8 = 12;
 
 /// Count and mean pane-local x above [`VISIBLE_CHANNEL_MIN`]; mean is `0.0` when none.
@@ -120,7 +120,6 @@ impl PeerIsolationTarget {
         );
     }
 
-    #[allow(clippy::expect_used)]
     pub(super) fn read(&self, device: &wgpu::Device) -> Vec<[u8; 4]> {
         map_read_pixels(
             device,
@@ -218,7 +217,6 @@ fn map_read_pixels(
     pixels
 }
 
-#[allow(clippy::expect_used)]
 pub(super) fn read_sculpt_profile_pixels(
     device: &wgpu::Device,
     readback: &wgpu::Buffer,

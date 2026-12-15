@@ -2,10 +2,12 @@
 
 use eframe::egui;
 use occluview_contact::{format_contact_value_in, ContactStats};
+use occluview_core::SceneMeshId;
 
-use super::super::SceneContext;
-use super::status_hint_key;
+use super::SceneContext;
 use super::contact_length_unit;
+use super::status_hint_key;
+use crate::app::workspace::id::SceneKey;
 use crate::app_settings::UnitDisplay;
 use crate::contact::antagonist_candidates;
 use crate::contact::state::ContactStatus;
@@ -13,9 +15,10 @@ use crate::i18n::message_id;
 use crate::ui::chip::chip;
 use crate::ui::ui_theme;
 
+/// Occupied rect the details popover published in egui temp memory, if it painted.
 pub(in crate::app) fn contact_details_rect(
     ctx: &egui::Context,
-    scene_key: super::super::workspace::id::SceneKey,
+    scene_key: SceneKey,
 ) -> Option<egui::Rect> {
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_details_occupied_rect", scene_key))))
 }
@@ -26,6 +29,7 @@ const DETAILS_WIDTH: f32 = 268.0;
 const DETAILS_EDGE_MARGIN: f32 = 4.0;
 
 impl SceneContext<'_> {
+    /// Paint the details popover below the strip and apply its actions.
     pub(super) fn show_contact_details(
         &mut self,
         ui: &mut egui::Ui,
@@ -43,9 +47,9 @@ impl SceneContext<'_> {
         let busy = self.tools.contacts.is_busy();
         let mut toggle: Option<bool> = None;
         let mut close = false;
-        let mut pick: Option<occluview_core::SceneMeshId> = None;
+        let mut pick: Option<SceneMeshId> = None;
         let pair = self.tools.contacts.pair();
-        let candidates: Vec<(occluview_core::SceneMeshId, String)> =
+        let candidates: Vec<(SceneMeshId, String)> =
             pair.map_or_else(Vec::new, |pair| {
                 self.document.scene.as_ref().map_or_else(Vec::new, |scene| {
                     antagonist_candidates(scene, pair.subject)
@@ -145,10 +149,10 @@ impl SceneContext<'_> {
 
 fn paint_antagonist_picker(
     ui: &mut egui::Ui,
-    candidates: &[(occluview_core::SceneMeshId, String)],
+    candidates: &[(SceneMeshId, String)],
     busy: bool,
     locale: &crate::i18n::LocaleManager,
-) -> Option<occluview_core::SceneMeshId> {
+) -> Option<SceneMeshId> {
     if candidates.is_empty() {
         return None;
     }
@@ -177,6 +181,7 @@ fn paint_antagonist_picker(
     pick
 }
 
+/// Statistics and status sentence shown in the details popover.
 #[derive(Clone, Copy)]
 pub(super) struct DetailsContent {
     pub(super) numbers: Option<ContactStats>,

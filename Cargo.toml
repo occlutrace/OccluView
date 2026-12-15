@@ -194,8 +194,8 @@ must_use_candidate      = { level = "allow", priority = 1 }
 needless_pass_by_value  = { level = "allow", priority = 1 }
 
 [profile.release]
-# Default release for command-line tools and local builds. Panics abort here;
-# the shipped app and shell use release-unwind.
+# Local builds only: panics abort here. The shipped app, CLI, and shell use
+# release-unwind.
 opt-level = 3
 lto = "thin"
 codegen-units = 1
@@ -203,7 +203,7 @@ strip = "symbols"
 debug = false
 panic = "abort"
 
-# Shipped app and shell: unwinding lets the boundary guards catch a panic. The
+# Shipped app, CLI, and shell: unwinding lets the boundary guards catch a panic. The
 # shell still needs catch_unwind at every COM entry, because a panic reaching an
 # extern "system" boundary aborts anyway.
 [profile.release-unwind]

@@ -43,7 +43,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output", default="dist/latest.json", help="where to write the manifest"
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    macos_arguments = (args.macos_name, args.macos_sha256, args.macos_signature)
+    if any(macos_arguments) and not all(macos_arguments):
+        parser.error("the macOS artifact requires name, SHA-256, and signature together")
+    return args
 
 
 def platform_entry(

@@ -158,6 +158,9 @@ impl SceneContext<'_> {
             .align
             .overlay_colors
             .retain(|(id, _)| *id != layer);
+        if self.tools.align.overlay_colors.is_empty() {
+            self.tools.align.overlay = AlignOverlay::Nothing;
+        }
         let Some(live) = self.document.live_scene_mut() else {
             return;
         };
@@ -178,8 +181,8 @@ impl SceneContext<'_> {
     }
 
     /// Upload the retained overlay colors for every overlaid layer.
-    /// Returns true when none is retained, false when a layer or the renderer is not
-    /// ready, so the caller keeps the request pending.
+    /// Returns false when the scene, a layer, or the renderer is not ready, so the
+    /// caller keeps the request pending.
     pub(in crate::app) fn push_deviation_colors(&mut self) -> bool {
         let (Some(scene), Some(live_viewport)) = (
             self.document.scene.clone(),
@@ -212,7 +215,7 @@ impl SceneContext<'_> {
         wrote
     }
 
-    /// Drop every overlay and its stats, unghost the companion scan, and restore the meshes' own colors.
+    /// Drop every overlay, unghost the companion scan, and restore the meshes' own colors.
     pub(in crate::app) fn clear_deviation_overlay(&mut self) {
         self.tools.align.overlay = AlignOverlay::Nothing;
         self.unghost_layers();

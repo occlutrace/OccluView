@@ -4,9 +4,10 @@ use occluview_formats::FormatError;
 use occluview_render::ThumbnailSpec;
 
 use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
+use crate::ThumbnailError;
 
 use super::fallback::placeholder_kind_for_error;
-use super::{ThumbnailError, ThumbnailJobOutcome};
+use super::ThumbnailJobOutcome;
 
 /// Result of one request; a transient failure is never cached.
 #[derive(Debug, Eq, PartialEq)]

@@ -13,7 +13,7 @@ pub enum StreamRead {
         /// Over-cap declared length clamped to `usize::MAX`, otherwise `max_bytes + 1`.
         byte_len: usize,
     },
-    /// The reader errored, reported more bytes than requested, or `chunk_bytes` was zero.
+    /// Reader error, read count above the buffer, zero `chunk_bytes`, or unavailable memory.
     ReadFailed,
     /// The deadline was reached before a chunk could start.
     TimedOut,
@@ -74,7 +74,10 @@ fn read_capped_stream_inner(
     } else {
         declared_cap.clamp(min_capacity, bounds.max_bytes)
     };
-    let mut buf = Vec::with_capacity(initial_capacity);
+    let mut buf = Vec::new();
+    if buf.try_reserve_exact(initial_capacity).is_err() {
+        return StreamRead::ReadFailed;
+    }
     while buf.len() <= bounds.max_bytes {
         if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
             return StreamRead::TimedOut;
@@ -84,7 +87,13 @@ fn read_capped_stream_inner(
             .saturating_add(1)
             .min(bounds.chunk_bytes);
         let write_offset = buf.len();
-        buf.resize(write_offset + want, 0);
+        let Some(write_end) = write_offset.checked_add(want) else {
+            return StreamRead::ReadFailed;
+        };
+        if buf.try_reserve(want).is_err() {
+            return StreamRead::ReadFailed;
+        }
+        buf.resize(write_end, 0);
         let Ok(read) = read_chunk(&mut buf[write_offset..write_offset + want]) else {
             return StreamRead::ReadFailed;
         };

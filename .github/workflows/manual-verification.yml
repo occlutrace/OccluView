@@ -121,7 +121,7 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: "14.0"
           OCCLUVIEW_TEST_STATE_DIR: ${{ runner.temp }}/occluview-app-test-state
           OCCLUVIEW_REQUIRE_GPU_TESTS: "1"
-        # The full app suite runs: the Metal offscreen tests are this lane's hardware acceptance.
+        # Metal offscreen tests are this lane's hardware acceptance.
         # Golden and fallback-adapter suites need Lavapipe/WARP, so they stay on Linux and Windows.
         run: |
           cargo test --locked --target aarch64-apple-darwin --profile release-unwind \

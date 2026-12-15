@@ -610,3 +610,36 @@ fn object_mode_resets_when_the_session_ends() {
     assert!(!controller.object_mode());
     assert!(!controller.lasso_armed());
 }
+
+#[test]
+fn rebind_scene_scope_drops_session_and_old_scope_history() {
+    let history = crate::app::workspace::history::WorkspaceHistory::shared(4, 1_000_000);
+    let old_scope = crate::app::workspace::id::SceneKey::INITIAL;
+    let Some(new_scope) = crate::app::workspace::id::SceneKey::from_raw_for_test(1, 2) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let observer = EditModeController::new_for_scene(history.clone(), old_scope, 4, 1_000_000);
+    let mut controller = EditModeController::new_for_scene(history, old_scope, 4, 1_000_000);
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(
+        simple_triangle_mesh(Some("first")).expect("valid mesh"),
+    ));
+    let layer = scene.meshes()[index].clone();
+    assert!(controller.begin_face_selection(&layer, &scene));
+    let Some(token) = controller.begin_layer_edit(&layer, EditModeCommand::InvertNormals) else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    assert_eq!(controller.undo_len(), 1);
+    assert_eq!(observer.undo_len(), 1);
+
+    controller.rebind_scene_scope(new_scope);
+
+    assert!(!controller.has_active_session());
+    assert_eq!(controller.selected_layer_id(), None);
+    assert_eq!(controller.undo_len(), 0);
+    assert_eq!(observer.undo_len(), 0);
+}

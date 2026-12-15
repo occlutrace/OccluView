@@ -1,8 +1,5 @@
 //! Platform-neutral thumbnail pipeline: load, frame, render offscreen RGBA8.
 
-#[cfg(test)]
-use std::sync::Arc;
-
 use occluview_render::{RenderDeadline, ThumbnailSpec};
 
 use crate::ThumbnailError;

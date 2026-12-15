@@ -1,16 +1,18 @@
 //! State of one contact reading: pair, mode, penetration depth, stored fields,
 //! and request in flight.
 
+use std::sync::Arc;
+
 use occluview_contact::{
     ContactLaw, ContactScale, ContactStats, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS,
 };
 use occluview_core::{Scene, SceneMeshId};
 use occluview_render::ContactFieldTexels;
-use std::sync::Arc;
 
 use crate::align::geometry_cache::AlignGeometry;
 use crate::contact::worker::{ContactFailure, ContactJobKeys, ContactWorker};
 
+/// Display mode of the reading: articulating-paper marks or the proximity band.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ContactMode {
     #[default]
@@ -60,6 +62,7 @@ pub(crate) struct ContactRequest {
     pub(crate) pair: ContactPair,
 }
 
+/// Status of one reading, mapped to a panel message key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactStatus {
     Measuring,
@@ -95,6 +98,7 @@ impl ContactStatus {
     }
 }
 
+/// One layer's measured field: signed values, packed texels, and revision.
 pub(crate) struct ContactLayerField {
     pub(crate) layer: SceneMeshId,
     /// Signed millimeters per vertex in the layer's vertex order: negative is

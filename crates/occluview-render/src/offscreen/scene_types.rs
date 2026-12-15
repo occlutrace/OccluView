@@ -40,9 +40,9 @@ pub struct PreparedSceneSource<'a> {
 #[derive(Clone, Debug)]
 pub struct ContactPaintSource {
     /// Texels uploaded to the GPU.
-    pub field: Arc<ContactFieldTexels>,
+    field: Arc<ContactFieldTexels>,
     /// Caller-assigned identity of `field`; a change triggers a re-upload.
-    pub revision: u64,
+    revision: u64,
 }
 
 impl ContactPaintSource {

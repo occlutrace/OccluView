@@ -1,10 +1,10 @@
-use super::*;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use occluview_formats::FormatError;
-use occluview_render::AdapterPolicy;
+use occluview_render::{AdapterPolicy, ThumbnailSpec};
 
 use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
 
@@ -15,6 +15,8 @@ use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_wor
 use super::preflight::prepare_stream_thumbnail_render;
 use super::stream::render_stream_thumbnail_worker;
 use super::test_support::wait_for_thumbnail_file_cache;
+
+use super::*;
 
 mod api;
 mod attempts;

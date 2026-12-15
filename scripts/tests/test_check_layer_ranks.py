@@ -25,6 +25,17 @@ class CheckRanksTests(unittest.TestCase):
         )
         self.assertEqual(problems, ["a: no layer rank"])
 
+    def test_non_table_rank_section_is_reported(self):
+        for ranks in ([], 3, ["a"]):
+            with self.subTest(ranks=ranks):
+                problems = check_layer_ranks.check_ranks(
+                    {"packages": [package("a")], "metadata": {"layer-ranks": ranks}}
+                )
+                self.assertEqual(
+                    problems,
+                    ["layer-ranks: must be a table of crate names to integer ranks"],
+                )
+
     def test_stray_rank_is_reported(self):
         problems = check_layer_ranks.check_ranks(
             {
@@ -71,6 +82,15 @@ class CheckRanksTests(unittest.TestCase):
             }
         )
         self.assertEqual(problems, ["a (0) depends on b (1, normal)"])
+
+    def test_lower_rank_dependency_is_accepted(self):
+        problems = check_layer_ranks.check_ranks(
+            {
+                "packages": [package("a", ("b", "normal")), package("b")],
+                "metadata": {"layer-ranks": {"a": 1, "b": 0}},
+            }
+        )
+        self.assertEqual(problems, [])
 
     def test_same_rank_dev_dependency_is_reported(self):
         problems = check_layer_ranks.check_ranks(

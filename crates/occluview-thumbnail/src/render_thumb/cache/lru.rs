@@ -6,6 +6,7 @@ use super::super::rendering;
 use super::keys::{ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailStreamCacheKey};
 
 const MAX_CACHED_KEYS: usize = 96;
+
 const MAX_CACHED_THUMBNAIL_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Debug)]
@@ -24,12 +25,16 @@ pub(in crate::render_thumb) struct ThumbnailCache<K> {
 }
 
 pub(in crate::render_thumb) type ThumbnailFileCache = ThumbnailCache<ThumbnailFileCacheKey>;
+
 pub(in crate::render_thumb) type ThumbnailFileContentCache =
     ThumbnailCache<ThumbnailFileContentKey>;
+
 pub(in crate::render_thumb) type ThumbnailStreamCache = ThumbnailCache<ThumbnailStreamCacheKey>;
 
 static THUMBNAIL_FILE_CACHE: OnceLock<Mutex<ThumbnailFileCache>> = OnceLock::new();
+
 static THUMBNAIL_FILE_CONTENT_CACHE: OnceLock<Mutex<ThumbnailFileContentCache>> = OnceLock::new();
+
 static THUMBNAIL_STREAM_CACHE: OnceLock<Mutex<ThumbnailStreamCache>> = OnceLock::new();
 
 impl<K> ThumbnailCache<K>

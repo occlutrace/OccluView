@@ -1,7 +1,6 @@
 //! Tests for the background align worker. A `#[path]` child of `worker.rs`, so
 //! the tests reach its private items.
 #![allow(clippy::expect_used)]
-
 #![expect(clippy::cast_precision_loss)] // Fixture grid indices stay far below 2^24.
 
 use eframe::egui;
@@ -119,7 +118,7 @@ fn fixed_sheet() -> (Vec<f32>, Vec<u32>) {
     )
 }
 
-/// A sheet standing off the fixed one by 0 to `offset_mm` millimetres.
+/// A sheet standing off the fixed one by 0 to `offset_mm` millimeters.
 fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
     const STEPS: usize = 20;
     let mut positions = Vec::new();
@@ -615,14 +614,8 @@ fn a_line_measurement_with_a_summary_is_rejected_as_unobservable() {
 /// A poisoned queue becomes an observable terminal failure.
 #[test]
 fn a_worker_lock_failure_is_observable() {
-    let (worker, receiver) = worker_with_repaint();
-    let queue = std::sync::Arc::clone(&worker.queue);
-    let _ = std::thread::spawn(move || {
-        let _guard = queue.state.lock().expect("queue lock before poisoning");
-        panic!("poison the test queue");
-    })
-    .join();
-    worker.queue.wake.notify_one();
+    let (mut worker, receiver) = worker_with_repaint();
+    worker.poison_queue_for_tests();
 
     assert!(
         receiver
@@ -651,7 +644,7 @@ fn a_poisoned_completion_lock_ends_the_poll() {
     assert!(worker.has_failed());
 }
 
-/// An overtaken refine result is dropped.
+/// An overtaken result is dropped.
 #[test]
 fn a_result_from_an_abandoned_generation_is_dropped() {
     let (worker, repaint_rx) = worker_with_repaint();
@@ -789,8 +782,13 @@ fn a_weakly_observable_surface_still_produces_its_map() {
 
     let outcome = super::run_job(&job, &cancel, &mut cache);
 
-    assert!(
-        matches!(outcome, super::AlignOutcome::Measured { .. }),
-        "a measurable surface must still be measured, however blind one of its modes is"
-    );
+    match outcome {
+        super::AlignOutcome::Measured { seen, stats, .. } => {
+            assert!(seen.is_some());
+            assert!(stats.summary.is_some());
+        }
+        _ => panic!(
+            "a measurable surface must still be measured, however blind one of its modes is"
+        ),
+    }
 }

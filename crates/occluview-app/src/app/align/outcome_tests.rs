@@ -7,9 +7,11 @@ use occluview_align::{
 };
 use occluview_core::SceneMeshId;
 
+use crate::align::panel::AlignTab;
 use crate::align::worker::{AlignFailure, AlignOutcome};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
+use crate::i18n::{message_id, MessageId};
 
 use super::super::test_support::candidate_result;
 
@@ -41,7 +43,7 @@ fn moving_transform(app: &OccluViewApp, moving: SceneMeshId) -> Affine3A {
         .transform
 }
 
-fn status_is(app: &OccluViewApp, key: crate::i18n::MessageId) -> bool {
+fn status_is(app: &OccluViewApp, key: MessageId) -> bool {
     app.workspace.scenes[0].tools.align.status.as_deref() == Some(app.ui.locale.tr(key).as_str())
 }
 
@@ -126,7 +128,7 @@ fn a_point_fit_moves_the_scan_without_claiming_a_surface_fit() {
     assert_eq!(moving_transform(&app, moving), correction.to_affine());
     assert!(status_is(
         &app,
-        crate::i18n::message_id!("align-status-aligned")
+        message_id!("align-status-aligned")
     ));
 }
 
@@ -175,7 +177,7 @@ fn a_result_for_a_changed_pair_is_dropped() {
         assert!(scene.tools.align.pending_fit.is_none(), "case {stale}");
         assert_eq!(moving_transform(&app, moving), before, "case {stale}");
         assert!(
-            status_is(&app, crate::i18n::message_id!("align-fit-outdated")),
+            status_is(&app, message_id!("align-fit-outdated")),
             "case {stale}"
         );
     }
@@ -204,7 +206,7 @@ fn every_pair_change_and_tab_switch_drops_the_landed_fit() {
         }
         assert!(scene.tools.align.fitted.is_none());
         assert!(!scene.tools.align.settings.show_deviation);
-        scene.tools.align.tab = crate::align::panel::AlignTab::Automatically;
+        scene.tools.align.tab = AlignTab::Automatically;
         scene.settle_align_tab_change();
         assert!(!scene.alignment_measurement_ready());
     }
@@ -224,8 +226,8 @@ fn the_heatmap_does_not_survive_a_trip_to_adjust_pose() {
         "the measurement that paints the heatmap is submitted with the fit"
     );
     for tab in [
-        crate::align::panel::AlignTab::Manually,
-        crate::align::panel::AlignTab::Automatically,
+        AlignTab::Manually,
+        AlignTab::Automatically,
     ] {
         scene.tools.align.tab = tab;
         scene.settle_align_tab_change();
@@ -281,7 +283,7 @@ fn an_invalid_result_cannot_move_the_scan() {
     assert_eq!(moving_transform(&app, moving), Affine3A::IDENTITY);
     assert!(status_is(
         &app,
-        crate::i18n::message_id!("align-reject-toofew")
+        message_id!("align-reject-toofew")
     ));
 }
 
@@ -300,7 +302,7 @@ fn a_scaled_correction_quaternion_cannot_move_the_scan() {
     assert_eq!(moving_transform(&app, moving), Affine3A::IDENTITY);
     assert!(status_is(
         &app,
-        crate::i18n::message_id!("align-reject-nonfinite")
+        message_id!("align-reject-nonfinite")
     ));
 }
 

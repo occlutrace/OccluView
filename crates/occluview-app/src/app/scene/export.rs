@@ -160,7 +160,6 @@ impl SceneContext<'_> {
     }
 
     /// Write each visible layer to its own file in a chosen folder, in its current pose.
-    #[expect(clippy::too_many_lines)]
     pub(in crate::app) fn save_each_layer_dialog(&mut self) {
         let ctx = self.ui.repaint_ctx.clone();
         if self.refuse_export_during_stroke(&ctx) {
@@ -193,31 +192,8 @@ impl SceneContext<'_> {
             .enumerate()
             .filter(|(_, entry)| entry.visible)
             .collect();
-        let specs: Vec<(String, MeshWriteFormat)> = visible
-            .iter()
-            .map(|(index, entry)| {
-                // A point cloud is clamped off STL so every name stays writable.
-                let format = representable_export_format(
-                    automatic_export_format(&paths, *index, &entry.mesh),
-                    &entry.mesh,
-                );
-                (
-                    default_layer_export_stem(&paths, scene.as_ref(), *index, format),
-                    format,
-                )
-            })
-            .collect();
-        let destinations = unique_layer_export_paths(&directory, &specs);
-        // A stem that differs from the layer's own was renamed around an existing file.
-        let mut renamed = destinations
-            .iter()
-            .zip(&specs)
-            .filter(|(path, (stem, _))| {
-                path.file_stem()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| name != stem)
-            })
-            .count();
+        let (specs, destinations, mut renamed) =
+            layer_export_specs(scene.as_ref(), &visible, &paths, &directory);
 
         let mut written = 0usize;
         let mut successful_layers = Vec::with_capacity(visible.len());
@@ -252,49 +228,104 @@ impl SceneContext<'_> {
             self.document.forget_unsaved_edits(&successful_layers);
         }
         let dir_text = directory.display().to_string();
-        let status = match (failed == 0, renamed == 0) {
-            (true, true) => self.ui.locale.tr_plural(
-                message_id!("export-layers-saved"),
-                &[("dir", &dir_text)],
-                &[("written", written)],
-            ),
-            (false, true) => self.ui.locale.tr_plural(
-                message_id!("export-layers-saved-failed"),
-                &[("dir", &dir_text)],
-                &[("written", written), ("failed", failed)],
-            ),
-            (true, false) => self.ui.locale.tr_plural(
-                message_id!("export-layers-saved-renamed"),
-                &[("dir", &dir_text)],
-                &[("written", written), ("renamed", renamed)],
-            ),
-            (false, false) => self.ui.locale.tr_plural(
-                message_id!("export-layers-saved-failed-renamed"),
-                &[("dir", &dir_text)],
-                &[
-                    ("written", written),
-                    ("failed", failed),
-                    ("renamed", renamed),
-                ],
-            ),
-        };
         let warning_text = (!warning_messages.is_empty()).then(|| warning_messages.join("; "));
         self.scene_ui.status_message = Some(append_mesh_export_warnings(
-            status,
+            layer_export_status(&self.ui.locale, &dir_text, written, failed, renamed),
             warning_text.as_deref(),
             &self.ui.locale,
         ));
         if !failures.is_empty() {
-            self.ui.app_error = Some(AppErrorDialog {
-                title: self.ui.locale.tr(message_id!("mesh-export-failed-title")),
-                summary: self.ui.locale.tr_with(
-                    message_id!("mesh-export-failed-summary"),
-                    &[("detail", &format!("{failed} layer export(s) failed"))],
-                ),
-                details: format!("Batch layer export failed\n\n{}", failures.join("\n")),
-                action: AppErrorAction::None,
-            });
+            self.ui.app_error = Some(layer_export_failure_dialog(
+                &self.ui.locale,
+                failed,
+                &failures,
+            ));
         }
+    }
+}
+
+fn layer_export_specs(
+    scene: &Scene,
+    visible: &[(usize, &SceneMesh)],
+    paths: &[PathBuf],
+    directory: &Path,
+) -> (Vec<(String, MeshWriteFormat)>, Vec<PathBuf>, usize) {
+    let specs: Vec<(String, MeshWriteFormat)> = visible
+        .iter()
+        .map(|(index, entry)| {
+            // A point cloud is clamped off STL so every name stays writable.
+            let format = representable_export_format(
+                automatic_export_format(paths, *index, &entry.mesh),
+                &entry.mesh,
+            );
+            (
+                default_layer_export_stem(paths, scene, *index, format),
+                format,
+            )
+        })
+        .collect();
+    let destinations = unique_layer_export_paths(directory, &specs);
+    // A stem that differs from the layer's own was renamed around an existing file.
+    let renamed = destinations
+        .iter()
+        .zip(&specs)
+        .filter(|(path, (stem, _))| {
+            path.file_stem()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name != stem)
+        })
+        .count();
+    (specs, destinations, renamed)
+}
+
+fn layer_export_status(
+    locale: &crate::i18n::LocaleManager,
+    dir_text: &str,
+    written: usize,
+    failed: usize,
+    renamed: usize,
+) -> String {
+    match (failed == 0, renamed == 0) {
+        (true, true) => locale.tr_plural(
+            message_id!("export-layers-saved"),
+            &[("dir", dir_text)],
+            &[("written", written)],
+        ),
+        (false, true) => locale.tr_plural(
+            message_id!("export-layers-saved-failed"),
+            &[("dir", dir_text)],
+            &[("written", written), ("failed", failed)],
+        ),
+        (true, false) => locale.tr_plural(
+            message_id!("export-layers-saved-renamed"),
+            &[("dir", dir_text)],
+            &[("written", written), ("renamed", renamed)],
+        ),
+        (false, false) => locale.tr_plural(
+            message_id!("export-layers-saved-failed-renamed"),
+            &[("dir", dir_text)],
+            &[
+                ("written", written),
+                ("failed", failed),
+                ("renamed", renamed),
+            ],
+        ),
+    }
+}
+
+fn layer_export_failure_dialog(
+    locale: &crate::i18n::LocaleManager,
+    failed: usize,
+    failures: &[String],
+) -> AppErrorDialog {
+    AppErrorDialog {
+        title: locale.tr(message_id!("mesh-export-failed-title")),
+        summary: locale.tr_with(
+            message_id!("mesh-export-failed-summary"),
+            &[("detail", &format!("{failed} layer export(s) failed"))],
+        ),
+        details: format!("Batch layer export failed\n\n{}", failures.join("\n")),
+        action: AppErrorAction::None,
     }
 }
 

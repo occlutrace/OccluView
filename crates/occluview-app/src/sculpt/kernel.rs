@@ -127,12 +127,12 @@ impl BrushSession {
     }
 
     /// Break the swept pointer path, keeping the stroke and undo record open.
-    pub(crate) fn break_ray_path(&mut self) {
+    pub(in crate::sculpt) fn break_ray_path(&mut self) {
         self.kernel.break_stroke_path();
     }
 
     /// Warm the local opposite-wall reserve around an idle hover point.
-    pub(crate) fn prime_wall_region(
+    pub(in crate::sculpt) fn prime_wall_region(
         &mut self,
         center: DVec3,
         radius_mm: f64,
@@ -142,7 +142,7 @@ impl BrushSession {
     }
 
     /// Cancellable ray step; `None` means discard the session and publish no outcome.
-    pub(crate) fn apply_ray_step_cancellable(
+    pub(in crate::sculpt) fn apply_ray_step_cancellable(
         &mut self,
         step: &BrushRayStep,
         elapsed_ms: f64,
@@ -158,17 +158,17 @@ impl BrushSession {
         Some(outcome)
     }
 
-    pub(crate) fn vertices(&self) -> &[EditVertex] {
+    pub(in crate::sculpt) fn vertices(&self) -> &[EditVertex] {
         &self.vertices
     }
 
     /// Current live triangle rows, including append and swap-delete updates.
-    pub(crate) fn indices(&self) -> &[u32] {
+    pub(in crate::sculpt) fn indices(&self) -> &[u32] {
         &self.indices
     }
 
     /// Seal the current stroke, so the next dab opens a new one.
-    pub(crate) fn finish_stroke(&mut self) {
+    pub(in crate::sculpt) fn finish_stroke(&mut self) {
         if self.stroke_open {
             // The app commits from `stroke_start_mesh` and the shadow; the kernel record is unused.
             let _ = self.kernel.end_stroke();
@@ -378,7 +378,7 @@ impl BrushSession {
     }
 }
 
-pub(crate) fn vertex_from_edit_vertex(vertex: EditVertex) -> Vertex {
+pub(in crate::sculpt) fn vertex_from_edit_vertex(vertex: EditVertex) -> Vertex {
     Vertex {
         position: vertex.position,
         normal: vertex.normal,

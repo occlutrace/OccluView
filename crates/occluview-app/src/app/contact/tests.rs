@@ -857,3 +857,34 @@ fn escape_leaves_the_reading_open_while_a_bridge_split_is_active() {
         "a split that owns Escape must not close the reading"
     );
 }
+
+#[test]
+fn hiding_the_only_antagonist_names_the_antagonist() {
+    let mut app = test_app("contact-hidden-only-antagonist");
+    let ctx = app.ui.repaint_ctx.clone();
+    let mut scene = Scene::new();
+    let subject_index = scene.add(SceneMesh::new(triangle(0.0, 0.0)));
+    let antagonist_index = scene.add(SceneMesh::new(triangle(0.0, 0.1)));
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    let subject = ids[subject_index];
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    assert!(open_contacts_on(&mut app, subject));
+    assert!(wait_for_contact_worker(&app, Duration::from_secs(10)));
+    app.active_context()
+        .expect("live test scene")
+        .drain_contacts_worker(&ctx);
+    app.workspace.scenes[0]
+        .document
+        .live_scene_mut()
+        .expect("scene")
+        .meshes_mut()[antagonist_index]
+        .visible = false;
+    app.active_context()
+        .expect("live test scene")
+        .sync_contacts_with_scene(&ctx);
+    assert_eq!(
+        app.workspace.scenes[0].tools.contacts.status(),
+        Some(ContactStatus::AntagonistUnusable),
+        "hiding the only other surface must name the antagonist, not the subject"
+    );
+}

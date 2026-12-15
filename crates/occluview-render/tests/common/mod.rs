@@ -12,6 +12,7 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec};
 
 pub(crate) const SIZE: u16 = 64;
+
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
 pub(crate) fn ensure_test_runtime_dir() {
@@ -47,14 +48,18 @@ fn create_private_runtime_dir(dir: &Path) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             refuse_symlinked_runtime_dir(dir);
-            if !std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.is_dir()) {
-                panic!("{dir:?} exists and is not a directory");
-            }
         }
         Err(error) => panic!("create test runtime dir: {error}"),
     }
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-        .unwrap_or_else(|error| panic!("set test runtime dir permissions: {error}"));
+    let metadata = std::fs::symlink_metadata(dir)
+        .unwrap_or_else(|error| panic!("read test runtime dir metadata: {error}"));
+    if !metadata.is_dir() {
+        panic!("{dir:?} exists and is not a directory");
+    }
+    let mode = metadata.permissions().mode() & 0o777;
+    if mode != 0o700 {
+        panic!("{dir:?} has mode {mode:o}, refusing to use it as the test runtime dir");
+    }
 }
 
 pub(crate) fn gpu_test_lock() -> MutexGuard<'static, ()> {
@@ -150,6 +155,19 @@ pub(crate) fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8]
     &pixels[start..start + 4]
 }
 
+pub(crate) fn count_lit_pixels(pixels: &[u8]) -> usize {
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] > 50 || pixel[1] > 50 || pixel[2] > 50)
+        .count()
+}
+
+pub(crate) fn pixel_luma(pixel: &[u8]) -> i32 {
+    i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     #![allow(clippy::expect_used)]
@@ -201,5 +219,23 @@ mod tests {
 
         assert!(outcome.is_err(), "a symlinked runtime dir must be refused");
         assert_eq!(mode, 0o750, "the symlink target must keep its mode");
+    }
+
+    #[test]
+    fn create_private_runtime_dir_refuses_an_existing_directory_that_is_not_private() {
+        let unique = format!("occluview-runtime-mode-{}", std::process::id());
+        let dir = std::env::temp_dir().join(unique);
+        std::fs::create_dir_all(&dir).expect("create test dir");
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o750))
+            .expect("set test dir mode");
+        let outcome = std::panic::catch_unwind(|| create_private_runtime_dir(&dir));
+        let mode = std::fs::metadata(&dir)
+            .expect("read test dir metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        let _ = std::fs::remove_dir(&dir);
+        assert!(outcome.is_err(), "a non-private runtime dir must be refused");
+        assert_eq!(mode, 0o750, "the existing directory must keep its mode");
     }
 }

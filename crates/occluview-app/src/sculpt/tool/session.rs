@@ -119,7 +119,7 @@ impl SculptSession {
     }
 
     /// Apply one ray step; `None` means the stop flag fired and the session must be discarded.
-    pub(crate) fn apply_ray_step_cancellable(
+    pub(in crate::sculpt) fn apply_ray_step_cancellable(
         &mut self,
         step: &BrushRayStep,
         elapsed_ms: f64,
@@ -184,7 +184,7 @@ impl SculptSession {
         let shadow = self.shadow.read().map_err(|_| DabFailure::ShadowPoisoned)?;
         let shadow_count = shadow.len();
         let live_count = self.session.vertices().len();
-        if shadow_count != live_count || self.base_mesh.vertices().len() != live_count {
+        if shadow_count != live_count {
             return Err(DabFailure::ShadowShapeMismatch {
                 shadow_count,
                 live_count,
@@ -195,7 +195,7 @@ impl SculptSession {
             .map(Arc::new)
             .ok_or(DabFailure::ShadowShapeMismatch {
                 shadow_count,
-                live_count: self.base_mesh.vertices().len(),
+                live_count,
             })
     }
 

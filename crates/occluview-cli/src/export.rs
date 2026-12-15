@@ -16,8 +16,8 @@ pub(crate) fn close_holes_file(
     output: &Path,
     limit_mm: Option<f32>,
 ) -> Result<(MeshEditReport, MeshWriteReport)> {
-    let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let format = ExportFormat::from_output_path(output, "close-holes")?;
+    let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
 
     let mut options = MeshEditOptions {
         compact_vertices: true,
@@ -86,8 +86,8 @@ impl ExportFormat {
 
 /// Read `input` and write it to `output` in the format named by the output extension.
 pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat, MeshWriteReport)> {
-    let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let format = ExportFormat::from_output_path(output, "convert")?;
+    let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let report = write_mesh_overwrite(
         output,
         &mesh,

@@ -12,10 +12,10 @@ use crate::print_usage;
 /// `info <file> [file...]`: print mesh statistics and, for several files, a scene bbox.
 pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
     let arguments: Vec<OsString> = args.collect();
-    if arguments
-        .iter()
-        .any(|arg| matches!(arg.to_str(), Some("-h" | "--help")))
-    {
+    if matches!(
+        arguments.first().and_then(|arg| arg.to_str()),
+        Some("-h" | "--help")
+    ) {
         print_usage();
         return Ok(());
     }

@@ -159,6 +159,21 @@ assert report["remote_tag"] == "v-annotated", report["remote_tag"]
 PY
 }
 
+test_missing_pinned_revision_is_rejected() {
+  revision="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  write_pin '["occluview-core"]'
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a missing pinned revision was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q "is not in this clone" "$work/stderr" || fail "stderr does not report the missing pinned revision"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
 test_report_writes_output_file
 test_lightweight_tag_is_reported
 test_empty_shell_crates_is_rejected
@@ -166,4 +181,5 @@ test_path_like_shell_crate_is_rejected
 test_missing_pin_field_is_rejected
 test_rewritten_clone_measures_from_matching_tree
 test_annotated_tag_is_reported
+test_missing_pinned_revision_is_rejected
 echo "report-shell-pin tests passed."

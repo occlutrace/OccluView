@@ -5,7 +5,9 @@ use occluview_render::{
     SceneDrawEntry, ThumbnailSpec,
 };
 
-use super::{ThumbnailError, ThumbnailRendererPool};
+use crate::ThumbnailError;
+
+use super::concurrency::ThumbnailRendererPool;
 
 const THUMBNAIL_PROJECTED_BBOX_FILL: f32 = 0.86;
 
@@ -296,9 +298,7 @@ fn fit_thumbnail_camera_to_projected_frame(
     bbox: Aabb,
 ) -> Camera {
     if frame.span.is_finite() && frame.span > 0.0 {
-        let forward = camera.view_direction();
-        let up = camera.view_up();
-        let right = forward.cross(up).normalize_or_zero();
+        let (_, up, right) = camera_view_axes(&camera);
         if right.length_squared() > f32::EPSILON && up.length_squared() > f32::EPSILON {
             camera.target += right * frame.center_u + up * frame.center_v;
             camera.orthographic_height = (frame.span / THUMBNAIL_PROJECTED_MESH_FILL)
@@ -314,10 +314,16 @@ pub(super) fn thumbnail_projection_matrix(camera: &Camera) -> Mat4 {
     occluview_render::camera_ortho_proj_matrix(camera, 1.0)
 }
 
-fn thumbnail_light_dir(camera: &Camera) -> Vec3 {
+fn camera_view_axes(camera: &Camera) -> (Vec3, Vec3, Vec3) {
     let forward = camera.view_direction();
     let up = camera.view_up();
     let right = forward.cross(up).normalize_or_zero();
+
+    (forward, up, right)
+}
+
+fn thumbnail_light_dir(camera: &Camera) -> Vec3 {
+    let (forward, up, right) = camera_view_axes(camera);
     (-forward + up * 0.32 + right * 0.22).normalize_or_zero()
 }
 
@@ -326,9 +332,7 @@ fn projected_bbox_frame_span(bbox: Aabb, camera: &Camera) -> f32 {
         return 0.0;
     }
 
-    let forward = camera.view_direction();
-    let up = camera.view_up();
-    let right = forward.cross(up).normalize_or_zero();
+    let (_, up, right) = camera_view_axes(camera);
     if right.length_squared() <= f32::EPSILON || up.length_squared() <= f32::EPSILON {
         return bbox.half_diagonal() * 2.0;
     }
@@ -358,7 +362,7 @@ struct ProjectedMeshFrame {
     span: f32,
 }
 
-/// Center and span of the mesh in the camera's `u`/`v` axes; `None` when degenerate.
+/// Mesh center offset from camera target and span in its `u`/`v` axes, or `None`.
 #[expect(
     clippy::manual_midpoint,
     reason = "preserve established thumbnail geometry output"
@@ -369,9 +373,7 @@ fn projected_mesh_frame(mesh: &Mesh, camera: &Camera) -> Option<ProjectedMeshFra
         return None;
     }
 
-    let forward = camera.view_direction();
-    let up = camera.view_up();
-    let right = forward.cross(up).normalize_or_zero();
+    let (_, up, right) = camera_view_axes(camera);
     if right.length_squared() <= f32::EPSILON || up.length_squared() <= f32::EPSILON {
         return None;
     }
@@ -426,9 +428,7 @@ fn projected_triangle_area_score(mesh: &Mesh, camera: &Camera) -> f32 {
         return 0.0;
     }
     let vertices = mesh.vertices();
-    let forward = camera.view_direction();
-    let up = camera.view_up();
-    let right = forward.cross(up).normalize_or_zero();
+    let (_, up, right) = camera_view_axes(camera);
     if right.length_squared() <= f32::EPSILON || up.length_squared() <= f32::EPSILON {
         return 0.0;
     }

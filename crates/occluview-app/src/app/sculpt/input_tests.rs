@@ -57,3 +57,17 @@ fn raw_pointer_move_without_a_modifier_event_uses_the_frame_modifiers() {
             if *pos == egui::pos2(20.0, 30.0) && *modifiers == ctrl
     ));
 }
+
+#[test]
+fn non_primary_button_events_are_ignored() {
+    let events = [egui::Event::PointerButton {
+        pos: egui::pos2(10.0, 20.0),
+        button: egui::PointerButton::Secondary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    }];
+    assert!(
+        collect_sculpt_pointer_events(&events, egui::Modifiers::NONE, egui::Modifiers::NONE)
+            .is_empty()
+    );
+}
