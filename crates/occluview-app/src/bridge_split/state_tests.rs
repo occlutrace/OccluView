@@ -1,16 +1,15 @@
 use glam::{Affine3A, Vec3};
-use occluview_mesh_edit::BridgeSplitError;
 
 use super::state::{
     clamp_bridge_split_kerf_mm, next_nonzero_session_id, BridgeSplitGuard,
     DEFAULT_BRIDGE_SPLIT_KERF_MM,
 };
 use super::test_fixtures::{
-    sample_entry, sample_guard, sample_pose, sample_result, sample_scene, sample_target,
+    sample_entry, sample_pose, sample_result, sample_scene, sample_target,
 };
 use super::{
-    BridgeSplitController, BridgeSplitJobOutput, BridgeSplitMode, BridgeSplitSession,
-    BridgeSplitTarget, BridgeSplitToolError, MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
+    BridgeSplitJobOutput, BridgeSplitMode, BridgeSplitSession, BridgeSplitTarget,
+    BridgeSplitToolError, MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
 };
 
 #[test]
@@ -264,6 +263,28 @@ fn stale_generation_layer_topology_and_transform_results_are_discarded() {
 }
 
 #[test]
+fn unchanged_pose_and_kerf_do_not_start_a_new_generation() {
+    let target = sample_target();
+    let mut session = BridgeSplitSession::default();
+    session.start(target);
+
+    assert!(session.set_follow_pose(Some(sample_pose(7.0))));
+    assert!(!session.set_follow_pose(Some(sample_pose(7.0))));
+    let Some(guard) = session.plant(sample_pose(8.0)) else {
+        panic!("a following session must plant the disc");
+    };
+    assert_eq!(guard.generation, 1);
+
+    assert!(!session.set_follow_pose(Some(sample_pose(9.0))));
+    assert!(session.update_pose(sample_pose(8.0)).is_none());
+    assert!(session
+        .set_kerf_mm(DEFAULT_BRIDGE_SPLIT_KERF_MM)
+        .is_none());
+    assert_eq!(session.generation(), 1);
+    assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
+}
+
+#[test]
 fn warm_failure_blocks_pose_and_kerf_until_restart() {
     let target = sample_target();
     let mut session = BridgeSplitSession::default();
@@ -346,18 +367,5 @@ fn preview_report_never_overwrites_the_placed_disc_radius() {
     assert_eq!(
         session.pose().map(|pose| pose.radius_mm.to_bits()),
         Some(6.0_f32.to_bits())
-    );
-}
-
-#[test]
-fn public_shapes_are_constructible_for_app_wiring() {
-    let _ = (
-        BridgeSplitController::default(),
-        BridgeSplitMode::Off,
-        BridgeSplitToolError::Kernel(BridgeSplitError::NoIntersection),
-        BridgeSplitJobOutput {
-            guard: sample_guard(1, 1, sample_target()),
-            result: Ok(sample_result(7.0)),
-        },
     );
 }

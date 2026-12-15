@@ -9,6 +9,7 @@ use crate::edit_mode::EditModeCommand;
 use crate::i18n::message_id;
 use crate::layers_overlay::SceneContextAction;
 
+/// Empty-viewport scene menu state: layer presence and whether any layer moved.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::app) struct SceneMenuState {
     pub(in crate::app) has_layers: bool,
@@ -29,6 +30,7 @@ impl SceneContext<'_> {
         SceneMenuState { has_layers, any_moved }
     }
 
+    /// Run one empty-viewport context menu action.
     pub(in crate::app) fn apply_scene_context_action(
         &mut self,
         action: SceneContextAction,
@@ -103,10 +105,12 @@ impl SceneContext<'_> {
 mod tests {
     #![allow(clippy::expect_used)]
 
+    use std::sync::Arc;
+
+    use glam::Vec3;
+
     use super::*;
     use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-    use glam::Vec3;
-    use std::sync::Arc;
 
     #[test]
     fn resetting_positions_is_one_undoable_step() {
@@ -171,5 +175,27 @@ mod tests {
         let document = &app.workspace.scenes[0].document;
         assert!(document.unsaved_edit_layer_ids.contains(&moved_id));
         assert!(!document.unsaved_edit_layer_ids.contains(&untouched_id));
+    }
+
+    #[test]
+    fn scene_menu_state_reports_layer_presence_and_any_moved_layer() {
+        let mut app = test_app("scene-menu-state");
+        app.workspace.scenes[0].document.scene = None;
+        let state = app
+            .active_context()
+            .expect("live test scene")
+            .scene_menu_state();
+        assert!(!state.has_layers);
+        assert!(!state.any_moved);
+
+        let mut scene = named_scene("lower", 0.0);
+        scene.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::new(1.0, 0.0, 0.0));
+        app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+        let state = app
+            .active_context()
+            .expect("live test scene")
+            .scene_menu_state();
+        assert!(state.has_layers);
+        assert!(state.any_moved);
     }
 }

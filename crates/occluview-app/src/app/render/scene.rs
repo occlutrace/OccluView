@@ -147,7 +147,7 @@ impl SceneContext<'_> {
         self.show_contact_hover(ui, response, ctx);
         let bridge_ui_consumed = self.show_bridge_split_overlay(ui, response, ctx);
         let cut_ui_consumed = self.show_cut_tool_overlay(ui, response.rect, ctx);
-        // A click the axis gizmo snapped on never doubles as a measure anchor.
+        // A click the axis gizmo snapped on never doubles as a measure anchor, align pick or face selection.
         let align_ui_consumed =
             self.show_align_tool_overlay(ui, response, axis_snap.is_some(), ctx);
         let measure_ui_consumed =

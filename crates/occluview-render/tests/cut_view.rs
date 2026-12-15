@@ -13,7 +13,8 @@ use occluview_render::{
 };
 
 use common::{
-    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, test_render_deadline,
+    camera_looking_at_origin, count_lit_pixels, dark_thumbnail_spec, gpu_test_lock,
+    test_render_deadline,
 };
 
 fn closed_cube_mesh() -> Mesh {
@@ -79,15 +80,6 @@ fn green_cap_pixels(pixels: &[u8]) -> usize {
         .0
         .iter()
         .filter(|pixel| pixel[1] > 220 && pixel[0] < 20 && pixel[2] < 20)
-        .count()
-}
-
-fn count_lit_pixels(pixels: &[u8]) -> usize {
-    pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|pixel| pixel[0] > 50 || pixel[1] > 50 || pixel[2] > 50)
         .count()
 }
 

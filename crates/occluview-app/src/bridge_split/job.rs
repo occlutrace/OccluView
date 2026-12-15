@@ -23,6 +23,7 @@ use super::state::{BridgeSplitGuard, BridgeSplitToolError, BridgeSplitWarmGuard}
 /// scheduler for the whole process.
 const MAX_ACTIVE_BRIDGE_JOBS: usize = 2;
 
+/// One preview job: mesh snapshot, layer transform, request, and guard.
 #[derive(Debug)]
 pub(crate) struct BridgeSplitJobInput {
     pub(super) mesh: Arc<Mesh>,
@@ -31,6 +32,7 @@ pub(crate) struct BridgeSplitJobInput {
     pub(super) guard: BridgeSplitGuard,
 }
 
+/// Preview result paired with the guard of the request it answers.
 #[derive(Debug)]
 pub(crate) struct BridgeSplitJobOutput {
     pub(super) guard: BridgeSplitGuard,
@@ -391,7 +393,7 @@ impl BridgeSplitWorker {
     }
 
     #[cfg(test)]
-    pub(crate) fn active_guard(&self) -> Option<BridgeSplitGuard> {
+    pub(super) fn active_guard(&self) -> Option<BridgeSplitGuard> {
         lock_recover(&self.mailbox.state)
             .active
             .iter()
@@ -402,7 +404,7 @@ impl BridgeSplitWorker {
     }
 
     #[cfg(test)]
-    pub(crate) fn queued_guard(&self) -> Option<BridgeSplitGuard> {
+    pub(super) fn queued_guard(&self) -> Option<BridgeSplitGuard> {
         lock_recover(&self.mailbox.state)
             .pending
             .as_ref()
@@ -653,7 +655,6 @@ fn launch_work(
                 scheduler.finish(worker_id, active, WorkCompletion::Preview(result));
             }
             ScheduledWork::Warm { mesh, .. } => {
-                // A caught panic becomes `WorkerStopped`; a poisoned source-cache lock does too.
                 let result = catch_unwind(AssertUnwindSafe(|| (warm)(mesh)))
                     .unwrap_or(Err(BridgeSplitToolError::WorkerStopped));
                 scheduler.finish(worker_id, active, WorkCompletion::Warm(result));

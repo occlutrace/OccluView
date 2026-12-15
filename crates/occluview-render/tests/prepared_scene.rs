@@ -1,13 +1,9 @@
-//! Prepared-scene render-pass tests.
+//! Prepared-scene tests.
 
 #![allow(clippy::expect_used)]
 
 mod common;
 
-use common::{
-    camera_at, camera_looking_at_origin, gpu_test_lock, identity_uniform, pixel_at,
-    point_cloud_mesh, test_render_deadline, SIZE,
-};
 use glam::Vec3;
 use occluview_core::test_support::render_triangle_mesh;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
@@ -15,6 +11,11 @@ use occluview_render::{
     GpuCamera, GpuMeshUniform, Offscreen, PreparedScene, PreparedSceneSource,
     PreparedSceneTopology, PreparedSceneUpdate, PreparedViewportRequest, SculptFaceUpdate,
     SculptTopologyDelta, ViewportSpec,
+};
+
+use common::{
+    camera_at, camera_looking_at_origin, count_lit_pixels, gpu_test_lock, identity_uniform,
+    pixel_at, pixel_luma, point_cloud_mesh, test_render_deadline, SIZE,
 };
 
 fn opposite_normal_triangles() -> Mesh {
@@ -44,10 +45,6 @@ fn reversed_winding_triangle() -> Mesh {
     let c = builder.push_vertex(Vertex::at(Vec3::new(0.5, -0.45, 0.0)).with_normal(Vec3::Z));
     builder.push_triangle(a, b, c);
     builder.build().expect("valid reversed-winding mesh")
-}
-
-fn pixel_luma(pixel: &[u8]) -> i32 {
-    i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])
 }
 
 fn render_lighting_view(
@@ -476,12 +473,7 @@ fn prepared_scene_point_cloud_uses_readable_splats() {
     ))
     .expect("render prepared point cloud");
 
-    let non_bg = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
-        .count();
+    let non_bg = count_lit_pixels(&pixels);
     assert!(
         non_bg > 80,
         "prepared point cloud stayed sparse ({non_bg} non-bg pixels); expected readable splats"

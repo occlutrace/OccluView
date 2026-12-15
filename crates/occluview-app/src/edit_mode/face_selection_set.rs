@@ -1,5 +1,5 @@
-//! Per-layer face marks keyed by layer id, mesh topology id and triangle count;
-//! hidden, point-cloud and empty layers are not selectable, though marks outlive hiding.
+//! Per-layer face marks keyed by layer id and mesh topology id; hidden, point-cloud
+//! and empty layers are not selectable, though marks outlive hiding.
 
 use std::collections::HashMap;
 

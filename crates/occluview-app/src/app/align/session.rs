@@ -5,7 +5,9 @@ use glam::Affine3A;
 
 use occluview_core::{SceneMesh, SceneMeshId};
 
+use crate::align::worker::AlignWorker;
 use crate::edit_mode::EditModeCommand;
+use crate::i18n::message_id;
 
 use super::super::SceneContext;
 
@@ -17,7 +19,7 @@ impl SceneContext<'_> {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("repair-edit-busy")),
+                    .tr(message_id!("repair-edit-busy")),
             );
             ctx.request_repaint();
             return;
@@ -27,11 +29,11 @@ impl SceneContext<'_> {
         self.scene_ui.status_message = Some(if restored {
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("align-session-canceled"))
+                .tr(message_id!("align-session-canceled"))
         } else {
             self.ui
                 .locale
-                .tr(crate::i18n::message_id!("align-session-closed"))
+                .tr(message_id!("align-session-closed"))
         });
     }
 
@@ -43,21 +45,21 @@ impl SceneContext<'_> {
             .align
             .worker
             .as_ref()
-            .is_some_and(crate::align::worker::AlignWorker::is_busy);
+            .is_some_and(AlignWorker::is_busy);
         self.disarm_align_tool(ctx);
         self.scene_ui.status_message = Some(match (running, moved) {
             (true, _) => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-session-closed-running")),
+                .tr(message_id!("align-session-closed-running")),
             (false, true) => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-session-kept")),
+                .tr(message_id!("align-session-kept")),
             (false, false) => self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("align-session-closed")),
+                .tr(message_id!("align-session-closed")),
         });
     }
 

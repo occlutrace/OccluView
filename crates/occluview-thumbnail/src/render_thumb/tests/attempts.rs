@@ -136,6 +136,31 @@ fn expired_shell_stream_request_cannot_reserve_a_new_lane() {
 }
 
 #[test]
+fn a_reserved_stream_job_renders_its_thumbnail() {
+    let spec = spec_64();
+    let mut bytes = fixtures::binary_stl_cube();
+    fixtures::tag_stl_header(&mut bytes, b"rsv00001");
+    let request = ThumbnailRenderRequest::new(LARGE_FIXTURE_RENDER_TIMEOUT);
+    let reservation = reserve_thumbnail_stream_job_for_request(request)
+        .expect("the shared job gate should have a free lane");
+    let attempt = try_render_thumbnail_shared_with_reservation(
+        Some("stl".to_string()),
+        Arc::<[u8]>::from(bytes),
+        spec,
+        reservation,
+    );
+
+    let ThumbnailAttempt::Bitmap(pixels) = attempt else {
+        panic!("a reserved stream job must return a bitmap");
+    };
+    assert_ne!(
+        pixels,
+        placeholder_thumbnail(spec),
+        "a reserved lane must render the cube, not a placeholder"
+    );
+}
+
+#[test]
 fn expired_shell_stream_request_never_starts_a_fresh_render_budget() {
     let mut bytes = fixtures::binary_stl_cube();
     fixtures::tag_stl_header(&mut bytes, b"deadline");
@@ -234,10 +259,10 @@ fn blocked_stream_preflight_stays_bounded_and_a_late_cache_hit_is_fenced() {
         );
     });
 
-    entered_rx.recv().expect("worker entered preflight");
+    entered_rx.recv_timeout(Duration::from_secs(5)).expect("worker entered preflight");
     assert_eq!(gate.active_jobs(), 1, "preflight retains its worker permit");
     release_tx.send(()).expect("release preflight");
-    match progress_rx.recv().expect("worker completion") {
+    match progress_rx.recv_timeout(Duration::from_secs(5)).expect("worker completion") {
         ThumbnailJobProgress::Finished(attempt) => {
             assert_eq!(attempt, ThumbnailAttempt::TransientFailure)
         }
@@ -427,7 +452,7 @@ fn inflight_followers_inherit_the_leaders_transient_failure() {
     });
 
     leader_entered_rx
-        .recv()
+        .recv_timeout(Duration::from_secs(5))
         .expect("leader should enter its render closure");
     let (follower_waiting_tx, follower_waiting_rx) = mpsc::channel::<()>();
     let follower = thread::spawn(move || {
@@ -441,7 +466,7 @@ fn inflight_followers_inherit_the_leaders_transient_failure() {
         )
     });
     follower_waiting_rx
-        .recv()
+        .recv_timeout(Duration::from_secs(5))
         .expect("follower should join the in-flight render");
     let _ = release_leader_tx.send(());
 

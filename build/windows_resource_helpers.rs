@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 
 /// Locate `rc.exe` from `$RC`, then `PATH`, then the newest Windows Kits x64.
-pub(crate) fn find_resource_compiler() -> Result<PathBuf, Box<dyn std::error::Error>> {
+pub(super) fn find_resource_compiler() -> Result<PathBuf, Box<dyn std::error::Error>> {
     if let Some(rc) = env::var_os("RC") {
         return Ok(PathBuf::from(rc));
     }
@@ -35,14 +35,14 @@ pub(crate) fn find_resource_compiler() -> Result<PathBuf, Box<dyn std::error::Er
     Err("Windows SDK resource compiler rc.exe was not found".into())
 }
 
-pub(crate) fn find_in_path(command: &str) -> Option<PathBuf> {
+fn find_in_path(command: &str) -> Option<PathBuf> {
     let paths = env::var_os("PATH")?;
     env::split_paths(&paths)
         .map(|path| path.join(command))
         .find(|path| path.is_file())
 }
 
-pub(crate) fn program_files_roots() -> Vec<PathBuf> {
+fn program_files_roots() -> Vec<PathBuf> {
     ["ProgramFiles(x86)", "ProgramFiles"]
         .into_iter()
         .filter_map(env::var_os)
@@ -50,7 +50,7 @@ pub(crate) fn program_files_roots() -> Vec<PathBuf> {
         .collect()
 }
 
-pub(crate) fn version_tuple(version: &str) -> (u16, u16, u16) {
+pub(super) fn version_tuple(version: &str) -> (u16, u16, u16) {
     let mut parts = version.split('.');
     let major = parse_version_part(parts.next());
     let minor = parse_version_part(parts.next());

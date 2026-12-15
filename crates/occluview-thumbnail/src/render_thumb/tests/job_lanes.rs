@@ -1,10 +1,15 @@
 //! Job gate, worker deadlines, in-flight coalescing, and preflight guards.
 
+use std::fs;
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use occluview_formats::dispatch::read_opened_file_bytes_with_limit;
 use occluview_formats::{FormatError, FormatKind};
+use occluview_render::ThumbnailSpec;
 
 use crate::render_thumb::preflight::{
     FileThumbnailPreflightError, StreamThumbnailPreflightError, prepare_file_thumbnail_render,

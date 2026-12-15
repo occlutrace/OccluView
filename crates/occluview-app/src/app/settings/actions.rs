@@ -2,11 +2,12 @@
 
 use eframe::egui;
 
+use super::popup::{settings_popup, settings_popup_id, SettingsAction};
 use crate::app::information_dialog::InformationDialog;
 use crate::app::SceneContext;
-use super::popup::{settings_popup, settings_popup_id, SettingsAction};
 
 impl SceneContext<'_> {
+    /// Show the settings popup and apply the chosen action.
     pub(in crate::app) fn show_settings_popup(&mut self, trigger: &egui::Response) {
         let Some(action) = settings_popup(
             trigger,

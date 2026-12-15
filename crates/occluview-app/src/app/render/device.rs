@@ -22,10 +22,7 @@ fn terminal_offscreen_render_error(error: &RenderError) -> bool {
 }
 
 fn retryable_offscreen_render_error(error: &RenderError) -> bool {
-    match error {
-        RenderError::ReadbackTimeout { .. } => true,
-        RenderError::Surface(_) | RenderError::NoAdapter => false,
-    }
+    !terminal_offscreen_render_error(error)
 }
 
 /// Why the offscreen path declined to start a frame.

@@ -19,6 +19,8 @@ import sys
 def check_ranks(metadata):
     """Return the layer-rank problems in cargo metadata, empty when ranks are sound."""
     ranks = (metadata.get("metadata") or {}).get("layer-ranks", {})
+    if not isinstance(ranks, dict):
+        return ["layer-ranks: must be a table of crate names to integer ranks"]
     members = {package["name"] for package in metadata["packages"]}
     problems = []
     for name in sorted(members - set(ranks)):

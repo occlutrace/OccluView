@@ -19,6 +19,9 @@ import tempfile
 from urllib.parse import urlencode
 
 
+MACOS_PACKAGES = ("OccluView-macOS-AppleSilicon.dmg", "OccluView-macOS-AppleSilicon.pkg")
+
+
 def api(repo, path, method="GET", payload=None):
     command = ["gh", "api", f"repos/{repo}/{path}", "--method", method]
     if payload is not None:
@@ -81,6 +84,44 @@ def validate_source(repo, release, tag, source_sha):
     require(source_link in (release.get("body") or ""), "The draft names a different source.")
 
 
+def verify_release_assets(repo, tag, source_sha, assets, primaries, assets_dir):
+    source = subprocess.check_output([
+        "git", "show", f"{source_sha}:crates/occluview-update/src/lib.rs"
+    ], text=True)
+    key_match = re.search(r'^pub const UPDATE_PUBKEY: &str = "([^"]+)";', source, re.M)
+    require(key_match is not None, "Cannot read the public key compiled into this release.")
+    with tempfile.TemporaryDirectory(prefix="occluview-release-assets-") as directory:
+        folder = Path(directory)
+        for name, asset in assets.items():
+            path = asset_path(folder, name)
+            with path.open("wb") as stream:
+                subprocess.run([
+                    "gh", "api", f"repos/{repo}/releases/assets/{asset['id']}",
+                    "--header", "Accept: application/octet-stream",
+                ], check=True, stdout=stream)
+            digest = sha256(path)
+            require(asset.get("digest") == "sha256:" + digest, f"GitHub asset digest mismatch: {name}")
+            if assets_dir:
+                require(sha256(assets_dir / name) == digest, f"Uploaded asset differs from the build: {name}")
+        for name in ["latest.json", *primaries]:
+            subprocess.run([
+                "minisign", "-V", "-P", key_match[1], "-m", str(folder / name),
+                "-x", str(folder / (name + ".minisig")),
+            ], check=True, stdout=subprocess.DEVNULL)
+            if name != "latest.json":
+                recorded = (folder / (name + ".sha256")).read_text().split()
+                require(recorded == [sha256(folder / name), name], f"Checksum sidecar mismatch: {name}")
+        manifest = json.loads((folder / "latest.json").read_text())
+        require(manifest["version"] == tag[1:], "The update manifest names a different version.")
+        for platform in manifest["platforms"].values():
+            prefix = f"https://github.com/{repo}/releases/download/{tag}/"
+            require(platform["url"].startswith(prefix), "An update URL points outside this release.")
+            name = platform["url"][len(prefix):]
+            require(name in primaries, "An update URL does not name a release package.")
+            require(platform["sha256"] == sha256(folder / name), "An update hash differs from its package.")
+            require(platform["signature"] == (folder / (name + ".minisig")).read_text(), "An update signature differs from its sidecar.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True)
@@ -100,7 +141,7 @@ def main():
     release = find_release(args.repo, args.tag)
     if args.assets_dir:
         notes = (args.assets_dir / "release-notes.md").read_text()
-        for name in ["OccluView-macOS-AppleSilicon.dmg", "OccluView-macOS-AppleSilicon.pkg"]:
+        for name in MACOS_PACKAGES:
             if (args.assets_dir / name).is_file():
                 primaries.append(name)
         names = signed_asset_names(primaries)
@@ -131,45 +172,11 @@ def main():
     assets = {asset["name"]: asset for asset in release["assets"]}
     require(len(assets) == len(release["assets"]), "Release asset names are duplicated.")
     if not args.assets_dir:
-        primaries += [name for name in ["OccluView-macOS-AppleSilicon.dmg", "OccluView-macOS-AppleSilicon.pkg"] if name in assets]
+        primaries += [name for name in MACOS_PACKAGES if name in assets]
     names = set(signed_asset_names(primaries))
     require(set(assets) == names, "Release assets do not match the expected signed packages.")
 
-    source = subprocess.check_output([
-        "git", "show", f"{args.source_sha}:crates/occluview-update/src/lib.rs"
-    ], text=True)
-    key_match = re.search(r'^pub const UPDATE_PUBKEY: &str = "([^"]+)";', source, re.M)
-    require(key_match is not None, "Cannot read the public key compiled into this release.")
-    with tempfile.TemporaryDirectory(prefix="occluview-release-assets-") as directory:
-        folder = Path(directory)
-        for name, asset in assets.items():
-            path = asset_path(folder, name)
-            with path.open("wb") as stream:
-                subprocess.run([
-                    "gh", "api", f"repos/{args.repo}/releases/assets/{asset['id']}",
-                    "--header", "Accept: application/octet-stream",
-                ], check=True, stdout=stream)
-            digest = sha256(path)
-            require(asset.get("digest") == "sha256:" + digest, f"GitHub asset digest mismatch: {name}")
-            if args.assets_dir:
-                require(sha256(args.assets_dir / name) == digest, f"Uploaded asset differs from the build: {name}")
-        for name in ["latest.json", *primaries]:
-            subprocess.run([
-                "minisign", "-V", "-P", key_match[1], "-m", str(folder / name),
-                "-x", str(folder / (name + ".minisig")),
-            ], check=True, stdout=subprocess.DEVNULL)
-            if name != "latest.json":
-                recorded = (folder / (name + ".sha256")).read_text().split()
-                require(recorded == [sha256(folder / name), name], f"Checksum sidecar mismatch: {name}")
-        manifest = json.loads((folder / "latest.json").read_text())
-        require(manifest["version"] == args.tag[1:], "The update manifest names a different version.")
-        for platform in manifest["platforms"].values():
-            prefix = f"https://github.com/{args.repo}/releases/download/{args.tag}/"
-            require(platform["url"].startswith(prefix), "An update URL points outside this release.")
-            name = platform["url"][len(prefix):]
-            require(name in primaries, "An update URL does not name a release package.")
-            require(platform["sha256"] == sha256(folder / name), "An update hash differs from its package.")
-            require(platform["signature"] == (folder / (name + ".minisig")).read_text(), "An update signature differs from its sidecar.")
+    verify_release_assets(args.repo, args.tag, args.source_sha, assets, primaries, args.assets_dir)
 
     current = api(args.repo, f"releases/{release_id}")
     validate_source(args.repo, current, args.tag, args.source_sha)
