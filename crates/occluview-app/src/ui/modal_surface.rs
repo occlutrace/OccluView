@@ -1,7 +1,8 @@
 //! Centered modal card for product-information and result dialogs.
 
-use crate::ui::ui_theme;
 use eframe::egui;
+
+use crate::ui::ui_theme;
 
 const BACKDROP_ALPHA: u8 = 88;
 

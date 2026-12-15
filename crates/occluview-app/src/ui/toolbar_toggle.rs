@@ -1,6 +1,7 @@
+use eframe::egui;
+
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
-use eframe::egui;
 
 pub(crate) struct ToolbarToggle<'a> {
     icon: AppIcon,

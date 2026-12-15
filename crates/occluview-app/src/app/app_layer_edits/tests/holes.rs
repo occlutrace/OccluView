@@ -5,11 +5,15 @@ use glam::Vec3;
 use occluview_core::{CoreError, Mesh, Scene, SceneMesh, ScenePickHit};
 use occluview_mesh_edit::{FaceSelection, MeshEditReport};
 
-use crate::app::app_layer_edits::apply_visible_selected_face_mesh_edit_action_for_test;
+use crate::app::app_layer_edits::{
+    apply_visible_selected_face_mesh_edit_action_for_test,
+    apply_visible_selected_face_mesh_edit_action_with_limit,
+};
 use crate::edit_mode::{EditModeController, StructuralHistoryStep};
+use crate::i18n::LocaleManager;
 use crate::layer_actions::LayerContextAction;
 
-use super::super::whole_mesh::{apply_layer_mesh_edit, close_holes_in_mesh};
+use super::super::whole_mesh::{apply_layer_mesh_edit, close_holes_in_mesh, close_holes_status};
 use super::{request, vertex};
 
 fn scene_with_a_funnel() -> Option<Scene> {
@@ -266,12 +270,44 @@ fn close_holes_status_shows_a_fractional_rim_limit() {
         healed_rims: 0,
         warnings: Vec::new(),
     };
-    let status = super::super::whole_mesh::close_holes_status(
+    let status = close_holes_status(
         "scan",
         Some(&report),
         Some(12.5),
         false,
-        &crate::i18n::LocaleManager::for_tests(),
+        &LocaleManager::for_tests(),
     );
     assert!(status.contains("12.5 mm limit"), "status was {status:?}");
+}
+
+#[test]
+fn mesh_editor_close_holes_applies_the_rim_perimeter_limit() {
+    let Some(mut scene) = scene_with_a_funnel() else {
+        panic!("the tube fixture must build; a test that returns here asserts nothing");
+    };
+    let before = scene.meshes()[0].mesh.indices().to_vec();
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    let entry = scene.meshes()[0].clone();
+    assert!(edit_mode.begin_face_selection(&entry, &scene));
+    assert!(edit_mode.select_all_faces());
+
+    let result = apply_visible_selected_face_mesh_edit_action_with_limit(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::CloseHoles,
+        Some(1.0),
+    );
+    assert!(result.is_ok(), "close holes with a limit failed: {result:?}");
+    let Ok(outcome) = result else {
+        panic!("close holes with a limit must return an outcome");
+    };
+    assert!(!outcome.apply.scene_changed);
+    assert_eq!(scene.meshes()[0].mesh.indices(), before.as_slice());
+    assert!(
+        outcome
+            .holes
+            .iter()
+            .any(|(_, report)| report.skipped_oversize_rims > 0),
+        "a 1.0 mm rim limit must skip the oversize tube rims"
+    );
 }
