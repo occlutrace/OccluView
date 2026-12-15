@@ -1,6 +1,5 @@
 //! macOS single-instance ownership: an advisory file lock in the app state directory.
 
-use std::fs::OpenOptions;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
@@ -19,19 +18,12 @@ fn lock_file_path() -> Option<PathBuf> {
 }
 
 fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {
-    if let Some(parent) = lock_path.parent() {
-        std::fs::create_dir_all(parent).context("creating single-instance directory")?;
-    }
+    super::lock::ensure_lock_directory(&lock_path).context("creating single-instance directory")?;
 
-    let lock_file = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(&lock_path)
+    let lock_file = super::lock::open_lock_file(&lock_path)
         .with_context(|| format!("opening single-instance lock {}", lock_path.display()))?;
 
-    let Some(lock_file) = super::lock::classify_lock(lock_file)? else {
+    let Some(lock_file) = super::lock::try_lock_file(lock_file)? else {
         return Ok(SingleInstance {
             lock_file: None,
             secondary: true,

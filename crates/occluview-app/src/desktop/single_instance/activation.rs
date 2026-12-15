@@ -89,7 +89,7 @@ impl RaiseTarget {
         }
     }
 
-    /// Capture the window activation target from the winit handles.
+    /// Return an empty activation target on platforms without compositor activation.
     #[cfg(not(target_os = "linux"))]
     pub(crate) fn from_handles<W: HasWindowHandle, D: HasDisplayHandle>(
         _window_handle: &W,
@@ -140,7 +140,7 @@ impl RaiseTarget {
     }
 }
 
-/// Finish an X11 startup-notification sequence; Wayland has no separate message.
+/// Finish an X11 startup-notification sequence when the token has a `_TIME` timestamp; Wayland has none.
 #[cfg(target_os = "linux")]
 pub(crate) fn complete_startup_notification(token: Option<&str>) {
     if let Some(token) = token.filter(|token| startup_id_timestamp(token).is_some()) {

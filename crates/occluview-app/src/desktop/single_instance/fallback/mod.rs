@@ -203,7 +203,7 @@ fn publish_file(
     Ok(())
 }
 
-/// Poll the private request queue into `sender` until `listener_alive` is dropped.
+/// Poll the private request queue into `sender` until the last strong owner of `listener_alive` is dropped.
 pub(super) fn spawn_disk_fallback_listener(
     sender: mpsc::Sender<OpenRequest>,
     repaint_ctx: egui::Context,

@@ -24,13 +24,14 @@ const SOCKET_READ_TIMEOUT: Duration = Duration::from_secs(5);
 /// Timeout for one socket write to a peer.
 const SOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Acquire the per-user lock file; `secondary` is true when another process holds it.
+/// Acquire the per-user lock file; `secondary` is true when another handle or process holds it.
 pub(super) fn acquire() -> Result<SingleInstance> {
     let lock_path = lock_file_path().context("locating single-instance lock file")?;
     acquire_lock_file(lock_path)
 }
 
-/// Serve socket open requests on a background thread until the channel receiver is gone.
+/// Serve socket open requests on a background thread; a failed bind exits, and
+/// the loop ends when a request cannot be sent to the channel receiver.
 pub(super) fn spawn_socket_listener(sender: mpsc::Sender<OpenRequest>, repaint_ctx: egui::Context) {
     thread::spawn(move || {
         let listener = match bind_socket_listener() {
@@ -59,7 +60,8 @@ pub(super) fn spawn_socket_listener(sender: mpsc::Sender<OpenRequest>, repaint_c
     });
 }
 
-/// Send an unacknowledged request; success means the bytes reached the socket.
+/// Send an unacknowledged request with paths; success means the bytes were written
+/// to the socket. An empty path list returns success without connecting.
 pub(super) fn send_socket_open_request(request: &OpenRequest) -> Result<()> {
     if request.paths.is_empty() {
         return Ok(());
@@ -146,18 +148,11 @@ fn lock_file_path() -> Option<PathBuf> {
 }
 
 fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {
-    if let Some(parent) = lock_path.parent() {
-        std::fs::create_dir_all(parent).context("creating single-instance directory")?;
-    }
+    super::lock::ensure_lock_directory(&lock_path).context("creating single-instance directory")?;
 
-    let lock_file = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(&lock_path)
+    let lock_file = super::lock::open_lock_file(&lock_path)
         .context("opening single-instance lock file")?;
-    let Some(mut lock_file) = super::lock::classify_lock(lock_file)? else {
+    let Some(mut lock_file) = super::lock::try_lock_file(lock_file)? else {
         return Ok(SingleInstance {
             lock_file: None,
             secondary: true,
