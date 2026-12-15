@@ -31,7 +31,6 @@ fn flatten_positions(positions: &[[f64; 3]]) -> Vec<f64> {
         .collect()
 }
 
-/// Build a kernel manifold from an indexed mesh; validates the mesh first.
 pub(super) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCsgError> {
     validate_indexed_triangles(mesh)?;
     Manifold::from_mesh_f64(&flatten_positions(&mesh.positions), 3, &mesh.indices)

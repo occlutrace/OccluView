@@ -83,7 +83,6 @@ pub(super) fn thumbnail_attempt_for_job_result(
     match result {
         Ok(pixels) => ThumbnailAttempt::Bitmap(pixels),
         Err(error) => match &error {
-            // A cached placeholder would outlive the condition that deferred this source.
             ThumbnailError::Format(FormatError::Deferred { .. }) => {
                 tracing::warn!(
                     ?error,

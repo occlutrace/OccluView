@@ -1,6 +1,4 @@
-//! `occluview-render`: the wgpu renderer behind the live viewport, shell preview
-//! pane and headless thumbnail worker. WGSL sources live in `shaders/`; the crate
-//! forbids `unsafe`.
+//! `occluview-render`: the wgpu renderer behind the live viewport, shell preview pane and headless thumbnail worker.
 
 #![forbid(unsafe_code)]
 #![allow(

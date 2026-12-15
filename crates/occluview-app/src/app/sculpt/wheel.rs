@@ -8,7 +8,6 @@ const WHEEL_NOTCH_POINTS: f32 = 40.0;
 
 const WHEEL_GESTURE_GAP_SEC: f64 = 0.3;
 
-/// Claim the frame's modified wheel input for the sculpt tool; `true` when any is present.
 pub(super) fn claim_modified_sculpt_wheel(ctx: &egui::Context, scene_key: SceneKey) -> bool {
     collect_sculpt_wheel_notches(ctx, scene_key).0
 }
@@ -26,7 +25,6 @@ struct WheelNotch {
     direction: f32,
 }
 
-/// Apply the frame's modified wheel notches to the brush settings; `true` when the input is claimed.
 pub(super) fn apply_sculpt_wheel_settings(
     ctx: &egui::Context,
     scene_key: SceneKey,
@@ -57,7 +55,6 @@ pub(super) fn apply_sculpt_wheel_settings(
     true
 }
 
-/// Claim and translate modified wheel input once per egui frame.
 #[expect(
     clippy::float_cmp,
     reason = "Wheel zero is a protocol sentinel; any nonzero sub-notch travel accumulates."

@@ -41,7 +41,8 @@ fn is_degenerate_triangle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
     cross_sq <= (DEGENERATE_HEIGHT_RATIO * longest_sq).powi(2)
 }
 
-/// Drop duplicate faces by sorted index triple; the lowest triangle index survives.(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
+/// Drop duplicate faces by sorted index triple; the lowest triangle index survives.
+pub(super) fn remove_duplicates(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let triangle_count = mesh.triangle_count();
     if triangle_count < 2 {
         return;

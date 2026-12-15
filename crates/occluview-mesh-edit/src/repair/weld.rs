@@ -11,8 +11,8 @@ enum WeldKey {
     Quantized([u64; 3], [u8; 4], [u32; 2]),
 }
 
-/// Merge vertices with equal weld keys into the lowest-index representative and remap indices.
-/// `weld_epsilon` is in mesh units; `mesh.indices` must be in bounds and vertex positions finite.
+/// Merge vertices with equal weld keys into the lowest-index representative and remap indices;
+/// `weld_epsilon` is in mesh units.
 pub(super) fn merge_vertices(
     mesh: &mut MeshEditBuffers,
     weld_epsilon: f32,
@@ -76,7 +76,6 @@ pub(super) fn merge_vertices(
     Ok(())
 }
 
-/// `weld_epsilon` capped at `1e-3` of the bounding-box diagonal when finite and positive; otherwise unchanged.
 fn effective_epsilon(vertices: &[EditVertex], weld_epsilon: f32) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);

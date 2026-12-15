@@ -4,7 +4,6 @@ mod icons;
 
 pub(crate) use icons::PreviewMenuIcon;
 
-/// Actionable command in the preview context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuCommand {
     Open,
@@ -60,14 +59,12 @@ const MENU_COMMANDS: [PreviewMenuCommand; 3] = [
     PreviewMenuCommand::ToggleWireframe,
 ];
 
-/// Preview context-menu entry: a command or a separator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuEntry {
     Separator,
     Command(PreviewMenuCommand),
 }
 
-/// Menu entries in display order.
 pub(crate) const PREVIEW_MENU_LAYOUT: &[PreviewMenuEntry] = &[
     PreviewMenuEntry::Command(PreviewMenuCommand::Open),
     PreviewMenuEntry::Separator,

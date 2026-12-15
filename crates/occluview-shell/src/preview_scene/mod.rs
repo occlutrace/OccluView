@@ -1,5 +1,4 @@
-//! Preview-pane scene: one mesh, its camera and GPU-prepared scene data; Win32
-//! windows and COM interfaces stay in `com::preview`.
+//! Preview-pane scene: mesh, camera and prepared GPU data; Win32 and COM stay in `com::preview`.
 
 mod interaction;
 mod load;
@@ -13,7 +12,6 @@ use std::sync::Arc;
 use occluview_core::{Camera, Scene};
 use occluview_render::{Offscreen, PreparedScene};
 
-/// One preview pane's scene, camera and GPU-prepared frame data.
 pub(crate) struct PreviewSceneState {
     scene: Scene,
     camera: Camera,
@@ -23,7 +21,6 @@ pub(crate) struct PreviewSceneState {
 }
 
 impl PreviewSceneState {
-    /// Adapter and backend behind the shared renderer, for diagnostic events.
     #[cfg(all(windows, feature = "diagnostic-logs"))]
     pub(crate) fn adapter_result(&self) -> occluview_render::AdapterResult {
         self.offscreen.adapter_result()
