@@ -275,9 +275,11 @@ fn faces_viewer(a: Vec3, b: Vec3, c: Vec3, toward_viewer: Vec3) -> bool {
 #[cfg(test)]
 #[path = "selection_polygon_tests.rs"]
 mod polygon_tests;
+
 #[cfg(test)]
 #[path = "selection_projection_tests.rs"]
 mod projection_tests;
+
 #[cfg(test)]
 #[path = "selection_perf_tests.rs"]
 mod perf_tests;
