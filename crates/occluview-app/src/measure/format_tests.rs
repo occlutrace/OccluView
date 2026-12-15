@@ -1,6 +1,4 @@
 use super::*;
-use crate::app_settings::UnitDisplay;
-use crate::i18n::catalog::NumberFormat;
 
 #[test]
 fn format_angle_is_one_decimal_and_never_nan() {

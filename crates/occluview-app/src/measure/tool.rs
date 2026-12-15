@@ -1,6 +1,6 @@
-//! Ruler and wall-thickness measurement state.
+//! Ruler and wall-thickness measurement state and the measure menu toggle policy.
 //!
-//! Geometry and state only; [`crate::measure::ruler`] draws the segments.
+//! Geometry, state, and menu policy; [`crate::measure::ruler`] resolves and [`crate::measure::overlay`] paints.
 
 use glam::Vec3;
 
@@ -41,7 +41,7 @@ pub(crate) struct ThicknessProbe {
     pub(crate) reading: ThicknessReading,
 }
 
-/// At most one armed mode, the completed rulers, the pending anchor, and the latest probe.
+/// Armed mode, completed rulers, pending anchor, latest probe, and live drag state.
 #[derive(Default)]
 pub(crate) struct MeasureTool {
     mode: Option<MeasureMode>,

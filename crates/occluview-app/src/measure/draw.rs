@@ -7,19 +7,26 @@ use eframe::egui;
 use crate::ui::ui_theme;
 
 const ANCHOR_HALO_PX: f32 = 4.5;
+
 const ANCHOR_DOT_PX: f32 = 2.75;
 
 const SEGMENT_STROKE_PX: f32 = 1.4;
+
 const SEGMENT_HALO_PX: f32 = 3.2;
 
 const LABEL_TEXT_PX: f32 = 11.0;
+
 /// Vertical offset from an anchor to its label center, in pixels.
 pub(crate) const LABEL_LIFT_PX: f32 = 14.0;
+
 const LABEL_PAD: egui::Vec2 = egui::Vec2::new(4.0, 2.0);
+
 const LABEL_SIDE_GAP_PX: f32 = 6.0;
 
 const RIGHT_ANGLE_LEG_PX: f32 = 8.0;
+
 const ANGLE_ARC_RADIUS_PX: f32 = 18.0;
+
 const ANGLE_LABEL_GAP_PX: f32 = 16.0;
 
 /// Thin measurement segment: white halo under a hairline accent.
@@ -48,7 +55,7 @@ pub(crate) fn anchor_dot(painter: &egui::Painter, pos: egui::Pos2) {
 }
 
 /// Accent dot at `pos` without the white halo.
-pub(crate) fn accent_dot(painter: &egui::Painter, pos: egui::Pos2) {
+pub(super) fn accent_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(
         pos,
         ANCHOR_DOT_PX,
@@ -111,7 +118,7 @@ fn label_center_beside(
 }
 
 /// Draw `text` beside the midpoint of `a`-`b`, on the side away from `away_from`.
-pub(crate) fn label_chip_beside(
+pub(super) fn label_chip_beside(
     painter: &egui::Painter,
     a: egui::Pos2,
     b: egui::Pos2,
@@ -133,7 +140,7 @@ pub(crate) fn label_chip_beside(
 }
 
 /// Right-angle mark at `corner`; skipped when a direction collapses.
-pub(crate) fn right_angle_mark(
+pub(super) fn right_angle_mark(
     painter: &egui::Painter,
     corner: egui::Pos2,
     along: egui::Vec2,
@@ -163,7 +170,7 @@ pub(crate) fn right_angle_mark(
 
 /// Arc at `corner` over the angle between two directions. Returns the label
 /// position past the arc; `None` when either direction collapses.
-pub(crate) fn angle_arc(
+pub(super) fn angle_arc(
     painter: &egui::Painter,
     corner: egui::Pos2,
     from: egui::Vec2,
@@ -195,7 +202,7 @@ pub(crate) fn angle_arc(
 
 /// Label position for the angle at `corner`: on the bisector past the arc.
 /// `None` when a direction collapses; opposing directions bisect along the normal.
-pub(crate) fn angle_label_anchor(
+pub(super) fn angle_label_anchor(
     corner: egui::Pos2,
     from: egui::Vec2,
     to: egui::Vec2,
@@ -212,7 +219,7 @@ fn normalized_direction(v: egui::Vec2) -> Option<egui::Vec2> {
 }
 
 /// Dashed accent extension from `from` to `to` at reduced opacity.
-pub(crate) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
+pub(super) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
     dashed(
         painter,
         from,
@@ -226,7 +233,7 @@ pub(crate) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos
 }
 
 /// Dashed accent preview segment from `from` to `to`.
-pub(crate) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
+pub(super) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
     dashed(
         painter,
         from,
