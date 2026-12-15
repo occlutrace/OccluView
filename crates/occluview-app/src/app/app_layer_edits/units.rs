@@ -1,12 +1,14 @@
 //! Operator confirmation of ambiguous source units, recorded as one undo step.
 
+use occluview_core::{SceneMeshId, SourceUnit, UnitConfidence};
+
+use crate::app::state_document::DocumentState;
+use crate::edit_mode::EditModeCommand;
+
 use super::{
     structural_apply, with_undoable_note, LayerContextAction, LayerContextApply,
     LayerContextRequest, Scene, SceneContext,
 };
-use crate::app::state_document::DocumentState;
-use crate::edit_mode::EditModeCommand;
-use occluview_core::{SceneMeshId, SourceUnit, UnitConfidence};
 
 impl SceneContext<'_> {
     pub(super) fn confirm_layer_units(

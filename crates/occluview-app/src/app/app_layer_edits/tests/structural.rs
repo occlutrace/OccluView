@@ -13,12 +13,14 @@ use super::super::{
     selection_ops::apply_selection_action,
     SelectedFaceEditContext,
 };
-use super::{explode_mesh_to_soup, grid_mesh, request, scene_with_mesh, separate_directly};
-use crate::edit_mode::{EditModeCommand, EditModeController};
-use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use glam::Vec3;
 use occluview_core::{Mesh, MeshTexture, Scene, ScenePickHit, Vertex};
 use occluview_mesh_edit::FaceSelection;
+
+use crate::edit_mode::{EditModeCommand, EditModeController};
+use crate::layer_actions::LayerContextAction;
+
+use super::{explode_mesh_to_soup, grid_mesh, request, scene_with_mesh, separate_directly};
 
 fn select_faces(scene: &Scene, edit_mode: &mut EditModeController, triangles: &[usize]) {
     let layer_id = scene.meshes()[0].id();

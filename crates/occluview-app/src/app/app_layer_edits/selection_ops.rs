@@ -233,6 +233,13 @@ fn report_selection_edit_failure(
     });
 }
 
+fn request_layer<'a>(scene: &'a Scene, request: &LayerContextRequest) -> Option<&'a SceneMesh> {
+    scene
+        .meshes()
+        .get(request.index)
+        .filter(|entry| entry.id() == request.layer_id)
+}
+
 /// Apply a context-menu action to every visible layer with marked faces; with no
 /// visible plan, set the single-layer status.
 pub(super) fn apply_visible_selection_batch_with_status(
@@ -241,11 +248,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
     paths: &[PathBuf],
     request: LayerContextRequest,
 ) -> LayerContextApply {
-    if scene
-        .meshes()
-        .get(request.index)
-        .is_none_or(|entry| entry.id() != request.layer_id)
-    {
+    if request_layer(scene, &request).is_none() {
         return LayerContextApply::default();
     }
     let plan = app.document.edit_mode.visible_selection_plan(scene);
@@ -264,12 +267,16 @@ pub(super) fn apply_visible_selection_batch_with_status(
         action,
         None,
     ) {
-        Ok(outcome) if outcome.apply.scene_changed => {
-            let apply = outcome.apply;
-            for layer_id in &outcome.changed_layers {
-                app.document.mark_mesh_edits_unsaved(*layer_id);
-            }
-            mark_spawned_layers_unsaved(app, scene, &ids_before);
+        Ok(outcome) => {
+            let apply = if outcome.apply.scene_changed {
+                for layer_id in &outcome.changed_layers {
+                    app.document.mark_mesh_edits_unsaved(*layer_id);
+                }
+                mark_spawned_layers_unsaved(app, scene, &ids_before);
+                outcome.apply
+            } else {
+                LayerContextApply::default()
+            };
             app.scene_ui.status_message = Some(selection_batch_status(
                 &outcome,
                 scene,
@@ -278,16 +285,6 @@ pub(super) fn apply_visible_selection_batch_with_status(
                 &app.ui.locale,
             ));
             apply
-        }
-        Ok(outcome) => {
-            app.scene_ui.status_message = Some(selection_batch_status(
-                &outcome,
-                scene,
-                paths,
-                options,
-                &app.ui.locale,
-            ));
-            LayerContextApply::default()
         }
         Err(error) => {
             let summary = app.ui.locale.tr_with(
@@ -320,12 +317,9 @@ pub(super) fn apply_selection_action(
     if !action.acts_on_selection() {
         return Ok(LayerContextApply::default());
     }
-    let Some(entry) = scene.meshes().get(index) else {
+    let Some(entry) = request_layer(scene, &request) else {
         return Ok(LayerContextApply::default());
     };
-    if entry.id() != layer_id {
-        return Ok(LayerContextApply::default());
-    }
     let Some(selection) = edit_mode
         .visible_selection_plan(scene)
         .into_iter()
@@ -458,10 +452,7 @@ fn separate_component_overflow(
     if request.action != LayerContextAction::SeparateSelectedComponents {
         return None;
     }
-    let entry = scene
-        .meshes()
-        .get(request.index)
-        .filter(|entry| entry.id() == request.layer_id)?;
+    let entry = request_layer(scene, request)?;
     let selection = edit_mode.selected_faces_for_layer(request.layer_id)?;
     let components = selected_connected_components_in_mesh(&entry.mesh, &selection).ok()?;
     (components.len() > MAX_SEPARATE_COMPONENTS).then_some(components.len())
@@ -472,11 +463,7 @@ fn selection_covers_whole_mesh(
     request: &LayerContextRequest,
     edit_mode: &EditModeController,
 ) -> bool {
-    let Some(entry) = scene
-        .meshes()
-        .get(request.index)
-        .filter(|entry| entry.id() == request.layer_id)
-    else {
+    let Some(entry) = request_layer(scene, request) else {
         return false;
     };
     let total = entry.mesh.triangle_count();
