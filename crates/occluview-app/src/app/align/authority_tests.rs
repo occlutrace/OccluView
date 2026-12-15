@@ -2,7 +2,7 @@
 //! and which edits revoke a landed fit.
 //!
 //! A `#[path]` child of `results.rs`, so it reaches the module's private apply path.
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used, reason = "Fixtures and assertions expect live scenes and test lookups.")]
 
 use std::sync::Arc;
 use std::time::Duration;

@@ -1,11 +1,12 @@
 //! Tests for the Align Scans click model.
 #![expect(clippy::expect_used, reason = "Test fixtures assert their own preconditions.")]
 
-use glam::Vec3;
+use glam::{DVec3, Vec3};
+use occluview_align::{fit_pairs, FitBounds, FitRejection};
 use occluview_core::test_support::simple_triangle_mesh;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use super::{AlignPoint, AlignTool, ClickOutcome};
+use super::{AlignPoint, AlignTool, ClickOutcome, MIN_PAIRS_TO_ALIGN};
 
 /// Three distinct layer ids from a real scene.
 fn ids() -> [SceneMeshId; 3] {
@@ -394,4 +395,23 @@ fn clearing_discards_a_pending_role_swap() {
     tool.click(point(b, Vec3::ZERO));
     tool.clear();
     assert!(!tool.take_role_swap());
+}
+
+#[test]
+fn the_align_gate_matches_the_pair_count_the_fit_accepts() {
+    let bounds = FitBounds {
+        moving_center: DVec3::ZERO,
+        moving_extent: 1.0,
+        fixed_center: DVec3::ZERO,
+        fixed_extent: 1.0,
+    };
+    let rejection = fit_pairs(&[DVec3::ZERO], &[DVec3::ZERO], None, &bounds)
+        .expect_err("one pair is not enough to fit");
+    let FitRejection::TooFewPairs { need, .. } = rejection else {
+        panic!("expected TooFewPairs, got {rejection:?}");
+    };
+    assert_eq!(
+        need, MIN_PAIRS_TO_ALIGN,
+        "the Align button must enable at the count the fit accepts"
+    );
 }

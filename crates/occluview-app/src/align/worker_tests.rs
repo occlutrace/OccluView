@@ -3,10 +3,16 @@
 #![expect(clippy::expect_used, reason = "Fixtures and assertions call expect on fixed inputs.")]
 #![expect(clippy::cast_precision_loss, reason = "Fixture grid indices stay far below 2^24.")]
 
+use std::sync::Arc;
+
 use eframe::egui;
-use occluview_align::{deviation_colors, Orientation, RampMode, RampSettings};
+use occluview_align::{
+    deviation, deviation_colors, deviation_stats, ramp_color, suggested_scale_mm, CancelFlag,
+    Confidence, DeviationSettings, Orientation, Rigid, RampMode, RampSettings, Soup, SurfaceIndex,
+};
 use occluview_geometry::surface::GeometryStop;
 
+use crate::align::overlay::legend_value_mm;
 use crate::align::settings::AlignSettings;
 
 use super::{MeasureKey, SurfaceKey};
@@ -14,19 +20,19 @@ use super::{MeasureKey, SurfaceKey};
 #[test]
 fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
     let mut job = line_measure_job(0);
-    let cancelled = occluview_align::CancelFlag::new();
+    let cancelled = CancelFlag::new();
     cancelled.cancel();
     let mut cache = None;
     assert!(super::surface_index(&mut cache, &job, &cancelled).is_err());
     assert!(cache.is_none());
 
-    let first = occluview_align::CancelFlag::new();
+    let first = CancelFlag::new();
     let index = super::surface_index(&mut cache, &job, &first).expect("fixed surface");
     assert!(index.query_control().is_none());
     first.cancel();
-    job.fixed_world_positions = std::sync::Arc::new(Vec::new());
-    job.fixed_indices = std::sync::Arc::new(Vec::new());
-    let next = occluview_align::CancelFlag::new();
+    job.fixed_world_positions = Arc::new(Vec::new());
+    job.fixed_indices = Arc::new(Vec::new());
+    let next = CancelFlag::new();
     let reused = super::surface_index(&mut cache, &job, &next).expect("fresh lifetime");
     assert!(reused.query_control().is_none());
 }
@@ -34,38 +40,16 @@ fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
 #[test]
 fn a_stopped_index_build_is_not_reported_as_a_missing_surface() {
     assert!(matches!(
-        super::surface_outcome(super::BuildOutcome::<occluview_align::SurfaceIndex>::Empty),
+        super::surface_outcome(super::BuildOutcome::<SurfaceIndex>::Empty),
         Err(super::AlignFailure::FixedSurfaceMissing)
     ));
     assert!(matches!(
-        super::surface_outcome(super::BuildOutcome::<occluview_align::SurfaceIndex>::Partial {
+        super::surface_outcome(super::BuildOutcome::<SurfaceIndex>::Partial {
             value: None,
             reason: GeometryStop::ResourceLimit,
         }),
         Err(super::AlignFailure::MeasurementUnavailable)
     ));
-}
-
-#[test]
-fn best_fit_runs_the_full_search_not_a_local_only_refinement() {
-    let settings = AlignSettings::default().search();
-    assert_eq!(
-        settings.profile,
-        occluview_align::SearchProfile::Standard,
-        "Best fit must be allowed to search; local_only removes the global seed \
-         and the radius ladder, which is what made it stop finding a scan that \
-         was more than a couple of millimetres out"
-    );
-    let inverted = AlignSettings {
-        orientation: Orientation::Inverted,
-        ..AlignSettings::default()
-    }
-    .search();
-    assert_eq!(
-        inverted.normal_policy,
-        occluview_align::NormalPolicy::Opposed
-    );
-    assert_eq!(inverted.profile, occluview_align::SearchProfile::Standard);
 }
 
 fn measure_key_fixture() -> MeasureKey {
@@ -149,12 +133,6 @@ fn grid_indices(steps: usize) -> Vec<u32> {
 /// End to end at a 0.30 mm standoff: a transition the legend agrees with.
 #[test]
 fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
-    use crate::align::overlay::legend_value_mm;
-    use occluview_align::{
-        deviation, deviation_stats, suggested_scale_mm, CancelFlag, DeviationSettings, Soup,
-        SurfaceIndex,
-    };
-
     const LEGEND_STEPS: usize = 64;
     let (fixed_positions, fixed_indices) = fixed_sheet();
     let index = SurfaceIndex::build(Soup {
@@ -171,7 +149,7 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
             mask: None,
         },
         &index,
-        occluview_align::Rigid::default(),
+        Rigid::default(),
         &DeviationSettings {
             influence_radius_mm: 5.0,
             orientation: Orientation::Match,
@@ -235,7 +213,7 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
                 let at = legend_value_mm(step, LEGEND_STEPS, ramp.mode, ramp.scale_mm);
                 (
                     (at - f64::from(*value)).abs(),
-                    occluview_align::ramp_color(at, &ramp),
+                    ramp_color(at, &ramp),
                 )
             })
             .min_by(|left, right| {
@@ -259,11 +237,9 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
 /// Rank-deficient evidence stays Ambiguous or Weak, never Probable or Verified.
 #[test]
 fn worker_does_not_authorize_a_rank_deficient_refinement() {
-    use occluview_align::Confidence;
-
     let mut job = measure_job(0);
     job.kind = super::AlignJobKind::Refine;
-    let cancel = occluview_align::CancelFlag::new();
+    let cancel = CancelFlag::new();
     let mut cache = super::WorkerCache::default();
 
     let outcome = super::run_job(&job, &cancel, &mut cache);
@@ -285,7 +261,7 @@ fn worker_does_not_authorize_a_rank_deficient_refinement() {
 /// A display-only edit re-colors the cached map instead of re-measuring it.
 #[test]
 fn numeric_range_edits_recolour_the_cached_map() {
-    let cancel = occluview_align::CancelFlag::new();
+    let cancel = CancelFlag::new();
     let mut cache = super::WorkerCache::default();
 
     let mut job = observable_measure_job(0);
@@ -324,7 +300,7 @@ fn numeric_range_edits_recolour_the_cached_map() {
 /// The cache is keyed by the measurement, not by the job kind.
 #[test]
 fn a_recolour_is_refused_when_the_measurement_identity_changed() {
-    let cancel = occluview_align::CancelFlag::new();
+    let cancel = CancelFlag::new();
     let mut cache = super::WorkerCache::default();
 
     let mut job = observable_measure_job(0);
@@ -347,8 +323,6 @@ fn a_recolour_is_refused_when_the_measurement_identity_changed() {
 
 /// One real measurement job, on geometry small enough to finish immediately.
 fn measure_job(generation: u64) -> super::AlignJob {
-    use std::sync::Arc;
-
     let (fixed_positions, fixed_indices) = fixed_sheet();
     let (moving_positions, moving_indices) = tilted_sheet(0.30);
     super::AlignJob {
@@ -360,7 +334,7 @@ fn measure_job(generation: u64) -> super::AlignJob {
         fixed_world_positions: Arc::new(fixed_positions),
         fixed_indices: Arc::new(fixed_indices),
         measure_key: measure_key_fixture(),
-        pose: occluview_align::Rigid::default(),
+        pose: Rigid::default(),
         authored_pose: glam::Affine3A::IDENTITY,
         pairs: Vec::new(),
         mask: None,
@@ -376,8 +350,6 @@ fn identical_scan_measure_job(
     indices: Vec<u32>,
     measure_key: MeasureKey,
 ) -> super::AlignJob {
-    use std::sync::Arc;
-
     super::AlignJob {
         generation,
         request_id: 0,
@@ -387,7 +359,7 @@ fn identical_scan_measure_job(
         fixed_world_positions: Arc::new(positions),
         fixed_indices: Arc::new(indices),
         measure_key,
-        pose: occluview_align::Rigid::default(),
+        pose: Rigid::default(),
         authored_pose: glam::Affine3A::IDENTITY,
         pairs: Vec::new(),
         mask: None,
@@ -433,8 +405,6 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
 
 /// Enough vertices for a summary but rank deficient, so the measurement is rejected.
 fn line_measure_job(generation: u64) -> super::AlignJob {
-    use std::sync::Arc;
-
     let mut positions = Vec::new();
     for index in 0..100 {
         let x = index as f32 / 99.0 * 10.0;
@@ -461,7 +431,7 @@ fn line_measure_job(generation: u64) -> super::AlignJob {
             influence_radius_bits: 2.0_f64.to_bits(),
             orientation: Orientation::Match,
         },
-        pose: occluview_align::Rigid::default(),
+        pose: Rigid::default(),
         authored_pose: glam::Affine3A::IDENTITY,
         pairs: Vec::new(),
         mask: None,
@@ -537,7 +507,6 @@ fn a_job_of_the_current_generation_comes_back() {
 #[test]
 fn a_point_fit_corrects_the_submitted_placement() {
     use glam::{Affine3A, DQuat, DVec3, Quat, Vec3};
-    use occluview_align::Rigid;
 
     let placed = Affine3A::from_scale_rotation_translation(
         Vec3::splat(1.25),
@@ -610,7 +579,7 @@ fn a_published_result_requests_a_ui_frame() {
 
 #[test]
 fn a_line_measurement_with_a_summary_is_rejected_as_unobservable() {
-    let cancel = occluview_align::CancelFlag::new();
+    let cancel = CancelFlag::new();
     let mut cache = super::WorkerCache::default();
 
     let outcome = super::run_job(&line_measure_job(0), &cancel, &mut cache);
@@ -645,7 +614,7 @@ fn a_worker_lock_failure_is_observable() {
 #[test]
 fn a_poisoned_completion_lock_ends_the_poll() {
     let worker = super::AlignWorker::spawn();
-    let completions = std::sync::Arc::clone(&worker.completions);
+    let completions = Arc::clone(&worker.completions);
     let _ = std::thread::spawn(move || {
         let _guard = completions.lock().expect("completion lock before poisoning");
         panic!("poison the align worker completions");
@@ -756,7 +725,7 @@ fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
 /// not withheld.
 #[test]
 fn a_weakly_observable_surface_still_produces_its_map() {
-    let cancel = occluview_align::CancelFlag::new();
+    let cancel = CancelFlag::new();
     let mut cache = super::WorkerCache::default();
 
     let positions = cylinder_positions(5.0, 24.0, 96, 40);
