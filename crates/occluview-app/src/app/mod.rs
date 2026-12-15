@@ -39,8 +39,6 @@ mod align;
 #[cfg(test)]
 mod app_accessibility_tests;
 
-mod bridge_split;
-
 #[cfg(test)]
 mod app_input_ownership_tests;
 
@@ -74,6 +72,8 @@ mod app_workspace_commands;
 
 #[cfg(test)]
 mod app_workspace_ui_tests;
+
+mod bridge_split;
 
 mod contact;
 

@@ -58,7 +58,7 @@ pub(super) fn selection_overlay_for_scene(
 }
 
 /// Build one overlay from `(layer, selection)` pairs, dropping hidden layers
-/// and selections whose triangle count no longer matches the mesh.
+/// and selections whose triangle count does not match the mesh.
 fn overlay_scene_for_selections<I>(
     scene: &Scene,
     selections: I,

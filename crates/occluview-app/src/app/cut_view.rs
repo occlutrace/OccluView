@@ -13,9 +13,6 @@ use glam::Vec3;
 use occluview_mesh_edit::scene::SceneSection;
 use std::sync::Arc;
 
-/// Wheel travel (screen px) per disc-radius notch in cut mode.
-pub(super) const CUT_WHEEL_PX_PER_NOTCH: f32 = 50.0;
-
 /// Sample the follow disc's surface: hit point, world normal, and arch frame.
 fn surface_sample(
     camera: &occluview_core::Camera,

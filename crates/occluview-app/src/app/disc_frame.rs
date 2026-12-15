@@ -12,7 +12,8 @@ use crate::cut::cut_manipulator::{ArchFrame, DiscPose};
 use crate::cut::cut_overlay;
 use crate::viewer::{project_world_to_viewport, viewport_ray};
 
-use super::cut_view::CUT_WHEEL_PX_PER_NOTCH;
+/// Wheel travel in screen pixels per disc-radius notch in Cut View and Bridge Split.
+pub(super) const DISC_WHEEL_PX_PER_NOTCH: f32 = 50.0;
 
 /// A per-layer contour tint keyed by layer id, shared by the viewport and slice.
 pub(super) fn contour_tint(
@@ -73,7 +74,7 @@ pub(super) fn world_arch_frame(entry: &SceneMesh) -> Option<ArchFrame> {
 }
 
 /// Split raw wheel input over the Section panel into `(resize, zoom)` notches;
-/// Ctrl selects resize. Drains the wheel delta only when the panel owns the
+/// The command modifier selects resize. Drains the wheel delta only when the panel owns the
 /// pointer and the delta is non-zero, leaving other input untouched.
 pub(super) fn section_panel_wheel(
     ctx: &egui::Context,
@@ -85,7 +86,7 @@ pub(super) fn section_panel_wheel(
         return (0.0, 0.0);
     }
     let raw_scroll = super::wheel_input::take_raw_wheel_delta(ctx).y;
-    let notches = raw_scroll / CUT_WHEEL_PX_PER_NOTCH;
+    let notches = raw_scroll / DISC_WHEEL_PX_PER_NOTCH;
     if ctrl {
         (notches, 0.0)
     } else {
@@ -164,7 +165,7 @@ mod tests {
             raw_input(vec![
                 key,
                 point_wheel(
-                    egui::vec2(0.0, CUT_WHEEL_PX_PER_NOTCH),
+                    egui::vec2(0.0, DISC_WHEEL_PX_PER_NOTCH),
                     egui::Modifiers::NONE,
                 ),
             ]),
@@ -196,7 +197,7 @@ mod tests {
 
         ctx.run_ui(
             raw_input(vec![point_wheel(
-                egui::vec2(0.0, CUT_WHEEL_PX_PER_NOTCH),
+                egui::vec2(0.0, DISC_WHEEL_PX_PER_NOTCH),
                 ctrl,
             )]),
             |ui| {
@@ -215,5 +216,6 @@ mod tests {
         let entry = SceneMesh::new(Mesh::empty());
 
         assert!(triangle_world_normal(&entry, usize::MAX / 3).is_none());
+        assert!(triangle_world_normal(&entry, usize::MAX / 3 + 1).is_none());
     }
 }
