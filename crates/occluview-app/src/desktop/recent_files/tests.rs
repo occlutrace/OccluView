@@ -393,3 +393,24 @@ fn serialized_round_trip_preserves_carriage_return_in_path() {
     let restored = deserialize_supported(2, &serialized);
     assert_eq!(entry_paths(&restored), entry_paths(&recent));
 }
+
+#[test]
+fn push_paths_ignores_empty_paths_and_an_all_empty_group() {
+    let mut recent = RecentFiles::new(3);
+    recent.push_paths(&[PathBuf::new()]);
+    assert!(recent.is_empty());
+
+    recent.push_paths(&[PathBuf::new(), PathBuf::from("scan.stl")]);
+
+    assert_eq!(entry_paths(&recent), vec![vec![PathBuf::from("scan.stl")]]);
+}
+
+#[test]
+fn legacy_decode_accepts_lowercase_escape_codes() {
+    let restored = deserialize_supported(2, "upper%0dcase%0a.stl");
+
+    assert_eq!(
+        entry_paths(&restored),
+        vec![vec![PathBuf::from("upper\rcase\n.stl")]]
+    );
+}

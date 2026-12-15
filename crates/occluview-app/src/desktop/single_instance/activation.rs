@@ -11,6 +11,26 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
 #[cfg(target_os = "linux")]
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
+#[cfg(target_os = "linux")]
+use wayland_client::backend::{Backend, ObjectId};
+#[cfg(target_os = "linux")]
+use wayland_client::globals::{registry_queue_init, GlobalList, GlobalListContents};
+#[cfg(target_os = "linux")]
+use wayland_client::protocol::wl_registry::{Event as WlRegistryEvent, WlRegistry};
+#[cfg(target_os = "linux")]
+use wayland_client::protocol::wl_surface::WlSurface;
+#[cfg(target_os = "linux")]
+use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle};
+#[cfg(target_os = "linux")]
+use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1;
+#[cfg(target_os = "linux")]
+use x11rb::connection::Connection as X11Connection;
+#[cfg(target_os = "linux")]
+use x11rb::protocol::xproto::{
+    ClientMessageEvent, ConnectionExt, CreateWindowAux, EventMask, WindowClass,
+};
+#[cfg(target_os = "linux")]
+use x11rb::COPY_FROM_PARENT;
 
 /// Top-level window handle captured at startup that can raise itself.
 #[derive(Default)]
@@ -132,11 +152,11 @@ pub(crate) fn complete_startup_notification(_token: Option<&str>) {}
 
 #[cfg(target_os = "linux")]
 struct WaylandActivator {
-    connection: wayland_client::Connection,
-    _event_queue: wayland_client::EventQueue<WaylandActivationState>,
-    _globals: wayland_client::globals::GlobalList,
-    activation: wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1,
-    surface: wayland_client::protocol::wl_surface::WlSurface,
+    connection: Connection,
+    _event_queue: EventQueue<WaylandActivationState>,
+    _globals: GlobalList,
+    activation: XdgActivationV1,
+    surface: WlSurface,
 }
 
 #[cfg(target_os = "linux")]
@@ -144,37 +164,27 @@ struct WaylandActivator {
 struct WaylandActivationState;
 
 #[cfg(target_os = "linux")]
-impl
-    wayland_client::Dispatch<
-        wayland_client::protocol::wl_registry::WlRegistry,
-        wayland_client::globals::GlobalListContents,
-    > for WaylandActivationState
-{
+impl Dispatch<WlRegistry, GlobalListContents> for WaylandActivationState {
     fn event(
         _state: &mut Self,
-        _proxy: &wayland_client::protocol::wl_registry::WlRegistry,
-        _event: wayland_client::protocol::wl_registry::Event,
-        _data: &wayland_client::globals::GlobalListContents,
-        _conn: &wayland_client::Connection,
-        _qhandle: &wayland_client::QueueHandle<Self>,
+        _proxy: &WlRegistry,
+        _event: WlRegistryEvent,
+        _data: &GlobalListContents,
+        _conn: &Connection,
+        _qhandle: &QueueHandle<Self>,
     ) {
     }
 }
 
 #[cfg(target_os = "linux")]
-impl
-    wayland_client::Dispatch<
-        wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1,
-        (),
-    > for WaylandActivationState
-{
+impl Dispatch<XdgActivationV1, ()> for WaylandActivationState {
     fn event(
         _state: &mut Self,
-        _proxy: &wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1,
-        _event: <wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1 as wayland_client::Proxy>::Event,
+        _proxy: &XdgActivationV1,
+        _event: <XdgActivationV1 as Proxy>::Event,
         _data: &(),
-        _conn: &wayland_client::Connection,
-        _qhandle: &wayland_client::QueueHandle<Self>,
+        _conn: &Connection,
+        _qhandle: &QueueHandle<Self>,
     ) {
     }
 }
@@ -182,15 +192,9 @@ impl
 #[cfg(target_os = "linux")]
 impl WaylandActivator {
     fn new(display: NonNull<c_void>, surface: NonNull<c_void>) -> anyhow::Result<Self> {
-        use wayland_client::backend::{Backend, ObjectId};
-        use wayland_client::globals::registry_queue_init;
-        use wayland_client::protocol::wl_surface::WlSurface;
-        use wayland_client::Proxy;
-        use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1;
-
         // SAFETY: eframe/winit owns this connection; the foreign display mode only borrows it.
         let backend = unsafe { Backend::from_foreign_display(display.as_ptr().cast()) };
-        let connection = wayland_client::Connection::from_backend(backend);
+        let connection = Connection::from_backend(backend);
         let (globals, event_queue) = registry_queue_init::<WaylandActivationState>(&connection)
             .context("enumerating Wayland globals for window activation")?;
         let queue_handle = event_queue.handle();
@@ -264,9 +268,6 @@ fn startup_id_timestamp(token: &str) -> Option<u32> {
 
 #[cfg(target_os = "linux")]
 fn x11_activate(window: u32, token: Option<&str>) -> anyhow::Result<()> {
-    use x11rb::connection::Connection;
-    use x11rb::protocol::xproto::{ClientMessageEvent, ConnectionExt, EventMask};
-
     let (conn, screen_num) = x11rb::connect(None)?;
     let root = conn
         .setup()
@@ -303,12 +304,6 @@ fn x11_activate(window: u32, token: Option<&str>) -> anyhow::Result<()> {
 
 #[cfg(target_os = "linux")]
 fn x11_remove_startup_notification(token: &str) -> anyhow::Result<()> {
-    use x11rb::connection::Connection;
-    use x11rb::protocol::xproto::{
-        ClientMessageEvent, ConnectionExt, CreateWindowAux, EventMask, WindowClass,
-    };
-    use x11rb::COPY_FROM_PARENT;
-
     let (conn, screen_num) = x11rb::connect(None)?;
     let root = conn
         .setup()

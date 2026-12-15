@@ -81,6 +81,7 @@ pub(crate) struct RecentFiles {
 }
 
 impl RecentFiles {
+    /// Empty list keeping at most `limit` entries; `limit` is clamped to at least one.
     #[must_use]
     pub(crate) fn new(limit: usize) -> Self {
         Self {

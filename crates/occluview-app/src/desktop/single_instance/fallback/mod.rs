@@ -100,7 +100,6 @@ pub(super) fn write_native_disk_open_request(payload: &[u8]) -> Result<NativeDis
     if wait_for_native_ack(&ack_path, OPEN_REQUEST_ACK, &nonce) {
         Ok(NativeDiskOutcome::Accepted)
     } else {
-        // Remove an unclaimed request so it cannot arrive after the uncertain result.
         let _ = std::fs::remove_file(&request_path);
         let _ = std::fs::remove_file(&ack_path);
         Ok(NativeDiskOutcome::Unconfirmed)
