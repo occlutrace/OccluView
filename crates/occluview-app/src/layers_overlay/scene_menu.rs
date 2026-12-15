@@ -1,9 +1,10 @@
 //! Whole-scene context menu for empty viewport space. Right-clicking a mesh
 //! opens the layer menu instead.
 
+use eframe::egui;
+
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
-use eframe::egui;
 
 use super::menu::menu_item;
 use super::CONTEXT_MENU_WIDTH;

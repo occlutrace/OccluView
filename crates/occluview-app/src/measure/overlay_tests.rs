@@ -7,7 +7,7 @@
     clippy::panic
 )]
 use super::*;
-use crate::measure::measure_tool::MeasureMode;
+use crate::measure::tool::MeasureMode;
 use occluview_core::CameraProjection;
 
 fn camera() -> Camera {

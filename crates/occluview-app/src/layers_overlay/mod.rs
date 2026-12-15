@@ -28,7 +28,7 @@ pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 
 const LAYER_LIST_COLLAPSING_ID: &str = "workspace-layers-list-collapse";
 
-/// Fixed width shared by the layer and scene context menus.
+/// Minimum width shared by the layer and scene context menus.
 pub(super) const CONTEXT_MENU_WIDTH: f32 = 244.0;
 
 fn layer_list_collapsing_state(ctx: &egui::Context) -> egui::collapsing_header::CollapsingState {

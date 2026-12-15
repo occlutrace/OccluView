@@ -1,3 +1,12 @@
+use eframe::egui;
+use occluview_core::SceneMeshId;
+
+use crate::layer_actions::{
+    tint_matches, LayerContextAction, LayerContextRequest, LAYER_OVERLAY_TINT_PRESETS,
+    LAYER_TINT_PRESETS,
+};
+use crate::ui::ui_theme;
+
 use super::color::color32_from_tint;
 use super::layout::{
     layer_name_width, LAYER_ROW_REMOVE_GAP_PX, LAYER_ROW_CONTROL_HEIGHT_PX, LAYER_ROW_EYE_WIDTH_PX,
@@ -6,13 +15,6 @@ use super::layout::{
 };
 use super::menu::{attach_layer_context_menu, LayerMenuTarget};
 use super::{LayerOverlaySceneAction, LayerSceneTabs};
-use crate::layer_actions::{
-    tint_matches, LayerContextAction, LayerContextRequest, LAYER_OVERLAY_TINT_PRESETS,
-    LAYER_TINT_PRESETS,
-};
-use crate::ui::ui_theme;
-use eframe::egui;
-use occluview_core::SceneMeshId;
 
 pub(super) struct LayerRowIds<'a> {
     pub(super) index: usize,
@@ -44,6 +46,7 @@ pub(super) struct LayerRowView {
     pub(super) show_vertex_colors: bool,
     pub(super) contacts: bool,
     pub(super) can_read_contacts: bool,
+    /// Effective texture display, already gated on `show_vertex_colors`.
     pub(super) show_texture: bool,
     pub(super) has_color_data: bool,
     pub(super) has_texture: bool,
@@ -121,7 +124,7 @@ pub(super) fn show_layer_row(
         face_editable: state.face_editable,
         can_export: state.can_export,
         show_vertex_colors: state.show_vertex_colors,
-        show_texture: state.show_texture && state.show_vertex_colors,
+        show_texture: state.show_texture,
         has_color_data: state.has_color_data,
         has_texture: state.has_texture,
         contacts: state.contacts,
@@ -150,7 +153,7 @@ pub(super) fn show_layer_row(
         |ui| {
             ui.set_min_width(row_width);
             ui.set_max_width(row_width);
-            // Gaps are added explicitly, widest before the remove control.
+            // Gaps are added explicitly; the gap before the remove control is the smallest.
             ui.spacing_mut().item_spacing.x = 0.0;
 
             let (eye_rect, eye_response) = ui.allocate_exact_size(
@@ -412,7 +415,7 @@ fn tint_swatch(
             egui::ScrollArea::vertical()
                 .max_height(TINT_PALETTE_MAX_HEIGHT_PX)
                 .show(ui, |ui| {
-                    // Two groups: the model shades are close neighbours.
+                    // Two groups: the model shades are close neighbors.
                     for (heading_key, presets) in [
                         (
                             crate::i18n::message_id!("tint-group-model"),

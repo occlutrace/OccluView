@@ -6,8 +6,8 @@ use occluview_core::{Scene, ScenePickHit};
 
 use super::{pick_scene_hit, SceneContext};
 use crate::cut::probe_section;
-use crate::measure::measure_overlay;
-use crate::measure::measure_tool::{self, MeasureMode, ThicknessProbe, ThicknessReading};
+use crate::measure::overlay;
+use crate::measure::tool::{self, MeasureMode, ThicknessProbe, ThicknessReading};
 use crate::measure::wall_probe;
 
 impl SceneContext<'_> {
@@ -57,7 +57,7 @@ impl SceneContext<'_> {
         if let Some(pointer) = hover {
             let over_anchor = self.tools.measure.mode() == Some(MeasureMode::Ruler)
                 && self.render.camera.is_some_and(|camera| {
-                    measure_overlay::ruler_anchor_at(
+                    overlay::ruler_anchor_at(
                         &camera,
                         viewport_rect,
                         &self.tools.measure,
@@ -72,7 +72,7 @@ impl SceneContext<'_> {
             });
         }
         if let Some(camera) = self.render.camera {
-            measure_overlay::paint_measurements(
+            overlay::paint_measurements(
                 ui.painter(),
                 &camera,
                 viewport_rect,
@@ -151,7 +151,7 @@ impl SceneContext<'_> {
             && ctx.input(|input| input.pointer.button_pressed(egui::PointerButton::Primary))
         {
             if let Some(camera) = self.render.camera {
-                if let Some(anchor) = measure_overlay::ruler_anchor_at(
+                if let Some(anchor) = overlay::ruler_anchor_at(
                     &camera,
                     response.rect,
                     &self.tools.measure,
@@ -192,7 +192,7 @@ impl SceneContext<'_> {
         };
         // A click on a drawn ruler line ends the ruler before any mesh under it.
         if self.tools.measure.mode() == Some(MeasureMode::Ruler) {
-            if let Some((base, placement)) = measure_overlay::ruler_line_target(
+            if let Some((base, placement)) = overlay::ruler_line_target(
                 &camera,
                 response.rect,
                 &self.tools.measure,
@@ -254,7 +254,7 @@ impl SceneContext<'_> {
                 .measure
                 .ruler_segment(base)
                 .and_then(|base| {
-                    measure_overlay::line_placement(&camera, response.rect, &base, pointer, angle)
+                    overlay::line_placement(&camera, response.rect, &base, pointer, angle)
                 })
                 .and_then(|placement| self.tools.measure.update_line_end_drag(placement))
         } else {
@@ -287,7 +287,7 @@ impl SceneContext<'_> {
             return;
         };
         let number_format = self.ui.locale.number_format();
-        let length = measure_tool::format_length(
+        let length = tool::format_length(
             ruler.distance_mm(),
             self.persistence.settings.unit_display,
             number_format,
@@ -299,7 +299,7 @@ impl SceneContext<'_> {
             ),
             Some(foot) if foot.angle_deg.is_some() => {
                 let angle = foot.angle_deg.map_or_else(String::new, |degrees| {
-                    measure_tool::format_angle(degrees, number_format)
+                    tool::format_angle(degrees, number_format)
                 });
                 self.ui.locale.tr_with(
                     crate::i18n::message_id!("measure-to-line"),
@@ -328,7 +328,7 @@ impl SceneContext<'_> {
                         crate::i18n::message_id!("measure-thickness"),
                         &[(
                             "len",
-                            measure_tool::format_length(
+                            tool::format_length(
                                 f64::from(thickness_mm),
                                 self.persistence.settings.unit_display,
                                 self.ui.locale.number_format(),
@@ -403,8 +403,8 @@ mod tests {
     use super::*;
     use crate::app::app_test_support::{named_scene, test_app};
     use crate::app_settings::RulerLineAngle;
-    use crate::measure::measure_ruler::LinePlacement;
-    use crate::measure::measure_tool::{RulerAnchorRef, RulerEndpoint};
+    use crate::measure::ruler::LinePlacement;
+    use crate::measure::tool::{RulerAnchorRef, RulerEndpoint};
     use crate::viewer::project_world_to_viewport;
 
     fn camera() -> Camera {

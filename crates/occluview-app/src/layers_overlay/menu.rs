@@ -1,8 +1,9 @@
+use eframe::egui;
+use occluview_core::SceneMeshId;
+
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme::{self, RADIUS_CELL};
-use eframe::egui;
-use occluview_core::SceneMeshId;
 
 use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH};
 
@@ -11,7 +12,7 @@ use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH};
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone)]
 pub(crate) struct LayerMenuTarget {
-    /// File or mesh name, shown as the menu title.
+    /// Row label, shown elided as the menu title.
     pub(crate) label: String,
     pub(crate) index: usize,
     pub(crate) layer_id: SceneMeshId,
@@ -23,7 +24,7 @@ pub(crate) struct LayerMenuTarget {
     pub(crate) show_vertex_colors: bool,
     pub(crate) show_texture: bool,
     pub(crate) contacts: bool,
-    /// Needs a visible triangle surface plus a second visible surface to measure.
+    /// Needs a visible triangle mesh and another visible triangle mesh in the scene.
     pub(crate) can_read_contacts: bool,
     /// The toggle is disabled on a plain uncolored scan.
     pub(crate) has_color_data: bool,
@@ -99,7 +100,6 @@ pub(crate) fn show_layer_context_menu(
     ui.set_min_width(CONTEXT_MENU_WIDTH);
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     ui.spacing_mut().item_spacing.y = 2.0;
-    // Middle-elided, so several coincident layers stay distinguishable.
     menu_title(ui, &target.label);
     ui.separator();
     if let Some(extent) = target.unverified_units_extent {
@@ -466,7 +466,8 @@ fn menu_item_state(
     response
 }
 
-/// Menu title: the layer's file name, middle-elided to keep its extension visible.
+/// Menu title: the layer label reduced to its final path component, then
+/// middle-elided to keep its extension visible.
 fn menu_title(ui: &mut egui::Ui, label: &str) {
     let name = menu_title_name(label);
     let font = egui::FontId::proportional(10.5);
@@ -517,7 +518,7 @@ fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> St
         let tail: String = chars[n - back..].iter().collect();
         format!("{head}{ELLIPSIS}{tail}")
     };
-    // Width never shrinks as keep grows; the search stops at the widest fit.
+    // Assumes the measure is monotone in keep; the search stops at the widest fit.
     let mut lo = 0usize;
     let mut hi = n - 1;
     let mut best = 0usize;

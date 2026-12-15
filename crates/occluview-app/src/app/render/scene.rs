@@ -11,7 +11,7 @@ use crate::app::viewport_overlays::set_drop_hover_cursor;
 use crate::app::SceneContext;
 use crate::i18n::message_id;
 use crate::live_viewport;
-use crate::measure::measure_overlay::paint_measurements;
+use crate::measure::overlay::paint_measurements;
 use crate::ui::ui_theme::viewport_ink;
 use crate::viewer::{paint_axis_gizmo, AxisGizmoInput};
 
