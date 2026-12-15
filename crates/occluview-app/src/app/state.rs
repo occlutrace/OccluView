@@ -56,7 +56,7 @@ pub(super) fn restore_sculpt_preferences(
     if let Some(share) = settings.sculpt_radius_share {
         set_sculpt_radius_share(ctx, scene_key, share);
     } else {
-        // Older settings stored only millimetres; seed from the saved radius.
+        // Older settings stored only millimeters; seed from the saved radius.
         set_sculpt_radius_mm(ctx, scene_key, tip, settings.sculpt_radii_mm[tip_index]);
     }
     for (kind, strength) in [SculptToolKind::AddRemove, SculptToolKind::Smooth]
@@ -427,7 +427,7 @@ mod tests {
     use crate::mesh_editor::overlay;
 
     #[test]
-    #[allow(
+    #[expect(
         clippy::float_cmp,
         reason = "Persisted catalog values are exact slider values."
     )]

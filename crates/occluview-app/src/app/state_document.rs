@@ -65,7 +65,7 @@ fn report_shared_scene_edit(handles: usize) {
     );
 }
 
-/// Mutable scene content under the single-owner rule of `live_scene_mut`.
+/// Mutable scene content under the single-owner rule.
 fn scene_content_mut(scene: &mut Arc<Scene>) -> &mut Scene {
     let handles = Arc::strong_count(scene);
     debug_assert_eq!(
@@ -191,6 +191,7 @@ impl DocumentState {
 
     pub(super) fn clear_scene_content(&mut self) {
         self.unsaved_sculpt_stroke = false;
+        self.unsaved_drag_pose = false;
         self.clear_unsaved_mesh_edits();
         self.hidden_layer_stack.clear();
         self.translucent_layer_restore.clear();
@@ -250,8 +251,6 @@ impl DocumentState {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
-
     use super::*;
     use occluview_core::{Mesh, SceneMesh, Vertex};
 
@@ -321,5 +320,16 @@ mod tests {
         document.clear_scene_content();
 
         assert!(document.focused_layer_id.is_none());
+    }
+
+    #[test]
+    fn clearing_scene_content_clears_the_unsaved_drag_pose_marker() {
+        let mut document = DocumentState::new();
+        document.unsaved_drag_pose = true;
+
+        document.clear_scene_content();
+
+        assert!(!document.unsaved_drag_pose);
+        assert!(!document.has_unsaved_mesh_edits());
     }
 }
