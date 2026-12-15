@@ -78,8 +78,8 @@ pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     const SPAN_MM: f32 = 30.0;
     const TRIANGLE_BYTES: usize = 50;
 
-    let triangle_target = (min_bytes.saturating_sub(84) / TRIANGLE_BYTES).max(2);
-    let side_cells = ((triangle_target / 2) as f64).sqrt().ceil().max(1.0) as u32;
+    let cell_target = min_bytes.saturating_sub(84).div_ceil(2 * TRIANGLE_BYTES);
+    let side_cells = (cell_target as f64).sqrt().ceil().max(1.0) as u32;
     let cell_size = SPAN_MM / side_cells as f32;
 
     let mut out = vec![0u8; 84];
@@ -112,6 +112,13 @@ pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     }
     out[80..84].copy_from_slice(&triangle_count.to_le_bytes());
     out
+}
+
+#[test]
+fn tessellated_plane_covers_requested_min_bytes() {
+    for min_bytes in [185, 1000] {
+        assert!(large_binary_stl_tessellated_plane(min_bytes).len() >= min_bytes);
+    }
 }
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
