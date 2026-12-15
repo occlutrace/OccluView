@@ -45,7 +45,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Drop the landed fit, rejected pairs, shown map, and jobs when a geometry change touches the current pair.
+    /// Drop the fit, rejected pairs, shown map, and jobs when a geometry change touches the pair.
     pub(in crate::app) fn invalidate_alignment_for_geometry_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -203,8 +203,8 @@ impl SceneContext<'_> {
         self.measure_if_shown();
     }
 
-    /// Adopt the measurement's scale and colors when the map is authorized and shown.
-    /// A refused map sets the status that explains it.
+    /// Adopt the measurement's scale and colors when the map is authorized and shown;
+    /// a hidden or unauthorized result returns silently, a refused map sets its status.
     fn apply_measured_outcome(
         &mut self,
         colors: Vec<[u8; 4]>,
@@ -277,6 +277,13 @@ impl SceneContext<'_> {
         {
             self.run_align_measure();
         }
+    }
+
+    /// Hide the heatmap, cancel running align jobs, and clear the overlay; the landed fit stays.
+    pub(super) fn hide_align_map(&mut self) {
+        self.tools.align.settings.show_deviation = false;
+        self.abandon_align_jobs();
+        self.clear_deviation_overlay();
     }
 
     /// Drop the landed fit, shown map, and jobs for `reason`; operator markings stay.
@@ -413,7 +420,7 @@ mod pose_tests;
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
+    #![expect(clippy::expect_used, reason = "Tests expect live scenes and scene lookups.")]
 
     use std::sync::Arc;
 

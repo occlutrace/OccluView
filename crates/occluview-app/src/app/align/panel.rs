@@ -63,7 +63,7 @@ impl SceneContext<'_> {
 
     /// Draw the panel and the Brush tool window, then run what they asked for.
     // Capture, render, apply: another order submits stale settings.
-    #[expect(clippy::too_many_lines)]
+    #[expect(clippy::too_many_lines, reason = "One frame captures, renders, and applies the panel and brush actions in order.")]
     pub(in crate::app) fn show_align_panel(
         &mut self,
         ctx: &egui::Context,
@@ -194,9 +194,7 @@ impl SceneContext<'_> {
             Some(AlignPanelAction::Refine) => self.run_align_refine(),
             Some(AlignPanelAction::Measure) => self.run_align_measure(),
             Some(AlignPanelAction::HideMap) => {
-                self.tools.align.settings.show_deviation = false;
-                self.abandon_align_jobs();
-                self.clear_deviation_overlay();
+                self.hide_align_map();
             }
             Some(AlignPanelAction::Back) => {
                 self.undo_align_arrow();

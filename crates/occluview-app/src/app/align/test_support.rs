@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(clippy::expect_used, clippy::unwrap_used, reason = "Fixtures expect live scenes and unwrap their own test lookups.")]
 
 use std::sync::Arc;
 
@@ -32,7 +32,7 @@ pub(super) fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMe
     (app, moving_id, fixed_id)
 }
 
-/// A live scene with an armed tool, one named pair, a `Weak` fit claim, and the
+/// A live scene with an armed tool, one implied pair, a `Weak` fit claim, and the
 /// heatmap toggle on; no pose is applied and no measurement is running.
 pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let (mut app, moving_id, fixed_id) = app_with_a_pair(name);

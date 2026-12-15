@@ -1,5 +1,5 @@
 //! Outcome application and fit invalidation, using synthetic meshes.
-#![allow(clippy::unwrap_used)]
+#![expect(clippy::unwrap_used, reason = "Test fixtures unwrap live scene and result lookups.")]
 
 use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
 use occluview_align::{
@@ -233,9 +233,7 @@ fn hiding_the_heatmap_keeps_the_fit_it_describes() {
         DQuat::IDENTITY,
         DVec3::X,
     ))));
-    scene.tools.align.settings.show_deviation = false;
-    scene.abandon_align_jobs();
-    scene.clear_deviation_overlay();
+    scene.hide_align_map();
     assert!(scene.alignment_measurement_ready());
     scene.tools.align.settings.show_deviation = true;
     scene.run_align_measure();
