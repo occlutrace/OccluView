@@ -1,7 +1,7 @@
 //! Persistence-owned state: settings, recent files, export directory, language
 //! sidecar, and update notice.
 //!
-//! Workers never mutate this state; document content lives in
+//! Only the UI thread mutates this state; document content lives in
 //! [`DocumentState`](super::state_document::DocumentState).
 
 use std::path::PathBuf;

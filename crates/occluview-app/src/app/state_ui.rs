@@ -1,5 +1,5 @@
-//! UI-owned state: dialogs, transient presentation, and the status line; input routing
-//! gates on `modal_dialog_open` rather than listing dialogs.
+//! UI-owned state: dialogs, transient presentation, and the status line.
+//! Input routing asks `modal_dialog_open`, which reads the `OpenDialogs` snapshot.
 
 use std::path::PathBuf;
 use std::time::Instant;

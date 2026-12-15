@@ -28,7 +28,11 @@ impl SceneContext<'_> {
             || self.align_active()
     }
 
-    /// Release the previous viewport owner before a new tool is armed.
+    /// Make `next` the viewport tool owner and return true, or return false
+    /// when an edit or sculpt step is busy, Cut is refused while edit, sculpt
+    /// or align state is active, or align cancellation leaves Align armed. On
+    /// success, finishes or cancels the previous owner's session and disarms
+    /// its tools.
     pub(super) fn prepare_viewport_tool_entry(
         &mut self,
         next: ViewportTool,

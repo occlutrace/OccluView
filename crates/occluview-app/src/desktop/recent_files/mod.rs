@@ -88,8 +88,9 @@ impl RecentFiles {
         }
     }
 
-    /// Decode legacy and native storage. Unknown NUL-prefixed envelopes, future
-    /// versions and malformed data decode as `RecentFilesDecode::Unsupported`.
+    /// Decode legacy lines or the native v2 envelope. Unknown NUL-prefixed
+    /// envelopes, future versions and malformed native payloads decode as
+    /// `RecentFilesDecode::Unsupported`; malformed legacy lines are skipped.
     pub(crate) fn deserialize_storage(limit: usize, stored: &str) -> RecentFilesDecode {
         if stored.starts_with('\0') {
             let Some(payload) = stored.strip_prefix(NATIVE_V2_HEADER) else {
