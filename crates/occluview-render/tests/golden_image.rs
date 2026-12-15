@@ -79,10 +79,11 @@ fn golden_triangle_matches_baseline() {
         }
     }
     let total_pixels = usize::from(SIZE) * usize::from(SIZE);
-    let diff_basis_points = diffs_above * 10_000 / total_pixels;
+    let total_samples = pixels.len();
+    let diff_basis_points = diffs_above * 10_000 / total_samples;
     assert!(
         diffs_above * 20 < total_pixels,
-        "golden mismatch: {diffs_above}/{total_pixels} pixels ({}.{:02}%) exceed tolerance {TOLERANCE}, max_diff={max_diff}",
+        "golden mismatch: {diffs_above}/{total_samples} channel samples ({}.{:02}%) exceed tolerance {TOLERANCE}, max_diff={max_diff}",
         diff_basis_points / 100,
         diff_basis_points % 100
     );
