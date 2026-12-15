@@ -1,12 +1,13 @@
 //! State of one contact reading: pair, mode, penetration depth, stored fields,
 //! and request in flight.
 
+use std::sync::Arc;
+
 use occluview_contact::{
     ContactLaw, ContactScale, ContactStats, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS,
 };
 use occluview_core::{Scene, SceneMeshId};
 use occluview_render::ContactFieldTexels;
-use std::sync::Arc;
 
 use crate::align::geometry_cache::AlignGeometry;
 use crate::contact::worker::{ContactFailure, ContactJobKeys, ContactWorker};
