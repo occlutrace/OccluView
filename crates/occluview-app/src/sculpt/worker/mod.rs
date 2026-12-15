@@ -67,7 +67,7 @@ impl<T> From<TryLockError<T>> for SculptSurfaceQueryError {
 }
 
 /// Whether two samples carry the same brush and clip settings, compared exactly; the ray and hold flag are not compared.
-#[allow(clippy::float_cmp)]
+#[expect(clippy::float_cmp, reason = "Brush samples are compared for exact field equality.")]
 fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
     a.mode == b.mode
         && a.tip == b.tip
@@ -523,5 +523,4 @@ impl Drop for SculptWorker {
 }
 
 #[cfg(test)]
-#[path = "worker_tests.rs"]
 mod tests;

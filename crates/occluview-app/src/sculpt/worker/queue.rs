@@ -165,7 +165,7 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Queue an idle opposite-wall warm-up, replacing a queued warm-up in place; `false` while a stroke is open, the queue is full or shut down.
+    /// Queue an idle opposite-wall warm-up, replacing a queued warm-up in place; `false` while a stroke is open, when shut down, or when no warm-up is queued and no slot is free.
     pub(super) fn push_prime_wall_region(
         &self,
         center: DVec3,
