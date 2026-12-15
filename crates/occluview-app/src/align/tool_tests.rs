@@ -184,6 +184,18 @@ fn back_on_an_empty_tool_reports_that_it_did_nothing() {
 }
 
 #[test]
+fn back_removes_a_pending_point_before_any_pair_is_stored() {
+    let [a, _, _] = ids();
+    let mut tool = armed();
+    tool.click(point(a, Vec3::ZERO));
+    assert!(tool.back());
+    assert_eq!(tool.pending(), None);
+    assert!(tool.pairs().is_empty());
+    assert_eq!(tool.moving_layer(), Some(a));
+    assert!(tool.is_armed());
+}
+
+#[test]
 fn align_needs_two_pairs_and_a_measurement_needs_only_the_pair() {
     let [a, b, _] = ids();
     let mut tool = armed();
@@ -381,4 +393,14 @@ fn clearing_a_guessed_pair_leaves_nothing_guessed() {
         Some(c),
         "a third scan can start a pair"
     );
+}
+
+#[test]
+fn clearing_discards_a_pending_role_swap() {
+    let [a, b, _] = ids();
+    let mut tool = armed();
+    tool.imply_pair(&[a, b]);
+    tool.click(point(b, Vec3::ZERO));
+    tool.clear();
+    assert!(!tool.take_role_swap());
 }
