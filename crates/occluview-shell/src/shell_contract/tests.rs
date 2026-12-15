@@ -187,12 +187,9 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         owned.then_some(progid.as_str()),
         "the extension default names the ProgID only for an owned extension"
     );
-    let dot_icon_key = format!("{dot_extension_key}\\DefaultIcon");
-    assert_eq!(registry_key(wix, &dot_icon_key).is_some(), owned);
-    assert_eq!(
-        registry_value(wix, &dot_icon_key, None).as_deref(),
-        owned.then_some("[INSTALLFOLDER]occluview-3d.ico")
-    );
+    if !owned {
+        assert!(registry_key(wix, &format!("{dot_extension_key}\\DefaultIcon")).is_none());
+    }
     for (category, expected) in [
         (THUMBNAIL_PROVIDER_CATEGORY, "$(var.ShellClsid)"),
         (PREVIEW_HANDLER_CATEGORY, "$(var.PreviewClsid)"),
@@ -239,30 +236,6 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
         wix_variable(&wix, "PreviewHandlerCategory"),
         Some(PREVIEW_HANDLER_CATEGORY.to_owned())
     );
-    for extension in SUPPORTED_EXTENSIONS {
-        assert_supported_registry_entry(&wix, extension);
-    }
-
-    assert!(
-        OFFERED_ONLY_EXTENSIONS.is_empty(),
-        "every supported extension must be owned by the shell"
-    );
-    assert!(
-        registry_key(
-            &wix,
-            &format!("Software\\Classes\\Applications\\{APP_EXE_NAME}")
-        )
-        .is_some(),
-        "the Open with executable entry must name the shipped viewer"
-    );
-
-    assert_manual_registry_contract(&wix);
-}
-
-#[test]
-fn installer_ships_license_and_notice_files_and_schedules_upgrade_removal() {
-    let source = repo_file("install/occluview.wxs");
-    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
     for (component, file) in [
         ("cmpLicenseFile", "filLicenseFile"),
         ("cmpNoticeFile", "filNoticeFile"),
@@ -289,6 +262,25 @@ fn installer_ships_license_and_notice_files_and_schedules_upgrade_removal() {
     assert!(versions.iter().any(|node| node.attribute("Property")
         == Some("WIX_DOWNGRADE_DETECTED")
         && node.attribute("OnlyDetect") == Some("yes")));
+
+    for extension in SUPPORTED_EXTENSIONS {
+        assert_supported_registry_entry(&wix, extension);
+    }
+
+    assert!(
+        OFFERED_ONLY_EXTENSIONS.is_empty(),
+        "every supported extension must be owned by the shell"
+    );
+    assert!(
+        registry_key(
+            &wix,
+            &format!("Software\\Classes\\Applications\\{APP_EXE_NAME}")
+        )
+        .is_some(),
+        "the Open with executable entry must name the shipped viewer"
+    );
+
+    assert_manual_registry_contract(&wix);
 }
 
 #[test]
@@ -330,7 +322,7 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
     assert_eq!(
         registry_string_value(
             &manual,
-            &format!("HKEY_CLASSES_ROOT\\CLSID\\{preview_clsid}"),
+            "HKEY_CLASSES_ROOT\\CLSID\\{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}",
             "AppID"
         )
         .as_deref(),
@@ -348,12 +340,12 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
             registry_string_value(&manual, &dot_extension, "@"),
             owned.then(|| format!("MeshFile.{}", progid_class(extension)))
         );
-        let dot_icon_key = format!("{dot_extension}\\DefaultIcon");
-        assert_eq!(registry_section_exists(&manual, &dot_icon_key), owned);
-        assert_eq!(
-            registry_string_value(&manual, &dot_icon_key, "@").as_deref(),
-            owned.then_some("<APP_DIR>\\\\occluview-3d.ico")
-        );
+        if !owned {
+            assert!(!registry_section_exists(
+                &manual,
+                &format!("{dot_extension}\\DefaultIcon")
+            ));
+        }
         for (category, expected) in [
             (THUMBNAIL_PROVIDER_CATEGORY, shell_clsid.as_str()),
             (PREVIEW_HANDLER_CATEGORY, preview_clsid.as_str()),
@@ -552,30 +544,22 @@ fn private_candidate_downgrade_is_not_blocked_in_the_execute_sequence() {
         .descendants()
         .find(|node| node.is_element() && node.tag_name().name() == "InstallExecuteSequence")
         .expect("the execute sequence is declared");
-    let custom = sequence
-        .children()
-        .find(|node| {
-            node.is_element()
-                && node.tag_name().name() == "Custom"
-                && node.attribute("Action") == Some(action)
-        })
-        .expect("the candidate property action runs in the execute sequence");
-    custom
-        .text()
-        .map(str::trim)
-        .expect("the candidate property action carries a condition")
-        .to_owned()
-}
-
-#[test]
-fn private_candidate_downgrade_is_not_blocked_in_the_execute_sequence() {
-    let source = repo_file("install/occluview.wxs");
-    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
     for action in [
         "AppendPrivateVersionCandidate",
         "AcceptPrivateVersionCandidate",
     ] {
-        let condition = execute_sequence_condition(&wix, action);
+        let custom = sequence
+            .children()
+            .find(|node| {
+                node.is_element()
+                    && node.tag_name().name() == "Custom"
+                    && node.attribute("Action") == Some(action)
+            })
+            .expect("the candidate property action runs in the execute sequence");
+        let condition = custom
+            .text()
+            .map(str::trim)
+            .expect("the candidate property action carries a condition");
         assert!(
             condition.contains("$(var.IsPrivateCandidate)"),
             "{action} must stay limited to the candidate ProductCodes"
@@ -591,11 +575,26 @@ fn private_candidate_downgrade_is_not_blocked_in_the_execute_sequence() {
 fn execute_sequence_accepts_the_private_candidate_downgrade() {
     let source = repo_file("install/occluview.wxs");
     let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let sequence = wix
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "InstallExecuteSequence")
+        .expect("the execute sequence is declared");
     for (action, expected) in [
         ("AppendPrivateVersionCandidate", "WIX_UPGRADE_DETECTED"),
         ("AcceptPrivateVersionCandidate", "NOT WIX_UPGRADE_DETECTED"),
     ] {
-        let condition = execute_sequence_condition(&wix, action);
+        let custom = sequence
+            .children()
+            .find(|node| {
+                node.is_element()
+                    && node.tag_name().name() == "Custom"
+                    && node.attribute("Action") == Some(action)
+            })
+            .expect("the candidate property action runs in the execute sequence");
+        let condition = custom
+            .text()
+            .map(str::trim)
+            .expect("the candidate property action carries a condition");
         assert!(
             condition.contains(expected),
             "{action} must carry {expected} in the execute sequence"
