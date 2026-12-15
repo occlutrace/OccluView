@@ -18,8 +18,11 @@ const GHOST_OPACITY: f32 = 0.16;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum AlignOverlay {
     #[default]
+    /// No overlay is drawn.
     Nothing,
+    /// Measured deviation colors are drawn.
     Map,
+    /// Brush mark colors are drawn.
     Marks,
 }
 
@@ -153,6 +156,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Remove one layer's overlay and retained colors; restore its vertex colors and clear the overlay state when none remain.
     pub(super) fn detach_marks_overlay(&mut self, layer: SceneMeshId) {
         self.tools
             .align

@@ -72,6 +72,7 @@ impl DragReplayState {
 /// An open hand drag: the layer, its start pose, and the grabbed surface point.
 #[derive(Clone, Copy)]
 pub(crate) struct AlignDrag {
+    /// The layer the gesture moves.
     pub(in crate::app) layer: SceneMeshId,
     /// Its pose when the gesture began, so the whole drag is one undo step.
     pub(in crate::app) start: Affine3A,
@@ -294,6 +295,7 @@ impl SceneContext<'_> {
         ))
     }
 
+    /// Draw the turn ball while a Ctrl or Command drag is open; nothing otherwise.
     pub(super) fn paint_align_turn_ball(
         &self,
         painter: &egui::Painter,

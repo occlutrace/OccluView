@@ -119,7 +119,6 @@ fn local_triangle_normal(entry: &SceneMesh) -> Vec3 {
         .normalize()
 }
 
-/// The fixed normal reaches the fit as the inverse transpose.
 #[test]
 fn fixed_pair_normals_use_the_inverse_transpose_for_scaled_instances() {
     let mut app = test_app("align-fixed-normal-frame");
@@ -171,7 +170,6 @@ fn fixed_pair_normals_use_the_inverse_transpose_for_scaled_instances() {
     );
 }
 
-/// The click stores hit and normal in the layer's local frame.
 #[test]
 fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
     let mut app = test_app("align-click-normal-frame");
