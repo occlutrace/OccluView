@@ -1,5 +1,7 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
+use std::path::PathBuf;
+
 use crate::align::state::AlignDrag;
 use super::app_test_support::{
     delivered_load_for, named_scene, push_named_layer, scene_names_for_context, test_app,
