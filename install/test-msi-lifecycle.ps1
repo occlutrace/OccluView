@@ -453,6 +453,9 @@ function Assert-DiagnosticCollectionCoversEveryRegisteredExtension {
         if (-not $content.Contains("=== HKCU : HKCU\Software\Classes\CLSID\$shellClsid")) {
             throw "Diagnostics snapshot is missing the HKCU CLSID header for $shellClsid."
         }
+        if (-not $content.Contains("=== HKCU : HKCU\Software\Classes\CLSID\$previewClsid")) {
+            throw "Diagnostics snapshot is missing the HKCU CLSID header for $previewClsid."
+        }
         foreach ($ext in $ownedExtensions) {
             if (-not $content.Contains("SystemFileAssociations\.$ext\ShellEx")) {
                 throw "Diagnostics snapshot is missing SystemFileAssociations\.$ext\ShellEx."
@@ -828,6 +831,7 @@ try {
         Write-Host "Installing pinned legacy MSI: $resolvedLegacyUpgradeMsi"
         Invoke-MsiExec -Arguments "/i `"$resolvedLegacyUpgradeMsi`" /qn /norestart" -LogPath $legacyInstallLog
         Assert-LegacyPreviewHostRegistration
+        foreach ($legacyProgid in $legacyFormatProgIds.Values) { Assert-PathExists "HKLM:\Software\Classes\$legacyProgid" }
         $legacyProductCode = Assert-OneInstalledProduct
         Write-Host "Migrating pinned legacy MSI: $resolvedLegacyUpgradeMsi -> $resolvedMsi"
     } else {
