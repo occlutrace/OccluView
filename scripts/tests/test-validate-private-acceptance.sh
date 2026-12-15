@@ -35,9 +35,6 @@ expect_rejected() {
   [[ $status -eq 2 ]] || fail "exit status was $status, expected 2"
   actual="$(cat "$work/stderr")"
   [[ "$actual" == "$expected" ]] || fail "stderr was: $actual"
-  if grep -q "Traceback" "$work/stderr"; then
-    fail "stderr contains a Python traceback"
-  fi
 }
 
 test_missing_environment_is_rejected() {
