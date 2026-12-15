@@ -54,11 +54,7 @@ pub(super) fn submit_scene_entry(
     controller.submit_current_request(entry)
 }
 
-pub(super) fn sample_guard(
-    session_id: u64,
-    generation: u64,
-    target: BridgeSplitTarget,
-) -> BridgeSplitGuard {
+fn sample_guard(session_id: u64, generation: u64, target: BridgeSplitTarget) -> BridgeSplitGuard {
     BridgeSplitGuard {
         session_id,
         generation,
