@@ -67,7 +67,7 @@ impl SculptCommandQueue {
         }
     }
 
-    /// Submit a sample; a matching sample replaces the newest queued one unless first.
+    /// Submit a sample; a matching sample replaces the newest queued ray unless that ray is first or is not the last queued command.
     pub(super) fn push_ray_step(&self, step: BrushRayStep) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
