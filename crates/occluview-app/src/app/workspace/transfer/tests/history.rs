@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
 
 use occluview_core::{Mesh, Scene, SceneMesh};
 
@@ -9,8 +10,11 @@ use crate::app::workspace::input::{GestureKind, PointerButtons};
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::workspace::state::SceneSession;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
+use crate::scene_loading::{SceneLoadMode, SceneLoadRequest};
 
-use super::{app_with_layer, move_to_new_scene, reserved_destination, scene, scene_mut};
+use super::{
+    app_with_layer, move_to_new_scene, reserved_destination, scene, scene_mut, top_step_kind,
+};
 
 #[test]
 fn transfer_undo_keeps_previously_committed_scene_history() {
@@ -40,15 +44,7 @@ fn transfer_undo_keeps_previously_committed_scene_history() {
         .finish_edit_session();
 
     let destination = move_to_new_scene(&mut app, source, layer_id);
-    assert_eq!(
-        app.workspace
-            .history
-            .borrow()
-            .top_step(Some(source), HistoryDirection::Undo)
-            .unwrap()
-            .kind,
-        HistoryStepKind::Transfer
-    );
+    assert_eq!(top_step_kind(&app, source, HistoryDirection::Undo), HistoryStepKind::Transfer);
 
     app.navigate_workspace_history(destination, HistoryDirection::Undo)
         .unwrap();
@@ -89,6 +85,35 @@ fn undo_preserves_a_touched_auto_created_destination_for_redo() {
     assert_eq!(retained.name, "Edited destination");
     assert_eq!(
         retained.document.scene.as_ref().unwrap().meshes()[0].id(),
+        layer_id
+    );
+}
+
+#[test]
+fn undo_preserves_auto_created_destination_with_changed_paths() {
+    let (mut app, source, layer_id, _) = app_with_layer();
+    let destination = move_to_new_scene(&mut app, source, layer_id);
+    scene_mut(&mut app, destination).document.current_paths =
+        vec![PathBuf::from("changed-destination.stl")];
+
+    app.navigate_workspace_history(destination, HistoryDirection::Undo)
+        .unwrap();
+    assert_eq!(app.workspace.scenes.len(), 2);
+    assert!(scene(&app, destination)
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .is_empty());
+    assert_eq!(
+        app.workspace.scenes[0]
+            .document
+            .scene
+            .as_ref()
+            .unwrap()
+            .meshes()[0]
+            .id(),
         layer_id
     );
 }
@@ -263,15 +288,7 @@ fn edit_checkpoint_in_either_participant_blocks_linked_undo() {
         .navigate_workspace_history(source, HistoryDirection::Undo)
         .is_err());
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(
-        app.workspace
-            .history
-            .borrow()
-            .top_step(Some(source), HistoryDirection::Undo)
-            .unwrap()
-            .kind,
-        HistoryStepKind::Transfer
-    );
+    assert_eq!(top_step_kind(&app, source, HistoryDirection::Undo), HistoryStepKind::Transfer);
     assert!(app
         .workspace
         .history
@@ -295,15 +312,7 @@ fn edit_checkpoint_in_source_scene_blocks_linked_undo_from_destination() {
         .navigate_workspace_history(destination, HistoryDirection::Undo)
         .is_err());
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(
-        app.workspace
-            .history
-            .borrow()
-            .top_step(Some(source), HistoryDirection::Undo)
-            .unwrap()
-            .kind,
-        HistoryStepKind::Transfer
-    );
+    assert_eq!(top_step_kind(&app, source, HistoryDirection::Undo), HistoryStepKind::Transfer);
     assert!(app
         .workspace
         .history
@@ -316,58 +325,42 @@ fn edit_checkpoint_in_source_scene_blocks_linked_undo_from_destination() {
 fn pending_load_in_either_participant_blocks_linked_undo() {
     let (mut app, source, layer_id, _) = app_with_layer();
     let destination = move_to_new_scene(&mut app, source, layer_id);
-    app.loader.enqueue(crate::scene_loading::SceneLoadRequest {
+    app.loader.enqueue(SceneLoadRequest {
         scene_key: destination,
         paths: vec![PathBuf::from("scan.stl")],
         source: "test",
-        mode: crate::scene_loading::SceneLoadMode::Append,
+        mode: SceneLoadMode::Append,
         content_revision_at_request: 0,
         dirty_at_request: false,
-        requested_at: std::time::Instant::now(),
+        requested_at: Instant::now(),
     });
 
     assert!(app
         .navigate_workspace_history(source, HistoryDirection::Undo)
         .is_err());
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(
-        app.workspace
-            .history
-            .borrow()
-            .top_step(Some(source), HistoryDirection::Undo)
-            .unwrap()
-            .kind,
-        HistoryStepKind::Transfer
-    );
+    assert_eq!(top_step_kind(&app, source, HistoryDirection::Undo), HistoryStepKind::Transfer);
 }
 
 #[test]
 fn source_pending_load_blocks_linked_undo() {
     let (mut app, source, layer_id, _) = app_with_layer();
     move_to_new_scene(&mut app, source, layer_id);
-    app.loader.enqueue(crate::scene_loading::SceneLoadRequest {
+    app.loader.enqueue(SceneLoadRequest {
         scene_key: source,
         paths: vec![PathBuf::from("scan.stl")],
         source: "test",
-        mode: crate::scene_loading::SceneLoadMode::Append,
+        mode: SceneLoadMode::Append,
         content_revision_at_request: 0,
         dirty_at_request: false,
-        requested_at: std::time::Instant::now(),
+        requested_at: Instant::now(),
     });
 
     assert!(app
         .navigate_workspace_history(source, HistoryDirection::Undo)
         .is_err());
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(
-        app.workspace
-            .history
-            .borrow()
-            .top_step(Some(source), HistoryDirection::Undo)
-            .unwrap()
-            .kind,
-        HistoryStepKind::Transfer
-    );
+    assert_eq!(top_step_kind(&app, source, HistoryDirection::Undo), HistoryStepKind::Transfer);
 }
 
 #[test]

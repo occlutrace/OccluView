@@ -2,13 +2,15 @@
 
 use std::collections::BTreeSet;
 
-use super::record::MoveDirection;
 use crate::app::workspace::history::{
     AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryStepKind, TransferRecord,
 };
 use crate::app::workspace::id::SceneKey;
 use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
+use crate::i18n::{message_id, LocaleManager};
+
+use super::record::MoveDirection;
 
 struct HistoryNavigationRollback<'a> {
     history_id: u64,
@@ -34,7 +36,7 @@ impl OccluViewApp {
             return Err(self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("workspace-close-dialog")));
+                .tr(message_id!("workspace-close-dialog")));
         }
         let step = self
             .workspace
@@ -43,8 +45,8 @@ impl OccluViewApp {
             .top_step(Some(scene_key), direction);
         let Some(step) = step else {
             let message = self.ui.locale.tr(match direction {
-                HistoryDirection::Undo => crate::i18n::message_id!("undo-nothing"),
-                HistoryDirection::Redo => crate::i18n::message_id!("redo-nothing"),
+                HistoryDirection::Undo => message_id!("undo-nothing"),
+                HistoryDirection::Redo => message_id!("redo-nothing"),
             });
             self.workspace_status(scene_key, message);
             return Ok(());
@@ -56,7 +58,7 @@ impl OccluViewApp {
                 return Err(self
                     .ui
                     .locale
-                    .tr(crate::i18n::message_id!("workspace-stale-target")));
+                    .tr(message_id!("workspace-stale-target")));
             };
             if scene.tools.sculpt.is_busy()
                 || scene.document.edit_mode.is_busy()
@@ -67,7 +69,7 @@ impl OccluViewApp {
                 return Err(self
                     .ui
                     .locale
-                    .tr(crate::i18n::message_id!("workspace-wait-edit")));
+                    .tr(message_id!("workspace-wait-edit")));
             }
             scene.apply_history_navigation_now(direction == HistoryDirection::Redo, &ctx);
             return Ok(());
@@ -94,19 +96,19 @@ impl OccluViewApp {
             .ok_or_else(|| {
                 self.ui
                     .locale
-                    .tr(crate::i18n::message_id!("workspace-stale-target"))
+                    .tr(message_id!("workspace-stale-target"))
             })?;
         if self.workspace.input.capture().is_some() {
             return Err(self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("workspace-wait-gesture")));
+                .tr(message_id!("workspace-wait-gesture")));
         }
         if self.loader.has_work_for(record.source) || self.loader.has_work_for(record.destination) {
             return Err(self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("workspace-wait-load")));
+                .tr(message_id!("workspace-wait-load")));
         }
         self.ensure_transfer_ready(record.source)?;
 
@@ -146,7 +148,7 @@ impl OccluViewApp {
                 .ok_or_else(|| {
                     self.ui
                         .locale
-                        .tr(crate::i18n::message_id!("workspace-stale-target"))
+                        .tr(message_id!("workspace-stale-target"))
                 })?;
         }
 
@@ -311,7 +313,7 @@ impl OccluViewApp {
             return Err(self
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("workspace-two-scene-limit")));
+                .tr(message_id!("workspace-two-scene-limit")));
         }
 
         if !recreate_destination {
@@ -401,17 +403,17 @@ fn auto_created_destination_was_touched(
 
 fn navigation_error_text(
     error: HistoryNavigateError,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> String {
     match error {
         HistoryNavigateError::EditSessionActive(_) => {
-            locale.tr(crate::i18n::message_id!("workspace-wait-edit"))
+            locale.tr(message_id!("workspace-wait-edit"))
         }
         HistoryNavigateError::SceneClosed(_) | HistoryNavigateError::UnknownCommand(_) => {
-            locale.tr(crate::i18n::message_id!("workspace-stale-target"))
+            locale.tr(message_id!("workspace-stale-target"))
         }
         HistoryNavigateError::CommandNotAtHead(_) => {
-            locale.tr(crate::i18n::message_id!("workspace-history-order"))
+            locale.tr(message_id!("workspace-history-order"))
         }
     }
 }

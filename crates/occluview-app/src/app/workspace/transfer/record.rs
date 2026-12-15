@@ -37,7 +37,7 @@ impl MoveDirection {
 pub(super) struct DocumentDraft {
     pub(super) scene: Scene,
     pub(super) was_uninitialized: bool,
-    pub(super) paths: Vec<PathBuf>,
+    pub(super) current_paths: Vec<PathBuf>,
     pub(super) focused_layer_id: Option<SceneMeshId>,
     pub(super) unsaved_edit_layer_ids: BTreeSet<SceneMeshId>,
     pub(super) hidden_layer_stack: Vec<SceneMeshId>,
@@ -62,11 +62,11 @@ impl DocumentDraft {
             .as_deref()
             .cloned()
             .unwrap_or_else(Scene::new);
-        let paths = reconcile_scene_paths(&scene, &document.current_paths, &scene);
+        let current_paths = reconcile_scene_paths(&scene, &document.current_paths, &scene);
         Self {
             scene,
             was_uninitialized,
-            paths,
+            current_paths,
             focused_layer_id: document.focused_layer_id,
             unsaved_edit_layer_ids: document.unsaved_edit_layer_ids.clone(),
             hidden_layer_stack: document.hidden_layer_stack.clone(),
@@ -82,7 +82,7 @@ impl DocumentDraft {
         } else {
             Some(Arc::new(self.scene))
         };
-        document.current_paths = self.paths;
+        document.current_paths = self.current_paths;
         document.focused_layer_id = self.focused_layer_id;
         document.unsaved_edit_layer_ids = self.unsaved_edit_layer_ids;
         document.hidden_layer_stack = self.hidden_layer_stack;

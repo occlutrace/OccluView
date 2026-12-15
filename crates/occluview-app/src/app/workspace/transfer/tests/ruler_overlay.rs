@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use glam::Vec3;
 
-use occluview_core::{Mesh, Scene, SceneMesh};
+use occluview_core::{Mesh, OverlayKind, Scene, SceneMesh};
 
 use crate::app::workspace::commands::{LayerIds, TransferDestination};
 use crate::app::workspace::history::HistoryDirection;
@@ -22,7 +22,7 @@ fn transfer_drops_derived_layer_overlay_and_clears_only_removed_scene_rulers() {
         .unwrap()
         .meshes()[0]
         .clone()
-        .with_overlay(occluview_core::OverlayKind::Measured, Some(colors));
+        .with_overlay(OverlayKind::Measured, Some(colors));
     let mut source_scene = Scene::new();
     source_scene.add(analyzed_layer);
     app.workspace.scenes[0].document.scene = Some(Arc::new(source_scene));

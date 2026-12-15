@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use eframe::egui;
 
+use crate::live_viewport::SharedLiveViewport;
 use super::commands::{LayerDragPayload, LayerDropTarget, WorkspaceCommand};
 use super::history::{
     WorkspaceHistory, WorkspaceHistoryHandle, DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT,
@@ -13,7 +14,6 @@ use super::id::{IdAllocator, PaneId, SceneId, SceneKey};
 use super::input::{InputArbiter, PaneTarget};
 use super::layout::{DEFAULT_RATIO, WorkspaceLayout};
 pub(in crate::app) use super::session::{SceneSession, SceneSummary};
-use crate::live_viewport::SharedLiveViewport;
 
 /// Every open scene plus the workspace-wide state that outlives them:
 /// one shared history journal, the pane layout, input ownership, and queued commands.

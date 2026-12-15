@@ -2,14 +2,15 @@
 
 use eframe::egui::{self, Rect};
 
+use crate::app::overlay::EditorTab;
+use crate::app::OccluViewApp;
+use crate::layers_overlay::current_panel_rect;
 use super::id::{PaneId, SceneKey};
 use super::input::{GestureKind, GestureOwner, PaneTarget, PointerButtons, PressResult};
 use super::layout::WorkspaceLayout;
 use super::pane_geometry::pane_header_rect;
-use crate::app::overlay::EditorTab;
-use crate::app::OccluViewApp;
-use crate::layers_overlay::current_panel_rect;
 
+/// One visible pane: its scene key, pane id, title, and frame and canvas rectangles.
 #[derive(Clone)]
 pub(super) struct VisiblePane {
     pub(super) key: SceneKey,

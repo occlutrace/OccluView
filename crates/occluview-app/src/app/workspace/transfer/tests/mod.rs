@@ -7,6 +7,7 @@ use eframe::egui;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
+use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
@@ -68,4 +69,17 @@ fn scene_mut(app: &mut OccluViewApp, key: SceneKey) -> &mut SceneSession {
         .iter_mut()
         .find(|scene| scene.key == key)
         .unwrap()
+}
+
+fn top_step_kind(
+    app: &OccluViewApp,
+    scene: SceneKey,
+    direction: HistoryDirection,
+) -> HistoryStepKind {
+    app.workspace
+        .history
+        .borrow()
+        .top_step(Some(scene), direction)
+        .unwrap()
+        .kind
 }

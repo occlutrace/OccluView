@@ -1,7 +1,9 @@
 use occluview_core::SceneMeshId;
+use occluview_mesh_edit::scene::SectionCache;
 
 use crate::app::workspace::id::SceneKey;
 use crate::app::OccluViewApp;
+use crate::i18n::message_id;
 
 impl OccluViewApp {
     /// Resets render caches in both scenes, updates contacts, align, sculpt, and cut view,
@@ -22,7 +24,7 @@ impl OccluViewApp {
                 scene.render.prepared_scene = None;
                 scene.render.prepared_selection_overlay = None;
                 scene.render.rendered = None;
-                scene.render.section_cache = occluview_mesh_edit::scene::SectionCache::new();
+                scene.render.section_cache = SectionCache::new();
                 scene.render.invalidation.scene_geometry_changed();
                 scene.document.mesh_selection_drag = None;
                 let contact_pair = scene.tools.contacts.pair();
@@ -42,7 +44,7 @@ impl OccluViewApp {
                     let reason = scene
                         .ui
                         .locale
-                        .tr(crate::i18n::message_id!("align-status-scan-changed"));
+                        .tr(message_id!("align-status-scan-changed"));
                     scene.forget_align_fit(&reason);
                     scene.tools.align.markings.clear();
                     scene.tools.align.brush.reset_target();
@@ -75,13 +77,7 @@ impl OccluViewApp {
                 if let Some(scene_data) = scene.document.scene.as_deref() {
                     scene.document.edit_mode.sync_after_transfer(scene_data);
                 }
-                let has_measurable_layer = scene.document.scene.as_deref().is_some_and(|scene| {
-                    scene
-                        .meshes()
-                        .iter()
-                        .any(|layer| layer.visible && !layer.mesh.is_point_cloud())
-                });
-                if has_measurable_layer {
+                if scene.has_measurable_layer() {
                     scene.enrol_align_arrivals();
                 }
                 if key == removed_from {
