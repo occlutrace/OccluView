@@ -215,6 +215,27 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             "private acceptance asset is unavailable or uses a symlink; no receipt was written",
         )
 
+    @unittest.skipUnless(os.name == "posix", "symlink test requires POSIX")
+    def test_asset_symlink_is_rejected(self):
+        manifest_text = json.dumps({
+            "schema_version": 1,
+            "cases": [{
+                "id": "case_0123456789ab",
+                "moving": {"file": "moving.stl", "scale_to_mm": 1.0},
+                "fixed": {"file": "fixed.stl", "scale_to_mm": 1.0},
+            }],
+        })
+        completed, receipt = self.run_receipt(
+            manifest_text,
+            assets={"fixed.stl": "b"},
+            symlinks={"moving.stl": str(SCRIPT)},
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance asset is unavailable or uses a symlink; no receipt was written",
+        )
+
     def test_result_that_is_not_an_object_is_reported(self):
         completed, receipt = self.run_receipt(
             '{"schema_version": 1, "cases": [{"id": "case_0123456789ab", '
