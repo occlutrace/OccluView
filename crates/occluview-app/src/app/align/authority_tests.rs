@@ -216,6 +216,33 @@ fn observability_fixture() -> Observability {
 }
 
 #[test]
+fn a_failed_worker_clears_rejected_pairs() {
+    let (mut app, _moving_id, _fixed_id) =
+        app_with_a_landed_fit("align-failed-worker-clears-rejected");
+    app.workspace.scenes[0].tools.align.rejected = vec![0];
+    app.active_context()
+        .expect("live test scene")
+        .align_worker_mut()
+        .poison_queue_for_tests();
+    assert!(
+        app.workspace.scenes[0]
+            .tools
+            .align
+            .worker
+            .as_ref()
+            .is_some_and(AlignWorker::has_failed),
+        "the worker must be marked failed, or this test proves nothing"
+    );
+    app.active_context()
+        .expect("live test scene")
+        .drain_align_worker(&egui::Context::default());
+    assert!(
+        app.workspace.scenes[0].tools.align.rejected.is_empty(),
+        "outlier marks of a fit revoked by worker failure must go"
+    );
+}
+
+#[test]
 fn a_geometry_change_forgets_the_whole_fit() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-geometry-change");
     app.workspace.scenes[0].tools.align.rejected = vec![0, 1];

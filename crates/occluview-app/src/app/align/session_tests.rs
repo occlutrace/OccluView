@@ -5,7 +5,7 @@ use std::sync::Arc;
 use glam::{Affine3A, Vec3};
 
 use crate::align::state::AlignDrag;
-use crate::app::align::test_support::layer_pose;
+use crate::app::align::test_support::{layer_pose, scene_snapshot};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::edit_mode::EditModeCommand;
 use crate::i18n::message_id;
@@ -126,26 +126,14 @@ fn cancel_puts_back_a_scan_added_during_the_session() {
         .expect("live test scene")
         .arm_align_tool(&ctx);
 
-    let mut next = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .as_ref()
-        .clone();
+    let mut next = scene_snapshot(&app);
     let added = push_named_layer(&mut next, "rescan", 9.0);
     app.active_context()
         .expect("live test scene")
         .set_scene(next, false);
     let arrived = layer_pose(&app, added);
 
-    let mut moved = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .as_ref()
-        .clone();
+    let mut moved = scene_snapshot(&app);
     for entry in moved.meshes_mut() {
         if entry.id() == added {
             entry.transform = Affine3A::from_translation(Vec3::new(3.0, -2.0, 1.0))

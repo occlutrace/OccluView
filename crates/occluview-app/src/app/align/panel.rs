@@ -28,39 +28,6 @@ fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
 }
 
 impl SceneContext<'_> {
-    /// A stationary right-click removes the last pending point or pair; returns whether it
-    /// consumed the click.
-    pub(super) fn handle_align_undo_click(
-        &mut self,
-        response: &egui::Response,
-        ctx: &egui::Context,
-    ) -> bool {
-        let (pressed, down, motion) = ctx.input(|input| {
-            (
-                input.pointer.button_pressed(egui::PointerButton::Secondary),
-                input.pointer.button_down(egui::PointerButton::Secondary),
-                input.pointer.motion().unwrap_or(input.pointer.delta()),
-            )
-        });
-        // Track the gesture here too: a consumed click never reaches the camera path.
-        if pressed {
-            self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
-        }
-        if down && motion.length_sq() > f32::EPSILON {
-            self.scene_ui.viewport_secondary_gesture_moved_since_press = true;
-        }
-        if !response.secondary_clicked()
-            || self.scene_ui.viewport_secondary_gesture_moved_since_press
-        {
-            return false;
-        }
-        if !self.undo_align_arrow() {
-            return false;
-        }
-        ctx.request_repaint();
-        true
-    }
-
     /// Draw the panel and the Brush tool window, then run what they asked for.
     // Capture, render, apply: another order submits stale settings.
     #[expect(clippy::too_many_lines, reason = "One frame captures, renders, and applies the panel and brush actions in order.")]
@@ -274,27 +241,6 @@ impl SceneContext<'_> {
                 .locale
                 .tr(message_id!("align-status-click-moving")),
         );
-    }
-
-    /// Drop the half-placed point, else the last whole arrow.
-    fn undo_align_arrow(&mut self) -> bool {
-        if !self.tools.align.tool.back() {
-            return false;
-        }
-        self.abandon_align_jobs();
-        self.tools.align.rejected.clear();
-        self.tools.align.status = Some(match self.tools.align.tool.pairs().len() {
-            0 if self.tools.align.tool.pending().is_none() => self
-                .ui
-                .locale
-                .tr(message_id!("align-status-click-alternate")),
-            remaining => self.ui.locale.tr_plural(
-                message_id!("align-arrow-removed"),
-                &[],
-                &[("n", remaining)],
-            ),
-        });
-        true
     }
 }
 

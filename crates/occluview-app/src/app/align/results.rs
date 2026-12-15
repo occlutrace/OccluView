@@ -75,6 +75,7 @@ impl SceneContext<'_> {
             // A failed worker ends the fit; operator markings stay.
             self.tools.align.fitted = None;
             self.tools.align.pending_fit = None;
+            self.tools.align.rejected.clear();
             self.tools.align.settings.show_deviation = false;
             if self.tools.align.overlay == AlignOverlay::Map {
                 self.clear_deviation_overlay();

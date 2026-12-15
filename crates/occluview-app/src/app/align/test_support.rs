@@ -8,7 +8,7 @@ use occluview_align::{
     search_alignment, AlignmentInput, AlignmentSearchResult, Confidence, MeshInput, Rigid,
     SearchControl, SearchSettings, Soup,
 };
-use occluview_core::SceneMeshId;
+use occluview_core::{Scene, SceneMeshId};
 
 use crate::align::state::FittedAlignment;
 use crate::align::worker::AlignOutcome;
@@ -107,4 +107,15 @@ pub(super) fn layer_pose(app: &OccluViewApp, layer: SceneMeshId) -> glam::Affine
         .find(|entry| entry.id() == layer)
         .unwrap()
         .transform
+}
+
+/// A deep copy of the first test scene.
+pub(super) fn scene_snapshot(app: &OccluViewApp) -> Scene {
+    app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("live scene")
+        .as_ref()
+        .clone()
 }
