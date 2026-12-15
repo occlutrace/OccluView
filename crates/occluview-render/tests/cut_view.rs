@@ -214,12 +214,7 @@ fn hollow_cut_omits_the_cap() {
         0,
         "a hollow cut must not paint the cap color"
     );
-    let lit = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|pixel| pixel[0] > 50 || pixel[1] > 50 || pixel[2] > 50)
-        .count();
+    let lit = count_lit_pixels(&pixels);
     assert!(lit > 0, "a hollow cut must still draw the mesh");
 }
 

@@ -46,6 +46,10 @@ fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
     .expect("render scene")
 }
 
+fn is_background(px: &[u8]) -> bool {
+    px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1
+}
+
 /// Deviation ramp endpoints; they mirror `occluview-align`, unchecked.
 const DEVIATION_ZERO: [u8; 4] = [49, 111, 216, 255];
 const DEVIATION_MAX: [u8; 4] = [222, 77, 57, 255];
@@ -62,7 +66,7 @@ fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
             .expect("a brightest channel");
         let step = 1.0 / f64::from(brightest);
         for px in pixels.as_chunks::<4>().0 {
-            if px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1 {
+            if is_background(px) {
                 continue;
             }
             covered += 1;
@@ -98,7 +102,7 @@ fn a_swept_deviation_arrives_on_screen_as_a_transition() {
 
     let (mut cold, mut nominal, mut hot) = (0usize, 0usize, 0usize);
     for px in pixels.as_chunks::<4>().0 {
-        if px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1 {
+        if is_background(px) {
             continue;
         }
         if px[2] > px[0] && px[2] > px[1] {
@@ -127,7 +131,7 @@ fn a_measured_map_has_visible_scalar_form_and_gloss_contrast() {
     let mut minimum: f64 = 1.1;
     let mut maximum: f64 = 0.0;
     for px in pixels.as_chunks::<4>().0 {
-        if px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1 {
+        if is_background(px) {
             continue;
         }
         let shade = f64::from(px[1]) / brightest;

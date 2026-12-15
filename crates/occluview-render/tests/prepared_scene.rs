@@ -107,6 +107,32 @@ fn rejected_topology_update_leaves_every_entry_unchanged() {
 }
 
 #[test]
+fn prepared_scene_update_rejects_a_different_layer_count() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let mut prepared = offscreen.prepare_scene(&[
+        studio_source(&mesh),
+        studio_source(&mesh),
+    ]);
+    let update = PreparedSceneUpdate {
+        topology: PreparedSceneTopology::from_mesh(&mesh),
+        uniform: identity_uniform([1.0, 0.0, 0.0, 1.0], 1.0),
+        visible: false,
+        wireframe: false,
+        contact: None,
+    };
+    assert!(
+        !prepared.update(offscreen.renderer(), &[]),
+        "an update with no layers must be rejected"
+    );
+    assert!(
+        !prepared.update(offscreen.renderer(), &[update]),
+        "an update with fewer layers than the prepared scene must be rejected"
+    );
+}
+
+#[test]
 fn prepared_scene_rejects_invalid_sparse_vertex_ids() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
