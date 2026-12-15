@@ -26,7 +26,7 @@ impl HintRow {
 /// One help section: title key and its gesture rows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct HintSection {
-    pub(crate) key: crate::i18n::MessageId,
+    key: crate::i18n::MessageId,
     pub(crate) rows: &'static [HintRow],
 }
 

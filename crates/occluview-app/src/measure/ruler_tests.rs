@@ -1,5 +1,7 @@
-#![allow(clippy::expect_used, clippy::unwrap_used, clippy::float_cmp)]
-use super::*;
+#![expect(clippy::float_cmp, reason = "ruler fixtures assert exact lengths and line parameters")]
+use glam::Vec3;
+
+use super::{foot_on_line, line_place_under_ray, resolve_rulers, Ruler, RulerEnd, RulerSegment};
 
 fn free(a: Vec3, b: Vec3) -> Ruler {
     Ruler {

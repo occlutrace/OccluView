@@ -1,11 +1,7 @@
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::float_cmp
-)]
-use super::*;
-use occluview_core::{Mesh, Scene, Vertex};
+use glam::{Affine3A, Quat, Vec3};
+use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+
+use super::{nearest_exit, probe_wall_thickness, ThicknessReading};
 
 /// Cube corners and outward-wound faces spanning `[min, max]^3`.
 fn cube_parts(min: f32, max: f32, offset: u32) -> (Vec<Vertex>, Vec<u32>) {
@@ -101,8 +97,8 @@ fn transformed_two_wall_probe_does_not_stop_at_its_entry_triangle() {
     for shift in [0.0, 1_000.0, 10_000.0, 100_000.0] {
         for angle in [0.1, 0.33, 0.7, 1.3] {
             let mut entry = SceneMesh::new(mesh.clone());
-            entry.transform = glam::Affine3A::from_rotation_translation(
-                glam::Quat::from_rotation_z(angle),
+            entry.transform = Affine3A::from_rotation_translation(
+                Quat::from_rotation_z(angle),
                 Vec3::splat(shift),
             );
             let origin = entry.transform.transform_point3(Vec3::new(0.0, 0.2, 0.1));
@@ -181,4 +177,20 @@ fn non_finite_probe_point_is_refused() {
     let entry = SceneMesh::new(sheet_mesh());
     assert!(probe_wall_thickness(&entry, 0, Vec3::NAN).is_none());
     assert!(probe_wall_thickness(&entry, 0, Vec3::INFINITY).is_none());
+}
+
+#[test]
+fn scaled_shell_probe_reads_world_wall_thickness() {
+    let scene = shell_scene();
+    let mesh = scene.meshes()[0].mesh.clone();
+    let mut entry = SceneMesh::new(mesh);
+    entry.transform = Affine3A::from_scale(Vec3::splat(2.0));
+    let probe = probe_wall_thickness(&entry, 0, Vec3::new(10.0, 0.0, 0.0)).expect("probe");
+    match probe.reading {
+        ThicknessReading::Wall { exit, thickness_mm } => {
+            assert!((thickness_mm - 4.0).abs() < 1.0e-3, "thickness {thickness_mm}");
+            assert!((exit.x - 6.0).abs() < 1.0e-3, "exit {exit}");
+        }
+        ThicknessReading::Open => panic!("scaled shell must report a wall"),
+    }
 }

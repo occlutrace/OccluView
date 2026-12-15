@@ -271,3 +271,16 @@ fn menu_entries_are_greyed_during_an_edit_session_or_empty_scene() {
     assert!(!measure_menu_enabled(true, true));
     assert!(!measure_menu_enabled(false, false));
 }
+
+#[test]
+fn arming_another_mode_drops_only_the_pending_pair() {
+    let mut tool = MeasureTool::default();
+    tool.arm(MeasureMode::Ruler);
+    tool.place_ruler_point(Vec3::ZERO);
+    tool.place_ruler_point(Vec3::X);
+    tool.place_ruler_point(Vec3::Y);
+    tool.arm(MeasureMode::Thickness);
+    assert_eq!(tool.mode(), Some(MeasureMode::Thickness));
+    assert!(tool.pending_anchor().is_none());
+    assert_eq!(tool.ruler_count(), 1);
+}
