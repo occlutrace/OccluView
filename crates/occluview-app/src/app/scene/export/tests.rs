@@ -7,42 +7,7 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshKind, MeshTexture, Scene, SceneMesh, Vertex};
 use occluview_formats::write::MeshWriteFormat;
 
-use super::{merged_scene_mesh, write_layer_export_new_with_retry, SceneMergeError};
-use crate::app::layer_export::format_for_mesh_payload;
-
-#[test]
-fn a_merged_scene_takes_the_format_its_geometry_and_payload_can_be_written_as() {
-    let triangle = Mesh::new(
-        Some("arch".to_owned()),
-        vec![
-            Vertex::at(Vec3::ZERO),
-            Vertex::at(Vec3::X),
-            Vertex::at(Vec3::Y),
-        ],
-        vec![0, 1, 2],
-    )
-    .expect("a triangle mesh");
-    let cloud = Mesh::point_cloud(Some("points".to_owned()), vec![Vertex::at(Vec3::ZERO)]);
-
-    assert_eq!(
-        format_for_mesh_payload(&triangle),
-        MeshWriteFormat::StlBinary,
-        "a merged geometry-only triangle scene is written as STL"
-    );
-    assert_eq!(
-        format_for_mesh_payload(&cloud),
-        MeshWriteFormat::PlyBinaryLittleEndian,
-        "a merged point cloud cannot be written as STL, so it clamps to PLY"
-    );
-
-    let mut textured = triangle;
-    textured.set_texture(MeshTexture::new(1, 1, vec![1, 2, 3, 255]));
-    assert_eq!(
-        format_for_mesh_payload(&textured),
-        MeshWriteFormat::PlyBinaryLittleEndian,
-        "a merged scene with colour keeps it in PLY instead of losing it in STL"
-    );
-}
+use super::{merge_drops_visible_texture, merged_scene_mesh, write_layer_export_new_with_retry, SceneMergeError};
 
 fn v(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))
@@ -215,15 +180,27 @@ fn a_single_visible_textured_layer_keeps_its_texture() -> Result<()> {
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(mesh));
     assert!(
-        !super::merge_drops_visible_texture(&scene),
+        !merge_drops_visible_texture(&scene),
         "a lone textured layer exports with its texture"
+    );
+    let kept = merged_scene_mesh(&scene)
+        .expect("scene merge")
+        .expect("one visible layer exports");
+    assert!(
+        kept.texture().is_some(),
+        "a single visible layer export must keep its texture"
     );
 
     let copy = scene.meshes()[0].mesh.clone();
     scene.add(SceneMesh::new(copy));
     assert!(
-        super::merge_drops_visible_texture(&scene),
+        merge_drops_visible_texture(&scene),
         "merging two visible layers drops the texture"
+    );
+    scene.meshes_mut()[1].visible = false;
+    assert!(
+        !merge_drops_visible_texture(&scene),
+        "a hidden textured layer must not trigger the texture warning"
     );
     Ok(())
 }

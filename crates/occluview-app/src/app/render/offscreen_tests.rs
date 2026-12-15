@@ -347,6 +347,42 @@ fn rendering_a_cut_slice_without_a_scene_disables_cut_view() {
 }
 
 #[test]
+fn an_armed_or_stroking_sculpt_brush_hides_the_selection_overlay() {
+    use std::collections::VecDeque;
+
+    use crate::sculpt::tool::{SculptToolKind, StrokeState};
+
+    let mut app = test_app("selection-overlay-sculpt");
+    let layer = named_scene("scan", 0.0).meshes()[0].id();
+    let mut scene = app.active_context().expect("live test scene");
+
+    assert!(
+        scene.selection_overlay_visible(),
+        "an idle sculpt tool leaves the selection overlay visible"
+    );
+    scene.tools.sculpt.armed = Some(SculptToolKind::AddRemove);
+    assert!(
+        !scene.selection_overlay_visible(),
+        "an armed sculpt brush hides the selection overlay"
+    );
+    scene.tools.sculpt.armed = None;
+    scene.tools.sculpt.stroke = Some(StrokeState {
+        layer_id: layer,
+        last_pointer: [0.0; 2],
+        input_pointer: [0.0; 2],
+        last_ray: None,
+        hold_seconds: 0.0,
+        path_break_pending: false,
+        release_pending: false,
+        retained_samples: VecDeque::new(),
+    });
+    assert!(
+        !scene.selection_overlay_visible(),
+        "an active sculpt stroke hides the selection overlay"
+    );
+}
+
+#[test]
 fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
     use crate::align::state::AlignOverlay;
 

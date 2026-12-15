@@ -7,8 +7,8 @@ use super::input::{GestureKind, GestureOwner, PaneTarget, PointerButtons, PressR
 use super::layout::WorkspaceLayout;
 use super::pane_geometry::pane_header_rect;
 use crate::app::overlay::EditorTab;
-use crate::layers_overlay::current_panel_rect;
 use crate::app::OccluViewApp;
+use crate::layers_overlay::current_panel_rect;
 
 #[derive(Clone)]
 pub(super) struct VisiblePane {
@@ -19,6 +19,7 @@ pub(super) struct VisiblePane {
     pub(super) canvas: Rect,
 }
 
+/// Per-frame visible panes, workspace rectangles, and modal state for pointer routing.
 pub(super) struct WorkspaceInputFrame<'a> {
     pub(super) central_layer: egui::LayerId,
     pub(super) panes: &'a [VisiblePane],
@@ -34,6 +35,7 @@ enum GestureCancelReason {
 }
 
 impl OccluViewApp {
+    /// Route this frame's presses, wheel, F6, and focus changes to panes and gestures.
     #[expect(
         clippy::too_many_lines,
         reason = "press, wheel, and focus routing share one input snapshot"
@@ -183,6 +185,7 @@ impl OccluViewApp {
         }
     }
 
+    /// Whether `pointer` lies over a pane header, scene tab, or scene-create control.
     pub(super) fn is_pointer_over_workspace_chrome(
         &self,
         pointer: egui::Pos2,
@@ -202,6 +205,7 @@ impl OccluViewApp {
                 .is_some_and(|rect| rect.contains(pointer))
     }
 
+    /// Whether `pointer` lies over the Layers panel of the active scene.
     pub(super) fn is_pointer_over_layers_panel(
         &self,
         ctx: &egui::Context,
@@ -337,6 +341,7 @@ impl OccluViewApp {
         });
     }
 
+    /// Finish primary, orbit, and pan gestures on release and clear released fences.
     pub(super) fn handle_pointer_releases(&mut self, ctx: &egui::Context) {
         let (buttons, primary_released, secondary_released, middle_released) = ctx.input(|input| {
             (
@@ -366,6 +371,7 @@ impl OccluViewApp {
         self.workspace.input.synchronize_pointer_state(buttons);
     }
 
+    /// Cancel the workspace-owned gesture when Escape is pressed outside text entry and modals.
     pub(super) fn handle_workspace_escape(&mut self, ctx: &egui::Context, modal_open: bool) {
         if modal_open || ctx.text_edit_focused() {
             return;

@@ -22,6 +22,11 @@ fn empty_pane_right_click_opens_scene_menu_before_any_render() {
         frame(&mut app, &ctx, vec![secondary_button(point, pressed)]);
     }
     assert!(
+        app.workspace.scenes[0].render.rendered.is_none()
+            && app.workspace.scenes[0].render.live_viewport.is_none(),
+        "the pane must route the click before either render path produced a frame"
+    );
+    assert!(
         egui::Popup::is_any_open(&ctx),
         "an empty pane must route secondary clicks before it has a rendered texture"
     );

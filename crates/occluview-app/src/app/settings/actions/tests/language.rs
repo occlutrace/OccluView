@@ -1,6 +1,19 @@
 use super::*;
 use crate::i18n::message_id;
+use crate::i18n::os::OsLocaleSource;
 use crate::i18n::LocaleManager;
+
+struct FixedLocales(&'static [&'static str]);
+
+impl OsLocaleSource for FixedLocales {
+    fn preferred_languages(&self) -> Vec<String> {
+        self.0.iter().map(|tag| (*tag).to_owned()).collect()
+    }
+}
+
+fn locale_from_system_languages(tags: &'static [&'static str]) -> LocaleManager {
+    LocaleManager::startup(None, &FixedLocales(tags)).0
+}
 
 #[test]
 fn language_selector_opens_inside_settings_and_keeps_parent_open() -> anyhow::Result<()> {

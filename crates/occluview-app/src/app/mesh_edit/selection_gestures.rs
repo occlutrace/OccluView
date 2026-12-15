@@ -10,6 +10,7 @@ use crate::viewer::lasso_capture::{self, LassoEvent};
 use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
+    /// Draw the active marquee rectangle or lasso outline in the viewport.
     pub(in crate::app) fn paint_mesh_selection_drag_overlay(&self, ui: &egui::Ui) {
         let Some(drag) = self.document.mesh_selection_drag.as_ref() else {
             return;
@@ -63,6 +64,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Track the marquee or armed lasso gesture in the viewport.
     pub(in crate::app) fn track_mesh_selection_drag(
         &mut self,
         ctx: &egui::Context,
@@ -266,8 +268,7 @@ impl SceneContext<'_> {
             },
         );
         if changed {
-            self.render.invalidation.selection_changed();
-            self.update_visible_selection_status();
+            self.note_visible_selection_changed();
         }
         changed
     }
@@ -306,8 +307,7 @@ impl SceneContext<'_> {
         if !acted {
             return false;
         }
-        self.render.invalidation.selection_changed();
-        self.update_visible_selection_status();
+        self.note_visible_selection_changed();
         ctx.request_repaint();
         true
     }

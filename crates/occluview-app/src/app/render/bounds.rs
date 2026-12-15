@@ -27,6 +27,7 @@ fn transformed_bbox(local: Aabb, transform: Affine3A) -> Aabb {
 }
 
 impl SceneContext<'_> {
+    /// Visible-layer bounds, using the sculpt worker's shadow geometry for its layer when available.
     pub(in crate::app) fn effective_scene_bbox(&self, scene: &Scene) -> Aabb {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return scene.bbox();

@@ -1,7 +1,11 @@
+use occluview_core::Camera;
+
+use crate::app::app_test_support::{delivered_load, named_scene};
 use crate::app::OccluViewApp;
 use crate::app::workspace::commands::{SplitSide, WorkspaceCommand};
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::scene_loading::SceneLoadMode;
+use crate::viewer::project_world_to_viewport;
 
 use super::test_support::{frame, input_app, key, secondary_button, sized_frame};
 
@@ -13,9 +17,9 @@ fn loads_scene_switches_resize_and_layout_changes_keep_the_camera_in_its_pane(
     app.persistence.settings.frame_scene_on_open = false;
     let size = egui::vec2(1000.0, 800.0);
     for offset in [0.0, 10.0] {
-        let model = crate::app::app_test_support::named_scene("surface", offset);
+        let model = named_scene("surface", offset);
         app.loader
-            .install_active(crate::app::app_test_support::delivered_load(
+            .install_active(delivered_load(
                 &app,
                 model,
                 SceneLoadMode::Append,
@@ -38,7 +42,7 @@ fn loads_scene_switches_resize_and_layout_changes_keep_the_camera_in_its_pane(
     app.active_context()
         .ok_or_else(|| anyhow::anyhow!("second scene"))?
         .set_scene(
-            crate::app::app_test_support::named_scene("peer", 20.0),
+            named_scene("peer", 20.0),
             false,
         );
     frame(&mut app, &ctx, vec![]);
@@ -105,7 +109,7 @@ fn assert_camera_in_pane(
         .camera
         .ok_or_else(|| anyhow::anyhow!("camera"))?;
     let (center, _) =
-        crate::viewer::project_world_to_viewport(&camera, viewport, camera.target)
+        project_world_to_viewport(&camera, viewport, camera.target)
             .ok_or_else(|| anyhow::anyhow!("target projection"))?;
     assert!(center.distance(viewport.center()) < 0.01);
     assert!((scene.render.viewport_aspect - viewport.aspect_ratio()).abs() < 1e-6);
@@ -126,16 +130,16 @@ fn loading_without_auto_framing_initializes_only_a_missing_camera() {
         let mut app = input_app(&ctx);
         app.persistence.settings.frame_scene_on_open = false;
         if existing_camera {
-            app.workspace.scenes[0].render.camera = Some(crate::app::Camera {
+            app.workspace.scenes[0].render.camera = Some(Camera {
                 target: glam::vec3(8.0, 9.0, 10.0),
                 orthographic_height: 77.0,
                 ..Default::default()
             });
         }
         let previous = app.workspace.scenes[0].render.camera;
-        let model = crate::app::app_test_support::named_scene("surface", 0.0);
+        let model = named_scene("surface", 0.0);
         let pending =
-            crate::app::app_test_support::delivered_load(&app, model, mode, "input-test.stl");
+            delivered_load(&app, model, mode, "input-test.stl");
         app.loader.install_active(pending);
         frame(&mut app, &ctx, vec![]);
         let camera = app.workspace.scenes[0].render.camera;

@@ -146,12 +146,14 @@ impl WorkspaceLayout {
     }
 }
 
+/// Divider width and minimum pane width, in points, for one frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct LayoutConstraints {
     pub(super) divider_width: f32,
     pub(super) minimum_pane_width: f32,
 }
 
+/// Pane identity paired with its frame rectangle.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct PaneRect {
     pub(super) pane: PaneId,
@@ -173,6 +175,7 @@ pub(super) enum EffectiveLayout {
     },
 }
 
+/// Why the frame shows one pane instead of the requested split.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SingleViewReason {
     Requested,
@@ -182,6 +185,7 @@ pub(super) enum SingleViewReason {
 /// Why a pane layout request was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum LayoutError {
+    /// Both panes resolve to the same pane identity.
     DuplicatePane,
 }
 

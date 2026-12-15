@@ -30,7 +30,7 @@ pub(in crate::app) struct WorkspaceState {
     pub(in crate::app) commands: VecDeque<WorkspaceCommand>,
     pub(in crate::app) layer_drag: Option<LayerDragPayload>,
     /// Target painted this frame; kept after the drag ends so the highlight can fade.
-    pub(in crate::app) layer_drop_target: Option<LayerDropTarget>,
+    pub(in crate::app::workspace) layer_drop_target: Option<LayerDropTarget>,
     pub(in crate::app) scene_tab_rects: Vec<(SceneKey, egui::Rect)>,
     pub(in crate::app) scene_create_rect: Option<egui::Rect>,
     pub(in crate::app) pending_drop: Option<Vec<PathBuf>>,
@@ -76,7 +76,7 @@ impl WorkspaceState {
 
     /// Whether a native drop still needs a scene choice: a single scene receives it;
     /// two or more open the modal chooser.
-    pub(in crate::app) fn pending_drop_dialog(&self) -> bool {
+    pub(super) fn pending_drop_dialog(&self) -> bool {
         self.pending_drop.is_some() && self.scenes.len() > 1
     }
 
@@ -111,7 +111,7 @@ impl WorkspaceState {
     }
 
     /// Split showing the first two scenes, or single when fewer exist.
-    pub(in crate::app) fn default_split(&self) -> WorkspaceLayout {
+    pub(super) fn default_split(&self) -> WorkspaceLayout {
         let Some(left) = self.scenes.first() else {
             return WorkspaceLayout::single(PaneId::INITIAL);
         };

@@ -80,15 +80,7 @@ fn click(
 }
 
 fn text_center(output: &egui::FullOutput, text: &str) -> anyhow::Result<egui::Pos2> {
-    output
-        .shapes
-        .iter()
-        .find_map(|shaped| match &shaped.shape {
-            egui::epaint::Shape::Text(shape) if shape.galley.text() == text => {
-                Some(shape.visual_bounding_rect().center())
-            }
-            _ => None,
-        })
+    crate::i18n::wireframes::text_center(output, text)
         .ok_or_else(|| anyhow::anyhow!("language selector header should render {text:?}"))
 }
 
