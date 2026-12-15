@@ -375,4 +375,67 @@ mod tests {
         assert!(matches!(remaining[0], egui::Event::PointerMoved(pos) if pos == pointer));
         assert_eq!(smooth, Some(egui::Vec2::ZERO));
     }
+
+    #[test]
+    fn take_raw_point_wheel_delta_drains_only_point_events() {
+        let ctx = egui::Context::default();
+        let pointer = egui::pos2(12.0, 18.0);
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            events: vec![
+                egui::Event::PointerMoved(pointer),
+                wheel(
+                    egui::MouseWheelUnit::Point,
+                    egui::vec2(2.5, -7.0),
+                    egui::Modifiers::NONE,
+                ),
+                wheel(
+                    egui::MouseWheelUnit::Line,
+                    egui::vec2(0.0, 3.0),
+                    egui::Modifiers::NONE,
+                ),
+                egui::Event::Key {
+                    key: egui::Key::A,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+            ..Default::default()
+        };
+        let mut taken = None;
+        let mut remaining = Vec::new();
+        let mut smooth = None;
+
+        ctx.run_ui(input, |ui| {
+            taken = Some(take_raw_point_wheel_delta(ui.ctx()));
+            remaining = ui.ctx().input(|input| input.raw.events.clone());
+            smooth = Some(ui.ctx().input(|input| input.smooth_scroll_delta));
+        })
+        .drop_without_applying_deltas();
+
+        assert_eq!(taken, Some(egui::vec2(2.5, -7.0)));
+        assert_eq!(remaining.len(), 3);
+        assert!(matches!(remaining[0], egui::Event::PointerMoved(pos) if pos == pointer));
+        assert!(matches!(
+            remaining[1],
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                ..
+            }
+        ));
+        assert!(matches!(
+            remaining[2],
+            egui::Event::Key {
+                key: egui::Key::A,
+                pressed: true,
+                ..
+            }
+        ));
+        assert_eq!(smooth, Some(egui::Vec2::ZERO));
+    }
 }

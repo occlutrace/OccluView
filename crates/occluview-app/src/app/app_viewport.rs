@@ -1,16 +1,16 @@
 use eframe::egui;
-use glam::Vec2;
-use occluview_core::Camera;
+use glam::{Vec2, Vec3};
+use occluview_core::{zoom_factor_from_scroll, Camera};
 
-use crate::app::state_document::MeshSelectionDrag;
 use crate::app::SceneContext;
 use crate::app_settings::{ScrollBehavior, Settings};
 use crate::mesh_editor::overlay;
 use crate::viewer::{
     desired_render_extent_px, orbit_delta_from_drag, pick_scene_point,
-    render_extent_change_requires_rerender, viewport_orbit_drag_active,
-    viewport_pan_drag_active, zoom_factor_from_scroll,
+    render_extent_change_requires_rerender, viewport_orbit_drag_active, viewport_pan_drag_active,
 };
+
+use super::wheel_input::{raw_wheel_delta, take_raw_point_wheel_delta_for_pan};
 
 #[derive(Clone, Copy)]
 struct SecondaryPointerSample {
@@ -37,7 +37,7 @@ fn pan_camera_from_point_scroll(
     viewport_rect: egui::Rect,
     behavior: ScrollBehavior,
 ) -> bool {
-    let scroll = super::app_input::take_raw_point_wheel_delta_for_pan(ctx, behavior);
+    let scroll = take_raw_point_wheel_delta_for_pan(ctx, behavior);
     if scroll == egui::Vec2::ZERO || !scroll.is_finite() {
         return false;
     }
@@ -104,7 +104,7 @@ pub(super) fn zoom_camera_from_wheel(
     viewport_rect: egui::Rect,
     pointer: egui::Pos2,
 ) -> bool {
-    let wheel_zoom = zoom_factor_from_scroll(super::app_input::raw_wheel_delta(ctx).y);
+    let wheel_zoom = zoom_factor_from_scroll(raw_wheel_delta(ctx).y);
     // egui-winit reports macOS pinch as `Event::Zoom`, opposite to the camera's
     // height scale.
     let pinch_zoom = ctx.input(|input| {
@@ -151,6 +151,7 @@ fn orbit_cursor_commands(locked: bool) -> (egui::CursorGrab, bool) {
 }
 
 impl SceneContext<'_> {
+    /// Latch the orbit cursor grab unless this viewport already holds it.
     pub(super) fn grab_viewport_orbit_cursor(&mut self, ctx: &egui::Context) {
         if self.ui.viewport_orbit_cursor_grabbed {
             return;
@@ -158,6 +159,7 @@ impl SceneContext<'_> {
         self.set_viewport_orbit_cursor(ctx, true);
     }
 
+    /// Release the orbit cursor grab when this viewport currently holds it.
     pub(super) fn release_viewport_orbit_cursor(&mut self, ctx: &egui::Context) {
         if !self.ui.viewport_orbit_cursor_grabbed {
             return;
@@ -173,25 +175,12 @@ impl SceneContext<'_> {
         self.ui.viewport_orbit_cursor_grabbed = locked;
     }
 
+    /// Release the orbit cursor grab unless the focused window still has the secondary button down.
     pub(super) fn release_viewport_orbit_cursor_if_inactive(&mut self, ctx: &egui::Context) {
         let secondary_drag_possible =
             ctx.input(|i| i.focused && i.pointer.button_down(egui::PointerButton::Secondary));
         if !secondary_drag_possible {
             self.release_viewport_orbit_cursor(ctx);
-        }
-    }
-
-    /// Consume a cut-view render request and render the offscreen slice when active, in Mesh mode and renderable.
-    pub(super) fn maybe_render_cut_view(&mut self, ctx: &egui::Context) {
-        // `take_needs_render` always clears the flag; the offscreen slice runs only
-        // in Mesh mode.
-        if self.tools.cut_view.take_needs_render()
-            && self.tools.cut_view.is_active()
-            && self.tools.cut_view.wants_offscreen_slice()
-            && self.can_render_cut_view()
-        {
-            self.render_cut_now(ctx);
-            ctx.request_repaint();
         }
     }
 
@@ -231,7 +220,7 @@ impl SceneContext<'_> {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
         }
 
-        // Any camera motion suppresses the context menu, even below egui's drag threshold.
+        // Pointer motion during the secondary gesture suppresses the context menu, even below egui's drag threshold.
         if sample.released && !sample.pressed && sample.motion.length_sq() > f32::EPSILON {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = true;
         }
@@ -293,7 +282,7 @@ impl SceneContext<'_> {
         orbit_drag_active
     }
 
-    fn viewport_focus_pick(&self, response: &egui::Response) -> Option<glam::Vec3> {
+    fn viewport_focus_pick(&self, response: &egui::Response) -> Option<Vec3> {
         let requested = (self.persistence.settings.double_click_resets_camera
             && response.double_clicked())
             || response.clicked_by(egui::PointerButton::Middle);
@@ -318,7 +307,7 @@ impl SceneContext<'_> {
         let pan_drag_active = viewport_pan_drag_active(ctx, response);
         let orbit_drag_active =
             self.update_viewport_orbit_gesture(ctx, response, pan_drag_active, secondary_pointer);
-        // Latch movement before egui's context-menu recogniser sees the release.
+        // Latch movement before egui's context-menu recognizer sees the release.
         self.handle_viewport_secondary_context_menu(ctx, response, secondary_pointer);
 
         if self.handle_viewport_middle_click_modifiers(ctx, response) {
@@ -402,33 +391,6 @@ impl SceneContext<'_> {
 
         if changed {
             self.request_camera_repaint(ctx);
-        }
-    }
-
-    /// Start a primary-drag marquee during an edit session. Clear the stored drag when no primary drag or stop is present.
-    pub(super) fn begin_mesh_selection_drag(
-        &mut self,
-        ctx: &egui::Context,
-        response: &egui::Response,
-        pan_drag_active: bool,
-    ) {
-        let drag_allowed = self.document.edit_mode.has_active_session()
-            && self.tools.editor_tab == overlay::EditorTab::EditMesh
-            && !pan_drag_active
-            && !ctx.input(|input| {
-                input.pointer.button_down(egui::PointerButton::Secondary)
-                    || input.pointer.button_down(egui::PointerButton::Middle)
-            });
-        if drag_allowed && response.drag_started_by(egui::PointerButton::Primary) {
-            let origin = ctx.input(|input| input.pointer.press_origin());
-            let current = response.interact_pointer_pos();
-            if let (Some(origin), Some(current)) = (origin, current) {
-                self.document.mesh_selection_drag =
-                    Some(MeshSelectionDrag::Rect { origin, current });
-                ctx.request_repaint();
-            }
-        } else if !response.dragged_by(egui::PointerButton::Primary) && !response.drag_stopped() {
-            self.document.mesh_selection_drag = None;
         }
     }
 }

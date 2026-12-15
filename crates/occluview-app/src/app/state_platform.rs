@@ -4,12 +4,14 @@ use eframe::egui;
 
 use crate::desktop::single_instance;
 
+/// Single-instance, window-raise, and activation handles passed in at startup.
 pub(crate) struct StartupHandles {
     pub(crate) single_instance: single_instance::SingleInstance,
     pub(crate) raise_target: single_instance::RaiseTarget,
     pub(crate) activation_token: Option<String>,
 }
 
+/// Live single-instance listener, raise target, and pending activation token.
 pub(super) struct PlatformState {
     /// The process-wide primary claim; absent in headless tests.
     _single_instance: Option<single_instance::SingleInstance>,

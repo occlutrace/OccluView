@@ -3,20 +3,27 @@
 //! Network access and signature verification live in `occluview-update`; any
 //! set `OCCLUVIEW_NO_UPDATE_CHECK` disables the check.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, TryRecvError};
+use std::time::Duration;
 
 use eframe::egui;
 use occluview_update::AvailableUpdate;
 
-const WORKER_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(120);
+use crate::desktop::app_paths::app_state_dir;
+use crate::i18n::catalog::args;
+use crate::i18n::{message_id, LocaleManager};
+use crate::ui::icons::{paint, AppIcon};
+use crate::ui::theme;
+
+const WORKER_POLL_INTERVAL: Duration = Duration::from_millis(120);
 
 fn schedule_worker_poll(ctx: &egui::Context) {
     ctx.request_repaint_after(WORKER_POLL_INTERVAL);
 }
 
 fn skipped_version_path() -> Option<PathBuf> {
-    crate::desktop::app_paths::app_state_dir().map(|dir| dir.join("skipped-update"))
+    app_state_dir().map(|dir| dir.join("skipped-update"))
 }
 
 fn load_skipped_version() -> Option<String> {
@@ -70,6 +77,7 @@ enum Phase {
     Dismissed,
 }
 
+/// Result of the most recent update check, shown in the settings panel.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum UpdateCheckStatus {
     Idle,
@@ -83,6 +91,7 @@ pub(crate) enum UpdateCheckStatus {
 
 type CheckResult = Result<Option<AvailableUpdate>, String>;
 
+/// Update check, download, and install-notice state owned by the UI thread.
 pub(crate) struct UpdateNotice {
     phase: Phase,
     check_status: UpdateCheckStatus,
@@ -90,10 +99,10 @@ pub(crate) struct UpdateNotice {
     download_rx: Option<mpsc::Receiver<DownloadEvent>>,
 }
 
-/// Path for a downloaded installer; on Unix, `occluview_update::download_update`
+/// Directory for downloaded installers; on Unix, `occluview_update::download_update`
 /// refuses a symlink, a non-directory, or a group- or other-writable directory.
 fn update_download_dir() -> Option<PathBuf> {
-    crate::desktop::app_paths::app_state_dir().map(|dir| dir.join("updates"))
+    app_state_dir().map(|dir| dir.join("updates"))
 }
 
 impl UpdateNotice {
@@ -138,6 +147,7 @@ impl UpdateNotice {
         }
     }
 
+    /// Start a manual check unless one is in flight; the environment override wins.
     pub(crate) fn request_check(&mut self, ctx: &egui::Context) {
         if std::env::var_os("OCCLUVIEW_NO_UPDATE_CHECK").is_some() {
             self.check_status = UpdateCheckStatus::Disabled;
@@ -149,6 +159,7 @@ impl UpdateNotice {
         }
     }
 
+    /// Status of the most recent check for the settings panel.
     pub(crate) fn check_status(&self) -> &UpdateCheckStatus {
         &self.check_status
     }
@@ -190,7 +201,7 @@ impl UpdateNotice {
     pub(crate) fn show(
         &mut self,
         ctx: &egui::Context,
-        locale: &crate::i18n::LocaleManager,
+        locale: &LocaleManager,
         can_install: bool,
     ) {
         match &self.phase {
@@ -233,15 +244,15 @@ impl UpdateNotice {
     fn draw_window(
         &mut self,
         ctx: &egui::Context,
-        locale: &crate::i18n::LocaleManager,
+        locale: &LocaleManager,
         can_install: bool,
     ) {
         let mut next_phase: Option<Phase> = None;
         let mut start_download: Option<AvailableUpdate> = None;
         let mut open = true;
-        let mut window = crate::ui::ui_theme::window(
-            crate::ui::ui_theme::ThemeTokens::from_context(ctx),
-            locale.tr(crate::i18n::message_id!("update-window-title")),
+        let mut window = theme::window(
+            theme::ThemeTokens::from_context(ctx),
+            locale.tr(message_id!("update-window-title")),
             (ctx.content_rect().width() - 32.0).clamp(80.0, 416.0),
         )
         .id(egui::Id::new("occluview-update-notice"))
@@ -255,7 +266,7 @@ impl UpdateNotice {
         window.show(ctx, |ui| {
             ui.set_width(392.0_f32.min((ctx.content_rect().width() - 56.0).max(0.0)));
             ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
-            crate::ui::ui_theme::window_contents(ui, ctx.content_rect().height(), |ui| match &self
+            theme::window_contents(ui, ctx.content_rect().height(), |ui| match &self
                 .phase
             {
                 Phase::Available(update) => {
@@ -382,32 +393,31 @@ fn drain_download_events(
 
 fn draw_available(
     ui: &mut egui::Ui,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     update: &AvailableUpdate,
     start_download: &mut Option<AvailableUpdate>,
     next_phase: &mut Option<Phase>,
 ) {
-    use crate::i18n::catalog::args;
     let (icon_rect, _) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::hover());
-    crate::ui::icons::paint(
+    paint(
         ui.painter(),
         icon_rect,
-        crate::ui::icons::AppIcon::InstallUpdate,
-        crate::ui::ui_theme::ThemeTokens::from_ui(ui).text(),
+        AppIcon::InstallUpdate,
+        theme::ThemeTokens::from_ui(ui).text(),
     );
     ui.label(
         egui::RichText::new(locale.text_with(
-            crate::i18n::message_id!("update-available-body"),
+            message_id!("update-available-body"),
             Some(&args(&[("version", &update.version.to_string())])),
         ))
         .strong(),
     );
     ui.label(
         egui::RichText::new(locale.text_with(
-            crate::i18n::message_id!("update-current-version"),
+            message_id!("update-current-version"),
             Some(&args(&[("version", env!("CARGO_PKG_VERSION"))])),
         ))
-        .color(crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_weak())
+        .color(theme::ThemeTokens::from_ui(ui).text_weak())
         .size(12.0),
     );
     if let Some(notes) = update.notes.as_deref() {
@@ -424,12 +434,12 @@ fn draw_available(
     ui.add_space(6.0);
     ui.separator();
     if update.downloadable() {
-        let label = locale.tr(crate::i18n::message_id!("update-download"));
+        let label = locale.tr(message_id!("update-download"));
         if ui
             .add_sized(
                 egui::vec2(ui.available_width(), 34.0),
-                crate::ui::ui_theme::primary_button(
-                    crate::ui::ui_theme::ThemeTokens::from_context(ui.ctx()),
+                theme::primary_button(
+                    theme::ThemeTokens::from_context(ui.ctx()),
                     &label,
                 ),
             )
@@ -439,20 +449,20 @@ fn draw_available(
         }
     } else {
         ui.hyperlink_to(
-            locale.tr(crate::i18n::message_id!("update-open-release")),
+            locale.tr(message_id!("update-open-release")),
             "https://github.com/occlutrace/OccluView/releases/latest",
         );
     }
     ui.horizontal_wrapped(|ui| {
         if ui
-            .button(locale.tr(crate::i18n::message_id!("update-later")))
+            .button(locale.tr(message_id!("update-later")))
             .clicked()
         {
             *next_phase = Some(Phase::Dismissed);
         }
         if ui
-            .button(locale.tr(crate::i18n::message_id!("update-skip")))
-            .on_hover_text(locale.tr(crate::i18n::message_id!("update-skip-tooltip")))
+            .button(locale.tr(message_id!("update-skip")))
+            .on_hover_text(locale.tr(message_id!("update-skip-tooltip")))
             .clicked()
         {
             store_skipped_version(&update.version.to_string());
@@ -463,14 +473,14 @@ fn draw_available(
 
 fn draw_downloading(
     ui: &mut egui::Ui,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     update: &AvailableUpdate,
     received: u64,
     total: Option<u64>,
 ) {
     ui.label(
         egui::RichText::new(locale.tr_with(
-            crate::i18n::message_id!("update-downloading"),
+            message_id!("update-downloading"),
             &[("version", &update.version.to_string())],
         ))
         .strong(),
@@ -490,43 +500,43 @@ fn draw_downloading(
 fn draw_ready(
     ui: &mut egui::Ui,
     ctx: &egui::Context,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     update: &AvailableUpdate,
-    installer: &std::path::Path,
+    installer: &Path,
     can_install: bool,
     next_phase: &mut Option<Phase>,
 ) {
     ui.label(
         egui::RichText::new(locale.tr_with(
-            crate::i18n::message_id!("update-ready-title"),
+            message_id!("update-ready-title"),
             &[("version", &update.version.to_string())],
         ))
         .strong(),
     );
     let handoff_hint = if cfg!(target_os = "windows") {
-        locale.tr(crate::i18n::message_id!("update-ready-hint-windows"))
+        locale.tr(message_id!("update-ready-hint-windows"))
     } else {
-        locale.tr(crate::i18n::message_id!("update-ready-hint-other"))
+        locale.tr(message_id!("update-ready-hint-other"))
     };
     ui.label(
         egui::RichText::new(handoff_hint)
-            .color(crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_weak())
+            .color(theme::ThemeTokens::from_ui(ui).text_weak())
             .size(12.0),
     );
     if !can_install {
         ui.label(
-            egui::RichText::new(locale.tr(crate::i18n::message_id!("update-save-first")))
-                .color(crate::ui::ui_theme::ThemeTokens::from_ui(ui).warning()),
+            egui::RichText::new(locale.tr(message_id!("update-save-first")))
+                .color(theme::ThemeTokens::from_ui(ui).warning()),
         );
     }
     ui.add_space(6.0);
     ui.vertical(|ui| {
-        let install_label = locale.tr(crate::i18n::message_id!("update-install-close"));
+        let install_label = locale.tr(message_id!("update-install-close"));
         if ui
             .add_enabled(
                 can_install,
-                crate::ui::ui_theme::primary_button(
-                    crate::ui::ui_theme::ThemeTokens::from_context(ctx),
+                theme::primary_button(
+                    theme::ThemeTokens::from_context(ctx),
                     &install_label,
                 )
                     .min_size(egui::vec2(ui.available_width(), 34.0)),
@@ -541,7 +551,7 @@ fn draw_ready(
             }
         }
         if ui
-            .button(locale.tr(crate::i18n::message_id!("update-later")))
+            .button(locale.tr(message_id!("update-later")))
             .clicked()
         {
             *next_phase = Some(Phase::Dismissed);
@@ -551,21 +561,21 @@ fn draw_ready(
 
 fn draw_failed(
     ui: &mut egui::Ui,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     message: &str,
     next_phase: &mut Option<Phase>,
 ) {
     ui.label(
-        egui::RichText::new(locale.tr(crate::i18n::message_id!("update-failed-title"))).strong(),
+        egui::RichText::new(locale.tr(message_id!("update-failed-title"))).strong(),
     );
     ui.label(
         egui::RichText::new(message)
-            .color(crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_weak())
+            .color(theme::ThemeTokens::from_ui(ui).text_weak())
             .size(12.0),
     );
     ui.add_space(6.0);
     if ui
-        .button(locale.tr(crate::i18n::message_id!("update-dismiss")))
+        .button(locale.tr(message_id!("update-dismiss")))
         .clicked()
     {
         *next_phase = Some(Phase::Dismissed);

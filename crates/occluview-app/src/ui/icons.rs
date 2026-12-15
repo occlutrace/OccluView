@@ -6,9 +6,21 @@ use std::collections::HashMap;
 
 use eframe::egui;
 
-/// Icons used by application controls.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum AppIcon {
+macro_rules! app_icons {
+    ($($variant:ident),* $(,)?) => {
+        /// Icons used by application controls.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub(crate) enum AppIcon {
+            $($variant,)*
+        }
+
+        /// Every icon, in declaration order.
+        #[cfg(test)]
+        const ALL: [AppIcon; 60] = [$(AppIcon::$variant),*];
+    };
+}
+
+app_icons!(
     Open,
     Add,
     Settings,
@@ -69,74 +81,9 @@ pub(crate) enum AppIcon {
     MoveLayer,
     MoveVertical,
     MovePlane,
-}
+);
 
 impl AppIcon {
-    /// Every icon, in declaration order.
-    #[cfg(test)]
-    pub(crate) const ALL: [Self; 60] = [
-        Self::Open,
-        Self::Add,
-        Self::Settings,
-        Self::Close,
-        Self::Check,
-        Self::ChevronDown,
-        Self::Warn,
-        Self::Error,
-        Self::Github,
-        Self::Globe,
-        Self::Licenses,
-        Self::InstallUpdate,
-        Self::Export,
-        Self::Palette,
-        Self::ScanColors,
-        Self::ScanColorsOff,
-        Self::Texture,
-        Self::TextureOff,
-        Self::EditMesh,
-        Self::Repair,
-        Self::FlipNormals,
-        Self::Contacts,
-        Self::BridgeSplit,
-        Self::Wireframe,
-        Self::Trash,
-        Self::Eye,
-        Self::EyeOff,
-        Self::FitView,
-        Self::SplitView,
-        Self::Ruler,
-        Self::Thickness,
-        Self::Align,
-        Self::AngleFree,
-        Self::AngleRight,
-        Self::Lasso,
-        Self::Object,
-        Self::SelectAll,
-        Self::SelectNone,
-        Self::SelectInvert,
-        Self::Delete,
-        Self::Keep,
-        Self::CloseHoles,
-        Self::Smooth,
-        Self::SculptAdd,
-        Self::Cut,
-        Self::Separate,
-        Self::Undo,
-        Self::Redo,
-        Self::SurfaceMode,
-        Self::ThroughMode,
-        Self::AlignFit,
-        Self::AlignRefine,
-        Self::Heatmap,
-        Self::MaskBrush,
-        Self::TipBall,
-        Self::TipKnife,
-        Self::TipCylinder,
-        Self::MoveLayer,
-        Self::MoveVertical,
-        Self::MovePlane,
-    ];
-
     /// SVG bytes for this icon, on the shared icon grid and stroke.
     fn svg(self) -> &'static [u8] {
         macro_rules! lucide {
@@ -266,7 +213,7 @@ const TEXTURE_CACHE_ID: &str = "occluview-icon-textures";
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss
 )]
-pub(crate) fn texture(
+fn texture(
     ctx: &egui::Context,
     icon: AppIcon,
     logical_size: f32,
@@ -322,7 +269,7 @@ mod tests {
 
     #[test]
     fn every_icon_rasterizes_at_menu_and_cell_sizes() {
-        for icon in AppIcon::ALL {
+        for icon in ALL {
             for px in [15, 17, 18, 34] {
                 let img = rasterize(icon, px, egui::Color32::from_rgb(26, 32, 44));
                 assert!(img.is_some(), "{icon:?} failed to rasterize at {px}px");
@@ -432,6 +379,21 @@ mod tests {
             after,
             before + 1,
             "the second context must allocate its own texture"
+        );
+    }
+
+    #[test]
+    fn texture_cache_reuses_the_handle_for_equal_inputs() {
+        let ctx = egui::Context::default();
+        let color = egui::Color32::from_rgb(37, 91, 143);
+        let first = texture(&ctx, AppIcon::Globe, 19.0, color);
+        let allocated = ctx.tex_manager().read().num_allocated();
+        let second = texture(&ctx, AppIcon::Globe, 19.0, color);
+        assert!(first.id() == second.id(), "cache miss created a second texture");
+        assert_eq!(
+            ctx.tex_manager().read().num_allocated(),
+            allocated,
+            "cache hit must not allocate a texture"
         );
     }
 }

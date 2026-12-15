@@ -80,7 +80,7 @@ fn click(
 }
 
 fn text_center(output: &egui::FullOutput, text: &str) -> anyhow::Result<egui::Pos2> {
-    crate::i18n::wireframes::text_center(output, text)
+    crate::wireframes::text_center(output, text)
         .ok_or_else(|| anyhow::anyhow!("language selector header should render {text:?}"))
 }
 
@@ -105,7 +105,7 @@ fn language_selector_wireframes_for_visual_review() -> anyhow::Result<()> {
         let (visible, _) = settings_frame(&ctx, &manager, Vec::new())?;
         let header = language_header(&manager);
         let header_center = text_center(&visible, &header)?;
-        crate::i18n::wireframes::save_shot_with_texts(
+        crate::wireframes::save_shot_with_texts(
             &format!("settings-language-closed-{tag}"),
             &ctx,
             visible,
@@ -120,7 +120,7 @@ fn language_selector_wireframes_for_visual_review() -> anyhow::Result<()> {
             text_center(&open, crate::i18n::endonym(tag)).is_ok(),
             "the {tag} language list should render"
         );
-        crate::i18n::wireframes::save_shot_with_texts(
+        crate::wireframes::save_shot_with_texts(
             &format!("settings-language-open-{tag}"),
             &ctx,
             open,

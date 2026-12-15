@@ -52,7 +52,7 @@ fn inactive_scene_keeps_its_ruler_visible_without_consuming_escape() {
             assert!(ctx.input(|input| input.key_pressed(egui::Key::Escape)));
         },
     );
-    let expected = crate::measure::tool::format_length(
+    let expected = crate::measure::format::format_length(
         1.0,
         app.persistence.settings.unit_display,
         crate::i18n::catalog::NumberFormat::for_tag("en"),

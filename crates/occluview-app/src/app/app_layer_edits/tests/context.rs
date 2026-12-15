@@ -8,13 +8,13 @@ use glam::Vec3;
 use occluview_core::{Mesh, SceneMesh, ScenePickHit};
 
 use crate::app::OccluViewApp;
+use crate::i18n::message_id;
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 use super::super::apply_layer_context_action_with_status;
-use super::commit::commit_scene;
 use super::{
-    batch_scene_signature, batch_scene_with_two_layers, request, scene_with_two_triangles,
-    select_batch_faces,
+    batch_scene_signature, batch_scene_with_two_layers, commit_scene, request,
+    scene_with_two_triangles, select_batch_faces,
 };
 
 #[test]
@@ -164,7 +164,7 @@ fn layer_context_mesh_edit_waits_for_pending_sculpt() {
     let expected = context
         .ui
         .locale
-        .tr(crate::i18n::message_id!("sculpt-finishing"));
+        .tr(message_id!("sculpt-finishing"));
     assert_eq!(
         context.scene_ui.status_message.as_deref(),
         Some(expected.as_str())

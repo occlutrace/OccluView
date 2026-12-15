@@ -6,7 +6,7 @@ use crate::app::workspace::id::SceneKey;
 use crate::i18n::{message_id, LocaleManager};
 use crate::sculpt::tool::SculptToolKind;
 use crate::ui::app_chrome::status_overlay_rect;
-use crate::ui::ui_theme::{window, window_contents, ThemeTokens};
+use crate::ui::theme::{window, window_contents, ThemeTokens};
 
 pub(crate) use self::settings::{
     close_holes_limit_mm, sculpt_radius_mm, sculpt_radius_share, sculpt_strength, sculpt_tip,

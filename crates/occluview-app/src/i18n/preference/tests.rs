@@ -1,6 +1,7 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(clippy::expect_used, reason = "the temp-dir helper expects the clock and directory creation")]
 
 use super::*;
+use crate::i18n::tests::Fixed;
 
 fn unique_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -97,6 +98,22 @@ fn wellformed_unknown_tag_stays_for_future_upgrade() {
 }
 
 #[test]
+fn non_canonical_tag_value_is_quarantined_with_invalid_value() {
+    let dir = unique_dir("non-canonical-tag");
+    let body = r#"{"version":1,"preference":"not a tag"}"#;
+    std::fs::write(dir.join(SIDECAR_FILE), body).expect("write");
+    let (preference, diagnostic) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Auto);
+    assert_eq!(diagnostic, Some(SidecarDiagnostic::InvalidValue));
+    assert!(!dir.join(SIDECAR_FILE).exists());
+    assert_eq!(
+        std::fs::read(dir.join("ui-language-preference.json.bak")).expect("read"),
+        body.as_bytes()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn garbage_is_quarantined_even_over_stale_backup() {
     let dir = unique_dir("quarantine");
     std::fs::write(dir.join("ui-language-preference.json.bak"), b"stale").expect("write");
@@ -133,17 +150,26 @@ fn explicit_unavailable_catalog_is_kept_but_renders_english() {
     assert_eq!(preference, UiLanguagePreference::Explicit("ja"));
     assert_eq!(preference.effective_tag("de"), "ja");
     assert_eq!(UiLanguagePreference::Auto.effective_tag("de"), "de");
-    struct NoLocales;
-    impl crate::i18n::os::OsLocaleSource for NoLocales {
-        fn preferred_languages(&self) -> Vec<String> {
-            Vec::new()
-        }
-    }
-    let (manager, snapshot) = crate::i18n::LocaleManager::startup(Some(&dir), &NoLocales);
+    let (manager, snapshot) = crate::i18n::LocaleManager::startup(Some(&dir), &Fixed(Vec::new()));
     assert_eq!(snapshot.render_tag, "en");
     assert_eq!(
         manager.tr(crate::i18n::message_id!("settings-language-label")),
         "Language"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn save_creates_missing_state_directory() {
+    let root = std::env::temp_dir().join(format!(
+        "occluview-i18n-test-missing-dir-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos()
+    ));
+    let dir = root.join("nested");
+    save(&dir, &UiLanguagePreference::Explicit("ru")).expect("save ru");
+    assert_eq!(load(&dir), (UiLanguagePreference::Explicit("ru"), None));
+    let _ = std::fs::remove_dir_all(&root);
 }

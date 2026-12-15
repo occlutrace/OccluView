@@ -1,6 +1,6 @@
-#![expect(clippy::expect_used)] // Test assertions call expect on fixed inputs.
-use super::{RecentFiles, RecentFilesDecode, NATIVE_V2_HEADER};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use super::{path_display_name, RecentFiles, RecentFilesDecode, NATIVE_V2_HEADER};
 
 fn entry_paths(recent: &RecentFiles) -> Vec<Vec<PathBuf>> {
     recent
@@ -357,4 +357,88 @@ fn native_serialization_keeps_scene_pairs_whole_at_the_entry_limit() {
     let restored = deserialize_supported(1, &serialized);
 
     assert_eq!(entry_paths(&restored), vec![scene]);
+}
+
+#[test]
+fn native_v2_decode_drops_duplicate_groups_and_keeps_the_limit() {
+    let platform = if cfg!(unix) {
+        "unix_bytes"
+    } else if cfg!(windows) {
+        "windows_utf16"
+    } else {
+        "other_encoded"
+    };
+    let stored = format!(
+        "{NATIVE_V2_HEADER}{{\"platform\":\"{platform}\",\"version\":2,\"entries\":[[[97]],[[97]],[[98]],[[99]]]}}"
+    );
+
+    let restored = deserialize_supported(2, &stored);
+
+    assert_eq!(
+        entry_paths(&restored),
+        vec![vec![PathBuf::from("a")], vec![PathBuf::from("b")]]
+    );
+}
+
+#[test]
+fn serialized_round_trip_preserves_carriage_return_in_path() {
+    let mut recent = RecentFiles::new(2);
+    recent.push("with\rcarriage.stl");
+
+    let serialized = recent.serialize().expect("legacy serialization is infallible");
+    assert_eq!(serialized, "with%0Dcarriage.stl");
+
+    let restored = deserialize_supported(2, &serialized);
+    assert_eq!(entry_paths(&restored), entry_paths(&recent));
+}
+
+#[test]
+fn push_paths_ignores_empty_paths_and_an_all_empty_group() {
+    let mut recent = RecentFiles::new(3);
+    recent.push_paths(&[PathBuf::new()]);
+    assert!(recent.is_empty());
+
+    recent.push_paths(&[PathBuf::new(), PathBuf::from("scan.stl")]);
+
+    assert_eq!(entry_paths(&recent), vec![vec![PathBuf::from("scan.stl")]]);
+}
+
+#[test]
+fn legacy_decode_accepts_lowercase_escape_codes() {
+    let restored = deserialize_supported(2, "upper%0dcase%0a.stl");
+
+    assert_eq!(
+        entry_paths(&restored),
+        vec![vec![PathBuf::from("upper\rcase\n.stl")]]
+    );
+}
+
+#[test]
+fn serialized_round_trip_preserves_tab_in_path() {
+    let mut recent = RecentFiles::new(2);
+    recent.push("with\ttab.stl");
+
+    let serialized = recent.serialize().expect("legacy serialization is infallible");
+    assert_eq!(serialized, "with%09tab.stl");
+
+    let restored = deserialize_supported(2, &serialized);
+    assert_eq!(entry_paths(&restored), entry_paths(&recent));
+}
+
+#[test]
+fn path_display_name_returns_last_component_or_none() {
+    assert_eq!(
+        path_display_name(Path::new(r"C:\cases\upper scan.stl")),
+        Some("upper scan.stl".to_owned())
+    );
+    assert_eq!(
+        path_display_name(Path::new("/home/clinic/upper.ply")),
+        Some("upper.ply".to_owned())
+    );
+    assert_eq!(
+        path_display_name(Path::new("folder\\")),
+        Some("folder".to_owned())
+    );
+    assert_eq!(path_display_name(Path::new("/")), None);
+    assert_eq!(path_display_name(Path::new("")), None);
 }

@@ -19,6 +19,7 @@ use objc2_foundation::{
 };
 
 static INSTALL: Once = Once::new();
+
 static OBSERVER_REGISTRATION: Once = Once::new();
 
 /// Both optional AppKit callbacks return void and accept two object arguments.
@@ -179,7 +180,7 @@ fn queue_open_paths(paths: Vec<PathBuf>) -> bool {
         paths,
         activation_token: None,
     };
-    match super::fallback::write_macos_startup_open_request(&request) {
+    match super::fallback::write_macos_open_request(&request) {
         Ok(()) => true,
         Err(error) => {
             tracing::warn!(?error, "could not queue Finder document-open request");
@@ -217,10 +218,9 @@ unsafe extern "C-unwind" fn application_open_files(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
+    use objc2::runtime::ClassBuilder;
 
     use super::*;
-    use objc2::runtime::ClassBuilder;
 
     #[test]
     fn finder_open_methods_keep_the_appkit_callback_encoding() {
@@ -241,5 +241,17 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn existing_finder_open_selector_is_not_replaced() {
+        let builder = ClassBuilder::new(c"OccluViewFinderOpenTakenTestDelegate", NSObject::class())
+            .expect("the Finder callback taken test class name is unique");
+        let class = builder.register();
+        install_open_selectors(class).expect("the first Finder callback install succeeds");
+        assert_eq!(
+            install_open_selectors(class),
+            Err("the application delegate already owns a document-open selector")
+        );
     }
 }

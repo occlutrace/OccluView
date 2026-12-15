@@ -8,10 +8,12 @@ use crate::cut::cut_geometry::camera_keep_side;
 use crate::cut::cut_ruler::section_panel_contains;
 use crate::cut::probe_section;
 use crate::i18n::message_id;
+use crate::measure::format;
 use crate::measure::overlay;
-use crate::measure::tool::{self, MeasureMode, ThicknessProbe, ThicknessReading};
+use crate::measure::tool::{MeasureMode, ThicknessProbe, ThicknessReading};
 use crate::measure::wall_probe;
 
+use super::contact::{occupied_contact_bar_rect, occupied_contact_details_rect};
 use super::{pick_scene_hit, SceneContext};
 
 impl SceneContext<'_> {
@@ -125,8 +127,39 @@ impl SceneContext<'_> {
         if self.layers_panel_rect(ctx, viewport_rect).contains(pos) {
             return false;
         }
+        if (self.tools.contacts.is_open()
+            && self.scene_contact_bar_rect(ctx, viewport_rect).contains(pos))
+            || occupied_contact_bar_rect(ctx, self.scene_key)
+                .is_some_and(|rect| rect.contains(pos))
+            || occupied_contact_details_rect(ctx, self.scene_key)
+                .is_some_and(|rect| rect.contains(pos))
+        {
+            return false;
+        }
         ctx.layer_id_at(pos)
             .is_none_or(|layer| layer.order == egui::Order::Background)
+    }
+
+    /// Clear measurements on a stationary right-click; returns whether the click was consumed.
+    fn clear_measurements_on_secondary_click(&mut self, ctx: &egui::Context) -> bool {
+        // Only a stationary right-click clears; any motion during the press is
+        // a camera gesture.
+        if self.scene_ui.viewport_secondary_gesture_moved_since_press {
+            return false;
+        }
+        let cleared_anything = self.tools.measure.clear_measurements();
+        if cleared_anything {
+            self.scene_ui.status_message = Some(
+                self.ui
+                    .locale
+                    .tr(message_id!("measure-cleared")),
+            );
+        }
+        // Clearing the measurement also closes the cut view it drove.
+        let probe_linked = self.close_probe_linked_cut_view();
+        ctx.request_repaint();
+        // An unused right-click falls through to the shared scene menu.
+        cleared_anything || probe_linked
     }
 
     fn handle_measure_pointer(
@@ -169,24 +202,7 @@ impl SceneContext<'_> {
             }
         }
         if response.secondary_clicked() {
-            // Only a stationary right-click clears; any motion during the press is
-            // a camera gesture.
-            if self.scene_ui.viewport_secondary_gesture_moved_since_press {
-                return false;
-            }
-            let cleared_anything = self.tools.measure.clear_measurements();
-            if cleared_anything {
-                self.scene_ui.status_message = Some(
-                    self.ui
-                        .locale
-                        .tr(message_id!("measure-cleared")),
-                );
-            }
-            // Clearing the measurement also closes the cut view it drove.
-            let probe_linked = self.close_probe_linked_cut_view();
-            ctx.request_repaint();
-            // An unused right-click falls through to the shared scene menu.
-            return cleared_anything || probe_linked;
+            return self.clear_measurements_on_secondary_click(ctx);
         }
         if suppress_click || !response.clicked_by(egui::PointerButton::Primary) {
             return false;
@@ -291,7 +307,7 @@ impl SceneContext<'_> {
             return;
         };
         let number_format = self.ui.locale.number_format();
-        let length = tool::format_length(
+        let length = format::format_length(
             ruler.distance_mm(),
             self.persistence.settings.unit_display,
             number_format,
@@ -303,7 +319,7 @@ impl SceneContext<'_> {
             ),
             Some(foot) if foot.angle_deg.is_some() => {
                 let angle = foot.angle_deg.map_or_else(String::new, |degrees| {
-                    tool::format_angle(degrees, number_format)
+                    format::format_angle(degrees, number_format)
                 });
                 self.ui.locale.tr_with(
                     message_id!("measure-to-line"),
@@ -332,7 +348,7 @@ impl SceneContext<'_> {
                         message_id!("measure-thickness"),
                         &[(
                             "len",
-                            tool::format_length(
+                            format::format_length(
                                 f64::from(thickness_mm),
                                 self.persistence.settings.unit_display,
                                 self.ui.locale.number_format(),
@@ -395,122 +411,4 @@ impl SceneContext<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use eframe::egui;
-    use glam::Vec3;
-    use occluview_core::{Camera, CameraProjection};
-
-    use super::*;
-    use crate::app::app_test_support::{named_scene, test_app};
-    use crate::app_settings::RulerLineAngle;
-    use crate::measure::ruler::LinePlacement;
-    use crate::measure::tool::{RulerAnchorRef, RulerEndpoint};
-    use crate::viewer::project_world_to_viewport;
-
-    fn camera() -> Camera {
-        Camera {
-            target: Vec3::ZERO,
-            orbit_pivot: Vec3::ZERO,
-            distance: 100.0,
-            yaw: 0.4,
-            pitch: 0.2,
-            orientation: None,
-            projection: CameraProjection::Orthographic,
-            orthographic_height: 80.0,
-            fovy: 45.0_f32.to_radians(),
-            near: 0.1,
-            far: 10_000.0,
-        }
-    }
-
-    #[test]
-    fn dragged_line_end_uses_the_configured_line_angle() {
-        let viewport =
-            egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
-        for (setting, modifiers) in [
-            (RulerLineAngle::Perpendicular, egui::Modifiers::NONE),
-            (RulerLineAngle::Free, egui::Modifiers::SHIFT),
-        ] {
-            let mut app = test_app("dragged-line-end-angle");
-            app.workspace.scenes[0].document.scene = Some(Arc::new(named_scene("jaw", 0.0)));
-            let camera = camera();
-            app.workspace.scenes[0].render.camera = Some(camera);
-            app.persistence.settings.ruler_line_angle = setting;
-            let press_at = project_world_to_viewport(&camera, viewport, Vec3::new(3.0, 0.0, 0.0))
-                .expect("ruler end projects")
-                .0;
-            let target = project_world_to_viewport(&camera, viewport, Vec3::new(7.0, 0.0, 0.0))
-                .expect("target projects")
-                .0;
-            let ctx = egui::Context::default();
-            let mut scene = app.active_context().expect("scene");
-            scene.tools.measure.arm(MeasureMode::Ruler);
-            scene.tools.measure.place_ruler_point(Vec3::ZERO);
-            scene
-                .tools
-                .measure
-                .place_ruler_point(Vec3::new(10.0, 0.0, 0.0));
-            scene
-                .tools
-                .measure
-                .place_ruler_point(Vec3::new(3.0, 4.0, 0.0));
-            scene
-                .tools
-                .measure
-                .place_on_line(0, LinePlacement::Perpendicular)
-                .expect("second ruler ends on the base line");
-            assert!(scene.tools.measure.begin_ruler_drag(RulerAnchorRef {
-                ruler_index: 1,
-                endpoint: RulerEndpoint::B,
-            }));
-            ctx.run_ui(
-                egui::RawInput {
-                    screen_rect: Some(viewport),
-                    events: vec![
-                        egui::Event::ModifiersChanged(modifiers),
-                        egui::Event::PointerMoved(press_at),
-                        egui::Event::PointerButton {
-                            pos: press_at,
-                            button: egui::PointerButton::Primary,
-                            pressed: true,
-                            modifiers,
-                        },
-                    ],
-                    ..Default::default()
-                },
-                |ui| {
-                    let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-                    scene.continue_ruler_drag(&response, press_at, ui.ctx());
-                },
-            )
-            .drop_without_applying_deltas();
-            ctx.run_ui(
-                egui::RawInput {
-                    screen_rect: Some(viewport),
-                    events: vec![
-                        egui::Event::ModifiersChanged(modifiers),
-                        egui::Event::PointerMoved(target),
-                    ],
-                    ..Default::default()
-                },
-                |ui| {
-                    let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-                    scene.continue_ruler_drag(&response, target, ui.ctx());
-                },
-            )
-            .drop_without_applying_deltas();
-            let end = scene
-                .tools
-                .measure
-                .ruler_segment(1)
-                .expect("second ruler")
-                .b;
-            assert!(
-                (end - Vec3::new(3.0, 0.0, 0.0)).length() < 1.0e-4,
-                "{setting:?} with {modifiers:?}: end {end:?}"
-            );
-        }
-    }
-}
+mod tests;

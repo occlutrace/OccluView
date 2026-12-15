@@ -6,7 +6,7 @@ use eframe::egui;
 use occluview_core::{Mesh, SceneMeshId};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
-use crate::app::state_document::taken_scene_mut;
+use crate::app::state_document::scene_content_mut;
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::SceneContext;
 use crate::edit_mode::EditModeCommand;
@@ -411,7 +411,7 @@ impl SceneContext<'_> {
             return false;
         };
         {
-            let scene = taken_scene_mut(&mut scene_arc);
+            let scene = scene_content_mut(&mut scene_arc);
             let Some(entry) = scene
                 .meshes_mut()
                 .iter_mut()

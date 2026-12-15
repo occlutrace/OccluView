@@ -37,4 +37,13 @@ mod tests {
         let black = color32_from_tint([0.0, 0.0, 0.0, 1.0]);
         assert_eq!([black.r(), black.g(), black.b()], [0, 0, 0]);
     }
+
+    #[test]
+    fn out_of_range_channels_clamp_before_rounding() {
+        let color = color32_from_tint([-0.5, 2.0, 0.5, 1.0]);
+        assert_eq!(
+            [color.r(), color.g(), color.b(), color.a()],
+            [0, 255, 128, 255]
+        );
+    }
 }

@@ -3,20 +3,21 @@
 use std::sync::Arc;
 
 use eframe::egui;
-use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+use glam::{Affine3A, Vec3};
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, ScenePickHit, Vertex};
 use occluview_formats::write::MeshWriteFormat;
 
-use crate::app::app_layer_edits;
+use crate::app::app_layer_edits::apply_visible_selected_face_mesh_edit_action_for_test;
 use crate::app::app_test_support::{named_scene, push_named_layer, scene_names, test_app};
 use crate::app::layer_export::{
     automatic_export_format, default_layer_export_directory, default_layer_export_stem,
 };
 use crate::app::layers_overlay::LayerOverlayChanges;
 use crate::app::OccluViewApp;
-use crate::edit_mode::EditModeCommand;
+use crate::edit_mode::{BusyFinish, EditModeCommand};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
-fn layer_ids(app: &OccluViewApp) -> Vec<occluview_core::SceneMeshId> {
+fn layer_ids(app: &OccluViewApp) -> Vec<SceneMeshId> {
     app.workspace.scenes[0]
         .document
         .scene
@@ -60,9 +61,9 @@ fn split_then_undo_redo_keeps_source_paths_and_export_defaults() {
         Mesh::new(
             Some("derived".to_string()),
             vec![
-                Vertex::at(glam::Vec3::new(0.0, 0.0, 0.0)),
-                Vertex::at(glam::Vec3::new(1.0, 0.0, 0.0)),
-                Vertex::at(glam::Vec3::new(0.0, 1.0, 0.0)),
+                Vertex::at(Vec3::new(0.0, 0.0, 0.0)),
+                Vertex::at(Vec3::new(1.0, 0.0, 0.0)),
+                Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
             ],
             vec![0, 1, 2],
         )
@@ -76,7 +77,7 @@ fn split_then_undo_redo_keeps_source_paths_and_export_defaults() {
             .document
             .edit_mode
             .finish_scene_edit_success(token, &draft),
-        crate::edit_mode::BusyFinish::Applied
+        BusyFinish::Applied
     );
     let previous = app.workspace.scenes[0].document.scene.clone();
     app.active_context()
@@ -230,7 +231,7 @@ fn removing_a_layer_keeps_the_survivor_path_aligned() {
 fn add_grid_layer(scene: &mut Scene, name: &str, x_offset: f32) {
     let mut other = grid_scene(name);
     let mut entry = other.remove(0).expect("the grid scene holds one layer");
-    entry.transform = glam::Affine3A::from_translation(glam::Vec3::new(x_offset, 0.0, 0.0));
+    entry.transform = Affine3A::from_translation(Vec3::new(x_offset, 0.0, 0.0));
     scene.add(entry);
 }
 
@@ -242,7 +243,7 @@ fn grid_scene(name: &str) -> Scene {
     let mut vertices = Vec::new();
     for y in 0..=rows {
         for x in 0..=cols {
-            vertices.push(Vertex::at(glam::Vec3::new(x as f32, y as f32, 0.0)));
+            vertices.push(Vertex::at(Vec3::new(x as f32, y as f32, 0.0)));
         }
     }
     let stride = cols + 1;
@@ -263,64 +264,20 @@ fn grid_scene(name: &str) -> Scene {
 }
 
 fn cut_one_triangle(app: &mut OccluViewApp, index: usize) {
-    let scene = app.workspace.scenes[0]
+    let total = app.workspace.scenes[0]
         .document
         .scene
         .as_ref()
         .expect("scene")
-        .clone();
-    let entry = scene.meshes()[index].clone();
-    let layer_id = entry.id();
-    let total = entry.mesh.triangle_count();
+        .meshes()[index]
+        .mesh
+        .triangle_count();
     assert!(
         total >= 8,
         "a whole-mesh selection is refused by design, and the part must be \
          large enough to cut again, so the source needs several triangles"
     );
-    assert!(
-        app.workspace.scenes[0]
-            .document
-            .edit_mode
-            .begin_face_selection(&entry, scene.as_ref()),
-        "the edit session must open"
-    );
-    let marked = total / 4;
-    for triangle_index in 0..marked {
-        assert!(
-            app.workspace.scenes[0].document.edit_mode.select_face_hit(
-                scene.as_ref(),
-                occluview_core::ScenePickHit {
-                    layer_index: index,
-                    layer_id,
-                    triangle_index,
-                    point: glam::Vec3::ZERO,
-                    distance: 1.0,
-                },
-            ),
-            "face {triangle_index} must be markable"
-        );
-    }
-    let mut draft = scene.as_ref().clone();
-    let apply = app_layer_edits::apply_visible_selected_face_mesh_edit_action_for_test(
-        &mut draft,
-        &mut app.workspace.scenes[0].document.edit_mode,
-        LayerContextAction::CutSelectionToNewLayer,
-    )
-    .expect("cut ok");
-    assert!(apply.apply.scene_changed, "the cut must change the scene");
-    let ids_before: Vec<_> = scene.meshes().iter().map(SceneMesh::id).collect();
-    for id in draft
-        .meshes()
-        .iter()
-        .map(SceneMesh::id)
-        .filter(|id| !ids_before.contains(id))
-    {
-        app.workspace.scenes[0].document.mark_mesh_edits_unsaved(id);
-    }
-    let previous = app.workspace.scenes[0].document.scene.clone();
-    app.active_context()
-        .expect("live test scene")
-        .commit_structural_scene(previous.as_deref(), draft, &egui::Context::default());
+    apply_face_action(app, index, LayerContextAction::CutSelectionToNewLayer);
 }
 
 fn remove_layer(app: &mut OccluViewApp, index: usize) {
@@ -434,11 +391,11 @@ fn apply_face_action(app: &mut OccluViewApp, index: usize, action: LayerContextA
         assert!(
             app.workspace.scenes[0].document.edit_mode.select_face_hit(
                 scene.as_ref(),
-                occluview_core::ScenePickHit {
+                ScenePickHit {
                     layer_index: index,
                     layer_id: entry.id(),
                     triangle_index,
-                    point: glam::Vec3::ZERO,
+                    point: Vec3::ZERO,
                     distance: 1.0,
                 },
             ),
@@ -446,7 +403,7 @@ fn apply_face_action(app: &mut OccluViewApp, index: usize, action: LayerContextA
         );
     }
     let mut draft = scene.as_ref().clone();
-    let apply = app_layer_edits::apply_visible_selected_face_mesh_edit_action_for_test(
+    let apply = apply_visible_selected_face_mesh_edit_action_for_test(
         &mut draft,
         &mut app.workspace.scenes[0].document.edit_mode,
         action,

@@ -1,5 +1,5 @@
 use crate::desktop::recent_files::{RecentEntry, RecentFiles, RecentFilesDecode};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const RECENT_FILES_FILE: &str = "recent-files.txt";
 
@@ -89,38 +89,12 @@ pub(crate) fn save_recent_files(recent_files: &RecentFiles, may_write_recent: bo
     }
 }
 
-pub(crate) fn recent_path_label(path: &Path) -> String {
-    path_display_name(path).unwrap_or_else(|| path.display().to_string())
-}
-
 pub(crate) fn recent_scene_label(entry: &RecentEntry) -> String {
-    let Some(primary) = entry.primary_path() else {
-        return String::from("Scene");
-    };
-    let primary = recent_path_label(primary);
-    let extra_count = entry.paths().len().saturating_sub(1);
-    if extra_count == 0 {
-        primary
-    } else {
-        format!("{primary} +{extra_count}")
-    }
+    entry.scene_title()
 }
 
 pub(crate) fn recent_scene_hover(entry: &RecentEntry) -> String {
-    entry
-        .paths()
-        .iter()
-        .map(|path| path.display().to_string())
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-pub(crate) fn path_display_name(path: &Path) -> Option<String> {
-    path.display()
-        .to_string()
-        .rsplit(['/', '\\'])
-        .find(|part| !part.is_empty())
-        .map(ToOwned::to_owned)
+    entry.hover_text()
 }
 
 #[cfg(test)]

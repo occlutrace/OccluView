@@ -1,8 +1,9 @@
-#![expect(clippy::expect_used)] // Test fixtures and widget lookups use expect on known values.
+#![expect(clippy::expect_used)] // Test fixtures use expect on known values.
 
 use eframe::egui;
 
 use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::state_render::RenderedFrame;
 use crate::app::workspace::commands::{SplitSide, WorkspaceCommand};
 use crate::app::workspace::id::SceneKey;
 use crate::app::workspace::layout::WorkspaceLayout;
@@ -108,7 +109,7 @@ fn closing_pane_keeps_its_painted_texture_alive_until_the_next_frame() {
         egui::TextureOptions::LINEAR,
     );
     let id = texture.id();
-    app.workspace.scenes[1].render.rendered = Some(crate::app::state_render::RenderedFrame {
+    app.workspace.scenes[1].render.rendered = Some(RenderedFrame {
         texture,
         pixels: vec![255; 16],
         size_px: [2, 2],
@@ -178,9 +179,7 @@ fn closing_hidden_dirty_scene_preserves_it_until_explicit_decision() {
     let pane = app.workspace.scene(second.id).expect("second").pane;
     app.workspace.layout = WorkspaceLayout::single(pane);
     app.request_scene_close(first);
-    assert!(
-        matches!(app.workspace.close_request, Some(CloseRequest::Scene(key)) if key == first)
-    );
+    assert!(matches!(app.workspace.close_request, Some(CloseRequest::Scene(key)) if key == first));
     assert!(app.ui.close_guard_open);
     assert_eq!(app.workspace.scenes.len(), 2);
     assert!(app
@@ -217,8 +216,12 @@ fn command_dialog_drops_queued_commands_except_graphics_retry() {
     let mut app = test_app("dialog-command-policy");
     let first = app.workspace.scenes[0].key;
     app.ui.close_guard_open = true;
-    app.workspace.commands.push_back(WorkspaceCommand::CloseScene { scene: first });
-    app.workspace.commands.push_back(WorkspaceCommand::RetryGraphics);
+    app.workspace
+        .commands
+        .push_back(WorkspaceCommand::CloseScene { scene: first });
+    app.workspace
+        .commands
+        .push_back(WorkspaceCommand::RetryGraphics);
 
     app.apply_workspace_commands(&egui::Context::default());
 
@@ -227,12 +230,17 @@ fn command_dialog_drops_queued_commands_except_graphics_retry() {
         app.workspace.scene(first.id).is_some(),
         "the close request must be dropped while a dialog is open"
     );
-    assert!(
+    let expected_status = app
+        .ui
+        .locale
+        .tr(crate::i18n::message_id!("gpu-retry-status"));
+    assert_eq!(
         app.scene_context(first)
             .expect("scene")
             .scene_ui
             .status_message
-            .is_some(),
+            .as_deref(),
+        Some(expected_status.as_str()),
         "RetryGraphics must still run"
     );
 }

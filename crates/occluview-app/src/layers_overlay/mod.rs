@@ -1,7 +1,8 @@
 mod color;
 mod label;
+mod layer_menu;
 mod layout;
-mod menu;
+mod menu_row;
 mod row;
 mod scene_menu;
 
@@ -10,18 +11,20 @@ use std::path::PathBuf;
 use eframe::egui;
 use occluview_core::{Scene, SceneMeshId};
 
+use crate::i18n::{message_id, LocaleManager};
 use crate::layer_actions::LayerContextRequest;
-use crate::ui::ui_theme;
+use crate::ui::accessibility;
+use crate::ui::theme;
 
 pub(crate) use color::color32_from_tint;
 use label::layer_hover_text;
-pub(crate) use label::{ascii_layer_stem, layer_label};
+pub(crate) use label::layer_label;
 use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
 pub(crate) use layout::{
     layer_overlay_desired_height, layer_overlay_rect, LAYER_OVERLAY_BOTTOM_RESERVE_PX,
     LAYER_OVERLAY_TOP_OFFSET_PX,
 };
-pub(crate) use menu::{show_layer_context_menu, LayerMenuTarget};
+pub(crate) use layer_menu::{show_layer_context_menu, LayerMenuTarget};
 use row::{show_layer_row, LayerRowIds, LayerRowView};
 pub(crate) use row::LayerRowChange;
 pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
@@ -29,7 +32,7 @@ pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 const LAYER_LIST_COLLAPSING_ID: &str = "workspace-layers-list-collapse";
 
 /// Minimum width shared by the layer and scene context menus.
-pub(super) const CONTEXT_MENU_WIDTH: f32 = 244.0;
+const CONTEXT_MENU_WIDTH_PX: f32 = 244.0;
 
 fn layer_list_collapsing_state(ctx: &egui::Context) -> egui::collapsing_header::CollapsingState {
     egui::collapsing_header::CollapsingState::load_with_default_open(
@@ -79,8 +82,7 @@ pub(crate) struct LayerSceneTabs<'a> {
     pub(crate) can_create: bool,
 }
 
-/// Action requested by the scene-tab footer or a layer row's context menu:
-/// activate, close, create, or move a layer into a scene.
+/// Action from the scene-tab footer or a layer context menu: activate, close, create, or transfer a layer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LayerOverlaySceneAction {
     Activate(u64),
@@ -116,7 +118,7 @@ pub(crate) struct LayerContactRows<'a> {
 /// Draw the Layers panel, its row list, and the scene footer; returns the
 /// collected edits and actions without changing the scene.
 #[expect(clippy::too_many_arguments)]
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines)]
 pub(crate) fn show_panel(
     ui: &mut egui::Ui,
     viewport_rect: egui::Rect,
@@ -126,7 +128,7 @@ pub(crate) fn show_panel(
     focused_layer_id: Option<SceneMeshId>,
     scene_tabs: Option<&LayerSceneTabs<'_>>,
     contacts: LayerContactRows<'_>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> LayerOverlayChanges {
     let layer_count = scene.meshes().len();
     let mut layer_edits = Vec::new();
@@ -141,11 +143,11 @@ pub(crate) fn show_panel(
     let expanded = collapsing_state.is_open();
     let overlay_rect = layout::layer_overlay_rect_for_state(viewport_rect, layer_count, expanded);
     ui.scope_builder(egui::UiBuilder::new().max_rect(overlay_rect), |ui| {
-        ui_theme::overlay_frame(ui_theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
+        theme::overlay_frame(theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
             let overlay_inner_width = overlay_rect.width() - 20.0;
             ui.set_min_width(overlay_inner_width);
             ui.set_max_width(overlay_inner_width);
-            let title = locale.tr(crate::i18n::message_id!("layers-title"));
+            let title = locale.tr(message_id!("layers-title"));
             let (toggle_response, _, _) = collapsing_state
                 .show_header(ui, |ui| show_header(ui, layer_count, locale))
                 .body_unindented(|ui| {
@@ -220,7 +222,7 @@ pub(crate) fn show_panel(
                             }
                         });
                 });
-            crate::ui::accessibility::button(&toggle_response, &title, true, Some(expanded));
+            accessibility::button(&toggle_response, &title, true, Some(expanded));
 
             if let Some(scene_tabs) = scene_tabs {
                 let footer = show_scene_footer(ui, overlay_inner_width, scene_tabs, locale);
@@ -250,12 +252,12 @@ struct SceneFooterChanges {
     action: Option<LayerOverlaySceneAction>,
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 fn show_scene_footer(
     ui: &mut egui::Ui,
     inner_width: f32,
     scene_tabs: &LayerSceneTabs<'_>,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> SceneFooterChanges {
     let mut changes = SceneFooterChanges {
         tab_rects: Vec::with_capacity(scene_tabs.scenes.len()),
@@ -286,18 +288,18 @@ fn show_scene_footer(
             let button = egui::Button::selectable(
                 selected,
                 egui::RichText::new(tab.name).size(10.5).color(if selected {
-                    ui_theme::ThemeTokens::from_ui(ui).text()
+                    theme::ThemeTokens::from_ui(ui).text()
                 } else {
-                    ui_theme::ThemeTokens::from_ui(ui).text_weak()
+                    theme::ThemeTokens::from_ui(ui).text_weak()
                 }),
             )
             .truncate();
             let response = ui.add_sized([tab_width, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX], button);
-            crate::ui::accessibility::button(&response, tab.name, true, Some(selected));
+            accessibility::button(&response, tab.name, true, Some(selected));
             let response = response.on_hover_text(format!(
                 "{}\n{}",
                 tab.name,
-                locale.tr(crate::i18n::message_id!("workspace-middle-close-hint"))
+                locale.tr(message_id!("workspace-middle-close-hint"))
             ));
             if response.clicked_by(egui::PointerButton::Middle) {
                 changes.action = Some(LayerOverlaySceneAction::Close(tab.id));
@@ -309,12 +311,12 @@ fn show_scene_footer(
         }
 
         if has_create_button {
-            let label = locale.tr(crate::i18n::message_id!("workspace-scene-new"));
+            let label = locale.tr(message_id!("workspace-scene-new"));
             let response = ui.add_sized(
                 [plus_width, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX],
                 egui::Button::new(egui::RichText::new("+").size(15.0)),
             );
-            crate::ui::accessibility::button(&response, &label, true, None);
+            accessibility::button(&response, &label, true, None);
             let response = response.on_hover_text(&label);
             if response.clicked() {
                 changes.action = Some(LayerOverlaySceneAction::Create);
@@ -327,23 +329,23 @@ fn show_scene_footer(
     changes
 }
 
-fn show_header(ui: &mut egui::Ui, layer_count: usize, locale: &crate::i18n::LocaleManager) {
+fn show_header(ui: &mut egui::Ui, layer_count: usize, locale: &LocaleManager) {
     let count_text = locale.tr_plural(
-        crate::i18n::message_id!("layers-count"),
+        message_id!("layers-count"),
         &[],
         &[("count", layer_count)],
     );
     ui.horizontal(|ui| {
         ui.label(
-            egui::RichText::new(locale.tr(crate::i18n::message_id!("layers-title")))
-                .color(ui_theme::ThemeTokens::from_ui(ui).text())
+            egui::RichText::new(locale.tr(message_id!("layers-title")))
+                .color(theme::ThemeTokens::from_ui(ui).text())
                 .size(12.0)
                 .strong(),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(
                 egui::RichText::new(count_text)
-                    .color(ui_theme::ThemeTokens::from_ui(ui).text_weak())
+                    .color(theme::ThemeTokens::from_ui(ui).text_weak())
                     .size(11.0),
             );
         });
@@ -357,7 +359,7 @@ fn show_header_separator(ui: &mut egui::Ui, inner_width: f32) {
     ui.painter().hline(
         egui::Rangef::new(left, left + inner_width),
         y,
-        egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_ui(ui).hairline()),
+        egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_ui(ui).hairline()),
     );
     ui.add_space(4.0);
 }

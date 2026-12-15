@@ -6,7 +6,7 @@ use crate::app::workspace::id::SceneKey;
 use crate::i18n::{message_id, LocaleManager};
 use crate::ui::accessibility::{button, spin_button};
 use crate::ui::icons::{paint, AppIcon};
-use crate::ui::ui_theme::{self, RADIUS_CELL};
+use crate::ui::theme::{self, RADIUS_CELL};
 
 use super::controls::{cell_row, section_heading, tool_cell, ROW_H};
 use super::settings::{
@@ -58,7 +58,7 @@ pub(super) fn tab_strip(
 
 fn tab_pill(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, TAB_H), egui::Sense::click());
-    let tokens = ui_theme::ThemeTokens::from_ui(ui);
+    let tokens = theme::ThemeTokens::from_ui(ui);
     let fill = if active {
         tokens.accent()
     } else if response.hovered() {
@@ -105,7 +105,7 @@ fn close_button(
         egui::Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(egui::vec2(size, TAB_H), sense);
-    let tokens = ui_theme::ThemeTokens::from_ui(ui);
+    let tokens = theme::ThemeTokens::from_ui(ui);
     paint(
         ui.painter(),
         rect.shrink(3.0),
@@ -379,7 +379,7 @@ fn close_holes_limit_control(
         ui.painter().rect_stroke(
             checkbox.rect.shrink(1.0),
             RADIUS_CELL,
-            egui::Stroke::new(1.25_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            egui::Stroke::new(1.25_f32, theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
     }

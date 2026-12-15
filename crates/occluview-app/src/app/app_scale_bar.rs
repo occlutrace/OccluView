@@ -5,7 +5,7 @@ use crate::align::drag::mm_per_pixel;
 use crate::app_settings::{UnitDisplay, ViewportBackground};
 use crate::i18n::LocaleManager;
 use crate::ui::scale_bar::ScaleBar;
-use crate::ui::ui_theme::{viewport_ink, viewport_ink_halo};
+use crate::ui::theme::{viewport_ink, viewport_ink_halo};
 
 /// Draw the camera-scaled scale bar in the viewport's bottom-left corner.
 /// Draws nothing when the scale is invalid or the bar does not fit inside the margins.

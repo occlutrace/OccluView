@@ -8,6 +8,7 @@ use occluview_core::{Camera, Scene};
 use crate::app::app_test_support::{push_named_layer, test_app};
 use crate::app::workspace;
 use crate::layers_overlay;
+use crate::measure::tool::MeasureMode;
 use crate::mesh_editor::overlay::{self, EditorTab};
 use crate::sculpt::tool::{SculptTip, SculptToolKind, StrokeState};
 
@@ -70,7 +71,7 @@ fn arming_align_stands_the_other_tools_down() {
     app.workspace.scenes[0]
         .tools
         .measure
-        .arm(crate::measure::tool::MeasureMode::Ruler);
+        .arm(MeasureMode::Ruler);
     app.workspace.scenes[0].tools.cut_view.enable();
     assert!(
         app.workspace.scenes[0].tools.measure.is_active(),
@@ -81,6 +82,10 @@ fn arming_align_stands_the_other_tools_down() {
         "cut is armed to start"
     );
 
+    assert!(
+        !app.workspace.scenes[0].tools.align.tool.is_armed(),
+        "align starts idle"
+    );
     let ctx = egui::Context::default();
     app.active_context()
         .expect("live test scene")

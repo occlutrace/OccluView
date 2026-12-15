@@ -5,7 +5,7 @@ use crate::bridge_split::{
     BridgeSplitMode, BridgeSplitToolError, MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
 };
 use crate::cut::cut_manipulator::{DiscPose, MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM};
-use crate::ui::ui_theme;
+use crate::ui::theme;
 use crate::viewer::project_world_to_viewport;
 use eframe::egui;
 use glam::Vec3;
@@ -58,8 +58,8 @@ pub(crate) fn show_panel(
     let default_pos = viewport_rect.right_top() + egui::vec2(-PANEL_WIDTH - 16.0, 16.0);
     let mut action = None;
     let mut open = true;
-    ui_theme::window(
-        ui_theme::ThemeTokens::from_context(ctx),
+    theme::window(
+        theme::ThemeTokens::from_context(ctx),
         locale.tr(crate::i18n::message_id!("bridge-panel-title")),
         PANEL_WIDTH,
     )
@@ -71,7 +71,7 @@ pub(crate) fn show_panel(
     .open(&mut open)
     .show(ctx, |ui| {
         ui.set_width(PANEL_WIDTH - 22.0);
-        ui_theme::window_contents(ui, viewport_rect.height(), |ui| {
+        theme::window_contents(ui, viewport_rect.height(), |ui| {
             ui.style_mut().animation_time = 0.05;
             ui.label(
                 egui::RichText::new(status_label(state.mode, locale))
@@ -81,7 +81,7 @@ pub(crate) fn show_panel(
             if let Some(error) = state.failure {
                 ui.label(
                     egui::RichText::new(error_label(error, locale))
-                        .color(ui_theme::ThemeTokens::from_context(ctx).danger())
+                        .color(theme::ThemeTokens::from_context(ctx).danger())
                         .size(11.0),
                 );
             }

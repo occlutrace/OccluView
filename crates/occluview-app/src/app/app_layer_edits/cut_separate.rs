@@ -3,122 +3,15 @@
 //! component, each taking the next layer tint. The unmarked remainder stays
 //! in the source layer.
 
-use super::super::{EditModeController, LayerContextAction, LayerContextApply, Scene};
+use super::super::LayerContextAction;
 use super::selection_ops::run_face_edit;
-use super::{structural_apply, SelectedFaceEditContext};
 use occluview_core::{CoreError, Mesh, SceneMesh, Vertex};
-use occluview_mesh_edit::{selected_connected_components_in_mesh, FaceSelection};
+use occluview_mesh_edit::FaceSelection;
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 /// Maximum number of components one Separate may extract; a larger count is
 /// refused.
 pub(super) const MAX_SEPARATE_COMPONENTS: usize = 256;
-
-pub(super) fn apply_cut_selection_to_new_layer(
-    scene: &mut Scene,
-    context: SelectedFaceEditContext,
-    selection: &FaceSelection,
-    edit_mode: &mut EditModeController,
-) -> Result<LayerContextApply, CoreError> {
-    let Some(source_entry) = scene.meshes().get(context.index).cloned() else {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    };
-    if source_entry.id() != context.layer_id {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    }
-
-    let (remainder, extracted) = match cut_selection_meshes(&source_entry, selection) {
-        Ok(meshes) => meshes,
-        Err(error) => {
-            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
-            return Err(error);
-        }
-    };
-
-    let Some(entry) = scene.meshes_mut().get_mut(context.index) else {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    };
-    if entry.id() != context.layer_id {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    }
-
-    entry.mesh = Arc::new(remainder);
-    scene.insert(
-        context.index + 1,
-        crate::layer_actions::clone_layer_with_mesh(&source_entry, extracted)
-            .with_tint(crate::layer_actions::next_layer_tint(source_entry.tint)),
-    );
-    // Stamp the post-op id-set so a late undo can refuse if the layer set changed.
-    let _ = edit_mode.finish_scene_edit_success(context.token, scene);
-    Ok(structural_apply())
-}
-
-pub(super) fn apply_separate_selected_components(
-    scene: &mut Scene,
-    context: SelectedFaceEditContext,
-    selection: &FaceSelection,
-    edit_mode: &mut EditModeController,
-) -> Result<LayerContextApply, CoreError> {
-    let Some(source_entry) = scene.meshes().get(context.index).cloned() else {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    };
-    if source_entry.id() != context.layer_id {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    }
-
-    let components = match selected_connected_components_in_mesh(&source_entry.mesh, selection) {
-        Ok(components) => components,
-        Err(error) => {
-            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
-            return Err(error);
-        }
-    };
-    if components.is_empty() {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    }
-    if components.len() > MAX_SEPARATE_COMPONENTS {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    }
-
-    let split = match split_selection_into_meshes(&source_entry.mesh, &components) {
-        Ok(split) => split,
-        Err(error) => {
-            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
-            return Err(error);
-        }
-    };
-
-    let Some(entry) = scene.meshes_mut().get_mut(context.index) else {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    };
-    if entry.id() != context.layer_id {
-        let _ = edit_mode.finish_edit_noop(context.token);
-        return Ok(LayerContextApply::default());
-    }
-
-    entry.mesh = Arc::new(split.remainder);
-    let mut part_tint = source_entry.tint;
-    for (offset, mesh) in split.components.into_iter().enumerate() {
-        part_tint = crate::layer_actions::next_layer_tint(part_tint);
-        scene.insert(
-            context.index + 1 + offset,
-            crate::layer_actions::clone_layer_with_mesh(&source_entry, mesh).with_tint(part_tint),
-        );
-    }
-    // Stamp the post-op id-set so a late undo can refuse if the layer set changed.
-    let _ = edit_mode.finish_scene_edit_success(context.token, scene);
-    Ok(structural_apply())
-}
 
 pub(super) struct SeparatedMeshes {
     pub(super) remainder: Mesh,

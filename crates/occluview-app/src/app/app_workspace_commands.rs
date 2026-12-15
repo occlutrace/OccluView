@@ -1,7 +1,15 @@
 //! Workspace commands, document lifetime transitions, and the Scenes toolbar menu.
 
+use std::time::Duration;
+
 use eframe::egui;
+
 use occluview_core::SceneMeshId;
+
+use crate::i18n::message_id;
+use crate::ui::icons::AppIcon;
+use crate::ui::toolbar_toggle::{toolbar_toggle, ToolbarToggle};
+use crate::ui::theme::{panel_shadow, ThemeTokens};
 
 use super::guard_dialog::{show_guard_dialog, GuardDialogAction, GuardDialogSpec};
 use super::layer_export::SaveEditedLayersOutcome;
@@ -57,6 +65,7 @@ impl OccluViewApp {
         super::state::restore_sculpt_preferences(&self.ui.repaint_ctx, key, &mut settings);
     }
 
+    /// Set the status message of the open scene with `key`.
     pub(in crate::app) fn workspace_status(&mut self, key: SceneKey, message: String) {
         if let Some(scene) = self
             .workspace
@@ -166,10 +175,7 @@ impl OccluViewApp {
         }
         if matches!(layout, WorkspaceLayout::SideBySide { .. }) {
             self.workspace.saved_split = Some(layout);
-        } else if matches!(
-            self.workspace.layout,
-            WorkspaceLayout::SideBySide { .. }
-        ) {
+        } else if matches!(self.workspace.layout, WorkspaceLayout::SideBySide { .. }) {
             self.workspace.saved_split = Some(self.workspace.layout);
         }
         self.workspace.layout = layout;
@@ -186,10 +192,7 @@ impl OccluViewApp {
         side: SplitSide,
     ) -> Result<(), String> {
         if self.workspace.scenes.len() >= 2 {
-            return Err(self
-                .ui
-                .locale
-                .tr(crate::i18n::message_id!("workspace-two-scene-limit")));
+            return Err(self.ui.locale.tr(message_id!("workspace-two-scene-limit")));
         }
         let Some(anchor_pane) = self
             .workspace
@@ -201,7 +204,7 @@ impl OccluViewApp {
             return Ok(());
         };
         let name = self.ui.locale.tr_with(
-            crate::i18n::message_id!("workspace-scene-name"),
+            message_id!("workspace-scene-name"),
             &[("number", &key.id.get().to_string())],
         );
         let scene = self.make_scene_session(key, pane, name)?;
@@ -219,10 +222,13 @@ impl OccluViewApp {
         Ok(())
     }
 
+    fn scene_needs_close_guard(&mut self, key: SceneKey) -> bool {
+        self.scene_context(key)
+            .is_some_and(|scene| scene.document.close_needs_guard() || scene.sculpt_has_live_work())
+    }
+
     fn request_scene_close(&mut self, key: SceneKey) {
-        let needs_guard = self.scene_context(key).is_some_and(|scene| {
-            scene.document.close_needs_guard() || scene.sculpt_has_live_work()
-        });
+        let needs_guard = self.scene_needs_close_guard(key);
         if needs_guard {
             self.workspace.close_request = Some(CloseRequest::Scene(key));
             self.ui.close_guard_open = true;
@@ -278,7 +284,7 @@ impl OccluViewApp {
                 }
             }
             let name = self.ui.locale.tr_with(
-                crate::i18n::message_id!("workspace-scene-name"),
+                message_id!("workspace-scene-name"),
                 &[("number", &new_key.id.get().to_string())],
             );
             self.workspace.scenes.push(SceneSession::new(
@@ -299,10 +305,7 @@ impl OccluViewApp {
         self.workspace.scene_create_rect = None;
         self.loader.reap_retired(&self.workspace.keys());
         if cancelled_import {
-            let message = self
-                .ui
-                .locale
-                .tr(crate::i18n::message_id!("workspace-import-cancelled"));
+            let message = self.ui.locale.tr(message_id!("workspace-import-cancelled"));
             self.workspace_status(self.workspace.input.active().scene, message);
         }
         if self
@@ -322,9 +325,7 @@ impl OccluViewApp {
         }
         let mut needs_guard = false;
         for key in self.workspace.keys() {
-            if let Some(scene) = self.scene_context(key) {
-                needs_guard |= scene.document.close_needs_guard() || scene.sculpt_has_live_work();
-            }
+            needs_guard |= self.scene_needs_close_guard(key);
         }
         if needs_guard {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -350,22 +351,13 @@ impl OccluViewApp {
             .map(|scene| scene.name.as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        let title = self
-            .ui
-            .locale
-            .tr(crate::i18n::message_id!("workspace-close-title"));
+        let title = self.ui.locale.tr(message_id!("workspace-close-title"));
         let headline = self.ui.locale.tr_with(
-            crate::i18n::message_id!("workspace-close-question"),
+            message_id!("workspace-close-question"),
             &[("scenes", &names)],
         );
-        let detail = self
-            .ui
-            .locale
-            .tr(crate::i18n::message_id!("workspace-close-detail"));
-        let discard = self
-            .ui
-            .locale
-            .tr(crate::i18n::message_id!("workspace-discard-close"));
+        let detail = self.ui.locale.tr(message_id!("workspace-close-detail"));
+        let discard = self.ui.locale.tr(message_id!("workspace-discard-close"));
         let response = show_guard_dialog(
             ctx,
             &self.ui.locale,
@@ -398,7 +390,7 @@ impl OccluViewApp {
                         continue;
                     };
                     if scene.document.edit_mode.is_busy() || scene.sculpt_has_live_work() {
-                        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                        ctx.request_repaint_after(Duration::from_millis(50));
                         return;
                     }
                     if matches!(
@@ -431,16 +423,19 @@ impl OccluViewApp {
 }
 
 impl SceneContext<'_> {
+    fn allocate_scene_identity(&mut self) -> Option<(SceneKey, PaneId)> {
+        let scene = self.ids.allocate_scene().ok()?;
+        let pane = self.ids.allocate_pane_id().ok()?;
+        Some((scene, pane))
+    }
+
     /// Queue a new scene beside this one; stops at the two-scene limit or when an
     /// identity cannot be allocated.
     pub(super) fn queue_new_scene(&mut self, side: SplitSide) {
         if self.scene_summaries.len() >= 2 {
             return;
         }
-        let Ok(scene) = self.ids.allocate_scene() else {
-            return;
-        };
-        let Ok(pane) = self.ids.allocate_pane_id() else {
+        let Some((scene, pane)) = self.allocate_scene_identity() else {
             return;
         };
         self.commands.push_back(WorkspaceCommand::CreateScene {
@@ -452,7 +447,8 @@ impl SceneContext<'_> {
     }
 
     /// Queue moving one layer to `destination`, or to a new scene beside this one
-    /// when no destination is chosen; stops at the two-scene limit.
+    /// when none is chosen; creating a scene stops at the two-scene limit or when
+    /// an identity cannot be allocated.
     pub(super) fn queue_transfer(&mut self, layer: SceneMeshId, destination: Option<SceneKey>) {
         self.queue_layers_transfer(LayerIds::one(layer), destination);
     }
@@ -464,10 +460,7 @@ impl SceneContext<'_> {
             if self.scene_summaries.len() >= 2 {
                 return;
             }
-            let Ok(scene) = self.ids.allocate_scene() else {
-                return;
-            };
-            let Ok(pane) = self.ids.allocate_pane_id() else {
+            let Some((scene, pane)) = self.allocate_scene_identity() else {
                 return;
             };
             TransferDestination::CreateBeside {
@@ -485,14 +478,11 @@ impl SceneContext<'_> {
 
     /// Scenes toolbar toggle and its menu: new scene, close scene.
     pub(super) fn show_scenes_menu(&mut self, ui: &mut egui::Ui, compact: bool) {
-        let label = self
-            .ui
-            .locale
-            .tr(crate::i18n::message_id!("workspace-scenes"));
-        let trigger = crate::ui::toolbar_toggle::toolbar_toggle(
+        let label = self.ui.locale.tr(message_id!("workspace-scenes"));
+        let trigger = toolbar_toggle(
             ui,
-            crate::ui::toolbar_toggle::ToolbarToggle::new(
-                crate::ui::icons::AppIcon::SplitView,
+            ToolbarToggle::new(
+                AppIcon::SplitView,
                 &label,
                 true,
                 egui::Popup::is_id_open(ui.ctx(), scenes_popup_id()),
@@ -501,14 +491,8 @@ impl SceneContext<'_> {
             .compact(compact),
         );
 
-        let new_scene = self
-            .ui
-            .locale
-            .tr(crate::i18n::message_id!("workspace-scene-new"));
-        let close_scene = self
-            .ui
-            .locale
-            .tr(crate::i18n::message_id!("workspace-close"));
+        let new_scene = self.ui.locale.tr(message_id!("workspace-scene-new"));
+        let close_scene = self.ui.locale.tr(message_id!("workspace-close"));
         let can_create = self.scene_summaries.len() < 2;
         let can_close = self.scene_summaries.len() > 1;
         let mut create = false;
@@ -521,10 +505,13 @@ impl SceneContext<'_> {
             .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
             .frame(
                 egui::Frame::new()
-                    .fill(crate::ui::ui_theme::ThemeTokens::from_ui(ui).panel_fill())
-                    .stroke(egui::Stroke::new(1.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).panel_stroke()))
+                    .fill(ThemeTokens::from_ui(ui).panel_fill())
+                    .stroke(egui::Stroke::new(
+                        1.0,
+                        ThemeTokens::from_ui(ui).panel_stroke(),
+                    ))
                     .corner_radius(6)
-                    .shadow(crate::ui::ui_theme::panel_shadow())
+                    .shadow(panel_shadow())
                     .inner_margin(egui::Margin::same(6)),
             )
             .show(|ui| {

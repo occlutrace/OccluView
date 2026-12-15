@@ -4,7 +4,7 @@ use eframe::egui::{self, FontId, Pos2, Rect, Response, Sense, Ui, Vec2};
 
 use crate::ui::accessibility::button;
 use crate::ui::icons::{paint, AppIcon};
-use crate::ui::ui_theme::{self, RADIUS_CELL};
+use crate::ui::theme::{self, RADIUS_CELL};
 
 #[expect(clippy::too_many_arguments, reason = "the cell needs its glyph, accessible label, tooltip, size and two flags")]
 pub(super) fn icon_button(
@@ -22,7 +22,7 @@ pub(super) fn icon_button(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
-    let tokens = ui_theme::ThemeTokens::from_ui(ui);
+    let tokens = theme::ThemeTokens::from_ui(ui);
 
     let fg = if !enabled {
         ui.visuals().weak_text_color()

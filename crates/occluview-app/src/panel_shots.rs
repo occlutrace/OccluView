@@ -35,7 +35,7 @@ fn frame(name: &str, mut draw: impl FnMut(&egui::Context)) {
     ctx.run_ui(input(), |ui| draw(ui.ctx()))
         .drop_without_applying_deltas();
     let output = ctx.run_ui(input(), |ui| draw(ui.ctx()));
-    crate::i18n::wireframes::save_shot_with_texts(name, &ctx, output, 1024, 768);
+    crate::wireframes::save_shot_with_texts(name, &ctx, output, 1024, 768);
 }
 
 fn populated_align_tool() -> AlignTool {

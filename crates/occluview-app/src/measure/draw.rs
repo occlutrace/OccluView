@@ -4,22 +4,29 @@
 
 use eframe::egui;
 
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 const ANCHOR_HALO_PX: f32 = 4.5;
+
 const ANCHOR_DOT_PX: f32 = 2.75;
 
 const SEGMENT_STROKE_PX: f32 = 1.4;
+
 const SEGMENT_HALO_PX: f32 = 3.2;
 
 const LABEL_TEXT_PX: f32 = 11.0;
+
 /// Vertical offset from an anchor to its label center, in pixels.
 pub(crate) const LABEL_LIFT_PX: f32 = 14.0;
+
 const LABEL_PAD: egui::Vec2 = egui::Vec2::new(4.0, 2.0);
+
 const LABEL_SIDE_GAP_PX: f32 = 6.0;
 
 const RIGHT_ANGLE_LEG_PX: f32 = 8.0;
+
 const ANGLE_ARC_RADIUS_PX: f32 = 18.0;
+
 const ANGLE_LABEL_GAP_PX: f32 = 16.0;
 
 /// Thin measurement segment: white halo under a hairline accent.
@@ -33,27 +40,44 @@ pub(crate) fn segment(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2) {
     );
     painter.line_segment(
         [a, b],
-        egui::Stroke::new(SEGMENT_STROKE_PX, ui_theme::ThemeTokens::from_painter(painter).accent()),
+        egui::Stroke::new(SEGMENT_STROKE_PX, theme::ThemeTokens::from_painter(painter).accent()),
     );
 }
 
+fn haloed_line(painter: &egui::Painter, points: &[egui::Pos2]) {
+    painter.add(egui::Shape::line(
+        points.to_vec(),
+        egui::Stroke::new(
+            SEGMENT_HALO_PX,
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 170),
+        ),
+    ));
+    painter.add(egui::Shape::line(
+        points.to_vec(),
+        egui::Stroke::new(SEGMENT_STROKE_PX, theme::ThemeTokens::from_painter(painter).accent()),
+    ));
+}
+
+/// Anchor marker: a white halo behind an accent dot at `pos`.
 pub(crate) fn anchor_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(pos, ANCHOR_HALO_PX, egui::Color32::WHITE);
     painter.circle_filled(
         pos,
         ANCHOR_DOT_PX,
-        ui_theme::ThemeTokens::from_painter(painter).accent(),
+        theme::ThemeTokens::from_painter(painter).accent(),
     );
 }
 
-pub(crate) fn accent_dot(painter: &egui::Painter, pos: egui::Pos2) {
+/// Accent dot at `pos` without the white halo.
+pub(super) fn accent_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(
         pos,
         ANCHOR_DOT_PX,
-        ui_theme::ThemeTokens::from_painter(painter).accent(),
+        theme::ThemeTokens::from_painter(painter).accent(),
     );
 }
 
+/// Draw `text` centered on `anchor` in a themed panel chip with a hairline border.
 pub(crate) fn label_chip(
     painter: &egui::Painter,
     anchor: egui::Pos2,
@@ -66,11 +90,11 @@ pub(crate) fn label_chip(
         ink,
     );
     let bg = egui::Rect::from_center_size(anchor, galley.size() + LABEL_PAD * 2.0);
-    painter.rect_filled(bg, 3.0, ui_theme::ThemeTokens::from_painter(painter).panel_fill());
+    painter.rect_filled(bg, 3.0, theme::ThemeTokens::from_painter(painter).panel_fill());
     painter.rect_stroke(
         bg,
         3.0,
-        egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_painter(painter).hairline()),
+        egui::Stroke::new(1.0_f32, theme::ThemeTokens::from_painter(painter).hairline()),
         egui::StrokeKind::Middle,
     );
     painter.text(
@@ -108,7 +132,7 @@ fn label_center_beside(
 }
 
 /// Draw `text` beside the midpoint of `a`-`b`, on the side away from `away_from`.
-pub(crate) fn label_chip_beside(
+pub(super) fn label_chip_beside(
     painter: &egui::Painter,
     a: egui::Pos2,
     b: egui::Pos2,
@@ -118,19 +142,19 @@ pub(crate) fn label_chip_beside(
     let galley = painter.layout_no_wrap(
         text.to_owned(),
         egui::FontId::proportional(LABEL_TEXT_PX),
-        ui_theme::ThemeTokens::from_painter(painter).text(),
+        theme::ThemeTokens::from_painter(painter).text(),
     );
     let size = galley.size() + LABEL_PAD * 2.0;
     label_chip(
         painter,
         label_center_beside(a, b, size, away_from),
         text,
-        ui_theme::ThemeTokens::from_painter(painter).text(),
+        theme::ThemeTokens::from_painter(painter).text(),
     );
 }
 
 /// Right-angle mark at `corner`; skipped when a direction collapses.
-pub(crate) fn right_angle_mark(
+pub(super) fn right_angle_mark(
     painter: &egui::Painter,
     corner: egui::Pos2,
     along: egui::Vec2,
@@ -145,22 +169,12 @@ pub(crate) fn right_angle_mark(
         corner + (along + toward) * RIGHT_ANGLE_LEG_PX,
         corner + toward * RIGHT_ANGLE_LEG_PX,
     ];
-    painter.add(egui::Shape::line(
-        points.clone(),
-        egui::Stroke::new(
-            SEGMENT_HALO_PX,
-            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 170),
-        ),
-    ));
-    painter.add(egui::Shape::line(
-        points,
-        egui::Stroke::new(SEGMENT_STROKE_PX, ui_theme::ThemeTokens::from_painter(painter).accent()),
-    ));
+    haloed_line(painter, &points);
 }
 
 /// Arc at `corner` over the angle between two directions. Returns the label
 /// position past the arc; `None` when either direction collapses.
-pub(crate) fn angle_arc(
+pub(super) fn angle_arc(
     painter: &egui::Painter,
     corner: egui::Pos2,
     from: egui::Vec2,
@@ -176,23 +190,13 @@ pub(crate) fn angle_arc(
             corner + egui::vec2(angle.cos(), angle.sin()) * ANGLE_ARC_RADIUS_PX
         })
         .collect();
-    painter.add(egui::Shape::line(
-        points.clone(),
-        egui::Stroke::new(
-            SEGMENT_HALO_PX,
-            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 170),
-        ),
-    ));
-    painter.add(egui::Shape::line(
-        points,
-        egui::Stroke::new(SEGMENT_STROKE_PX, ui_theme::ThemeTokens::from_painter(painter).accent()),
-    ));
+    haloed_line(painter, &points);
     angle_label_anchor(corner, from, to)
 }
 
 /// Label position for the angle at `corner`: on the bisector past the arc.
 /// `None` when a direction collapses; opposing directions bisect along the normal.
-pub(crate) fn angle_label_anchor(
+pub(super) fn angle_label_anchor(
     corner: egui::Pos2,
     from: egui::Vec2,
     to: egui::Vec2,
@@ -208,25 +212,27 @@ fn normalized_direction(v: egui::Vec2) -> Option<egui::Vec2> {
     (length.is_finite() && length > 1.0e-3).then(|| v / length)
 }
 
-pub(crate) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
+/// Dashed accent extension from `from` to `to` at reduced opacity.
+pub(super) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
     dashed(
         painter,
         from,
         to,
         egui::Stroke::new(
             1.0_f32,
-            ui_theme::ThemeTokens::from_painter(painter).accent().gamma_multiply(0.7),
+            theme::ThemeTokens::from_painter(painter).accent().gamma_multiply(0.7),
         ),
         4.0,
     );
 }
 
-pub(crate) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
+/// Dashed accent preview segment from `from` to `to`.
+pub(super) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
     dashed(
         painter,
         from,
         to,
-        egui::Stroke::new(1.1_f32, ui_theme::ThemeTokens::from_painter(painter).accent()),
+        egui::Stroke::new(1.1_f32, theme::ThemeTokens::from_painter(painter).accent()),
         5.0,
     );
 }
@@ -293,169 +299,10 @@ pub(crate) fn thickness_ray(
         painter,
         egui::pos2(entry.x, entry.y - LABEL_LIFT_PX),
         label,
-        ui_theme::ThemeTokens::from_painter(painter).text(),
+        theme::ThemeTokens::from_painter(painter).text(),
     );
 }
 
 #[cfg(test)]
-mod tests {
-    #![allow(clippy::float_cmp, clippy::expect_used)]
-    use super::*;
-
-    #[test]
-    fn primitives_paint_without_panic_at_extreme_coords() {
-        egui::__run_test_ui(|ui| {
-            let painter = ui.painter();
-            for &(a, b) in &[
-                (egui::pos2(10.0, 10.0), egui::pos2(120.0, 90.0)),
-                (egui::pos2(0.0, 0.0), egui::pos2(0.0, 0.0)),
-                (egui::pos2(-1.0e6, 5.0e5), egui::pos2(1.0e6, -5.0e5)),
-                (
-                    egui::pos2(f32::MAX, f32::MIN),
-                    egui::pos2(f32::MIN, f32::MAX),
-                ),
-            ] {
-                segment(painter, a, b);
-                anchor_dot(painter, a);
-                accent_dot(painter, b);
-                label_chip(
-                    painter,
-                    a,
-                    "1.23 mm",
-                    ui_theme::ThemeTokens::from_painter(painter).text(),
-                );
-                thickness_ray(painter, a, b, "1.23 mm");
-                label_chip_beside(painter, a, b, "1.23 mm", Some(b));
-                right_angle_mark(painter, a, b - a, egui::vec2(0.0, 1.0));
-                right_angle_mark(painter, a, egui::Vec2::ZERO, egui::vec2(0.0, 1.0));
-                let _ = angle_arc(painter, a, b - a, egui::vec2(0.0, 1.0));
-                let _ = angle_arc(painter, a, egui::Vec2::ZERO, egui::vec2(0.0, 1.0));
-                extension(painter, a, b);
-            }
-            label_chip(
-                painter,
-                egui::pos2(50.0, 50.0),
-                "",
-                ui_theme::ThemeTokens::from_painter(painter).text(),
-            );
-            label_chip(
-                painter,
-                egui::pos2(50.0, 50.0),
-                "open: no opposite wall",
-                ui_theme::ThemeTokens::from_painter(painter).text_weak(),
-            );
-        });
-    }
-
-    #[test]
-    fn a_label_beside_a_segment_clears_it_at_every_angle() {
-        let size = egui::vec2(52.0, 16.0);
-        let center = egui::pos2(300.0, 200.0);
-        for step in 0_u8..24 {
-            let angle = std::f32::consts::TAU * f32::from(step) / 24.0;
-            let offset = egui::vec2(angle.cos(), angle.sin()) * 40.0;
-            let (a, b) = (center - offset, center + offset);
-            let label = egui::Rect::from_center_size(label_center_beside(a, b, size, None), size);
-            // Nearest point of the label box to the segment: sample its outline.
-            let nearest = (0_u8..=40)
-                .flat_map(|i| {
-                    let f = f32::from(i) / 40.0;
-                    [
-                        label.lerp_inside(egui::vec2(f, 0.0)),
-                        label.lerp_inside(egui::vec2(f, 1.0)),
-                        label.lerp_inside(egui::vec2(0.0, f)),
-                        label.lerp_inside(egui::vec2(1.0, f)),
-                    ]
-                })
-                .map(|p| {
-                    crate::cut::cut_geometry::closest_param_on_segment(p, a, b)
-                        .1
-                        .sqrt()
-                })
-                .fold(f32::INFINITY, f32::min);
-            assert!(
-                nearest >= LABEL_SIDE_GAP_PX - 0.5,
-                "step {step}: label {nearest} px from its segment"
-            );
-        }
-    }
-
-    #[test]
-    fn a_label_moves_to_the_far_side_of_a_crossing_stroke() {
-        let size = egui::vec2(52.0, 16.0);
-        let (a, b) = (egui::pos2(100.0, 200.0), egui::pos2(300.0, 200.0));
-        let above = egui::pos2(200.0, 120.0);
-        let below = egui::pos2(200.0, 280.0);
-        assert!(label_center_beside(a, b, size, Some(above)).y > 200.0);
-        assert!(label_center_beside(a, b, size, Some(below)).y < 200.0);
-        assert!(
-            label_center_beside(a, b, size, None).y < 200.0,
-            "a horizontal segment labels above by default"
-        );
-        let vertical = label_center_beside(
-            egui::pos2(200.0, 100.0),
-            egui::pos2(200.0, 300.0),
-            size,
-            None,
-        );
-        assert!(vertical.x > 200.0, "a vertical segment labels to the right");
-    }
-
-    /// The arc spans the short way and labels the bisector.
-    #[test]
-    fn the_angle_arc_spans_the_smaller_opening_and_labels_its_bisector() {
-        let corner = egui::pos2(200.0, 200.0);
-        let along = egui::vec2(1.0, 0.0);
-        let up_left = egui::vec2(-1.0, -1.0);
-        egui::__run_test_ui(|ui| {
-            let painter = ui.painter();
-            let label = angle_arc(painter, corner, along, up_left).expect("an arc");
-            let offset = label - corner;
-            assert!((offset.length() - (ANGLE_ARC_RADIUS_PX + ANGLE_LABEL_GAP_PX)).abs() < 1.0e-3);
-            let bisector_angle = offset.y.atan2(offset.x).to_degrees();
-            assert!((bisector_angle + 67.5).abs() < 1.0e-3, "{bisector_angle}");
-            assert!(angle_arc(painter, corner, egui::Vec2::ZERO, along).is_none());
-        });
-        let opposite = angle_label_anchor(corner, along, -along).expect("a label");
-        assert!(
-            (opposite - corner).x.abs() < 1.0e-3,
-            "a straight angle labels off the line, not on it"
-        );
-    }
-
-    #[test]
-    fn clip_keeps_the_visible_part_of_a_segment() {
-        let rect = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(100.0, 100.0));
-        let inside = (egui::pos2(10.0, 10.0), egui::pos2(90.0, 50.0));
-        assert_eq!(clip_segment(inside.0, inside.1, rect), Some(inside));
-        assert_eq!(
-            clip_segment(egui::pos2(50.0, 50.0), egui::pos2(1.0e9, 50.0), rect),
-            Some((egui::pos2(50.0, 50.0), egui::pos2(100.0, 50.0)))
-        );
-        assert_eq!(
-            clip_segment(egui::pos2(-50.0, 50.0), egui::pos2(150.0, 50.0), rect),
-            Some((egui::pos2(0.0, 50.0), egui::pos2(100.0, 50.0)))
-        );
-        assert_eq!(
-            clip_segment(egui::pos2(-50.0, -10.0), egui::pos2(150.0, -10.0), rect),
-            None
-        );
-        assert_eq!(
-            clip_segment(egui::pos2(250.0, 0.0), egui::pos2(0.0, 250.0), rect),
-            None,
-            "a diagonal that misses the corner is outside"
-        );
-        assert_eq!(
-            clip_segment(
-                egui::pos2(f32::MAX, f32::MIN),
-                egui::pos2(f32::MIN, f32::MAX),
-                rect
-            ),
-            None
-        );
-        assert_eq!(
-            clip_segment(egui::pos2(f32::NAN, 0.0), egui::pos2(1.0, 1.0), rect),
-            None
-        );
-    }
-}
+#[path = "draw_tests.rs"]
+mod tests;

@@ -3,20 +3,20 @@
 //! through the live camera each frame.
 
 use eframe::egui;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use occluview_core::Camera;
+use occluview_geometry::closest_param_on_segment_2d;
 
 use crate::app_settings::{RulerLineAngle, UnitDisplay};
-use crate::cut::cut_geometry::closest_param_on_segment;
 use crate::i18n::catalog::NumberFormat;
 use crate::i18n::{LocaleManager, MessageId};
 use crate::measure::draw::{self, LABEL_LIFT_PX};
 use crate::measure::ruler::{self, LinePlacement, RulerSegment};
+use crate::measure::format::{format_angle, format_length};
 use crate::measure::tool::{
-    format_angle, format_length, MeasureTool, RulerAnchorRef, RulerEndpoint, ThicknessProbe,
-    ThicknessReading,
+    MeasureTool, RulerAnchorRef, RulerEndpoint, ThicknessProbe, ThicknessReading,
 };
-use crate::ui::ui_theme;
+use crate::ui::theme;
 use crate::viewer::{project_world_to_viewport, viewport_ray};
 
 /// Pointer distance that grabs a ruler end for dragging.
@@ -87,7 +87,7 @@ pub(crate) fn paint_measurements(
     }
 }
 
-/// The ruler end at most [`RULER_ANCHOR_GRAB_RADIUS_PX`] from `pointer`, nearest first, or `None`.
+/// The ruler end nearest `pointer` within [`RULER_ANCHOR_GRAB_RADIUS_PX`], or `None`.
 pub(crate) fn ruler_anchor_at(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -138,7 +138,8 @@ pub(crate) fn ruler_line_target(
     Some((base, placement))
 }
 
-/// Where a ruler ending on `base` meets it; `None` when the line is seen end-on or missed.
+/// Where a ruler ending on `base` meets it; a free angle is `None` when the
+/// line is seen end-on or missed.
 pub(crate) fn line_placement(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -156,7 +157,7 @@ pub(crate) fn line_placement(
     }
 }
 
-/// The drawn ruler line within [`RULER_LINE_SNAP_PX`] of `pointer`, nearest first.
+/// The drawn ruler line nearest `pointer` within [`RULER_LINE_SNAP_PX`].
 fn ruler_line_index_under(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -173,9 +174,12 @@ fn ruler_line_index_under(
         if depth_a <= 0.0 || depth_b <= 0.0 {
             continue;
         }
-        let distance = closest_param_on_segment(pointer, a, b)
-            .1
-            .sqrt();
+        let (_, distance_sq) = closest_param_on_segment_2d(
+            Vec2::new(pointer.x, pointer.y),
+            Vec2::new(a.x, a.y),
+            Vec2::new(b.x, b.y),
+        );
+        let distance = distance_sq.sqrt();
         if distance <= RULER_LINE_SNAP_PX && closest.is_none_or(|(best, _)| distance < best) {
             closest = Some((distance, index));
         }
@@ -227,7 +231,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
             self.painter,
             mid,
             &label,
-            ui_theme::ThemeTokens::from_painter(self.painter).text(),
+            theme::ThemeTokens::from_painter(self.painter).text(),
         );
     }
 
@@ -319,14 +323,14 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
             painter,
             label_at,
             &format_angle(angle, self.number_format),
-            ui_theme::ThemeTokens::from_painter(painter).text(),
+            theme::ThemeTokens::from_painter(painter).text(),
         );
         Some(label_at)
     }
 }
 
 /// The thickness probe: entry marker, wall chord, and a label that reads "open" with no exit.
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "a painter, a camera, a viewport rect, the probe, its unit and the locale"
 )]
@@ -353,7 +357,7 @@ fn paint_probe(
                     painter,
                     label_anchor,
                     &label,
-                    ui_theme::ThemeTokens::from_painter(painter).text(),
+                    theme::ThemeTokens::from_painter(painter).text(),
                 );
             }
         }
@@ -363,7 +367,7 @@ fn paint_probe(
                 painter,
                 label_anchor,
                 &locale.tr(crate::i18n::message_id!("measure-open-no-opposite-wall")),
-                ui_theme::ThemeTokens::from_painter(painter).text_weak(),
+                theme::ThemeTokens::from_painter(painter).text_weak(),
             );
         }
     }

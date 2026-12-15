@@ -4,17 +4,21 @@ use eframe::egui;
 
 use crate::app_files::{recent_scene_hover, recent_scene_label};
 use crate::desktop::recent_files::RecentFiles;
-use crate::i18n::LocaleManager;
+use crate::i18n::{message_id, LocaleManager};
 
 /// Popup id of the recent-files menu; the version suffix scopes its egui state.
 const RECENT_FILES_POPUP_ID: &str = "recent-files-dropdown-v1";
 
+/// Id shared by the recent-files popup and its toolbar toggle state.
 pub(super) fn recent_files_popup_id() -> egui::Id {
     egui::Id::new(RECENT_FILES_POPUP_ID)
 }
 
+/// Action chosen in the recent-files menu.
 pub(super) enum RecentFilesAction {
+    /// Open the stored scene from these files.
     Open(Vec<PathBuf>),
+    /// Clear the recent-files list.
     Clear,
 }
 
@@ -43,7 +47,7 @@ pub(super) fn show_recent_files_popup(
                 }
             }
             ui.separator();
-            ui.button(locale.tr(crate::i18n::message_id!("recent-clear")))
+            ui.button(locale.tr(message_id!("recent-clear")))
                 .clicked()
                 .then_some(RecentFilesAction::Clear)
         })

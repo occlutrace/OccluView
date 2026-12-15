@@ -2,16 +2,35 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 
 use super::*;
 
-#[test]
-fn socket_probe_gets_a_fixed_path_free_ack_without_queueing() {
+fn socket_pair() -> (UnixStream, UnixStream) {
     let pair = UnixStream::pair();
     assert!(pair.is_ok());
-    let Ok((mut client, server)) = pair else {
+    let Ok((client, server)) = pair else {
         panic!("Unix stream pair setup failed");
     };
+    (client, server)
+}
+
+fn spawn_socket_handler(
+    server: UnixStream,
+    context: &egui::Context,
+) -> (
+    mpsc::Receiver<OpenRequest>,
+    thread::JoinHandle<std::io::Result<bool>>,
+) {
     let (sender, receiver) = mpsc::channel();
+    let handler_context = context.clone();
+    let handler = thread::spawn(move || {
+        handle_socket_open_request(server, &sender, &handler_context)
+    });
+    (receiver, handler)
+}
+
+#[test]
+fn socket_probe_gets_a_fixed_path_free_ack_without_queueing() {
+    let (mut client, server) = socket_pair();
     let context = egui::Context::default();
-    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+    let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(&CAPABILITY_PROBE).is_ok());
     assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
@@ -44,14 +63,9 @@ fn native_socket_ack_follows_queue_delivery() {
     let Ok(payload) = payload else {
         panic!("required test setup or expected result was missing");
     };
-    let pair = UnixStream::pair();
-    assert!(pair.is_ok());
-    let Ok((mut client, server)) = pair else {
-        panic!("Unix stream pair setup failed");
-    };
-    let (sender, receiver) = mpsc::channel();
+    let (mut client, server) = socket_pair();
     let context = egui::Context::default();
-    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+    let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(&payload).is_ok());
     assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
@@ -80,17 +94,9 @@ fn queued_native_request_repaints_when_disconnected_peer_rejects_ack() {
     let Ok(payload) = payload else {
         panic!("required test setup or expected result was missing");
     };
-    let pair = UnixStream::pair();
-    assert!(pair.is_ok());
-    let Ok((mut client, server)) = pair else {
-        panic!("Unix stream pair setup failed");
-    };
-    let (sender, receiver) = mpsc::channel();
+    let (mut client, server) = socket_pair();
     let repaint_context = egui::Context::default();
-    let handler_context = repaint_context.clone();
-    let handler = thread::spawn(move || {
-        handle_socket_open_request(server, &sender, &handler_context)
-    });
+    let (receiver, handler) = spawn_socket_handler(server, &repaint_context);
 
     assert!(client.write_all(&payload).is_ok());
     assert!(client.shutdown(std::net::Shutdown::Both).is_ok());
@@ -244,8 +250,6 @@ fn live_lock_file_is_treated_as_secondary() {
 
 #[test]
 fn listener_socket_and_directory_are_owner_only() {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = std::env::temp_dir().join(format!(
         "occluview-socket-permissions-{}",
         std::process::id()
@@ -267,17 +271,98 @@ fn listener_socket_and_directory_are_owner_only() {
 
 #[test]
 fn socket_request_over_the_protocol_limit_is_rejected_without_queueing() {
-    let pair = UnixStream::pair();
-    assert!(pair.is_ok());
-    let Ok((mut client, server)) = pair else {
-        panic!("Unix stream pair setup failed");
-    };
-    let (sender, receiver) = mpsc::channel();
+    let (mut client, server) = socket_pair();
     let context = egui::Context::default();
-    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+    let (receiver, handler) = spawn_socket_handler(server, &context);
 
     assert!(client.write_all(&vec![b'x'; MAX_REQUEST_BYTES + 1]).is_ok());
     assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
     assert!(matches!(handler.join(), Ok(Err(_))));
     assert!(receiver.try_recv().is_err(), "an oversized request queues nothing");
+}
+
+#[test]
+fn bind_listener_replaces_a_stale_socket_path() {
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-stale-socket-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(std::fs::create_dir_all(&dir).is_ok());
+    let path = dir.join(SOCKET_NAME);
+    assert!(std::fs::write(&path, b"stale").is_ok());
+
+    let listener = bind_listener_at(&path);
+    assert!(listener.is_ok(), "socket bind failed: {listener:?}");
+    let Ok(_listener) = listener else {
+        panic!("socket bind failed");
+    };
+    assert!(
+        UnixStream::connect(&path).is_ok(),
+        "the stale path must become a listening socket"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn socket_request_write_times_out_instead_of_blocking() {
+    let base = std::env::temp_dir().join(format!(
+        "occluview-socket-write-timeout-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&base);
+    let socket_dir = base.join("occluview");
+    assert!(std::fs::create_dir_all(&socket_dir).is_ok());
+    let listener = UnixListener::bind(socket_dir.join(SOCKET_NAME));
+    assert!(listener.is_ok(), "socket bind failed: {listener:?}");
+    let _listener = listener.expect("socket bind failed");
+    let previous = std::env::var_os("XDG_RUNTIME_DIR");
+    std::env::set_var("XDG_RUNTIME_DIR", &base);
+
+    let request = OpenRequest {
+        paths: vec![PathBuf::from("x".repeat(MAX_REQUEST_BYTES - 64))],
+        activation_token: None,
+    };
+    let (sender, receiver) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        let result = send_socket_open_request(&request);
+        let _ = sender.send(result.map_err(|error| error.to_string()));
+    });
+    let received = receiver.recv_timeout(Duration::from_secs(7));
+    match previous {
+        Some(value) => std::env::set_var("XDG_RUNTIME_DIR", value),
+        None => std::env::remove_var("XDG_RUNTIME_DIR"),
+    }
+    let result = received.expect("the socket write must return before the timeout");
+    let error = result.expect_err("an undrained socket must fail the write");
+    assert!(
+        error.contains("writing single-instance socket request"),
+        "unexpected error: {error}"
+    );
+    let _ = worker.join();
+    drop(_listener);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn legacy_socket_request_is_queued_without_an_ack() {
+    let (mut client, server) = socket_pair();
+    let context = egui::Context::default();
+    let (receiver, handler) = spawn_socket_handler(server, &context);
+
+    assert!(client.write_all(b"/tmp/a.stl\n/tmp/b.obj\n").is_ok());
+    assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
+    let queued = receiver.recv_timeout(std::time::Duration::from_secs(1));
+    assert!(queued.is_ok(), "the legacy request must be queued");
+    let Ok(queued) = queued else {
+        panic!("legacy request was not queued");
+    };
+    assert_eq!(
+        queued.paths,
+        vec![PathBuf::from("/tmp/a.stl"), PathBuf::from("/tmp/b.obj")]
+    );
+    let mut response = Vec::new();
+    assert!(client.read_to_end(&mut response).is_ok());
+    assert!(response.is_empty(), "a legacy request gets no acknowledgment");
+    assert!(matches!(handler.join(), Ok(Ok(true))));
 }

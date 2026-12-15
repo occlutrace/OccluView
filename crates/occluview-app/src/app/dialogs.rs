@@ -8,7 +8,7 @@ use super::state_ui::AppErrorAction;
 use super::{SceneContext, OPEN_DIALOG_EXTENSIONS};
 use crate::ui::app_chrome::load_app_logo_color_image;
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 impl SceneContext<'_> {
     pub(super) fn app_logo_texture(&mut self, ctx: &egui::Context) -> Option<&egui::TextureHandle> {
@@ -156,13 +156,13 @@ impl SceneContext<'_> {
             egui::vec2(540.0, 340.0),
             &close_label,
             |ui| {
-                ui_theme::dialog_header(ui, &error.title, AppIcon::Error);
+                theme::dialog_header(ui, &error.title, AppIcon::Error);
                 ui.add(
                     egui::Label::new(
                         egui::RichText::new(&error.summary)
                             .strong()
                             .size(13.5)
-                            .color(ui_theme::ThemeTokens::from_context(ctx).text()),
+                            .color(theme::ThemeTokens::from_context(ctx).text()),
                     )
                     .wrap(),
                 );
@@ -175,7 +175,7 @@ impl SceneContext<'_> {
                             egui::Label::new(
                                 egui::RichText::new(&error.details)
                                     .size(12.0)
-                                    .color(ui_theme::ThemeTokens::from_context(ctx).text_weak()),
+                                    .color(theme::ThemeTokens::from_context(ctx).text_weak()),
                             )
                             .wrap()
                             .selectable(false),
@@ -187,8 +187,8 @@ impl SceneContext<'_> {
                 let mut retry_clicked = false;
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .add(ui_theme::primary_button(
-                            ui_theme::ThemeTokens::from_context(ctx),
+                        .add(theme::primary_button(
+                            theme::ThemeTokens::from_context(ctx),
                             &close_label,
                         ))
                         .clicked()

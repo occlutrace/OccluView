@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(clippy::expect_used, reason = "catalog test helpers expect the English source and parsed fixtures")]
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -6,16 +6,16 @@ use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};
 use fluent_syntax::ast;
 use unic_langid::LanguageIdentifier;
 
-use occluview_i18n::{args, Catalog, NumberFormat, EMBEDDED_TAGS};
 use occluview_i18n::tags::FALLBACK_TAG;
-use occluview_i18n::EMBEDDED_SOURCES;
+use occluview_i18n::{args, Catalog, EMBEDDED_SOURCES};
 
 /// Pseudo-locale tag for layout testing. Never user-selectable.
 const PSEUDO_TAG: &str = "qps-ploc";
 
 const SOURCES: &[(&str, &str)] = EMBEDDED_SOURCES;
 
-pub(crate) fn pseudo_catalog() -> Result<Catalog, String> {
+/// Build the pseudo-locale catalog from the embedded English source.
+pub(in crate::i18n) fn pseudo_catalog() -> Result<Catalog, String> {
     let source = occluview_i18n::embedded_source(FALLBACK_TAG)
         .ok_or_else(|| "no embedded English source".to_owned())?;
     Catalog::from_source(PSEUDO_TAG, &pseudo_source(source))
@@ -426,6 +426,16 @@ fn validator_catches_flat_string_where_en_selects() {
 }
 
 #[test]
+fn validate_sources_reports_select_shape_drift() {
+    let base = "n = { $count ->\n    [one] { $count } thing\n   *[other] { $count } things\n}\n";
+    let flat = "n = Stuff: { $count }\n";
+    assert_eq!(
+        validate_sources(&[("en", base), ("de", flat)]),
+        vec!["de: select-shape drift on 'n' (en [{\"one\", \"other\"}], de [])".to_owned()]
+    );
+}
+
+#[test]
 fn validator_catches_variant_name_drift() {
     // Shape compares variant names, not just the select count.
     let base = contract_of(
@@ -567,13 +577,8 @@ fn unreferenced_english_keys(keys: &BTreeSet<String>, sources: &[String]) -> Vec
 fn every_english_key_is_referenced_by_a_tracked_source() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let workspace_root = manifest_dir.parent().and_then(std::path::Path::parent);
-    assert!(
-        workspace_root.is_some(),
-        "app crate should live under the workspace crates directory"
-    );
-    let Some(workspace_root) = workspace_root else {
-        return;
-    };
+    let workspace_root =
+        workspace_root.expect("app crate should live under the workspace crates directory");
     let mut files = Vec::new();
     let walked = crate::primary_ui_tests::collect_rust_source_files(
         &workspace_root.join("crates"),

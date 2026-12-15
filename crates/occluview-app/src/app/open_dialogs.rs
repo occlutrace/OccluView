@@ -2,7 +2,7 @@
 
 /// Input-owning surfaces in front of the viewport. The flags are independent:
 /// an error can arrive while the unsaved-changes prompt is up.
-#[expect(clippy::struct_excessive_bools)]
+#[expect(clippy::struct_excessive_bools, reason = "one flag per independent input-owning surface")]
 #[derive(Clone, Copy)]
 pub(super) struct OpenDialogs {
     pub(super) close_guard: bool,

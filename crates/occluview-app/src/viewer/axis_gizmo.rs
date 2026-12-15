@@ -34,7 +34,7 @@ struct AxisGizmoPalette {
     label: egui::Color32,
 }
 
-fn palette(background: ViewportBackground) -> AxisGizmoPalette {
+fn axis_gizmo_palette(background: ViewportBackground) -> AxisGizmoPalette {
     if background.is_dark() {
         AxisGizmoPalette {
             shadow: egui::Color32::from_black_alpha(180),
@@ -52,6 +52,7 @@ fn palette(background: ViewportBackground) -> AxisGizmoPalette {
     }
 }
 
+/// One frame of viewport state for painting and hit-testing the axis triad.
 pub(crate) struct AxisGizmoInput<'a> {
     pub(crate) ui: &'a egui::Ui,
     pub(crate) image_rect: egui::Rect,
@@ -79,7 +80,7 @@ pub(crate) fn paint_axis_gizmo(input: AxisGizmoInput<'_>) -> Option<CameraAxisVi
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
 
-    let palette = palette(background);
+    let palette = axis_gizmo_palette(background);
     let painter = ui.painter();
     markers.sort_by(|left, right| left.depth.total_cmp(&right.depth));
     for marker in &markers {
@@ -189,7 +190,7 @@ fn axis_gizmo_markers(
     viewport: egui::Rect,
     avoid: Option<egui::Rect>,
 ) -> Option<(egui::Pos2, Vec<AxisGizmoMarker>)> {
-    let (right, up, forward) = axis_gizmo_basis(camera)?;
+    let (right, up, forward) = super::camera::view_basis(camera)?;
     let center = axis_gizmo_center(viewport, avoid);
     let eye_direction = -forward;
     let markers = CameraAxisView::ALL
@@ -244,19 +245,6 @@ fn axis_gizmo_center(viewport: egui::Rect, avoid: Option<egui::Rect>) -> egui::P
         (panel.top() - AXIS_GIZMO_GAP_PX - half).clamp(viewport.top() + inset_y, bottom_home)
     });
     egui::pos2(x, y)
-}
-
-fn axis_gizmo_basis(camera: &Camera) -> Option<(Vec3, Vec3, Vec3)> {
-    let forward = camera.view_direction();
-    let up = camera.view_up();
-    let right = forward.cross(up).normalize_or_zero();
-    (forward.is_finite()
-        && up.is_finite()
-        && right.is_finite()
-        && forward.length_squared() > f32::EPSILON
-        && up.length_squared() > f32::EPSILON
-        && right.length_squared() > f32::EPSILON)
-        .then_some((right, up, forward))
 }
 
 fn axis_gizmo_color(axis: CameraAxisView) -> egui::Color32 {
@@ -321,8 +309,8 @@ mod tests {
 
     #[test]
     fn axis_gizmo_palette_changes_with_the_viewport_background() {
-        let light = palette(ViewportBackground::White);
-        let dark = palette(ViewportBackground::Dark);
+        let light = axis_gizmo_palette(ViewportBackground::White);
+        let dark = axis_gizmo_palette(ViewportBackground::Dark);
 
         assert_ne!(light.hub_fill, dark.hub_fill);
         assert_ne!(light.label, dark.label);

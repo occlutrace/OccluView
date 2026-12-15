@@ -9,14 +9,18 @@ use crate::measure::overlay::ruler_line_angle_key;
 use crate::measure::tool::MeasureMode;
 use crate::ui::chip::chip;
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 use super::SceneContext;
 
 const STRIP_ID: &str = "ruler-options-strip";
+
 const STRIP_GAP_PX: f32 = 10.0;
+
 const STRIP_FIRST_WIDTH_PX: f32 = 420.0;
+
 const CHIP_PADDING_PX: f32 = 22.0;
+
 /// Width the glyph adds in a chip, as `ui::chip::chip` draws it.
 const CHIP_GLYPH_PX: f32 = 20.0;
 
@@ -53,13 +57,13 @@ impl SceneContext<'_> {
             .fixed_pos(origin)
             .constrain_to(viewport_rect)
             .show(ctx, |ui| {
-                ui_theme::overlay_frame(ui_theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
+                theme::overlay_frame(theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 6.0;
                         ui.label(
                             egui::RichText::new(&title)
                                 .size(12.0)
-                                .color(ui_theme::ThemeTokens::from_context(ctx).text_muted()),
+                                .color(theme::ThemeTokens::from_context(ctx).text_muted()),
                         )
                         .on_hover_text(&hint);
                         for option in RulerLineAngle::OPTIONS {
@@ -73,7 +77,7 @@ impl SceneContext<'_> {
                                 .layout_no_wrap(
                                     label.clone(),
                                     egui::FontId::proportional(11.5),
-                                    ui_theme::ThemeTokens::from_context(ctx).text(),
+                                    theme::ThemeTokens::from_context(ctx).text(),
                                 )
                                 .rect
                                 .width();
@@ -90,12 +94,12 @@ impl SceneContext<'_> {
                                 chosen = Some(option);
                             }
                         }
-                        ui_theme::vertical_divider(ui, 18.0);
+                        theme::vertical_divider(ui, 18.0);
                         shift_keycap(ui, live != self.persistence.settings.ruler_line_angle);
                         ui.label(
                             egui::RichText::new(&shift_note)
                                 .size(11.5)
-                                .color(ui_theme::ThemeTokens::from_context(ctx).text_weak()),
+                                .color(theme::ThemeTokens::from_context(ctx).text_weak()),
                         );
                     });
                 });
@@ -150,9 +154,9 @@ fn strip_origin(
 fn shift_keycap(ui: &mut egui::Ui, held: bool) {
     let font = egui::FontId::proportional(10.5);
     let ink = if held {
-        ui_theme::ThemeTokens::from_ui(ui).accent()
+        theme::ThemeTokens::from_ui(ui).accent()
     } else {
-        ui_theme::ThemeTokens::from_ui(ui).text_muted()
+        theme::ThemeTokens::from_ui(ui).text_muted()
     };
     let galley = ui.painter().layout_no_wrap("Shift".to_owned(), font, ink);
     let size = galley.size() + egui::vec2(10.0, 4.0);
@@ -162,7 +166,9 @@ fn shift_keycap(ui: &mut egui::Ui, held: bool) {
         painter.rect_filled(
             rect,
             3.0,
-            ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16),
+            theme::ThemeTokens::from_ui(ui)
+                .accent()
+                .gamma_multiply(0.16),
         );
     }
     painter.rect_stroke(
@@ -176,8 +182,8 @@ fn shift_keycap(ui: &mut egui::Ui, held: bool) {
 
 #[cfg(test)]
 mod tests {
-    use crate::app::app_test_support::test_app;
     use super::*;
+    use crate::app::app_test_support::test_app;
 
     fn viewport() -> egui::Rect {
         egui::Rect::from_min_size(egui::pos2(0.0, 40.0), egui::vec2(1200.0, 800.0))
@@ -213,7 +219,9 @@ mod tests {
     #[test]
     fn shift_returns_the_other_line_angle_and_keeps_the_setting() -> anyhow::Result<()> {
         let mut app = test_app("ruler-shift");
-        let mut scene = app.active_context().ok_or_else(|| anyhow::anyhow!("live scene"))?;
+        let mut scene = app
+            .active_context()
+            .ok_or_else(|| anyhow::anyhow!("live scene"))?;
         scene.persistence.settings.ruler_line_angle = RulerLineAngle::Free;
         let ctx = egui::Context::default();
         let mut live = None;
@@ -226,7 +234,10 @@ mod tests {
         )
         .drop_without_applying_deltas();
         assert_eq!(live, Some(RulerLineAngle::Perpendicular));
-        assert_eq!(scene.persistence.settings.ruler_line_angle, RulerLineAngle::Free);
+        assert_eq!(
+            scene.persistence.settings.ruler_line_angle,
+            RulerLineAngle::Free
+        );
         Ok(())
     }
 }

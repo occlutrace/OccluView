@@ -2,7 +2,7 @@ use eframe::egui;
 
 use crate::i18n::{LocaleManager, MessageId};
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme::{self, RADIUS_CELL};
+use crate::ui::theme::{self, RADIUS_CELL};
 
 use super::icon_cell;
 
@@ -39,10 +39,10 @@ pub(super) fn text_button(
     let button = if primary {
         egui::Button::new(
             egui::RichText::new(label)
-                .color(ui_theme::ThemeTokens::from_ui(ui).on_accent())
+                .color(theme::ThemeTokens::from_ui(ui).on_accent())
                 .strong(),
         )
-        .fill(ui_theme::ThemeTokens::from_ui(ui).accent())
+        .fill(theme::ThemeTokens::from_ui(ui).accent())
         .corner_radius(RADIUS_CELL)
     } else {
         egui::Button::new(label).corner_radius(RADIUS_CELL)

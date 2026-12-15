@@ -13,7 +13,7 @@ use crate::i18n::{LocaleManager, MessageId};
 use crate::measure::overlay::ruler_line_angle_key;
 use crate::ui::icons::AppIcon;
 use crate::ui::toolbar_toggle::{toolbar_toggle, ToolbarToggle};
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 use rows::{checkbox_row, segmented_row, slider_f32_row, slider_row_deferred_commit};
 
@@ -96,7 +96,7 @@ pub(in crate::app::settings) fn settings_popup(
     save_error: Option<&str>,
     language_save_error: Option<&str>,
 ) -> Option<SettingsAction> {
-    let theme = ui_theme::ThemeTokens::from_context(&trigger.ctx);
+    let theme = theme::ThemeTokens::from_context(&trigger.ctx);
     let popup = egui::Popup::from_toggle_button_response(trigger)
         .id(settings_popup_id())
         .align(egui::RectAlign::BOTTOM_END)
@@ -110,7 +110,7 @@ pub(in crate::app::settings) fn settings_popup(
                 .fill(theme.panel_fill())
                 .stroke(egui::Stroke::new(1.0_f32, theme.panel_stroke()))
                 .corner_radius(6)
-                .shadow(ui_theme::panel_shadow())
+                .shadow(theme::panel_shadow())
                 .inner_margin(egui::Margin::same(PANEL_MARGIN)),
         )
         .show(|ui| {
@@ -164,7 +164,7 @@ fn appearance_section(
     language_save_error: Option<&str>,
     action: &mut Option<SettingsAction>,
 ) {
-    let theme = ui_theme::ThemeTokens::from_ui(ui);
+    let theme = theme::ThemeTokens::from_ui(ui);
     section_label(
         ui,
         &locale.tr(message_id!("settings-section-appearance")),
@@ -415,14 +415,14 @@ fn panel_header(ui: &mut egui::Ui, locale: &LocaleManager) {
                 ui.painter(),
                 icon_rect,
                 AppIcon::Settings,
-                ui_theme::ThemeTokens::from_ui(ui).text(),
+                theme::ThemeTokens::from_ui(ui).text(),
             );
             ui.add_space(4.0);
             ui.label(
                 egui::RichText::new(locale.tr(message_id!("settings-header")))
                     .size(14.0)
                     .strong()
-                    .color(ui_theme::ThemeTokens::from_ui(ui).text()),
+                    .color(theme::ThemeTokens::from_ui(ui).text()),
             );
         },
     );
@@ -433,7 +433,7 @@ fn section_label(ui: &mut egui::Ui, label: &str) {
         egui::RichText::new(label)
             .size(10.5)
             .strong()
-            .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+            .color(theme::ThemeTokens::from_ui(ui).text_muted()),
     );
 }
 

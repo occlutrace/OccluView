@@ -3,7 +3,7 @@
 use eframe::egui;
 
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 /// Height of one chip control, in points.
 pub(crate) const CHIP_HEIGHT: f32 = 26.0;
@@ -12,7 +12,7 @@ pub(crate) const CHIP_HEIGHT: f32 = 26.0;
 pub(crate) const CHIP_ROUNDING: f32 = 5.0;
 
 /// A compact control: optional glyph, then a label, on a rounded plate.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 pub(crate) fn chip(
     ui: &mut egui::Ui,
     width: f32,
@@ -25,7 +25,7 @@ pub(crate) fn chip(
 }
 
 /// An icon-only chip with a separate label for AccessKit.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 pub(crate) fn compact_icon_chip(
     ui: &mut egui::Ui,
     width: f32,
@@ -47,7 +47,7 @@ pub(crate) fn compact_icon_chip(
 
 /// Shared chip painter. Visual and semantic labels stay separate so icon-only chips
 /// still expose a name to AccessKit.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn chip_with_accessibility(
     ui: &mut egui::Ui,
     width: f32,
@@ -69,24 +69,24 @@ fn chip_with_accessibility(
         .inner;
     let ink = if enabled {
         if active {
-            ui_theme::ThemeTokens::from_ui(ui).accent()
+            theme::ThemeTokens::from_ui(ui).accent()
         } else {
-            ui_theme::ThemeTokens::from_ui(ui).text()
+            theme::ThemeTokens::from_ui(ui).text()
         }
     } else {
         ui.visuals().weak_text_color()
     };
     let painter = ui.painter();
     if enabled && active {
-        painter.rect_filled(rect, CHIP_ROUNDING, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16));
+        painter.rect_filled(rect, CHIP_ROUNDING, theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16));
     } else if enabled && response.hovered() {
-        painter.rect_filled(rect, CHIP_ROUNDING, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.08));
+        painter.rect_filled(rect, CHIP_ROUNDING, theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.08));
     }
     if response.has_focus() {
         painter.rect_stroke(
             rect,
             CHIP_ROUNDING,
-            egui::Stroke::new(1.2_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            egui::Stroke::new(1.2_f32, theme::ThemeTokens::from_ui(ui).accent()),
             egui::StrokeKind::Inside,
         );
     }

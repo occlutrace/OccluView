@@ -12,6 +12,7 @@ use crate::mesh_editor::overlay::{
     set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
 };
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
+use crate::ui::theme::viewer_visuals;
 use crate::viewer::home_camera_for_scene;
 
 use super::information_dialog::InformationDialog;
@@ -55,7 +56,7 @@ pub(super) fn restore_sculpt_preferences(
     if let Some(share) = settings.sculpt_radius_share {
         set_sculpt_radius_share(ctx, scene_key, share);
     } else {
-        // Older settings stored only millimetres; seed from the saved radius.
+        // Older settings stored only millimeters; seed from the saved radius.
         set_sculpt_radius_mm(ctx, scene_key, tip, settings.sculpt_radii_mm[tip_index]);
     }
     for (kind, strength) in [SculptToolKind::AddRemove, SculptToolKind::Smooth]
@@ -66,6 +67,7 @@ pub(super) fn restore_sculpt_preferences(
     }
 }
 
+/// Root window state: workspace, load coordinator, UI, persistence, and platform state.
 pub(crate) struct OccluViewApp {
     pub(super) workspace: WorkspaceState,
     pub(super) loader: LoadCoordinator,
@@ -147,6 +149,7 @@ impl OccluViewApp {
         app
     }
 
+    /// Borrow the state of the scene with `key`, or `None` when no scene has that key.
     pub(super) fn scene_context(&mut self, key: SceneKey) -> Option<SceneContext<'_>> {
         let summaries = self.workspace.summaries();
         let append_blocked_scene_keys = self
@@ -222,6 +225,7 @@ impl OccluViewApp {
         })
     }
 
+    /// Borrow the state of the active scene, or `None` when the workspace has no active scene.
     pub(super) fn active_context(&mut self) -> Option<SceneContext<'_>> {
         let key = self.workspace.scene(self.workspace.active_id())?.key;
         self.scene_context(key)
@@ -244,7 +248,6 @@ impl SceneContext<'_> {
     /// focused keyboard field is up, or the bridge tool is active. The
     /// `_unguarded` callee runs without these guards.
     pub(super) fn handle_edit_shortcuts(&mut self, ctx: &egui::Context) {
-        // The bridge tool also blocks edit hotkeys; it is not a modal dialog.
         if !self.input_allowed
             || self.ui.modal_dialog_open()
             || ctx.egui_wants_keyboard_input()
@@ -255,6 +258,7 @@ impl SceneContext<'_> {
         self.handle_edit_shortcuts_unguarded(ctx);
     }
 
+    /// Fit the camera to the loaded scene, or clear it when no scene is loaded.
     pub(super) fn reset_camera_to_home(&mut self) {
         let Some(scene) = self.document.scene.as_ref() else {
             self.render.camera = None;
@@ -275,6 +279,7 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
+    /// True when a loaded scene has a bounding box the Cut View can render.
     pub(super) fn can_render_cut_view(&self) -> bool {
         self.document
             .scene
@@ -282,6 +287,7 @@ impl SceneContext<'_> {
             .is_some_and(|scene| CutTool::can_render_bbox(scene.bbox()))
     }
 
+    /// True when at least one visible layer is not a point cloud.
     pub(super) fn has_measurable_layer(&self) -> bool {
         self.document.scene.as_ref().is_some_and(|scene| {
             scene
@@ -344,7 +350,7 @@ impl eframe::App for OccluViewApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        ctx.set_visuals(super::viewer_visuals(self.persistence.settings.theme));
+        ctx.set_visuals(viewer_visuals(self.persistence.settings.theme));
         ctx.all_styles_mut(|style| {
             style.interaction.selectable_labels = false;
             style.interaction.multi_widget_text_select = false;
@@ -425,7 +431,7 @@ mod tests {
     use crate::mesh_editor::overlay;
 
     #[test]
-    #[allow(
+    #[expect(
         clippy::float_cmp,
         reason = "Persisted catalog values are exact slider values."
     )]

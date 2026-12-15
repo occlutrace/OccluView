@@ -13,52 +13,76 @@ use eframe::egui;
 use crate::desktop::app_paths::app_state_dir;
 
 use super::protocol::{
-    is_fallback_ack, is_native_request, parse_request, serialize_fallback_ack, serialize_request,
-    CAPABILITY_ACK, CAPABILITY_PROBE, MAX_REQUEST_BYTES, OPEN_REQUEST_ACK,
+    is_capability_probe, is_fallback_ack, is_native_request, parse_request, serialize_fallback_ack,
+    serialize_request, CAPABILITY_ACK, CAPABILITY_PROBE, MAX_REQUEST_BYTES, OPEN_REQUEST_ACK,
 };
 use super::{OpenRequest, FALLBACK_POLL_INTERVAL};
 
 const NATIVE_ACK_TIMEOUT: Duration = Duration::from_secs(2);
+
 const NATIVE_ACK_POLL_INTERVAL: Duration = Duration::from_millis(25);
+
 const ORPHAN_FILE_MAX_AGE: Duration = Duration::from_secs(120);
+
 const MAX_ORPHAN_FILES_SCANNED_PER_POLL: usize = 32;
+
 static NEXT_REQUEST_NONCE: AtomicU64 = AtomicU64::new(0);
+
 static NEXT_ORPHAN_SCAN_START: AtomicU64 = AtomicU64::new(0);
 
+/// Result of a disk-queue native-path handoff.
 pub(super) enum NativeDiskOutcome {
+    /// The running copy acknowledged the request.
     Accepted,
+    /// No running copy acknowledged the capability probe.
     Unsupported,
+    /// The request was published but not acknowledged; it may already be queued.
     Unconfirmed,
 }
 
+/// Queue an open request in the disk request directory.
 pub(super) fn write_disk_open_request(request: &OpenRequest) -> Result<()> {
     let dir = open_request_dir().context("locating open request directory")?;
     let payload = serialize_request(request)?;
     publish_new_open_request_in(&dir, &payload)
 }
 
-/// Queue a Finder callback for a primary instance that is still starting.
+/// Queue a Finder document-open callback.
 #[cfg(target_os = "macos")]
-pub(super) fn write_macos_startup_open_request(request: &OpenRequest) -> Result<()> {
+pub(super) fn write_macos_open_request(request: &OpenRequest) -> Result<()> {
     let payload = serialize_request(request).context("encoding a Finder document-open request")?;
     let dir = open_request_dir().context("locating the single-instance request queue")?;
     publish_new_open_request_in(&dir, &payload)
 }
 
 fn ensure_private_dir(dir: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+
     let mut builder = std::fs::DirBuilder::new();
     builder.recursive(true);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::DirBuilderExt;
         builder.mode(0o700);
     }
-    builder.create(dir)
+    builder.create(dir)?;
+    #[cfg(unix)]
+    {
+        let metadata = std::fs::symlink_metadata(dir)?;
+        if !metadata.file_type().is_dir() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "single-instance queue directory is not a directory",
+            ));
+        }
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
 }
 
 fn write_private_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
+    options.write(true).create_new(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -100,7 +124,6 @@ pub(super) fn write_native_disk_open_request(payload: &[u8]) -> Result<NativeDis
     if wait_for_native_ack(&ack_path, OPEN_REQUEST_ACK, &nonce) {
         Ok(NativeDiskOutcome::Accepted)
     } else {
-        // Remove an unclaimed request so it cannot arrive after the uncertain result.
         let _ = std::fs::remove_file(&request_path);
         let _ = std::fs::remove_file(&ack_path);
         Ok(NativeDiskOutcome::Unconfirmed)
@@ -180,6 +203,7 @@ fn publish_file(
     Ok(())
 }
 
+/// Poll the private request queue into `sender` until the last strong owner of `listener_alive` is dropped.
 pub(super) fn spawn_disk_fallback_listener(
     sender: mpsc::Sender<OpenRequest>,
     repaint_ctx: egui::Context,
@@ -247,14 +271,10 @@ fn take_open_requests_in(dir: &Path) -> Vec<QueuedOpenRequest> {
             Ok(bytes) => match parse_request(&bytes) {
                 Ok(request) if !request.paths.is_empty() => {
                     if is_native_request(&bytes) {
-                        let Some(nonce) = path.file_stem().and_then(|stem| stem.to_str()) else {
+                        let Some(nonce) = valid_request_nonce_from_path(&path) else {
                             let _ = std::fs::remove_file(&path);
                             continue;
                         };
-                        if !valid_request_nonce(nonce) {
-                            let _ = std::fs::remove_file(&path);
-                            continue;
-                        }
                         let processing_path = path.with_extension("processing");
                         if let Err(error) = std::fs::rename(&path, &processing_path) {
                             tracing::warn!(?error, request = %name, "single-instance native request claim failed");
@@ -299,16 +319,12 @@ fn process_native_probes_in(dir: &Path) {
         if path.extension().and_then(|ext| ext.to_str()) != Some("probe") {
             continue;
         }
-        let Some(nonce) = path.file_stem().and_then(|stem| stem.to_str()) else {
-            let _ = std::fs::remove_file(path);
+        let Some(nonce) = valid_request_nonce_from_path(&path) else {
+            let _ = std::fs::remove_file(&path);
             continue;
         };
-        if !valid_request_nonce(nonce) {
-            let _ = std::fs::remove_file(path);
-            continue;
-        }
         match read_bounded_file(&path, CAPABILITY_PROBE.len()) {
-            Ok(bytes) if bytes.as_slice() == CAPABILITY_PROBE.as_slice() => {
+            Ok(bytes) if is_capability_probe(&bytes) => {
                 let ack_path = path.with_extension("ack");
                 let ack = serialize_fallback_ack(CAPABILITY_ACK, nonce);
                 if publish_atomically(&ack_path, &ack).is_ok() {
@@ -342,6 +358,11 @@ fn valid_request_nonce(nonce: &str) -> bool {
         && nonce
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
+fn valid_request_nonce_from_path(path: &Path) -> Option<&str> {
+    let nonce = path.file_stem()?.to_str()?;
+    valid_request_nonce(nonce).then_some(nonce)
 }
 
 fn cleanup_orphaned_native_files(dir: &Path) {

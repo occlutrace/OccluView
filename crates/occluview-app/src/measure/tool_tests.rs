@@ -1,12 +1,9 @@
 //! Tests for the measurement tool state and reading formatting.
 
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::float_cmp
-)]
+#![allow(clippy::expect_used, clippy::float_cmp)]
 use super::*;
+use crate::i18n::catalog::NumberFormat;
+use crate::measure::format::format_mm;
 
 #[test]
 fn ruler_pairs_complete_and_accumulate() {
@@ -264,14 +261,6 @@ fn dragging_the_start_keeps_a_perpendicular_square_and_a_place_where_it_is() {
 }
 
 #[test]
-fn format_angle_is_one_decimal_and_never_nan() {
-    let english = NumberFormat::for_tag("en");
-    assert_eq!(format_angle(73.44, english), "73.4°");
-    assert_eq!(format_angle(90.0, english), "90.0°");
-    assert_eq!(format_angle(f64::NAN, english), "n/a");
-}
-
-#[test]
 fn menu_entries_are_greyed_during_an_edit_session_or_empty_scene() {
     assert!(measure_menu_enabled(true, false));
     assert!(!measure_menu_enabled(true, true));
@@ -279,28 +268,42 @@ fn menu_entries_are_greyed_during_an_edit_session_or_empty_scene() {
 }
 
 #[test]
-fn format_mm_is_two_decimals_and_never_nan() {
-    let english = NumberFormat::for_tag("en");
-    assert_eq!(format_mm(12.344, english), "12.34 mm");
-    assert_eq!(format_mm(0.0, english), "0.00 mm");
-    assert!(!format_mm(f64::NAN, english).contains("NaN"));
-    assert!(!format_mm(f64::INFINITY, english).contains("inf"));
+fn arming_another_mode_drops_only_the_pending_pair() {
+    let mut tool = MeasureTool::default();
+    tool.arm(MeasureMode::Ruler);
+    tool.place_ruler_point(Vec3::ZERO);
+    tool.place_ruler_point(Vec3::X);
+    tool.place_ruler_point(Vec3::Y);
+    tool.arm(MeasureMode::Thickness);
+    assert_eq!(tool.mode(), Some(MeasureMode::Thickness));
+    assert!(tool.pending_anchor().is_none());
+    assert_eq!(tool.ruler_count(), 1);
 }
 
 #[test]
-fn a_reading_uses_the_catalog_decimal_separator() {
-    assert_eq!(format_mm(0.05, NumberFormat::for_tag("de")), "0,05 mm");
-    assert_eq!(format_mm(0.05, NumberFormat::for_tag("ru")), "0,05 mm");
-}
-
-#[test]
-fn format_length_reads_inches_with_three_decimals_and_non_finite_as_na() {
-    let english = NumberFormat::for_tag("en");
-    assert_eq!(format_length(25.4, UnitDisplay::Inches, english), "1.000 in");
-    assert_eq!(format_length(12.7, UnitDisplay::Inches, english), "0.500 in");
-    assert_eq!(format_length(f64::NAN, UnitDisplay::Inches, english), "n/a");
+fn non_finite_drag_targets_are_refused() {
+    let mut tool = MeasureTool::default();
+    tool.arm(MeasureMode::Ruler);
+    tool.place_ruler_point(Vec3::ZERO);
+    tool.place_ruler_point(Vec3::X * 2.0);
+    let before = tool.ruler_segment(0).expect("completed ruler");
+    assert!(tool.begin_ruler_drag(RulerAnchorRef {
+        ruler_index: 0,
+        endpoint: RulerEndpoint::B,
+    }));
+    assert_eq!(tool.update_ruler_drag(Vec3::NAN), None);
+    assert_eq!(tool.update_ruler_drag(Vec3::INFINITY), None);
+    assert_eq!(tool.ruler_segment(0), Some(before));
+    tool.place_ruler_point(Vec3::new(3.0, 4.0, 0.0));
+    tool.place_on_line(0, LinePlacement::Perpendicular);
+    let on_line = tool.ruler_segment(1).expect("second ruler");
+    assert!(tool.begin_ruler_drag(RulerAnchorRef {
+        ruler_index: 1,
+        endpoint: RulerEndpoint::B,
+    }));
     assert_eq!(
-        format_length(f64::INFINITY, UnitDisplay::Inches, english),
-        "n/a"
+        tool.update_line_end_drag(LinePlacement::At(f32::NAN)),
+        None
     );
+    assert_eq!(tool.ruler_segment(1), Some(on_line));
 }

@@ -11,7 +11,7 @@ use crate::app::OccluViewApp;
 use crate::i18n::message_id;
 use crate::layers_overlay::color32_from_tint;
 use crate::ui::icons::{paint, AppIcon};
-use crate::ui::ui_theme::ThemeTokens;
+use crate::ui::theme::ThemeTokens;
 
 /// Distance outside an edge band that keeps the split-edge target active
 /// after the pointer leaves the band.

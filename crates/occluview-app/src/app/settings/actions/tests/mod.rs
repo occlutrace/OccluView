@@ -246,7 +246,7 @@ fn click_tall_screen_with_locale(
 }
 
 fn text_center(output: &egui::FullOutput, label: &str) -> anyhow::Result<egui::Pos2> {
-    crate::i18n::wireframes::text_center(output, label)
+    crate::wireframes::text_center(output, label)
         .ok_or_else(|| anyhow::anyhow!("the production Settings popup should render {label}"))
 }
 

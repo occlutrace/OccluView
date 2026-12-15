@@ -5,7 +5,7 @@ use crate::app::SceneContext;
 use crate::edit_mode::ScreenPolygonSelectionRequest;
 use crate::i18n::message_id;
 use crate::mesh_editor::overlay::EditorTab;
-use crate::ui::ui_theme::ThemeTokens;
+use crate::ui::theme::ThemeTokens;
 use crate::viewer::lasso_capture::{self, LassoEvent};
 use crate::viewer::pick_scene_hit;
 
@@ -17,8 +17,8 @@ impl SceneContext<'_> {
         };
         let accent = ThemeTokens::from_ui(ui).accent();
         match drag {
-            MeshSelectionDrag::Rect { .. } => {
-                let rect = drag.rect();
+            MeshSelectionDrag::Rect { origin, current } => {
+                let rect = egui::Rect::from_two_pos(*origin, *current);
                 ui.painter()
                     .rect_filled(rect, 3.0, accent.gamma_multiply(0.08));
                 ui.painter().rect_stroke(
@@ -61,6 +61,33 @@ impl SceneContext<'_> {
                 // The circle marks the close handle.
                 ui.painter().circle_stroke(first, 4.0, stroke);
             }
+        }
+    }
+
+    /// Start a primary-drag marquee during an edit session. Clear the stored drag when no primary drag or stop is present.
+    fn begin_mesh_selection_drag(
+        &mut self,
+        ctx: &egui::Context,
+        response: &egui::Response,
+        pan_drag_active: bool,
+    ) {
+        let drag_allowed = self.document.edit_mode.has_active_session()
+            && self.tools.editor_tab == EditorTab::EditMesh
+            && !pan_drag_active
+            && !ctx.input(|input| {
+                input.pointer.button_down(egui::PointerButton::Secondary)
+                    || input.pointer.button_down(egui::PointerButton::Middle)
+            });
+        if drag_allowed && response.drag_started_by(egui::PointerButton::Primary) {
+            let origin = ctx.input(|input| input.pointer.press_origin());
+            let current = response.interact_pointer_pos();
+            if let (Some(origin), Some(current)) = (origin, current) {
+                self.document.mesh_selection_drag =
+                    Some(MeshSelectionDrag::Rect { origin, current });
+                ctx.request_repaint();
+            }
+        } else if !response.dragged_by(egui::PointerButton::Primary) && !response.drag_stopped() {
+            self.document.mesh_selection_drag = None;
         }
     }
 

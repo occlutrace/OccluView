@@ -8,7 +8,7 @@ use crate::measure::tool::{ThicknessProbe, ThicknessReading};
 /// Ignore hits this close to the probe origin (mm), so entry neighbours are not exits.
 const SELF_HIT_EPS_MM: f32 = 1.0e-3;
 
-/// Wall thickness at `point` on `triangle_index`; `None` when the normal is undeterminable.
+/// Wall thickness at `point` on `triangle_index`.
 pub(crate) fn probe_wall_thickness(
     entry: &SceneMesh,
     triangle_index: usize,
@@ -80,7 +80,7 @@ fn barycentric_weights(point: Vec3, corner_a: Vec3, corner_b: Vec3, corner_c: Ve
     let d20 = to_point.dot(edge0);
     let d21 = to_point.dot(edge1);
     let denom = d00 * d11 - d01 * d01;
-    if !denom.is_finite() || denom.abs() <= f32::EPSILON {
+    if !denom.is_finite() || denom.abs() <= f32::EPSILON * d00 * d11 {
         return [1.0 / 3.0; 3];
     }
     let weight_b = ((d11 * d20 - d01 * d21) / denom).clamp(0.0, 1.0);

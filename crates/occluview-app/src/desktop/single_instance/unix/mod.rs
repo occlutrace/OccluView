@@ -17,18 +17,23 @@ use super::protocol::{
 use super::{OpenRequest, SingleInstance};
 
 const SOCKET_NAME: &str = "open-requests.sock";
+
 const LOCK_FILE_NAME: &str = "single-instance.lock";
 
 /// Timeout for one socket read, so a peer that sends nothing times out.
 const SOCKET_READ_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Timeout for one socket write to a peer.
 const SOCKET_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Acquire the per-user lock file; `secondary` is true when another handle or process holds it.
 pub(super) fn acquire() -> Result<SingleInstance> {
     let lock_path = lock_file_path().context("locating single-instance lock file")?;
     acquire_lock_file(lock_path)
 }
 
+/// Serve socket open requests on a background thread; a failed bind exits, and
+/// the loop ends when a request cannot be sent to the channel receiver.
 pub(super) fn spawn_socket_listener(sender: mpsc::Sender<OpenRequest>, repaint_ctx: egui::Context) {
     thread::spawn(move || {
         let listener = match bind_socket_listener() {
@@ -57,13 +62,15 @@ pub(super) fn spawn_socket_listener(sender: mpsc::Sender<OpenRequest>, repaint_c
     });
 }
 
+/// Send an unacknowledged request with paths; success means the bytes were written
+/// to the socket. An empty path list returns success without connecting.
 pub(super) fn send_socket_open_request(request: &OpenRequest) -> Result<()> {
     if request.paths.is_empty() {
         return Ok(());
     }
     let path = socket_path().context("locating single-instance socket")?;
     let payload = serialize_request(request)?;
-    let mut stream = UnixStream::connect(&path)
+    let mut stream = connect_socket(&path)
         .with_context(|| format!("connecting single-instance socket {}", path.display()))?;
     stream
         .write_all(&payload)
@@ -88,7 +95,7 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
         return NativeSocketOutcome::Unavailable;
     }
 
-    let Some(mut stream) = connect_socket(&path) else {
+    let Ok(mut stream) = connect_socket(&path) else {
         return NativeSocketOutcome::Unavailable;
     };
     if stream.write_all(payload).is_err() || stream.shutdown(Shutdown::Write).is_err() {
@@ -102,15 +109,15 @@ pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOut
     }
 }
 
-fn connect_socket(path: &Path) -> Option<UnixStream> {
-    let stream = UnixStream::connect(path).ok()?;
-    stream.set_read_timeout(Some(SOCKET_READ_TIMEOUT)).ok()?;
-    stream.set_write_timeout(Some(SOCKET_WRITE_TIMEOUT)).ok()?;
-    Some(stream)
+fn connect_socket(path: &Path) -> std::io::Result<UnixStream> {
+    let stream = UnixStream::connect(path)?;
+    stream.set_read_timeout(Some(SOCKET_READ_TIMEOUT))?;
+    stream.set_write_timeout(Some(SOCKET_WRITE_TIMEOUT))?;
+    Ok(stream)
 }
 
 fn probe_socket(path: &Path) -> bool {
-    let Some(mut stream) = connect_socket(path) else {
+    let Ok(mut stream) = connect_socket(path) else {
         return false;
     };
     if stream.write_all(&CAPABILITY_PROBE).is_err()
@@ -143,18 +150,11 @@ fn lock_file_path() -> Option<PathBuf> {
 }
 
 fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {
-    if let Some(parent) = lock_path.parent() {
-        std::fs::create_dir_all(parent).context("creating single-instance directory")?;
-    }
+    super::lock::ensure_lock_directory(&lock_path).context("creating single-instance directory")?;
 
-    let lock_file = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(&lock_path)
+    let lock_file = super::lock::open_lock_file(&lock_path)
         .context("opening single-instance lock file")?;
-    let Some(mut lock_file) = super::lock::classify_lock(lock_file)? else {
+    let Some(mut lock_file) = super::lock::try_lock_file(lock_file)? else {
         return Ok(SingleInstance {
             lock_file: None,
             secondary: true,

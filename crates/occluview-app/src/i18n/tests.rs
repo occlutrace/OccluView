@@ -1,10 +1,10 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(clippy::expect_used, reason = "test setup expects fixed catalog renders and temp directories")]
 
 use super::catalog::args;
 use super::os::OsLocaleSource;
 use super::*;
 
-struct Fixed(Vec<&'static str>);
+pub(super) struct Fixed(pub(super) Vec<&'static str>);
 
 impl OsLocaleSource for Fixed {
     fn preferred_languages(&self) -> Vec<String> {
@@ -168,7 +168,7 @@ fn preference_survives_restart_through_sidecar() {
 fn missing_message_never_blanks_or_leaks_key() {
     let source = Fixed(vec!["ru"]);
     let (manager, _) = LocaleManager::startup(None, &source);
-    let rendered = manager.text_unchecked("no-such-key");
+    let rendered = manager.tr(MessageId::new("no-such-key"));
     assert_eq!(rendered, "⟦no-such-key⟧");
 }
 
@@ -219,6 +219,13 @@ fn language_options_cover_every_embedded_catalog() {
     assert_eq!(endonym("en"), "English");
     assert_eq!(endonym("pt-BR"), "Português (Brasil)");
     assert_eq!(endonym("xx"), "xx");
+}
+
+#[test]
+fn known_unembedded_tags_have_native_endonyms() {
+    assert_eq!(endonym("zh-Hans"), "简体中文");
+    assert_eq!(endonym("ja"), "日本語");
+    assert_eq!(endonym("ko"), "한국어");
 }
 
 #[test]

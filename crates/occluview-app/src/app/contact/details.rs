@@ -13,7 +13,7 @@ use crate::contact::antagonist_candidates;
 use crate::contact::state::{ContactPair, ContactStatus};
 use crate::i18n::message_id;
 use crate::ui::chip::chip;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 pub(in crate::app) fn occupied_contact_details_rect(
     ctx: &egui::Context,
@@ -53,7 +53,7 @@ impl SceneContext<'_> {
 
         let details_response = ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
             ui.set_width(width);
-            ui_theme::overlay_frame(ui_theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
+            theme::overlay_frame(theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
                 ui.set_width(width - 20.0);
                 ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
                 egui::ScrollArea::vertical()
@@ -85,7 +85,7 @@ impl SceneContext<'_> {
                         if let Some(sentence) = shown.sentence {
                             ui.label(
                                 egui::RichText::new(locale.tr(sentence.key()))
-                                    .color(ui_theme::ThemeTokens::from_ui(ui).text_weak())
+                                    .color(theme::ThemeTokens::from_ui(ui).text_weak())
                                     .size(11.0),
                             )
                             .on_hover_text(locale.tr(status_hint_key(sentence)));
@@ -170,7 +170,7 @@ fn paint_antagonist_picker(
     ui.label(
         egui::RichText::new(locale.tr(message_id!("contact-antagonist-pick")))
             .size(11.0)
-            .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+            .color(theme::ThemeTokens::from_ui(ui).text_muted()),
     )
     .on_hover_text(locale.tr(message_id!("contact-antagonist-pick-hint")));
     for (id, name) in candidates {
@@ -178,7 +178,7 @@ fn paint_antagonist_picker(
             ui,
             ui.available_width(),
             None,
-            &crate::ui::text::shorten_tail(name),
+            &crate::ui::text_fit::shorten_tail(name),
             !busy,
             false,
         )
@@ -237,7 +237,7 @@ fn paint_stats(
                 let label = ui.label(
                     egui::RichText::new(locale.tr(key))
                         .size(11.0)
-                        .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
+                        .color(theme::ThemeTokens::from_ui(ui).text_weak()),
                 );
                 // Balance row splits contact area at the subject's mean vertex x, not by contact count.
                 if key == message_id!("contact-stats-balance") {

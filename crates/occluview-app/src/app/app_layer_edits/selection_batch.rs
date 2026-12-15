@@ -24,7 +24,9 @@ use super::whole_mesh::{
 /// reports, source layers edited in place, and removed layer count.
 #[derive(Debug)]
 pub(crate) struct SelectionBatchOutcome {
+    /// Scene-change flags reported for this batch.
     pub(crate) apply: LayerContextApply,
+    /// First refusal reason when the batch changed nothing.
     pub(super) refusal: Option<SelectionBatchRefusal>,
     /// Close Holes report per targeted layer.
     pub(super) holes: Vec<(SceneMeshId, MeshEditReport)>,
@@ -35,8 +37,8 @@ pub(crate) struct SelectionBatchOutcome {
     pub(super) removed_layers: usize,
 }
 
-#[derive(Debug)]
 /// Reason a visible selection batch was refused without changing the scene.
+#[derive(Debug)]
 pub(super) enum SelectionBatchRefusal {
     NoSelection,
     StaleSelection,
@@ -108,6 +110,7 @@ impl PlannedEdit {
     }
 }
 
+/// Apply one selection action to every visible selected layer with no rim limit; test wrapper.
 #[cfg(test)]
 pub(in crate::app) fn apply_visible_selected_face_mesh_edit_action_for_test(
     scene: &mut Scene,

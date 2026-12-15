@@ -1,16 +1,20 @@
 use std::sync::Arc;
 
+use occluview_core::{Mesh, Scene, SceneMesh};
 use occluview_mesh_edit::{MeshEditWarning, RepairReport};
 
 use crate::app::OccluViewApp;
+use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController};
 use crate::i18n::LocaleManager;
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 use super::super::repair::{
     apply_layer_repair_action, apply_layer_repair_action_with_status, clean_mesh_status,
     repaired_status, LayerRepairOutcome,
 };
-use super::*;
-use super::commit::commit_scene;
+use super::super::undo_redo::apply_layer_undo;
+use super::commit_scene;
+use super::{clean_tetrahedron, request, vertex};
 
 /// A tetrahedron with one duplicated face, otherwise clean.
 fn dirty_tetrahedron() -> Option<Mesh> {
@@ -55,7 +59,7 @@ fn repair_layer_action_repairs_defects_and_records_single_undo() {
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
     assert_eq!(
         edit_mode.finish_layer_edit_success(token),
-        crate::edit_mode::BusyFinish::Applied
+        BusyFinish::Applied
     );
     assert_eq!(edit_mode.undo_len(), 1);
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
@@ -236,4 +240,35 @@ fn repair_stale_index_resolves_without_touching_undo() {
     assert!(!apply.scene_changed);
     assert_eq!(context.document.edit_mode.undo_len(), 1);
     assert!(!context.document.has_unsaved_mesh_edits());
+}
+
+#[test]
+fn repair_layer_request_records_one_undo_marks_unsaved_and_sets_repaired_status() {
+    let Some(mesh) = dirty_tetrahedron() else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[0].id();
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let request = request(&scene, 0, LayerContextAction::RepairMesh);
+
+    let apply = apply_layer_repair_action_with_status(&mut context, &mut scene, &[], request);
+
+    assert!(apply.scene_changed);
+    assert!(apply.structural_scene_change);
+    assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
+    assert!(context.document.unsaved_edit_layer_ids.contains(&layer_id));
+    assert_eq!(context.document.edit_mode.undo_len(), 1);
+    assert_eq!(context.document.edit_mode.undo_layer_id(), Some(layer_id));
+    assert_eq!(context.document.edit_mode.redo_layer_id(), None);
+    assert!(!context.document.edit_mode.is_busy());
+    let Some(status) = context.scene_ui.status_message.as_deref() else {
+        panic!("a repaired layer must set the status");
+    };
+    assert!(status.starts_with("Repaired "), "unexpected status {status:?}");
 }

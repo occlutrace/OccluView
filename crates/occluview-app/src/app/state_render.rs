@@ -15,12 +15,14 @@ use crate::invalidation::RenderInvalidation;
 use crate::live_viewport::SharedLiveViewport;
 use crate::viewer::DEFAULT_RENDER_EXTENT_PX;
 
+/// One rendered viewport frame: GPU texture, CPU pixel bytes, and pixel size.
 pub(super) struct RenderedFrame {
     pub(super) texture: egui::TextureHandle,
     pub(super) pixels: Vec<u8>,
     pub(super) size_px: [u16; 2],
 }
 
+/// Per-scene render state: camera, live viewport, GPU caches, and invalidation.
 pub(super) struct RenderState {
     pub(super) camera: Option<Camera>,
     pub(super) live_viewport: Option<SharedLiveViewport>,
@@ -38,16 +40,18 @@ pub(super) struct RenderState {
     pub(super) rendered: Option<RenderedFrame>,
     pub(super) invalidation: RenderInvalidation,
     /// Last section contour computed for a plane, keyed by plane bits and each
-    /// visible layer's id, geometry id, and transform, with tint excluded.
+    /// visible triangle-mesh layer's id, geometry id, and transform, with tint excluded.
     pub(super) section_cache: SectionCache,
 }
 
 impl RenderState {
+    /// Drop the prepared scene and selection overlay caches.
     pub(super) fn drop_prepared_scene(&mut self) {
         self.prepared_scene = None;
         self.prepared_selection_overlay = None;
     }
 
+    /// Clear the camera, rendered frame, and invalidation flags.
     pub(super) fn clear_camera_and_frame(&mut self) {
         self.camera = None;
         self.rendered = None;
@@ -101,6 +105,33 @@ mod tests {
         assert!(state.prepared_selection_overlay.is_none());
         assert!(state.rendered.is_none());
         assert!(!state.offscreen_failed);
+        assert!(!state.invalidation.redraw_pending());
+        assert!(!state.invalidation.live_scene_stale());
+        assert!(!state.invalidation.offscreen_scene_stale());
+        assert!(!state.invalidation.live_overlay_stale());
+        assert!(!state.invalidation.offscreen_overlay_stale());
+    }
+
+    #[test]
+    fn granted_texture_dimension_falls_back_to_the_app_cap() {
+        let state = RenderState::new(None);
+
+        assert_eq!(
+            state.granted_texture_dimension(),
+            MAX_RENDER_TEXTURE_DIMENSION
+        );
+    }
+
+    #[test]
+    fn clear_camera_and_frame_resets_camera_and_invalidation() {
+        let mut state = RenderState::new(None);
+        state.camera = Some(Camera::default());
+        state.invalidation.scene_geometry_changed();
+
+        state.clear_camera_and_frame();
+
+        assert!(state.camera.is_none());
+        assert!(state.rendered.is_none());
         assert!(!state.invalidation.redraw_pending());
         assert!(!state.invalidation.live_scene_stale());
         assert!(!state.invalidation.offscreen_scene_stale());

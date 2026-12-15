@@ -1,4 +1,7 @@
-use std::time::Duration;
+#[cfg(unix)]
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 
 use super::*;
 
@@ -25,8 +28,6 @@ fn fallback_queue_reads_reject_files_just_over_the_protocol_limit() -> Result<()
 #[cfg(unix)]
 #[test]
 fn local_startup_queue_publishes_native_paths_without_a_peer_probe() -> Result<()> {
-    use std::os::unix::ffi::{OsStrExt, OsStringExt};
-
     let dir = std::env::temp_dir().join(format!(
         "occluview-local-native-queue-{}-{}",
         std::process::id(),
@@ -63,8 +64,9 @@ fn local_startup_queue_publishes_native_paths_without_a_peer_probe() -> Result<(
 fn a_disk_request_is_visible_only_after_its_payload_is_complete() -> Result<()> {
     use std::io::Write;
 
-    let dir =
+    let base =
         std::env::temp_dir().join(format!("occluview-request-publish-{}", std::process::id()));
+    let dir = base.join(unique_request_id());
     std::fs::create_dir_all(&dir)?;
     let path = dir.join("request.open");
     let request = OpenRequest {
@@ -96,7 +98,7 @@ fn a_disk_request_is_visible_only_after_its_payload_is_complete() -> Result<()> 
         take_open_requests_in(&dir).is_empty(),
         "a request is delivered once"
     );
-    std::fs::remove_dir_all(dir)?;
+    std::fs::remove_dir_all(base)?;
     Ok(())
 }
 
@@ -122,6 +124,19 @@ fn disk_probe_ack_is_nonce_bound_and_published_before_probe_removal() -> Result<
     let ack = std::fs::read(&ack_path)?;
     assert!(is_fallback_ack(&ack, CAPABILITY_ACK, nonce));
     assert!(!is_fallback_ack(&ack, CAPABILITY_ACK, "probe-123-46"));
+
+    let blocked_nonce = "probe-999-88";
+    let blocked_probe = dir.join(format!("{blocked_nonce}.probe"));
+    let blocked_ack = dir.join(format!("{blocked_nonce}.ack"));
+    std::fs::write(&blocked_probe, CAPABILITY_PROBE)?;
+    std::fs::create_dir(&blocked_ack)?;
+
+    process_native_probes_in(&dir);
+
+    assert!(
+        blocked_probe.exists(),
+        "a probe stays in place while its acknowledgement cannot be published"
+    );
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
@@ -129,8 +144,6 @@ fn disk_probe_ack_is_nonce_bound_and_published_before_probe_removal() -> Result<
 #[cfg(unix)]
 #[test]
 fn native_request_is_claimed_until_queue_ack_is_published() -> Result<()> {
-    use std::os::unix::ffi::OsStringExt;
-
     let dir = std::env::temp_dir().join(format!(
         "occluview-native-queue-{}-{}",
         std::process::id(),
@@ -173,6 +186,7 @@ fn disk_fallback_listener_exits_when_listener_is_dropped() {
         std::env::temp_dir().join(format!("occluview-fallback-exit-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&state_dir);
     assert!(std::fs::create_dir_all(&state_dir).is_ok());
+    let previous_state_dir = std::env::var_os(crate::desktop::app_paths::TEST_STATE_DIR_ENV);
     std::env::set_var(crate::desktop::app_paths::TEST_STATE_DIR_ENV, &state_dir);
 
     let (sender, receiver) = mpsc::channel::<OpenRequest>();
@@ -193,13 +207,16 @@ fn disk_fallback_listener_exits_when_listener_is_dropped() {
         matches!(exited_rx.recv_timeout(Duration::from_secs(5)), Ok(Ok(()))),
         "disk fallback poller did not exit within 5 s of its listener being dropped"
     );
+    match previous_state_dir {
+        Some(value) => std::env::set_var(crate::desktop::app_paths::TEST_STATE_DIR_ENV, value),
+        None => std::env::remove_var(crate::desktop::app_paths::TEST_STATE_DIR_ENV),
+    }
+    let _ = std::fs::remove_dir_all(&state_dir);
 }
 
 #[cfg(unix)]
 #[test]
 fn disk_queue_directory_and_files_are_owner_only() -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = std::env::temp_dir().join(format!(
         "occluview-private-queue-{}-{}",
         std::process::id(),
@@ -216,6 +233,166 @@ fn disk_queue_directory_and_files_are_owner_only() -> Result<()> {
     assert_eq!(entries.len(), 1);
     let file_mode = entries[0].metadata()?.permissions().mode() & 0o777;
     assert_eq!(file_mode, 0o600, "queued request files must be owner-only");
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn disk_queue_tightens_a_preexisting_directory_to_owner_only() -> Result<()> {
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-preexisting-queue-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755))?;
+
+    publish_new_open_request_in(&dir, b"payload")?;
+
+    assert_eq!(
+        std::fs::metadata(&dir)?.permissions().mode() & 0o777,
+        0o700
+    );
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn disk_queue_rejects_a_symlinked_request_directory() -> Result<()> {
+    use std::os::unix::fs::symlink;
+
+    let base = std::env::temp_dir().join(format!(
+        "occluview-symlinked-queue-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    let real = base.join("real");
+    let link = base.join("link");
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&real)?;
+    symlink(&real, &link)?;
+
+    assert!(ensure_private_dir(&link).is_err());
+    std::fs::remove_dir_all(base)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn publishing_a_queue_file_does_not_follow_a_symlinked_partial_path() -> Result<()> {
+    use std::os::unix::fs::symlink;
+
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-symlinked-partial-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    let victim = dir.join("victim.txt");
+    std::fs::write(&victim, b"keep")?;
+    let target = dir.join("request.open");
+    symlink(&victim, target.with_extension("partial"))?;
+
+    let result = publish_request_file(&target, b"payload", write_private_file);
+
+    assert!(
+        result.is_err(),
+        "a pre-existing partial symlink must not be followed"
+    );
+    assert_eq!(std::fs::read(&victim)?, b"keep");
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
+#[test]
+fn cleanup_removes_stale_auxiliary_queue_files_and_keeps_open_requests() -> Result<()> {
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-orphan-cleanup-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    let stale_modified = SystemTime::now()
+        .checked_sub(ORPHAN_FILE_MAX_AGE + Duration::from_secs(1))
+        .expect("test clock supports the orphan age");
+    for name in [
+        "stale.ack",
+        "stale.probe",
+        "stale.processing",
+        "stale.partial",
+        "stale.open",
+        "fresh.ack",
+    ] {
+        let path = dir.join(name);
+        std::fs::write(&path, b"x")?;
+        if name.starts_with("stale") {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(&path)?
+                .set_modified(stale_modified)?;
+        }
+    }
+    let directory = dir.join("directory.ack");
+    std::fs::create_dir(&directory)?;
+
+    cleanup_orphaned_native_files(&dir);
+
+    for name in ["stale.ack", "stale.probe", "stale.processing", "stale.partial"] {
+        assert!(
+            !dir.join(name).exists(),
+            "{name} is removed after the orphan age"
+        );
+    }
+    assert!(
+        dir.join("stale.open").exists(),
+        "queued open requests are kept"
+    );
+    assert!(
+        dir.join("fresh.ack").exists(),
+        "files younger than the orphan age are kept"
+    );
+    assert!(directory.exists(), "directories are skipped");
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
+#[test]
+fn valid_request_nonce_accepts_generated_ids_and_rejects_path_characters() {
+    assert!(valid_request_nonce(&unique_request_id()));
+    assert!(valid_request_nonce("abc-123-XYZ"));
+    assert!(valid_request_nonce(&"a".repeat(64)));
+    assert!(!valid_request_nonce(""));
+    assert!(!valid_request_nonce(".."));
+    assert!(!valid_request_nonce("a/b"));
+    assert!(!valid_request_nonce("a\\b"));
+    assert!(!valid_request_nonce("a.b"));
+    assert!(!valid_request_nonce(&"a".repeat(65)));
+}
+
+#[test]
+fn failed_publish_removes_the_partial_queue_file() -> Result<()> {
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-failed-publish-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    let target = dir.join("request.open");
+    std::fs::create_dir(&target)?;
+
+    let result = publish_request_file(&target, b"payload", write_private_file);
+
+    assert!(result.is_err(), "publishing over a directory must fail");
+    assert!(
+        !target.with_extension("partial").exists(),
+        "a failed rename removes the partial queue file"
+    );
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }

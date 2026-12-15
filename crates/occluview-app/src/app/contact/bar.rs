@@ -9,7 +9,7 @@ use super::status_hint_key;
 use crate::app::workspace::id::SceneKey;
 use crate::contact::state::{ContactMode, ContactStatus};
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 const BAR_HEIGHT: f32 = 42.0;
 
@@ -48,6 +48,7 @@ const BAR_LAYERS_GAP: f32 = 12.0;
 
 const CLOSE_BUTTON_WIDTH: f32 = 26.0;
 
+/// Horizontal inner margin of `theme::overlay_frame()`.
 const FRAME_PADDING_X: f32 = 10.0;
 
 const BAR_ITEM_SPACING: f32 = 8.0;
@@ -99,7 +100,7 @@ impl SceneContext<'_> {
                 ui.set_width(inner.width());
                 ui.set_height(rect.height());
                 ui.set_max_width(inner.width());
-                ui_theme::overlay_frame(ui_theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
+                theme::overlay_frame(theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
                     ui.set_max_width(inner.width());
                     paint_strip(
                         ui,
@@ -224,7 +225,7 @@ fn paint_strip(
         paint_identity(ui, view.title);
         ui.add_space(2.0);
         paint_mode_pair(ui, locale, view.mode, request);
-        ui_theme::vertical_divider(ui, CHIP_HEIGHT - 8.0);
+        theme::vertical_divider(ui, CHIP_HEIGHT - 8.0);
 
         let actions_width = DETAILS_BUTTON_WIDTH
             + CLOSE_BUTTON_WIDTH
@@ -259,7 +260,7 @@ fn paint_strip(
             ui.label(
                 egui::RichText::new(locale.tr(status.key()))
                     .size(11.0)
-                    .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
+                    .color(theme::ThemeTokens::from_ui(ui).text_weak()),
             )
             .on_hover_text(locale.tr(status_hint_key(status)));
         }
@@ -304,9 +305,9 @@ fn paint_close_control(
         close_rect.shrink(5.0),
         AppIcon::Close,
         if close_response.hovered() {
-            ui_theme::ThemeTokens::from_ui(ui).accent()
+            theme::ThemeTokens::from_ui(ui).accent()
         } else {
-            ui_theme::ThemeTokens::from_ui(ui).text_weak()
+            theme::ThemeTokens::from_ui(ui).text_weak()
         },
     );
     if close_response
@@ -379,7 +380,7 @@ fn paint_identity(ui: &mut egui::Ui, title: &str) {
         ui.painter(),
         rect,
         AppIcon::Contacts,
-        ui_theme::ThemeTokens::from_ui(ui).accent(),
+        theme::ThemeTokens::from_ui(ui).accent(),
     );
     response.on_hover_text(title);
 }
@@ -423,7 +424,7 @@ fn paint_load(
             let label_response = ui.label(
                 egui::RichText::new(label.clone())
                     .size(10.5)
-                    .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
+                    .color(theme::ThemeTokens::from_ui(ui).text_weak()),
             );
             let item_spacing = ui.spacing().item_spacing.x;
             let value_width = if show_value { LOAD_VALUE_WIDTH } else { 0.0 };
@@ -523,7 +524,7 @@ fn paint_legend(
             egui::pos2(ramp.left() + fraction * ramp.width(), ramp.top()),
             egui::vec2(ramp.width() / steps + 1.0, ramp.height()),
         );
-        painter.rect_filled(cell, 0.0, ui_theme::ThemeTokens::from_ui(ui).panel_fill());
+        painter.rect_filled(cell, 0.0, theme::ThemeTokens::from_ui(ui).panel_fill());
         painter.rect_filled(
             cell,
             0.0,
@@ -533,7 +534,7 @@ fn paint_legend(
     painter.rect_stroke(
         ramp,
         2.0,
-        egui::Stroke::new(1.0, ui_theme::ThemeTokens::from_ui(ui).hairline()),
+        egui::Stroke::new(1.0, theme::ThemeTokens::from_ui(ui).hairline()),
         egui::StrokeKind::Inside,
     );
 
@@ -546,14 +547,14 @@ fn paint_legend(
         egui::Align2::LEFT_TOP,
         gap_label,
         egui::FontId::proportional(9.0),
-        ui_theme::ThemeTokens::from_ui(ui).text_muted(),
+        theme::ThemeTokens::from_ui(ui).text_muted(),
     );
     painter.text(
         egui::pos2(ramp.right(), label_y),
         egui::Align2::RIGHT_TOP,
         penetration_label,
         egui::FontId::proportional(9.0),
-        ui_theme::ThemeTokens::from_ui(ui).text_muted(),
+        theme::ThemeTokens::from_ui(ui).text_muted(),
     );
 }
 

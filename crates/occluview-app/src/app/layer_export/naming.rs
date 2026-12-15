@@ -38,6 +38,11 @@ fn existing_file_names(directory: &Path) -> HashSet<String> {
         .collect()
 }
 
+/// Locale-independent stem for default export filenames.
+fn ascii_layer_stem(index: usize) -> String {
+    format!("layer-{}", index + 1)
+}
+
 pub(in crate::app) fn default_layer_export_stem(
     paths: &[PathBuf],
     scene: &Scene,
@@ -56,7 +61,7 @@ pub(in crate::app) fn default_layer_export_stem(
     let stem = raw
         .map(sanitize_filename_stem)
         .filter(|stem| !stem.is_empty())
-        .unwrap_or_else(|| crate::layers_overlay::ascii_layer_stem(index));
+        .unwrap_or_else(|| ascii_layer_stem(index));
     strip_repeated_export_suffix(stem, format)
 }
 

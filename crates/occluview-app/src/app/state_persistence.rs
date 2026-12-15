@@ -20,9 +20,10 @@ use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
 use super::workspace::id::SceneKey;
 
-/// How long the sculpt sliders must stay still before settings are marked dirty.
+/// How long sculpt control changes wait before settings are marked dirty.
 const SCULPT_SETTINGS_PERSIST_DELAY: Duration = Duration::from_secs(1);
 
+/// Persisted settings, recent files, export directory, and update-notice state.
 pub(super) struct PersistenceState {
     pub(super) settings: Settings,
     pub(super) settings_persistence: SettingsPersistence,
@@ -126,13 +127,7 @@ impl PersistenceState {
                     .record_failure(now, "application state directory is unavailable".to_owned()),
             }
         }
-        if let Some(delay) = self
-            .settings_persistence
-            .retry_after(now)
-            .into_iter()
-            .chain(self.language_persistence.retry_after(now))
-            .min()
-        {
+        if let Some(delay) = self.language_persistence.retry_after(now) {
             ctx.request_repaint_after(delay);
         }
     }
@@ -209,22 +204,9 @@ fn mark_recent_files_cleared(recent_files: &mut RecentFiles, writable: &mut bool
 mod tests {
     use super::*;
 
-    fn empty_persistence() -> PersistenceState {
-        PersistenceState {
-            settings: Settings::default(),
-            settings_persistence: SettingsPersistence::default(),
-            language_persistence: SettingsPersistence::default(),
-            recent_files: RecentFiles::new(10),
-            recent_files_writable: true,
-            last_export_dir: None,
-            update_notice: UpdateNotice::begin_check(false),
-            sculpt_settings_last_change_at: None,
-        }
-    }
-
     #[test]
     fn recent_scenes_accumulate_without_touching_disk() {
-        let mut persistence = empty_persistence();
+        let mut persistence = PersistenceState::for_tests();
 
         assert!(persistence.recent_files.is_empty());
         persistence.push_recent_paths(&[PathBuf::from("/tmp/a.stl")]);
@@ -246,7 +228,7 @@ mod tests {
     fn brush_preferences_wait_for_the_last_slider_change_before_saving() {
         let ctx = egui::Context::default();
         let key = SceneKey::INITIAL;
-        let mut persistence = empty_persistence();
+        let mut persistence = PersistenceState::for_tests();
         persistence.sync_sculpt_preferences(&ctx, key);
         let Some(aged_timestamp) = Instant::now().checked_sub(Duration::from_secs(2)) else {
             panic!("test clock cannot represent the settling interval");
@@ -278,7 +260,7 @@ mod tests {
     fn brush_preferences_flush_a_first_change_on_window_close() {
         let ctx = egui::Context::default();
         let key = SceneKey::INITIAL;
-        let mut persistence = empty_persistence();
+        let mut persistence = PersistenceState::for_tests();
         let mut input = egui::RawInput::default();
         let Some(viewport) = input.viewports.get_mut(&egui::ViewportId::ROOT) else {
             panic!("root viewport missing");
@@ -311,7 +293,7 @@ mod tests {
             SceneKey::INITIAL,
             share,
         );
-        let mut persistence = empty_persistence();
+        let mut persistence = PersistenceState::for_tests();
 
         persistence.sync_sculpt_preferences(&ctx, SceneKey::INITIAL);
 
@@ -345,5 +327,15 @@ mod tests {
             persistence.settings.sculpt_radii_mm.map(f32::to_bits),
             expected_radii.map(f32::to_bits)
         );
+    }
+
+    #[test]
+    fn read_only_recent_history_ignores_pushed_paths() {
+        let mut persistence = PersistenceState::for_tests();
+        persistence.recent_files_writable = false;
+
+        persistence.push_recent_paths(&[PathBuf::from("/tmp/a.stl")]);
+
+        assert!(persistence.recent_files.is_empty());
     }
 }

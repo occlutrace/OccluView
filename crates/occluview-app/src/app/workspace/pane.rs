@@ -11,7 +11,7 @@ use crate::app::OccluViewApp;
 use crate::i18n::message_id;
 use crate::ui::accessibility;
 use crate::ui::icons::{paint, AppIcon};
-use crate::ui::ui_theme::ThemeTokens;
+use crate::ui::theme::ThemeTokens;
 use super::pane_geometry::pane_header_rect;
 use super::pointer::VisiblePane;
 

@@ -1,6 +1,4 @@
 use occluview_core::SceneMeshId;
-use occluview_mesh_edit::scene::SectionCache;
-
 use crate::app::workspace::id::SceneKey;
 use crate::app::OccluViewApp;
 use crate::i18n::message_id;
@@ -21,12 +19,11 @@ impl OccluViewApp {
         }
         for key in [source, destination] {
             if let Some(mut scene) = self.scene_context(key) {
-                scene.render.prepared_scene = None;
-                scene.render.prepared_selection_overlay = None;
+                scene.render.drop_prepared_scene();
                 scene.render.rendered = None;
-                scene.render.section_cache = SectionCache::new();
+                scene.render.section_cache.clear();
                 scene.render.invalidation.scene_geometry_changed();
-                scene.document.mesh_selection_drag = None;
+                scene.document.clear_mesh_selection_drag();
                 let contact_pair = scene.tools.contacts.pair();
                 if contact_pair.is_some_and(|pair| {
                     layer_ids.contains(&pair.subject) || layer_ids.contains(&pair.antagonist)

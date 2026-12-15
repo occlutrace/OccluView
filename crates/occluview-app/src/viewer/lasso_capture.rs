@@ -3,16 +3,20 @@
 
 use eframe::egui::Pos2;
 
+/// Minimum captured points before the outline can close.
 pub(crate) const MIN_LASSO_POINTS: usize = 3;
 
-/// Pressing this close (screen px) to the first point closes the outline.
-pub(crate) const CLOSE_FIRST_RADIUS_PX: f32 = 8.0;
+/// Close-press radius around the first point, in screen px.
+const CLOSE_FIRST_RADIUS_PX: f32 = 8.0;
 
 /// Minimum cursor travel between samples and presses, in screen px.
-pub(crate) const FREEHAND_MIN_SPACING_PX: f32 = 4.0;
+const FREEHAND_MIN_SPACING_PX: f32 = 4.0;
 
 /// One frame of pointer and key input. Screen points.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per independent frame input the lasso consumes"
+)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct LassoFrameInput {
     pub pressed: bool,
@@ -24,20 +28,24 @@ pub(crate) struct LassoFrameInput {
     pub over_viewport: bool,
     /// Press position on a press frame, else the cursor.
     pub pointer_pos: Option<Pos2>,
-    /// First captured point, if any. Pressing near it closes the outline.
+    /// First captured point, if any.
     pub first_point: Option<Pos2>,
     pub last_point: Option<Pos2>,
     pub point_count: usize,
 }
 
+/// One frame's decision for the lasso outline.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum LassoEvent {
     /// Append an explicit vertex, creating the outline if none exists.
     AddPoint(Pos2),
     /// Append a freehand sample from a drag.
     Sample(Pos2),
+    /// Finish the outline with the captured points.
     Close,
+    /// Discard the active outline.
     Drop,
+    /// Leave the outline unchanged.
     None,
 }
 
@@ -157,6 +165,16 @@ mod tests {
     }
 
     #[test]
+    fn freehand_drag_without_an_outline_is_ignored() {
+        let input = LassoFrameInput {
+            down: true,
+            pointer_pos: Some(pos2(10.0, 10.0)),
+            ..frame(&[])
+        };
+        assert_eq!(decide(&input), LassoEvent::None);
+    }
+
+    #[test]
     fn coincident_press_is_deduped() {
         let input = LassoFrameInput {
             pressed: true,
@@ -263,5 +281,43 @@ mod tests {
             ..frame(&[pos2(0.0, 0.0), pos2(5.0, 5.0)])
         };
         assert_eq!(decide(&input), LassoEvent::Drop);
+    }
+
+    #[test]
+    fn close_radius_and_freehand_spacing_include_their_boundaries() {
+        let points = [pos2(100.0, 100.0), pos2(200.0, 100.0), pos2(150.0, 200.0)];
+        let at_close_radius = LassoFrameInput {
+            pressed: true,
+            pointer_pos: Some(pos2(108.0, 100.0)),
+            ..frame(&points)
+        };
+        assert_eq!(decide(&at_close_radius), LassoEvent::Close);
+
+        let outside_close_radius = LassoFrameInput {
+            pressed: true,
+            pointer_pos: Some(pos2(108.1, 100.0)),
+            ..frame(&points)
+        };
+        assert_eq!(
+            decide(&outside_close_radius),
+            LassoEvent::AddPoint(pos2(108.1, 100.0))
+        );
+
+        let at_freehand_spacing = LassoFrameInput {
+            down: true,
+            pointer_pos: Some(pos2(104.0, 100.0)),
+            ..frame(&[pos2(100.0, 100.0)])
+        };
+        assert_eq!(
+            decide(&at_freehand_spacing),
+            LassoEvent::Sample(pos2(104.0, 100.0))
+        );
+
+        let inside_freehand_spacing = LassoFrameInput {
+            down: true,
+            pointer_pos: Some(pos2(103.0, 100.0)),
+            ..frame(&[pos2(100.0, 100.0)])
+        };
+        assert_eq!(decide(&inside_freehand_spacing), LassoEvent::None);
     }
 }

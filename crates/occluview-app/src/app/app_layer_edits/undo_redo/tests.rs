@@ -2,10 +2,12 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use glam::Vec3;
+
 use occluview_core::test_support::two_triangle_mesh;
 use occluview_core::{Mesh, SceneMesh, ScenePickHit, UnitConfidence, UnitInterpretation, Vertex};
 
 use crate::app::OccluViewApp;
+use crate::app::app_layer_edits::apply_layer_context_action_with_status;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
 
 use super::super::selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
@@ -134,6 +136,51 @@ fn layer_edit_redo_installs_the_undone_mesh_and_marks_the_layer_unsaved() {
 }
 
 #[test]
+fn undoing_cut_clears_the_unsaved_marker_of_the_removed_layer() {
+    let Some(mesh) = two_triangle_mesh(Some("scan")) else {
+        panic!("a two-triangle fixture is a valid mesh");
+    };
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let source_id = scene.meshes()[0].id();
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    assert!(context.document.edit_mode.select_face_hit(
+        &scene,
+        ScenePickHit {
+            layer_index: 0,
+            layer_id: source_id,
+            triangle_index: 0,
+            point: Vec3::ZERO,
+            distance: 1.0,
+        },
+    ));
+    let apply = apply_layer_context_action_with_status(
+        &mut context,
+        &mut scene,
+        &[],
+        LayerContextRequest {
+            index: 0,
+            layer_id: source_id,
+            action: LayerContextAction::CutSelectionToNewLayer,
+        },
+    );
+    assert!(apply.scene_changed);
+    assert_eq!(scene.meshes().len(), 2);
+    assert_eq!(context.document.unsaved_edit_layer_ids.len(), 2);
+
+    assert!(apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]).scene_changed);
+    assert_eq!(scene.meshes().len(), 1);
+    assert_eq!(
+        context.document.unsaved_edit_layer_ids,
+        BTreeSet::from([source_id])
+    );
+}
+
+#[test]
 fn unit_confirmation_undo_and_redo_mark_the_changed_units_unsaved() {
     let Ok(mesh) = Mesh::new(
         Some("ambiguous scan".into()),
@@ -184,4 +231,84 @@ fn unit_confirmation_undo_and_redo_mark_the_changed_units_unsaved() {
         UnitConfidence::ConfirmedByOperator
     );
     assert!(context.document.unsaved_edit_layer_ids.contains(&layer_id));
+}
+
+#[test]
+fn apply_layer_undo_with_status_ignores_non_undo_requests() {
+    let Some(mesh) = two_triangle_mesh(Some("scan")) else {
+        panic!("a two-triangle fixture is a valid mesh");
+    };
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[0].id();
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let Some(token) = context
+        .document
+        .edit_mode
+        .begin_scene_edit(&scene, layer_id, EditModeCommand::InvertNormals)
+    else {
+        panic!("the scene edit starts");
+    };
+    let _ = context
+        .document
+        .edit_mode
+        .finish_scene_edit_success(token, &scene);
+    let request = LayerContextRequest {
+        index: 0,
+        layer_id,
+        action: LayerContextAction::InvertNormals,
+    };
+
+    let apply = apply_layer_undo_with_status(&mut context, &mut scene, &[], request);
+
+    assert!(!apply.scene_changed, "a non-undo request must not rewrite the scene");
+    assert_eq!(context.document.edit_mode.undo_layer_id(), Some(layer_id));
+    assert!(context.scene_ui.status_message.is_none());
+}
+
+#[test]
+fn undo_after_a_layer_is_added_reports_unavailable_status() {
+    let Some(mesh) = two_triangle_mesh(Some("scan")) else {
+        panic!("a two-triangle fixture is a valid mesh");
+    };
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[0].id();
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let Some(token) = context
+        .document
+        .edit_mode
+        .begin_scene_edit(&scene, layer_id, EditModeCommand::InvertNormals)
+    else {
+        panic!("the scene edit starts");
+    };
+    let _ = context
+        .document
+        .edit_mode
+        .finish_scene_edit_success(token, &scene);
+    let Some(appended) = two_triangle_mesh(Some("appended")) else {
+        panic!("a two-triangle fixture is a valid mesh");
+    };
+    scene.add(SceneMesh::new(appended));
+
+    let apply = apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]);
+
+    assert!(!apply.scene_changed);
+    assert_eq!(scene.meshes().len(), 2);
+    let expected = context.ui.locale.tr_with(
+        crate::i18n::message_id!("undo-unavailable"),
+        &[("layer", "scan")],
+    );
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(expected.as_str())
+    );
 }

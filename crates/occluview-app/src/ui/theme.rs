@@ -4,6 +4,7 @@ use eframe::egui;
 
 use crate::app_settings::ThemePreference;
 
+/// Color tokens for the light or dark chrome theme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ThemeTokens {
     dark: bool,
@@ -24,7 +25,7 @@ impl ThemeTokens {
         Self::from_context(painter.ctx())
     }
 
-    pub(crate) fn from_preference(theme: ThemePreference) -> Self {
+    fn from_preference(theme: ThemePreference) -> Self {
         Self {
             dark: theme == ThemePreference::Dark,
         }
@@ -136,6 +137,7 @@ pub(crate) fn viewport_ink(viewport_is_dark: bool) -> egui::Color32 {
     }
 }
 
+/// Halo stroke color behind viewport overlay ink, chosen by the viewport background.
 pub(crate) fn viewport_ink_halo(viewport_is_dark: bool) -> egui::Color32 {
     if viewport_is_dark {
         egui::Color32::from_rgba_unmultiplied(16, 19, 24, 200)
@@ -144,10 +146,13 @@ pub(crate) fn viewport_ink_halo(viewport_is_dark: bool) -> egui::Color32 {
     }
 }
 
+/// Corner radius, in points, of primary buttons and link rows.
 pub(crate) const RADIUS_CONTROL: f32 = 6.0;
+
 /// Corner radius of tool cells, session buttons and overlay rows.
 pub(crate) const RADIUS_CELL: f32 = 4.0;
-pub(crate) const RADIUS_PANEL: f32 = 10.0;
+
+const RADIUS_PANEL: f32 = 10.0;
 
 pub(crate) fn panel_shadow() -> egui::epaint::Shadow {
     egui::epaint::Shadow {
@@ -167,8 +172,8 @@ pub(crate) fn overlay_frame(theme: ThemeTokens) -> egui::Frame {
         .inner_margin(egui::Margin::symmetric(10, 8))
 }
 
-/// Opaque frame for dialogs and tool windows; scene colours must not tint text.
-pub(crate) fn window_frame(theme: ThemeTokens) -> egui::Frame {
+/// Opaque frame for dialogs and tool windows; scene colors must not tint text.
+pub(super) fn window_frame(theme: ThemeTokens) -> egui::Frame {
     egui::Frame::NONE
         .fill(theme.pick(
             egui::Color32::WHITE,
@@ -180,7 +185,7 @@ pub(crate) fn window_frame(theme: ThemeTokens) -> egui::Frame {
         .inner_margin(egui::Margin::same(12))
 }
 
-/// Native egui title bar retains its drag, focus and close-button behaviour.
+/// Native egui title bar retains its drag, focus and close-button behavior.
 pub(crate) fn window<'a>(
     theme: ThemeTokens,
     title: impl egui::IntoAtoms<'a>,
@@ -258,6 +263,7 @@ pub(crate) fn vertical_divider(ui: &mut egui::Ui, height: f32) {
 /// Height of the top toolbar band, in pixels.
 pub(crate) const TOOLBAR_HEIGHT_PX: f32 = 34.0;
 
+/// Build egui visuals for `theme` with the viewer palette and corner geometry.
 pub(crate) fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
     let tokens = ThemeTokens::from_preference(theme);
     let dark = tokens.is_dark();

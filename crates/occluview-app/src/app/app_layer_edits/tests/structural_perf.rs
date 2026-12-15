@@ -1,12 +1,17 @@
-#![allow(clippy::expect_used, clippy::print_stdout)]
+#![expect(clippy::print_stdout, reason = "perf tests print timings")]
 
 use std::time::{Duration, Instant};
 
+use glam::Vec3;
+
+use occluview_core::{Scene, ScenePickHit};
 use occluview_mesh_edit::{selected_connected_components_in_mesh, FaceSelection};
 
 use crate::edit_mode::EditModeController;
+use crate::layer_actions::LayerContextAction;
 
-use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh, separate_directly};
+use super::super::apply_visible_selected_face_mesh_edit_action_for_test;
+use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh};
 
 /// Select the even grid rows; returns `rows.div_ceil(2)` components.
 fn even_row_strip_selection(cols: usize, rows: usize) -> (FaceSelection, usize) {
@@ -22,8 +27,38 @@ fn even_row_strip_selection(cols: usize, rows: usize) -> (FaceSelection, usize) 
     (FaceSelection::new(mask), components)
 }
 
+fn select_mask(scene: &Scene, edit_mode: &mut EditModeController, selection: &FaceSelection) {
+    let layer_id = scene.meshes()[0].id();
+    for (triangle_index, &selected) in selection.as_slice().iter().enumerate() {
+        if selected {
+            assert!(edit_mode.select_face_hit_with_mode(
+                scene,
+                ScenePickHit {
+                    layer_index: 0,
+                    layer_id,
+                    triangle_index,
+                    point: Vec3::ZERO,
+                    distance: 1.0,
+                },
+                false,
+            ));
+        }
+    }
+}
+
+fn separate_selected(scene: &mut Scene, edit_mode: &mut EditModeController) -> usize {
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        scene,
+        edit_mode,
+        LayerContextAction::SeparateSelectedComponents,
+    )
+    .expect("separate ok");
+    assert!(outcome.apply.scene_changed);
+    scene.meshes().len()
+}
+
 /// Panics when a perf case takes 10 seconds or longer.
-fn assert_perf_ceiling(elapsed: std::time::Duration, case: &str) {
+fn assert_perf_ceiling(elapsed: Duration, case: &str) {
     let ceiling = Duration::from_secs(10);
     assert!(
         elapsed < ceiling,
@@ -40,9 +75,10 @@ fn perf_separate_fragmented_half() {
     let (selection, components) = even_row_strip_selection(cols, rows);
     let mut scene = scene_with_mesh(mesh);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
+    select_mask(&scene, &mut edit_mode, &selection);
 
     let start = Instant::now();
-    let layers = separate_directly(&mut scene, &selection, &mut edit_mode);
+    let layers = separate_selected(&mut scene, &mut edit_mode);
     let elapsed = start.elapsed();
 
     println!(
@@ -81,9 +117,10 @@ fn perf_separate_soup_500k() {
     let (selection, components) = even_row_strip_selection(cols, rows);
     let mut scene = scene_with_mesh(soup);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
+    select_mask(&scene, &mut edit_mode, &selection);
 
     let start = Instant::now();
-    let layers = separate_directly(&mut scene, &selection, &mut edit_mode);
+    let layers = separate_selected(&mut scene, &mut edit_mode);
     let elapsed = start.elapsed();
     println!(
         "SEPARATE-SOUP-500K {tri_count} tris, {vtx_count} soup verts, \
@@ -103,9 +140,10 @@ fn perf_separate_1m() {
     let (selection, components) = even_row_strip_selection(cols, rows);
     let mut scene = scene_with_mesh(mesh);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
+    select_mask(&scene, &mut edit_mode, &selection);
 
     let start = Instant::now();
-    let layers = separate_directly(&mut scene, &selection, &mut edit_mode);
+    let layers = separate_selected(&mut scene, &mut edit_mode);
     let elapsed = start.elapsed();
     println!(
         "SEPARATE-1M {tri_count} tris, {components} components -> {layers} layers in {elapsed:?}"

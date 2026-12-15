@@ -1,8 +1,9 @@
 use eframe::egui;
 
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
+/// Icon, label, enabled and active state, tooltip, and compact flag for one toolbar button.
 pub(crate) struct ToolbarToggle<'a> {
     icon: AppIcon,
     label: &'a str,
@@ -13,6 +14,7 @@ pub(crate) struct ToolbarToggle<'a> {
 }
 
 impl<'a> ToolbarToggle<'a> {
+    /// Build a full toolbar toggle; `compact` defaults to `false`.
     pub(crate) const fn new(
         icon: AppIcon,
         label: &'a str,
@@ -30,6 +32,7 @@ impl<'a> ToolbarToggle<'a> {
         }
     }
 
+    /// Render icon-only at 30 points wide, hiding the label and active close glyph.
     pub(crate) const fn compact(mut self, compact: bool) -> Self {
         self.compact = compact;
         self
@@ -40,16 +43,17 @@ fn toggle_width_for_label_width(label_width: f32, active: bool) -> f32 {
     35.0 + label_width + if active { 17.0 } else { 0.0 }
 }
 
+/// Width `toolbar_toggle` allocates for a non-compact toggle with `label`.
 pub(crate) fn toolbar_toggle_width(ui: &egui::Ui, label: &str, active: bool) -> f32 {
     let galley = ui.painter().layout_no_wrap(
         label.to_owned(),
         egui::FontId::proportional(12.5),
-        ui_theme::ThemeTokens::from_ui(ui).text(),
+        theme::ThemeTokens::from_ui(ui).text(),
     );
     toggle_width_for_label_width(galley.size().x, active)
 }
 
-/// Compact toolbar toggle with the same active treatment as the tool cells.
+/// Toolbar toggle.
 pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> egui::Response {
     let ToolbarToggle {
         icon,
@@ -59,10 +63,11 @@ pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> e
         tooltip,
         compact,
     } = control;
+    let tokens = theme::ThemeTokens::from_ui(ui);
     let ink = if !enabled {
         ui.visuals().weak_text_color()
     } else if active {
-        ui_theme::ThemeTokens::from_ui(ui).accent()
+        tokens.accent()
     } else {
         ui.visuals().widgets.inactive.fg_stroke.color
     };
@@ -87,15 +92,23 @@ pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> e
     let (rect, response) = ui.allocate_exact_size(size, sense);
     let painter = ui.painter();
     if active {
-        painter.rect_filled(rect, 4.0, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16));
+        painter.rect_filled(rect, 4.0, tokens.accent().gamma_multiply(0.16));
         painter.rect_stroke(
             rect,
             4.0,
-            egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.75)),
+            egui::Stroke::new(1.0_f32, tokens.accent().gamma_multiply(0.75)),
             egui::StrokeKind::Middle,
         );
     } else if enabled && response.hovered() {
-        painter.rect_filled(rect, 4.0, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.10));
+        painter.rect_filled(rect, 4.0, tokens.accent().gamma_multiply(0.10));
+    }
+    if response.has_focus() {
+        painter.rect_stroke(
+            rect,
+            4.0,
+            egui::Stroke::new(1.2_f32, tokens.accent()),
+            egui::StrokeKind::Inside,
+        );
     }
     let icon_rect = egui::Rect::from_center_size(
         egui::pos2(rect.left() + 7.0 + icon_side * 0.5, rect.center().y),
@@ -128,6 +141,42 @@ pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> e
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::theme::ThemeTokens;
+
+    #[test]
+    fn focused_toolbar_toggle_paints_a_focus_ring() {
+        let ctx = egui::Context::default();
+        let input = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(200.0, 60.0),
+            )),
+            ..Default::default()
+        };
+        let _ = ctx.run_ui(input(), |ui| {
+            let response = toolbar_toggle(
+                ui,
+                ToolbarToggle::new(AppIcon::Ruler, "Label", true, false, "tooltip"),
+            );
+            response.request_focus();
+        });
+        let output = ctx.run_ui(input(), |ui| {
+            toolbar_toggle(
+                ui,
+                ToolbarToggle::new(AppIcon::Ruler, "Label", true, false, "tooltip"),
+            );
+        });
+        let accent = ThemeTokens::from_context(&ctx).accent();
+        assert!(
+            output.shapes.iter().any(|clipped| match &clipped.shape {
+                egui::Shape::Rect(rect) => {
+                    rect.stroke.color == accent && (rect.stroke.width - 1.2).abs() <= 0.01
+                }
+                _ => false,
+            }),
+            "focused inactive toolbar toggle must paint an accent focus ring"
+        );
+    }
 
     #[test]
     fn toolbar_toggle_renders_in_every_state() {
@@ -135,10 +184,23 @@ mod tests {
             for icon in [AppIcon::Ruler, AppIcon::Thickness] {
                 for enabled in [false, true] {
                     for active in [false, true] {
-                        let _ = toolbar_toggle(
-                            ui,
-                            ToolbarToggle::new(icon, "Label", enabled, active, "tooltip"),
-                        );
+                        for compact in [false, true] {
+                            let response = toolbar_toggle(
+                                ui,
+                                ToolbarToggle::new(icon, "Label", enabled, active, "tooltip")
+                                    .compact(compact),
+                            );
+                            let expected = if compact {
+                                30.0
+                            } else {
+                                toolbar_toggle_width(ui, "Label", active)
+                            };
+                            assert!(
+                                (response.rect.width() - expected).abs() < 0.01,
+                                "width {} != {expected} for compact={compact}, active={active}",
+                                response.rect.width()
+                            );
+                        }
                     }
                 }
             }

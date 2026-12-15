@@ -5,7 +5,7 @@ use eframe::egui;
 use crate::align::panel::AlignPanelAction;
 use crate::align::settings::{AlignSettings, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM};
 use crate::ui::icons::AppIcon;
-use crate::{align::overlay, ui::ui_theme};
+use crate::{align::overlay, ui::theme};
 
 /// Show the heatmap block; returns the action the operator asked for.
 pub(super) fn show(
@@ -44,9 +44,9 @@ fn heatmap_toggle(
             glyph,
             AppIcon::Heatmap,
             if settings.show_deviation {
-                ui_theme::ThemeTokens::from_ui(ui).accent()
+                theme::ThemeTokens::from_ui(ui).accent()
             } else {
-                ui_theme::ThemeTokens::from_ui(ui).text_muted()
+                theme::ThemeTokens::from_ui(ui).text_muted()
             },
         );
         let mut shown = settings.show_deviation;

@@ -2,67 +2,42 @@
 //!
 //! Platform independent, so titles and quoting are testable off Windows.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::desktop::recent_files::{RecentEntry, RecentFiles};
 
 /// One Jump List entry for a recent scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct JumpListItem {
+    /// Jump List label: primary file name and extra-path count.
     pub(super) title: String,
+    /// One full path per line in scene order.
     pub(super) tooltip: String,
     /// UTF-16 Windows command-line arguments that reopen the scene.
     pub(super) arguments: Vec<u16>,
 }
 
 impl RecentFiles {
+    /// Up to `limit` entries in most-recent-first order.
     #[must_use]
     pub(super) fn jump_list_items(&self, limit: usize) -> Vec<JumpListItem> {
         self.entries()
             .iter()
             .take(limit)
-            .filter_map(jump_list_item)
+            .map(jump_list_item)
             .collect()
     }
 }
 
-fn jump_list_item(entry: &RecentEntry) -> Option<JumpListItem> {
-    let primary = entry.primary_path()?;
-    Some(JumpListItem {
-        title: scene_title(entry, primary),
-        tooltip: entry
-            .paths()
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect::<Vec<_>>()
-            .join("\n"),
+fn jump_list_item(entry: &RecentEntry) -> JumpListItem {
+    JumpListItem {
+        title: entry.scene_title(),
+        tooltip: entry.hover_text(),
         arguments: command_line_for_paths(entry.paths()),
-    })
-}
-
-fn scene_title(entry: &RecentEntry, primary: &Path) -> String {
-    let primary = display_file_name(primary);
-    let extra_count = entry.paths().len().saturating_sub(1);
-    if extra_count == 0 {
-        primary
-    } else {
-        format!("{primary} +{extra_count}")
     }
 }
 
-fn display_file_name(path: &Path) -> String {
-    let display = path.display().to_string();
-    let name = display
-        .rsplit(['\\', '/'])
-        .next()
-        .filter(|name| !name.is_empty());
-    match name {
-        Some(name) => name.to_owned(),
-        None => display,
-    }
-}
-
-fn command_line_for_paths(paths: &[std::path::PathBuf]) -> Vec<u16> {
+fn command_line_for_paths(paths: &[PathBuf]) -> Vec<u16> {
     windows_command_line_for_wide_paths(paths.iter().map(|path| path_to_wide(path)))
 }
 
@@ -121,8 +96,6 @@ fn push_backslashes(out: &mut Vec<u16>, count: usize) {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
 
     fn utf16(value: &str) -> Vec<u16> {

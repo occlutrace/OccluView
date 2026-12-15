@@ -1,26 +1,20 @@
 //! Structural-op tests: Separate, Cut, Delete and Crop, and the component cap.
-#![allow(
+#![expect(
     clippy::expect_used,
-    // Exact float compares: grid coordinates and spawned tint arrays.
-    clippy::float_cmp
+    clippy::float_cmp,
+    reason = "tests expect valid fixtures and compare exact grid coordinates and tint arrays"
 )]
 
-use super::super::{
-    cut_separate::{
-        apply_separate_selected_components, split_selection_into_meshes,
-        MAX_SEPARATE_COMPONENTS,
-    },
-    selection_ops::apply_selection_action,
-    SelectedFaceEditContext,
-};
 use glam::Vec3;
-use occluview_core::{Mesh, MeshTexture, Scene, ScenePickHit, Vertex};
-use occluview_mesh_edit::FaceSelection;
 
-use crate::edit_mode::{EditModeCommand, EditModeController};
+use occluview_core::{Mesh, MeshTexture, Scene, ScenePickHit, Vertex};
+
+use crate::edit_mode::EditModeController;
 use crate::layer_actions::LayerContextAction;
 
-use super::{explode_mesh_to_soup, grid_mesh, request, scene_with_mesh, separate_directly};
+use super::super::apply_visible_selected_face_mesh_edit_action_for_test;
+use super::super::cut_separate::{split_selection_into_meshes, MAX_SEPARATE_COMPONENTS};
+use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh};
 
 fn select_faces(scene: &Scene, edit_mode: &mut EditModeController, triangles: &[usize]) {
     let layer_id = scene.meshes()[0].id();
@@ -46,9 +40,13 @@ fn separate_two_strips_yields_two_layers_and_deterministic_order() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1, 6, 7]);
 
-    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
-        .expect("separate ok");
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::SeparateSelectedComponents,
+    )
+    .expect("separate ok");
+    let apply = outcome.apply;
     assert!(apply.scene_changed && apply.structural_scene_change);
     assert_eq!(scene.meshes().len(), 3);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
@@ -83,9 +81,13 @@ fn separate_preserves_vertex_attributes_on_components() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1]);
 
-    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
-        .expect("separate ok");
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::SeparateSelectedComponents,
+    )
+    .expect("separate ok");
+    let apply = outcome.apply;
     assert!(apply.scene_changed);
     let component = &scene.meshes()[1].mesh;
     assert_eq!(component.triangle_count(), 2);
@@ -117,29 +119,26 @@ fn isolated_triangles_mesh(n: usize) -> Mesh {
 #[test]
 fn separate_refuses_selection_that_explodes_past_the_cap() {
     let count = MAX_SEPARATE_COMPONENTS + 1;
-    let mut scene = scene_with_mesh(isolated_triangles_mesh(count));
+    let mut scene = scene_with_mesh(isolated_triangles_mesh(count + 1));
     let mut edit_mode = EditModeController::new(4, usize::MAX);
-    let selection = FaceSelection::new(vec![true; count]);
-    let layer_id = scene.meshes()[0].id();
-    let token = edit_mode
-        .begin_scene_edit(
-            &scene,
-            layer_id,
-            EditModeCommand::SeparateSelectedComponents,
-        )
-        .expect("scene edit token");
-    let context = SelectedFaceEditContext {
-        index: 0,
-        layer_id,
-        token,
-    };
+    let triangles: Vec<usize> = (0..count).collect();
+    select_faces(&scene, &mut edit_mode, &triangles);
 
-    let apply = apply_separate_selected_components(&mut scene, context, &selection, &mut edit_mode)
-        .expect("cap refusal must not error");
-    assert!(!apply.scene_changed, "capped Separate must be a no-op");
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::SeparateSelectedComponents,
+    )
+    .expect("cap refusal must not error");
+    assert!(
+        !outcome.apply.scene_changed,
+        "capped Separate must be a no-op"
+    );
     assert_eq!(scene.meshes().len(), 1, "no new layers were spawned");
-    assert_eq!(scene.meshes()[0].mesh.triangle_count(), count);
+    assert_eq!(scene.meshes()[0].mesh.triangle_count(), count + 1);
     assert_eq!(edit_mode.undo_layer_id(), None);
+    assert_eq!(edit_mode.undo_len(), 0);
+    assert!(!edit_mode.is_busy());
 }
 
 #[test]
@@ -147,27 +146,21 @@ fn separate_at_cap_still_runs() {
     let count = MAX_SEPARATE_COMPONENTS;
     let mut scene = scene_with_mesh(isolated_triangles_mesh(count + 1));
     let mut edit_mode = EditModeController::new(4, usize::MAX);
-    let mut mask = vec![true; count + 1];
-    mask[count] = false; // last triangle stays with the source
-    let selection = FaceSelection::new(mask);
+    let triangles: Vec<usize> = (0..count).collect();
+    select_faces(&scene, &mut edit_mode, &triangles);
     let layer_id = scene.meshes()[0].id();
-    let token = edit_mode
-        .begin_scene_edit(
-            &scene,
-            layer_id,
-            EditModeCommand::SeparateSelectedComponents,
-        )
-        .expect("scene edit token");
-    let context = SelectedFaceEditContext {
-        index: 0,
-        layer_id,
-        token,
-    };
-    let apply = apply_separate_selected_components(&mut scene, context, &selection, &mut edit_mode)
-        .expect("separate at cap ok");
-    assert!(apply.scene_changed);
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::SeparateSelectedComponents,
+    )
+    .expect("separate at cap ok");
+    assert!(outcome.apply.scene_changed);
     assert_eq!(scene.meshes().len(), count + 1);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
+    assert_eq!(edit_mode.undo_len(), 1);
+    assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
+    assert!(!edit_mode.is_busy());
 }
 
 #[test]
@@ -177,9 +170,13 @@ fn delete_removes_only_selected_faces_and_keeps_a_clean_remainder() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[2, 3]); // middle column
 
-    let request = request(&scene, 0, LayerContextAction::DeleteSelectedFaces);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
-        .expect("delete ok");
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::DeleteSelectedFaces,
+    )
+    .expect("delete ok");
+    let apply = outcome.apply;
     assert!(apply.scene_changed);
     assert_eq!(scene.meshes().len(), 1, "delete never spawns layers");
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
@@ -192,9 +189,13 @@ fn crop_keeps_exactly_the_selection() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1]); // first column only
 
-    let request = request(&scene, 0, LayerContextAction::CropToSelectedFaces);
-    let apply =
-        apply_selection_action(&mut scene, request, &mut edit_mode).expect("crop ok");
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::CropToSelectedFaces,
+    )
+    .expect("crop ok");
+    let apply = outcome.apply;
     assert!(apply.scene_changed);
     assert_eq!(scene.meshes().len(), 1);
     assert_eq!(
@@ -213,9 +214,13 @@ fn cut_moves_selection_to_a_new_layer_preserving_presentation() {
     scene.meshes_mut()[0].show_orientation = true;
     select_faces(&scene, &mut edit_mode, &[0, 1]); // first column
 
-    let request = request(&scene, 0, LayerContextAction::CutSelectionToNewLayer);
-    let apply =
-        apply_selection_action(&mut scene, request, &mut edit_mode).expect("cut ok");
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::CutSelectionToNewLayer,
+    )
+    .expect("cut ok");
+    let apply = outcome.apply;
     assert!(apply.scene_changed && apply.structural_scene_change);
     assert_eq!(scene.meshes().len(), 2);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
@@ -233,9 +238,13 @@ fn separate_soup_connected_patch_is_one_part_not_confetti() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1]); // first column, one patch
 
-    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
-        .expect("separate ok");
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::SeparateSelectedComponents,
+    )
+    .expect("separate ok");
+    let apply = outcome.apply;
     assert!(apply.scene_changed && apply.structural_scene_change);
     assert_eq!(
         scene.meshes().len(),
@@ -253,9 +262,13 @@ fn separate_soup_two_walls_become_two_parts_plus_one_remainder() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1, 6, 7]); // columns 0 and 3
 
-    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
-        .expect("separate ok");
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::SeparateSelectedComponents,
+    )
+    .expect("separate ok");
+    let apply = outcome.apply;
     assert!(apply.scene_changed);
     assert_eq!(
         scene.meshes().len(),
@@ -278,9 +291,13 @@ fn separate_remainder_stays_one_layer_even_when_the_cut_disconnects_it() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[2, 3]); // middle column only
 
-    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
-        .expect("separate ok");
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::SeparateSelectedComponents,
+    )
+    .expect("separate ok");
+    let apply = outcome.apply;
     assert!(apply.scene_changed);
     assert_eq!(
         scene.meshes().len(),
@@ -303,19 +320,23 @@ fn separate_remainder_stays_one_layer_even_when_the_cut_disconnects_it() {
 fn separate_parts_get_distinct_tints_so_the_split_is_visible() {
     let mesh = grid_mesh(4, 4);
     let tris_per_row = 2 * 4;
-    let mut mask = vec![false; mesh.triangle_count()];
+    let mut triangles = Vec::new();
     for row in [0, 2] {
         let start = row * tris_per_row;
-        for slot in mask.iter_mut().skip(start).take(tris_per_row) {
-            *slot = true;
-        }
+        triangles.extend(start..start + tris_per_row);
     }
-    let selection = FaceSelection::new(mask);
     let mut scene = scene_with_mesh(mesh);
     let source_tint = scene.meshes()[0].tint;
     let mut edit_mode = EditModeController::new(4, usize::MAX);
+    select_faces(&scene, &mut edit_mode, &triangles);
 
-    let layers = separate_directly(&mut scene, &selection, &mut edit_mode);
+    apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::SeparateSelectedComponents,
+    )
+    .expect("separate ok");
+    let layers = scene.meshes().len();
 
     assert!(layers >= 2, "separate must spawn at least one part layer");
     for part in scene.meshes().iter().skip(1) {

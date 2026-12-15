@@ -2,12 +2,19 @@
 //! cut and separate, repair, source-unit confirmation, and undo/redo.
 
 mod cut_separate;
+
 mod repair;
+
 mod selection_batch;
+
 mod selection_ops;
+
 mod undo_redo;
+
 mod units;
+
 mod whole_mesh;
+
 #[cfg(test)]
 mod tests;
 
@@ -36,6 +43,7 @@ pub(in crate::app) use selection_ops::{selection_batch_status, SelectionActionOp
 
 #[cfg(test)]
 pub(in crate::app) use selection_batch::apply_visible_selected_face_mesh_edit_action_for_test;
+
 pub(crate) use selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
 
 /// Report a scene-level change: a mesh was replaced or the layer set changed.
@@ -47,15 +55,7 @@ fn structural_apply() -> LayerContextApply {
     }
 }
 
-/// Layer request fields plus the edit-session token for one structural edit.
-#[derive(Clone, Copy)]
-struct SelectedFaceEditContext {
-    index: usize,
-    layer_id: SceneMeshId,
-    token: EditSessionToken,
-}
-
-/// Route one layer request to its executor; a busy bridge split or Sculpt edit returns no change.
+/// Route one layer request to its executor; a busy bridge split refuses all but EditMesh and a busy sculpt refuses selection, hole, normal and repair edits.
 pub(super) fn apply_layer_context_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -216,8 +216,8 @@ fn resolve_layer<'s>(
     ))
 }
 
-/// Append the "not undoable" note when the last pre-op snapshot was skipped as
-/// oversized. One `edit-locked-status` message keeps word order translatable.
+/// Append the "not undoable" note when the last pre-op snapshot was not stored.
+/// One `edit-locked-status` message keeps word order translatable.
 fn with_undoable_note(
     edit_mode: &EditModeController,
     locale: &LocaleManager,
@@ -252,9 +252,32 @@ fn refuse_busy_layer_edit(
     LayerContextApply::default()
 }
 
+/// Show a failed selection edit in the status line and the error dialog.
+pub(in crate::app) fn report_selection_edit_failure(
+    locale: &LocaleManager,
+    scene_ui: &mut SceneUiState,
+    app_error: &mut Option<AppErrorDialog>,
+    error: &CoreError,
+) {
+    let summary = locale.tr_with(
+        crate::i18n::message_id!("edit-apply-failed-summary"),
+        &[("detail", &error.to_string())],
+    );
+    scene_ui.status_message = Some(summary.clone());
+    *app_error = Some(AppErrorDialog {
+        title: locale.tr(crate::i18n::message_id!("edit-apply-failed-title")),
+        summary,
+        details: format!("Multi-layer selection edit failed\n\nError:\n{error:#}"),
+        action: AppErrorAction::None,
+    });
+}
+
 /// Commit one resolved layer edit: finish the session, mark unsaved, set the
 /// status, and open the error dialog on failure.
-#[expect(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "commit updates the document, scene UI, locale, error dialog and edit token"
+)]
 fn commit_layer_edit(
     document: &mut DocumentState,
     scene_ui: &mut SceneUiState,

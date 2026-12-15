@@ -14,22 +14,29 @@ use eframe::egui;
 use ::windows::Win32::Foundation::{CloseHandle, HANDLE};
 
 mod activation;
+
 mod fallback;
+
 #[cfg(not(windows))]
 mod lock;
+
 #[cfg(target_os = "macos")]
-mod macos;
+mod macos_lock;
+
 #[cfg(target_os = "macos")]
 mod macos_open_files;
+
 mod protocol;
+
 #[cfg(all(not(windows), not(target_os = "macos")))]
 mod unix;
+
 #[cfg(windows)]
 mod windows;
 
 pub(crate) use activation::{capture_activation_token, complete_startup_notification, RaiseTarget};
 
-/// Add the Finder document handlers before the event loop runs. macOS only.
+/// Register the Finder launch observer before the event loop. macOS only.
 pub(crate) fn install_open_files_at_launch() {
     #[cfg(target_os = "macos")]
     macos_open_files::install_when_launching();
@@ -48,13 +55,18 @@ pub(crate) struct OpenRequest {
 }
 
 const OPEN_REQUEST_DIR: &str = "open-requests";
+
 const FALLBACK_POLL_INTERVAL: Duration = Duration::from_millis(50);
+
 const NATIVE_PATH_PEER_UNSUPPORTED: &str =
     "The running OccluView copy cannot accept native file paths. Close it and reopen the updated copy.";
+
 const NATIVE_PATH_HANDOFF_UNCONFIRMED: &str =
     "OccluView did not confirm the native file request. It may already be queued; check the running copy before closing it and reopening the updated copy.";
+
 #[cfg(not(windows))]
 const OPEN_REQUEST_WAKE_BURST_INTERVAL: Duration = Duration::from_millis(25);
+
 #[cfg(not(windows))]
 const OPEN_REQUEST_WAKE_BURST_STEPS: usize = 48;
 
@@ -75,7 +87,7 @@ impl SingleInstance {
 
         #[cfg(target_os = "macos")]
         {
-            macos::acquire()
+            macos_lock::acquire()
         }
 
         #[cfg(all(not(windows), not(target_os = "macos")))]

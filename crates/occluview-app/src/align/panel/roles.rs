@@ -4,8 +4,8 @@ use eframe::egui;
 
 use crate::align::markings::AlignSide;
 use crate::ui::icons::AppIcon;
-use crate::ui::text::shorten_tail;
-use crate::ui::ui_theme;
+use crate::ui::text_fit::shorten_tail;
+use crate::ui::theme;
 
 #[derive(Clone)]
 pub(crate) struct AlignRoles {
@@ -69,9 +69,9 @@ pub(super) fn show(
                         egui::RichText::new(roles.sentence(locale))
                             .size(11.5)
                             .color(if roles.implied {
-                                ui_theme::ThemeTokens::from_ui(ui).text_muted()
+                                theme::ThemeTokens::from_ui(ui).text_muted()
                             } else {
-                                ui_theme::ThemeTokens::from_ui(ui).text()
+                                theme::ThemeTokens::from_ui(ui).text()
                             }),
                     )
                     .on_hover_text(roles.hint(locale));

@@ -12,7 +12,8 @@ use crate::cut::cut_manipulator::{ArchFrame, DiscPose};
 use crate::cut::cut_overlay;
 use crate::viewer::{project_world_to_viewport, viewport_ray};
 
-use super::cut_view::CUT_WHEEL_PX_PER_NOTCH;
+/// Wheel travel in screen pixels per disc-radius notch in Cut View and Bridge Split.
+pub(super) const DISC_WHEEL_PX_PER_NOTCH: f32 = 50.0;
 
 /// A per-layer contour tint keyed by layer id, shared by the viewport and slice.
 pub(super) fn contour_tint(
@@ -73,26 +74,27 @@ pub(super) fn world_arch_frame(entry: &SceneMesh) -> Option<ArchFrame> {
 }
 
 /// Split raw wheel input over the Section panel into `(resize, zoom)` notches;
-/// Ctrl selects resize. Drains the wheel delta only when the panel owns the
-/// pointer and the delta is non-zero, leaving other input untouched.
+/// the command modifier selects resize. Drains the wheel delta only over the
+/// panel with a non-zero vertical delta, leaving other input untouched.
 pub(super) fn section_panel_wheel(
     ctx: &egui::Context,
     over_section_panel: bool,
-    ctrl: bool,
+    command: bool,
 ) -> (f32, f32) {
-    let raw_scroll = super::app_input::raw_wheel_delta(ctx).y;
+    let raw_scroll = super::wheel_input::raw_wheel_delta(ctx).y;
     if !over_section_panel || raw_scroll == 0.0 {
         return (0.0, 0.0);
     }
-    let raw_scroll = super::app_input::take_raw_wheel_delta(ctx).y;
-    let notches = raw_scroll / CUT_WHEEL_PX_PER_NOTCH;
-    if ctrl {
+    let raw_scroll = super::wheel_input::take_raw_wheel_delta(ctx).y;
+    let notches = raw_scroll / DISC_WHEEL_PX_PER_NOTCH;
+    if command {
         (notches, 0.0)
     } else {
         (0.0, notches)
     }
 }
 
+/// Camera basis and ray origin for one disc frame.
 pub(super) struct DiscViewGeometry {
     pub(super) eye: Vec3,
     pub(super) view_dir: Vec3,
@@ -142,7 +144,7 @@ pub(super) fn disc_screen_placement(
 mod tests {
     use super::*;
     use crate::app::app_test_support::{point_wheel, raw_input};
-    use crate::app::app_input;
+    use crate::app::wheel_input;
     use occluview_core::Mesh;
 
     #[test]
@@ -163,13 +165,13 @@ mod tests {
             raw_input(vec![
                 key,
                 point_wheel(
-                    egui::vec2(0.0, CUT_WHEEL_PX_PER_NOTCH),
+                    egui::vec2(0.0, DISC_WHEEL_PX_PER_NOTCH),
                     egui::Modifiers::NONE,
                 ),
             ]),
             |ui| {
                 section = Some(section_panel_wheel(ui.ctx(), true, false));
-                camera_scroll = Some(app_input::raw_wheel_delta(ui.ctx()));
+                camera_scroll = Some(wheel_input::raw_wheel_delta(ui.ctx()));
                 key_still_pressed = ui.ctx().input(|input| input.key_pressed(egui::Key::A));
             },
         )
@@ -195,12 +197,12 @@ mod tests {
 
         ctx.run_ui(
             raw_input(vec![point_wheel(
-                egui::vec2(0.0, CUT_WHEEL_PX_PER_NOTCH),
+                egui::vec2(0.0, DISC_WHEEL_PX_PER_NOTCH),
                 ctrl,
             )]),
             |ui| {
                 section = Some(section_panel_wheel(ui.ctx(), true, true));
-                camera_scroll = Some(app_input::raw_wheel_delta(ui.ctx()));
+                camera_scroll = Some(wheel_input::raw_wheel_delta(ui.ctx()));
             },
         )
         .drop_without_applying_deltas();
@@ -214,5 +216,6 @@ mod tests {
         let entry = SceneMesh::new(Mesh::empty());
 
         assert!(triangle_world_normal(&entry, usize::MAX / 3).is_none());
+        assert!(triangle_world_normal(&entry, usize::MAX / 3 + 1).is_none());
     }
 }

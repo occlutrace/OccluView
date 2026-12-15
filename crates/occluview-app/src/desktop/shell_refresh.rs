@@ -3,21 +3,21 @@
 // Registry writes and `SHChangeNotify` are FFI; each unsafe block has its own SAFETY note.
 #![allow(unsafe_code)]
 
+use windows::core::{HSTRING, PCWSTR, h};
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_SET_VALUE, REG_SZ, RegCloseKey,
+    RegOpenKeyExW, RegSetValueExW,
+};
+use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
+
 /// Rewrite owned mesh type names under HKCU and HKLM and broadcast SHCNE_ASSOCCHANGED; absent or unwritable keys are skipped.
 pub(crate) fn notify_shell_associations_changed() {
-    use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
-
     refresh_owned_type_names();
     // SAFETY: SHChangeNotify accepts null item pointers for SHCNE_ASSOCCHANGED.
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
 }
 
 fn refresh_owned_type_names() {
-    use windows::Win32::System::Registry::{
-        HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_SET_VALUE, REG_SZ, RegCloseKey,
-        RegOpenKeyExW, RegSetValueExW,
-    };
-    use windows::core::{HSTRING, PCWSTR, h};
     for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
         let formats = ["STL", "PLY", "OBJ", "OFF", "GLB"];
         let mut labels = Vec::new();

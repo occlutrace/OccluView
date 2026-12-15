@@ -62,29 +62,20 @@ fn initialize_logging() {
         .init();
 }
 
-/// Initialize logging, handle early-exit flags, validate graphics, acquire the
-/// single-instance lock and run the eframe event loop. A startup failure returns
-/// `Err`; a secondary instance forwards its paths and returns `Ok`.
-fn run_startup() -> Result<()> {
-    initialize_logging();
-    append_startup_stage("logging-ready");
-
-    set_process_app_user_model_id();
-
-    let args = crate::parse_args();
+fn handle_early_exit_args(args: &crate::StartupArgs) -> Result<bool> {
     if args.version {
         print_version_line();
-        return Ok(());
+        return Ok(true);
     }
     if args.help {
         print_help();
-        return Ok(());
+        return Ok(true);
     }
     if args.shell_refresh {
         #[cfg(windows)]
         {
             crate::desktop::shell_refresh::notify_shell_associations_changed();
-            return Ok(());
+            return Ok(true);
         }
         #[cfg(not(windows))]
         {
@@ -100,6 +91,22 @@ fn run_startup() -> Result<()> {
         let details = graphics_diagnostics_details(validate_graphics_environment());
         let report_path = require_report_path(write_report("graphics-diagnostics", &details))?;
         show_diagnostics_message(Some(&report_path));
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// Initialize logging, handle early-exit flags, validate graphics, acquire the
+/// single-instance lock and run the eframe event loop. A startup failure returns
+/// `Err`; a secondary instance forwards its paths and returns `Ok`.
+fn run_startup() -> Result<()> {
+    initialize_logging();
+    append_startup_stage("logging-ready");
+
+    set_process_app_user_model_id();
+
+    let args = crate::parse_args();
+    if handle_early_exit_args(&args)? {
         return Ok(());
     }
     validate_graphics_environment()?;
@@ -111,15 +118,7 @@ fn run_startup() -> Result<()> {
         "OccluView starting"
     );
     let single_instance = single_instance::SingleInstance::acquire()?;
-    if single_instance.is_secondary() {
-        if !args.files.is_empty() {
-            // Forward the activation token so the running viewer can claim focus.
-            let request = single_instance::OpenRequest {
-                paths: args.files.clone(),
-                activation_token: single_instance::capture_activation_token(),
-            };
-            single_instance::write_open_request(&request)?;
-        }
+    if forward_to_running_instance(&single_instance, &args.files)? {
         return Ok(());
     }
 
@@ -178,6 +177,24 @@ fn run_startup() -> Result<()> {
     append_startup_stage("event-loop-exited");
 
     Ok(())
+}
+
+fn forward_to_running_instance(
+    single_instance: &single_instance::SingleInstance,
+    files: &[PathBuf],
+) -> Result<bool> {
+    if !single_instance.is_secondary() {
+        return Ok(false);
+    }
+    if !files.is_empty() {
+        // Forward the activation token so the running viewer can claim focus.
+        let request = single_instance::OpenRequest {
+            paths: files.to_vec(),
+            activation_token: single_instance::capture_activation_token(),
+        };
+        single_instance::write_open_request(&request)?;
+    }
+    Ok(true)
 }
 
 /// `--version` for scripts and packaging checks, printed before the

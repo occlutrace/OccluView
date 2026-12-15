@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use crate::i18n::LocaleManager;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 use super::{SettingsAction, ROW_HEIGHT};
 
@@ -161,7 +161,7 @@ fn slider_f32_row_inner(
         egui::Label::new(
             egui::RichText::new(format!("{edit:.2}{suffix}"))
                 .size(11.0)
-                .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+                .color(theme::ThemeTokens::from_ui(ui).text_muted()),
         )
         .truncate(),
     );

@@ -2,10 +2,11 @@
 
 use eframe::egui;
 
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 const BACKDROP_ALPHA: u8 = 88;
 
+/// Show a centered modal card over a clickable backdrop and return its response.
 pub(crate) fn show_information_modal<T>(
     ctx: &egui::Context,
     id: egui::Id,
@@ -15,8 +16,8 @@ pub(crate) fn show_information_modal<T>(
 ) -> egui::ModalResponse<T> {
     let viewport = ctx.content_rect();
     let bounds = viewport.shrink(16.0);
-    let frame = ui_theme::window_frame(ui_theme::ThemeTokens::from_context(ctx))
-        .inner_margin(egui::Margin::same(20));
+    let theme = theme::ThemeTokens::from_context(ctx);
+    let frame = theme::window_frame(theme).inner_margin(egui::Margin::same(20));
     let preferred_size = default_size.min(bounds.size());
     let modal_layer = egui::LayerId::new(egui::Order::Foreground, id);
     let is_top_modal = ctx.memory_mut(|memory| {
@@ -79,8 +80,7 @@ pub(crate) fn show_information_modal<T>(
                 frame
                     .show(ui, |ui| {
                         // Window surface, so labels use theme ink, not button ink.
-                        ui.visuals_mut().override_text_color =
-                            Some(ui_theme::ThemeTokens::from_context(ctx).text());
+                        ui.visuals_mut().override_text_color = Some(theme.text());
                         ui.set_width((preferred_size.x - 40.0).max(0.0));
                         ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
                         ui.style_mut().interaction.selectable_labels = false;
@@ -257,16 +257,26 @@ mod tests {
         let mut lower_should_close = false;
         let mut upper_should_close = false;
         ctx.run_ui(input, |ui| {
-            lower_should_close = egui::Modal::new(egui::Id::new("lower-modal-escape-contract"))
-                .show(ui.ctx(), |ui| {
+            lower_should_close = show_information_modal(
+                ui.ctx(),
+                egui::Id::new("lower-modal-escape-contract"),
+                egui::vec2(120.0, 72.0),
+                "Close",
+                |ui| {
                     ui.set_min_size(egui::vec2(120.0, 72.0));
-                })
-                .should_close();
-            upper_should_close = egui::Modal::new(egui::Id::new("upper-modal-escape-contract"))
-                .show(ui.ctx(), |ui| {
+                },
+            )
+            .should_close();
+            upper_should_close = show_information_modal(
+                ui.ctx(),
+                egui::Id::new("upper-modal-escape-contract"),
+                egui::vec2(160.0, 96.0),
+                "Close",
+                |ui| {
                     ui.set_min_size(egui::vec2(160.0, 96.0));
-                })
-                .should_close();
+                },
+            )
+            .should_close();
         })
         .drop_without_applying_deltas();
         (lower_should_close, upper_should_close)

@@ -23,7 +23,7 @@ fn settings_popup_wireframes_for_visual_review() -> anyhow::Result<()> {
             text_center(&frame.output, &header).is_ok(),
             "the {tag} catalog must render the settings header {header:?}"
         );
-        let _ = crate::i18n::wireframes::save_shot_with_texts(
+        let _ = crate::wireframes::save_shot_with_texts(
             &format!("settings-{tag}"),
             &ctx,
             frame.output,

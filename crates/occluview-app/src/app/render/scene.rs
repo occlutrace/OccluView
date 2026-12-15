@@ -12,7 +12,7 @@ use crate::app::SceneContext;
 use crate::i18n::message_id;
 use crate::live_viewport;
 use crate::measure::overlay::paint_measurements;
-use crate::ui::ui_theme::viewport_ink;
+use crate::ui::theme::viewport_ink;
 use crate::viewer::{paint_axis_gizmo, AxisGizmoInput};
 
 impl SceneContext<'_> {

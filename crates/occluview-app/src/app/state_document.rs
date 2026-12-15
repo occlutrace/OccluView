@@ -1,4 +1,4 @@
-//! Document-owned scene state: scene, selection, unsaved tracking, load pipeline.
+//! Document-owned scene state: scene, selection, unsaved tracking, load bookkeeping.
 //! `scene` is the only content handle; `edit_mode` owns undo and redo.
 
 use std::collections::{BTreeSet, HashMap};
@@ -7,11 +7,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use eframe::egui;
-use occluview_core::{Scene, SceneMeshId};
+use occluview_core::{OverlayKind, Scene, SceneMeshId};
 
 use crate::edit_mode::EditModeController;
 use crate::scene_loading::{replace_result_requires_guard, LoadQueueCameraReset};
 
+/// Per-scene document state: live scene, paths, unsaved markers, and load bookkeeping.
 pub(super) struct DocumentState {
     pub(super) scene: Option<Arc<Scene>>,
     pub(super) current_paths: Vec<PathBuf>,
@@ -50,21 +51,6 @@ pub(super) enum MeshSelectionDrag {
     },
 }
 
-impl MeshSelectionDrag {
-    pub(super) fn rect(&self) -> egui::Rect {
-        match self {
-            Self::Rect { origin, current } => egui::Rect::from_two_pos(*origin, *current),
-            Self::Lasso { points } => {
-                let mut bbox = egui::Rect::NOTHING;
-                for &point in points {
-                    bbox.extend_with(point);
-                }
-                bbox
-            }
-        }
-    }
-}
-
 /// Report an unexpected shared scene handle once per process.
 fn report_shared_scene_edit(handles: usize) {
     static REPORTED: AtomicBool = AtomicBool::new(false);
@@ -79,8 +65,10 @@ fn report_shared_scene_edit(handles: usize) {
     );
 }
 
-/// Mutable scene content under the single-owner rule of `live_scene_mut`.
-fn scene_content_mut(scene: &mut Arc<Scene>) -> &mut Scene {
+/// Mutable scene content under the single-owner rule; a caller that took the
+/// handle out of `DocumentState` must put the same handle back. Debug builds
+/// assert that no other handle is alive.
+pub(super) fn scene_content_mut(scene: &mut Arc<Scene>) -> &mut Scene {
     let handles = Arc::strong_count(scene);
     debug_assert_eq!(
         handles, 1,
@@ -92,12 +80,6 @@ fn scene_content_mut(scene: &mut Arc<Scene>) -> &mut Scene {
         report_shared_scene_edit(handles);
     }
     Arc::make_mut(scene)
-}
-
-/// Mutable access to a scene taken out of `DocumentState`; the caller must put
-/// the same handle back. Debug builds assert that no other handle is alive.
-pub(super) fn taken_scene_mut(scene: &mut Arc<Scene>) -> &mut Scene {
-    scene_content_mut(scene)
 }
 
 impl DocumentState {
@@ -181,7 +163,7 @@ impl DocumentState {
         self.unsaved_sculpt_stroke = false;
         // A measured map describes one pose, so it must not survive an install.
         for entry in scene.meshes_mut() {
-            if entry.overlay_kind() == Some(occluview_core::OverlayKind::Measured) {
+            if entry.overlay_kind() == Some(OverlayKind::Measured) {
                 entry.clear_overlay();
             }
         }
@@ -205,9 +187,11 @@ impl DocumentState {
 
     pub(super) fn clear_scene_content(&mut self) {
         self.unsaved_sculpt_stroke = false;
+        self.unsaved_drag_pose = false;
         self.clear_unsaved_mesh_edits();
         self.hidden_layer_stack.clear();
         self.translucent_layer_restore.clear();
+        self.focused_layer_id = None;
         self.scene = None;
     }
 
@@ -263,8 +247,6 @@ impl DocumentState {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
-
     use super::*;
     use occluview_core::{Mesh, SceneMesh, Vertex};
 
@@ -309,7 +291,7 @@ mod tests {
     #[test]
     fn scene_clear_discards_captured_edit_metadata() {
         let mut document = DocumentState::new();
-        document.current_paths = vec![std::path::PathBuf::from("stale.stl")];
+        document.current_paths = vec![PathBuf::from("stale.stl")];
         document.hidden_layer_stack = vec![layer_id()];
         document.capture_edit_metadata();
 
@@ -317,12 +299,33 @@ mod tests {
         document.clear_scene_paths();
         document.finish_scene_clear();
 
-        let fresh_path = std::path::PathBuf::from("fresh.stl");
+        let fresh_path = PathBuf::from("fresh.stl");
         document.current_paths = vec![fresh_path.clone()];
         document.capture_edit_metadata();
         document.restore_edit_metadata();
 
         assert_eq!(document.current_paths, vec![fresh_path]);
         assert!(document.hidden_layer_stack.is_empty());
+    }
+
+    #[test]
+    fn clearing_scene_content_clears_the_focused_layer() {
+        let mut document = DocumentState::new();
+        document.focused_layer_id = Some(layer_id());
+
+        document.clear_scene_content();
+
+        assert!(document.focused_layer_id.is_none());
+    }
+
+    #[test]
+    fn clearing_scene_content_clears_the_unsaved_drag_pose_marker() {
+        let mut document = DocumentState::new();
+        document.unsaved_drag_pose = true;
+
+        document.clear_scene_content();
+
+        assert!(!document.unsaved_drag_pose);
+        assert!(!document.has_unsaved_mesh_edits());
     }
 }

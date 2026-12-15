@@ -3,14 +3,13 @@
 
 use eframe::egui;
 
-use occluview_core::{CoreError, SceneMesh};
+use occluview_core::SceneMesh;
 
 use crate::app::app_layer_edits::{
     apply_last_mesh_edit_redo_with_status, apply_last_mesh_edit_undo_with_status,
-    apply_visible_selected_face_mesh_edit_action_with_limit, selection_batch_status,
-    SelectionActionOptions,
+    apply_visible_selected_face_mesh_edit_action_with_limit, report_selection_edit_failure,
+    selection_batch_status, SelectionActionOptions,
 };
-use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::workspace::commands::WorkspaceCommand;
 use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
 use crate::app::SceneContext;
@@ -103,7 +102,13 @@ impl SceneContext<'_> {
         ) {
             Ok(outcome) => outcome,
             Err(error) => {
-                self.report_selection_edit_failure(&error, ctx);
+                report_selection_edit_failure(
+                    &self.ui.locale,
+                    self.scene_ui,
+                    &mut self.ui.app_error,
+                    &error,
+                );
+                ctx.request_repaint();
                 return;
             }
         };
@@ -131,29 +136,6 @@ impl SceneContext<'_> {
             },
             &self.ui.locale,
         ));
-    }
-
-    /// Show a failed selection edit in the status line and the error dialog.
-    fn report_selection_edit_failure(
-        &mut self,
-        error: &CoreError,
-        ctx: &egui::Context,
-    ) {
-        let summary = self.ui.locale.tr_with(
-            message_id!("edit-apply-failed-summary"),
-            &[("detail", &error.to_string())],
-        );
-        self.scene_ui.status_message = Some(summary.clone());
-        self.ui.app_error = Some(AppErrorDialog {
-            title: self
-                .ui
-                .locale
-                .tr(message_id!("edit-apply-failed-title")),
-            summary,
-            details: format!("Multi-layer selection edit failed\n\nError:\n{error:#}"),
-            action: AppErrorAction::None,
-        });
-        ctx.request_repaint();
     }
 
     /// Shared side effects of changing a selection mode: abort the sculpt stroke, disarm the tool, drop the drag.

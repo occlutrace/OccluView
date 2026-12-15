@@ -1,15 +1,21 @@
-#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+use std::collections::{HashMap, HashSet};
 
-use super::*;
+use eframe::egui;
+use occluview_core::SceneMesh;
+
 use crate::app::information_dialog::InformationDialog;
 use crate::app::settings::popup::settings_popup_id;
 use crate::contact::state::{ContactMode, ContactPair};
+use crate::i18n::catalog::EMBEDDED_TAGS;
 use crate::i18n::preference::UiLanguagePreference;
 use crate::i18n::{message_id, LocaleManager};
+use crate::layers_overlay;
 use crate::measure::tool::MeasureMode;
 use crate::mesh_editor::overlay::EditorTab;
-use eframe::egui;
-use std::collections::{HashMap, HashSet};
+
+use super::app_test_support;
+use super::state_ui::{AppErrorAction, AppErrorDialog};
+use super::OccluViewApp;
 
 fn viewport() -> egui::Rect {
     egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1200.0))
@@ -335,7 +341,7 @@ fn viewer_surfaces_publish_named_controls_with_roles_and_toggle_states() {
 
 #[test]
 fn localized_toolbar_controls_fit_narrow_windows_without_overlapping() {
-    for tag in ["en", "ru", "de", "es", "fr", "it", "pt-BR"] {
+    for &tag in EMBEDDED_TAGS {
         for width in [400.0, 600.0, 900.0, 1600.0] {
             let ctx = context_with_accesskit();
             let mut app = app_with_scene(&ctx);

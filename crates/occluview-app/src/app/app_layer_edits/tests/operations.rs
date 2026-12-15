@@ -1,8 +1,25 @@
-use occluview_core::CoreError;
+use std::sync::Arc;
+
+use eframe::egui;
+use glam::{Affine3A, Vec3};
+
+use occluview_core::{CoreError, Mesh, Scene, SceneMesh, ScenePickHit};
+use occluview_mesh_edit::FaceSelection;
+
+use crate::app::OccluViewApp;
+use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController};
+use crate::layer_actions::{next_layer_tint, LayerContextAction, LayerContextRequest};
 
 use super::super::selection_ops::run_face_edit;
+use super::super::undo_redo::apply_layer_undo;
 use super::super::whole_mesh::apply_layer_mesh_edit;
-use super::*;
+use super::super::{
+    apply_layer_context_action_with_status, apply_visible_selected_face_mesh_edit_action_for_test,
+};
+use super::{
+    assert_same_color, clean_tetrahedron, request, scene_with_islands, scene_with_two_triangles,
+    vertex,
+};
 
 fn select_face_at(
     scene: &Scene,
@@ -79,7 +96,7 @@ fn mesh_edit_layer_action_ignores_stale_layer_identity_without_mutating_scene() 
         panic!("required test setup or expected result was missing");
     };
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
-    let before_triangle_count = scene.meshes()[0].mesh.triangle_count();
+    let before_indices = scene.meshes()[0].mesh.indices().to_vec();
 
     let apply = apply_layer_mesh_edit(
         &mut scene,
@@ -96,10 +113,7 @@ fn mesh_edit_layer_action_ignores_stale_layer_identity_without_mutating_scene() 
         panic!("required test setup or expected result was missing");
     };
     assert!(!apply.scene_changed);
-    assert_eq!(
-        scene.meshes()[0].mesh.triangle_count(),
-        before_triangle_count
-    );
+    assert_eq!(scene.meshes()[0].mesh.indices(), before_indices.as_slice());
 }
 
 #[test]
@@ -117,7 +131,7 @@ fn undo_leaves_the_restored_layer_with_a_cached_bounding_box() {
         panic!("required test setup or expected result was missing");
     };
     assert!(!cold.bbox_is_cached(), "the fixture should start cold");
-    scene.meshes_mut()[0].mesh = std::sync::Arc::new(cold);
+    scene.meshes_mut()[0].mesh = Arc::new(cold);
 
     let request = request(&scene, 0, LayerContextAction::InvertNormals);
     let mut edit_mode = EditModeController::new(4, 1_000_000);
@@ -168,7 +182,7 @@ fn undo_layer_mesh_edit_restores_geometry_and_keeps_current_display_state() {
     assert!(apply.scene_changed);
     assert_eq!(
         edit_mode.finish_layer_edit_success(token),
-        crate::edit_mode::BusyFinish::Applied
+        BusyFinish::Applied
     );
     assert_ne!(scene.meshes()[0].mesh.indices(), before_indices.as_slice());
 
@@ -212,7 +226,7 @@ fn undo_layer_mesh_edit_ignores_stale_layer_identity_without_popping_history() {
     };
     assert_eq!(
         edit_mode.finish_layer_edit_success(token),
-        crate::edit_mode::BusyFinish::Applied
+        BusyFinish::Applied
     );
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
     let before_triangle_count = scene.meshes()[0].mesh.triangle_count();
@@ -248,13 +262,17 @@ fn selected_face_mesh_edit_deletes_selection_and_records_undo() {
     let before_tint = scene.meshes()[0].tint;
     let before_opacity = scene.meshes()[0].opacity;
     let before_wireframe = scene.meshes()[0].wireframe;
-    let request = request(&scene, 0, LayerContextAction::DeleteSelectedFaces);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
+    let apply = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::DeleteSelectedFaces,
+    );
 
     assert!(apply.is_ok(), "delete selected faces should succeed");
-    let Ok(apply) = apply else {
+    let Ok(outcome) = apply else {
         panic!("required test setup or expected result was missing");
     };
+    let apply = outcome.apply;
     assert!(apply.scene_changed);
     assert!(apply.structural_scene_change);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
@@ -288,12 +306,16 @@ fn selected_face_mesh_edit_refuses_whole_mesh_selection() {
         LayerContextAction::CutSelectionToNewLayer,
         LayerContextAction::SeparateSelectedComponents,
     ] {
-        let request = request(&scene, 0, action);
-        let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
+        let apply = apply_visible_selected_face_mesh_edit_action_for_test(
+            &mut scene,
+            &mut edit_mode,
+            action,
+        );
         assert!(apply.is_ok(), "whole-mesh refusal must not error");
-        let Ok(apply) = apply else {
+        let Ok(outcome) = apply else {
             panic!("required test setup or expected result was missing");
         };
+        let apply = outcome.apply;
         assert!(!apply.scene_changed);
         assert_eq!(scene.meshes().len(), 1);
         assert_eq!(scene.meshes()[0].mesh.triangle_count(), 2);
@@ -339,41 +361,43 @@ fn selected_face_mesh_edit_crops_to_selection_and_ignores_stale_layer() {
     let Some(mut scene) = scene_with_two_triangles() else {
         panic!("required test setup or expected result was missing");
     };
-    let mut edit_mode = EditModeController::new(4, 1_000_000);
     let layer_id = scene.meshes()[0].id();
-    select_face_at(&scene, &mut edit_mode, 1, Vec3::new(2.25, 0.25, 0.0));
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    select_face_at(
+        &scene,
+        &mut context.document.edit_mode,
+        1,
+        Vec3::new(2.25, 0.25, 0.0),
+    );
 
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
-    let stale = apply_selection_action(
+    let stale = apply_layer_context_action_with_status(
+        &mut context,
         &mut scene,
+        &[],
         LayerContextRequest {
             index: 0,
             layer_id: stale_layer_id,
             action: LayerContextAction::CropToSelectedFaces,
         },
-        &mut edit_mode,
     );
-    assert!(stale.is_ok(), "stale layer should be ignored without error");
-    let Ok(stale) = stale else {
-        panic!("required test setup or expected result was missing");
-    };
     assert!(!stale.scene_changed);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 2);
-    assert_eq!(edit_mode.selected_layer_id(), Some(layer_id));
+    assert_eq!(context.document.edit_mode.selected_layer_id(), Some(layer_id));
 
     let request = request(&scene, 0, LayerContextAction::CropToSelectedFaces);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
+    let apply = apply_layer_context_action_with_status(&mut context, &mut scene, &[], request);
 
-    assert!(apply.is_ok(), "crop selected faces should succeed");
-    let Ok(apply) = apply else {
-        panic!("required test setup or expected result was missing");
-    };
     assert!(apply.scene_changed);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
     assert_eq!(scene.meshes()[0].mesh.indices(), &[0, 1, 2]);
-    assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
-    edit_mode.sync_to_scene(&scene);
-    assert_eq!(edit_mode.selected_layer_id(), None);
+    assert_eq!(context.document.edit_mode.undo_layer_id(), Some(layer_id));
+    context.document.edit_mode.sync_to_scene(&scene);
+    assert_eq!(context.document.edit_mode.selected_layer_id(), None);
 }
 
 #[test]
@@ -390,13 +414,17 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
     let before_opacity = scene.meshes()[0].opacity;
     let before_wireframe = scene.meshes()[0].wireframe;
 
-    let request = request(&scene, 0, LayerContextAction::CutSelectionToNewLayer);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
+    let apply = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::CutSelectionToNewLayer,
+    );
 
     assert!(apply.is_ok(), "cut selected faces should succeed");
-    let Ok(apply) = apply else {
+    let Ok(outcome) = apply else {
         panic!("required test setup or expected result was missing");
     };
+    let apply = outcome.apply;
     assert!(apply.scene_changed);
     assert!(apply.structural_scene_change);
     assert_eq!(scene.meshes().len(), 2);
@@ -408,7 +436,7 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
     // A coincident part in the source tint is invisible, so it steps the palette.
     assert_same_color(
         scene.meshes()[1].tint,
-        crate::layer_actions::next_layer_tint(before_tint),
+        next_layer_tint(before_tint),
     );
     assert_eq!(
         scene.meshes()[1].opacity.to_bits(),
@@ -445,12 +473,16 @@ fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
     let layer_id = scene.meshes()[0].id();
     select_face_at(&scene, &mut edit_mode, 1, Vec3::new(2.25, 0.25, 0.0));
 
-    let request = request(&scene, 0, LayerContextAction::CutSelectionToNewLayer);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
+    let apply = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::CutSelectionToNewLayer,
+    );
     assert!(apply.is_ok(), "cut should succeed");
-    let Ok(apply) = apply else {
+    let Ok(outcome) = apply else {
         panic!("required test setup or expected result was missing");
     };
+    let apply = outcome.apply;
     assert!(apply.structural_scene_change);
     assert_eq!(scene.meshes().len(), 2);
     edit_mode.sync_to_scene(&scene);
@@ -509,13 +541,17 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     let before_transform = scene.meshes()[0].transform;
     let before_tint = scene.meshes()[0].tint;
 
-    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
-    let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
+    let apply = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::SeparateSelectedComponents,
+    );
 
     assert!(apply.is_ok(), "separate selected components should succeed");
-    let Ok(apply) = apply else {
+    let Ok(outcome) = apply else {
         panic!("required test setup or expected result was missing");
     };
+    let apply = outcome.apply;
     assert!(apply.scene_changed);
     assert!(apply.structural_scene_change);
     assert_eq!(scene.meshes().len(), 3);
@@ -525,11 +561,11 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     assert_eq!(scene.meshes()[1].transform, before_transform);
     assert_eq!(scene.meshes()[2].transform, before_transform);
     // Spawned parts step the palette so the divide is visible on screen.
-    let first_part_tint = crate::layer_actions::next_layer_tint(before_tint);
+    let first_part_tint = next_layer_tint(before_tint);
     assert_same_color(scene.meshes()[1].tint, first_part_tint);
     assert_same_color(
         scene.meshes()[2].tint,
-        crate::layer_actions::next_layer_tint(first_part_tint),
+        next_layer_tint(first_part_tint),
     );
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
     edit_mode.sync_to_scene(&scene);

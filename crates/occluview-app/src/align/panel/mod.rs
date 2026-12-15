@@ -12,7 +12,7 @@ use crate::align::tool::AlignTool;
 use crate::align::settings::AlignSettings;
 use crate::ui::chip::{chip, compact_icon_chip, CHIP_HEIGHT, CHIP_ROUNDING};
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 const WINDOW_WIDTH: f32 = 320.0;
 const FIT_BUTTON_HEIGHT: f32 = 34.0;
@@ -90,8 +90,8 @@ pub(crate) fn show(
     let mut action = None;
     let id = scope.with("occluview_align_window");
     let previous_rect = ctx.memory(|memory| memory.area_rect(id));
-    let mut window = ui_theme::window(
-        ui_theme::ThemeTokens::from_context(ctx),
+    let mut window = theme::window(
+        theme::ThemeTokens::from_context(ctx),
         locale.tr(crate::i18n::message_id!("align-panel-title")),
         WINDOW_WIDTH,
     )
@@ -103,7 +103,7 @@ pub(crate) fn show(
     }
     window.show(ctx, |ui| {
         prepare_window_body(ui, WINDOW_WIDTH);
-        action = ui_theme::window_contents(ui, viewport_rect.height(), |ui| body(ui, view, locale));
+        action = theme::window_contents(ui, viewport_rect.height(), |ui| body(ui, view, locale));
     });
     action
 }
@@ -172,7 +172,7 @@ fn body(
 
 fn tab_strip(ui: &mut egui::Ui, tab: &mut AlignTab, locale: &crate::i18n::LocaleManager) {
     ui.horizontal(|ui| {
-        let theme = ui_theme::ThemeTokens::from_ui(ui);
+        let theme = theme::ThemeTokens::from_ui(ui);
         let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
         for value in [AlignTab::Automatically, AlignTab::Manually] {
             let active = *tab == value;
@@ -345,7 +345,7 @@ fn prompt(ui: &mut egui::Ui, tool: &AlignTool, locale: &crate::i18n::LocaleManag
             &[("count", placed)],
         )
     };
-    ui.label(egui::RichText::new(text).size(12.0).color(ui_theme::ThemeTokens::from_ui(ui).text()));
+    ui.label(egui::RichText::new(text).size(12.0).color(theme::ThemeTokens::from_ui(ui).text()));
     ui.add_space(2.0);
 }
 
@@ -463,7 +463,7 @@ fn muted_line(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text)
             .size(11.0)
-            .color(ui_theme::ThemeTokens::from_ui(ui).text_muted()),
+            .color(theme::ThemeTokens::from_ui(ui).text_muted()),
     );
 }
 
@@ -475,7 +475,7 @@ fn status(ui: &mut egui::Ui, status: Option<&str>) {
     ui.label(
         egui::RichText::new(status)
             .size(11.0)
-            .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
+            .color(theme::ThemeTokens::from_ui(ui).text_weak()),
     );
 }
 
@@ -532,7 +532,7 @@ fn fit_button(
             ui.allocate_exact_size(egui::vec2(width, FIT_BUTTON_HEIGHT), sense)
         })
         .inner;
-    let theme = ui_theme::ThemeTokens::from_ui(ui);
+    let theme = theme::ThemeTokens::from_ui(ui);
     let ink = if enabled {
         if primary {
             theme.accent()
@@ -588,15 +588,15 @@ fn tall_button(ui: &mut egui::Ui, width: f32, label: &str, primary: bool) -> egu
             egui::RichText::new(label)
                 .size(12.5)
                 .strong()
-                .color(ui_theme::ThemeTokens::from_ui(ui).on_accent()),
+                .color(theme::ThemeTokens::from_ui(ui).on_accent()),
         )
-        .fill(ui_theme::ThemeTokens::from_ui(ui).accent())
+        .fill(theme::ThemeTokens::from_ui(ui).accent())
         .corner_radius(CHIP_ROUNDING);
         ui.add(button.min_size(egui::vec2(width, 28.0)))
     } else {
         let text = egui::RichText::new(label)
             .size(12.5)
-            .color(ui_theme::ThemeTokens::from_ui(ui).text());
+            .color(theme::ThemeTokens::from_ui(ui).text());
         ui.add(egui::Button::new(text).min_size(egui::vec2(width, 28.0)))
     }
 }

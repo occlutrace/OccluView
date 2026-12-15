@@ -1,10 +1,13 @@
 //! UI-owned state: dialogs, transient presentation, and the status line.
-//! Input routing asks `modal_dialog_open`, which reads the `OpenDialogs` snapshot.
+//! Input routing asks `modal_dialog_open`, which builds `OpenDialogs` from the dialog flags.
 
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use eframe::egui;
+
+use crate::i18n::LocaleManager;
+use crate::repair_report::RepairReportDialog;
 
 use super::information_dialog::InformationDialog;
 use super::open_dialogs::OpenDialogs;
@@ -35,6 +38,7 @@ fn information_blocked_by_foreground(
 }
 
 // Each flag is an independent dialog or presentation state.
+/// Dialog, presentation flag, locale, and title-sync state shared by the app.
 #[expect(clippy::struct_excessive_bools)]
 pub(super) struct UiState {
     pub(super) repaint_ctx: egui::Context,
@@ -42,7 +46,7 @@ pub(super) struct UiState {
     pub(super) workspace_modal_open: bool,
     /// Shared display preferences require every scene's cached frame to redraw.
     pub(super) render_preferences_changed: bool,
-    pub(super) locale: crate::i18n::LocaleManager,
+    pub(super) locale: LocaleManager,
     pub(super) native_title_sent: bool,
     pub(super) app_error: Option<AppErrorDialog>,
     pub(super) information_dialog: InformationDialog,
@@ -73,7 +77,7 @@ pub(super) struct SceneUiState {
     pub(super) status_message: Option<String>,
     status_message_since: Option<Instant>,
     status_message_snapshot: Option<String>,
-    pub(super) repair_report: crate::repair_report::RepairReportDialog,
+    pub(super) repair_report: RepairReportDialog,
     pub(super) viewport_secondary_gesture_moved_since_press: bool,
     /// The viewport response the context menu was requested on, and whether it opens.
     pub(super) viewport_context_menu: Option<(egui::Response, bool)>,
@@ -131,7 +135,7 @@ impl SceneUiState {
 
     /// Start the four-second lifetime when a different message appears; clear it when expired and repaint until then.
     pub(super) fn expire_status_message(&mut self, ctx: &egui::Context) {
-        const STATUS_MESSAGE_TTL: std::time::Duration = std::time::Duration::from_secs(4);
+        const STATUS_MESSAGE_TTL: Duration = Duration::from_secs(4);
         let now = Instant::now();
         if self.status_message != self.status_message_snapshot {
             self.status_message_snapshot = self.status_message.clone();
@@ -152,7 +156,7 @@ impl SceneUiState {
 }
 
 impl UiState {
-    pub(super) fn new(repaint_ctx: egui::Context, locale: crate::i18n::LocaleManager) -> Self {
+    pub(super) fn new(repaint_ctx: egui::Context, locale: LocaleManager) -> Self {
         Self {
             repaint_ctx,
             scene_report_open: false,
@@ -172,7 +176,7 @@ impl UiState {
         }
     }
 
-    /// Whether a modal dialog owns the keyboard; tools must not see input behind one.
+    /// Whether any dialog, popup, or repair report owns the keyboard.
     pub(super) fn modal_dialog_open(&self) -> bool {
         if self.workspace_modal_open {
             return true;
@@ -189,6 +193,7 @@ impl UiState {
         .any()
     }
 
+    /// Whether a foreground decision dialog, information dialog, or repair report blocks commands.
     pub(super) fn command_dialog_open(&self) -> bool {
         self.foreground_dialog_open() || self.information_dialog.is_open() || self.scene_report_open
     }
@@ -230,7 +235,7 @@ mod tests {
     fn ui_state_starts_without_dialogs_and_scene_ui_without_status() {
         let ui = UiState::new(
             egui::Context::default(),
-            crate::i18n::LocaleManager::for_tests(),
+            LocaleManager::for_tests(),
         );
         let scene_ui = SceneUiState::default();
 
@@ -248,11 +253,67 @@ mod tests {
         scene_ui.expire_status_message(&ctx);
         assert!(scene_ui.status_message_since.is_some());
 
-        scene_ui.status_message_since = Some(Instant::now() - std::time::Duration::from_secs(5));
+        scene_ui.status_message_since = Some(Instant::now() - Duration::from_secs(5));
         scene_ui.expire_status_message(&ctx);
 
         assert!(scene_ui.status_message.is_none());
         assert!(scene_ui.status_message_snapshot.is_none());
         assert!(scene_ui.status_message_since.is_none());
+    }
+
+    #[test]
+    fn dialog_predicates_track_each_input_owning_surface() {
+        let mut ui = UiState::new(egui::Context::default(), LocaleManager::for_tests());
+
+        ui.workspace_modal_open = true;
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(ui.foreground_dialog_open());
+        ui.workspace_modal_open = false;
+
+        ui.close_guard_open = true;
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(ui.foreground_dialog_open());
+        ui.close_guard_open = false;
+
+        ui.pending_replace_open = Some(PendingReplaceOpen {
+            scene_key: SceneKey::INITIAL,
+            paths: Vec::new(),
+            source: "test",
+            requested_at: Instant::now(),
+        });
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(ui.foreground_dialog_open());
+        ui.pending_replace_open = None;
+
+        ui.app_error = Some(AppErrorDialog {
+            title: String::new(),
+            summary: String::new(),
+            details: String::new(),
+            action: AppErrorAction::None,
+        });
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(ui.foreground_dialog_open());
+        ui.app_error = None;
+
+        ui.popup_open_at_frame_start = true;
+        assert!(ui.modal_dialog_open());
+        assert!(!ui.command_dialog_open());
+        assert!(!ui.foreground_dialog_open());
+        ui.popup_open_at_frame_start = false;
+
+        ui.information_dialog = InformationDialog::About;
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(!ui.foreground_dialog_open());
+        ui.information_dialog = InformationDialog::None;
+
+        ui.scene_report_open = true;
+        assert!(ui.modal_dialog_open());
+        assert!(ui.command_dialog_open());
+        assert!(!ui.foreground_dialog_open());
     }
 }

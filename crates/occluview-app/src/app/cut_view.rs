@@ -7,14 +7,13 @@ use super::{pick_scene_hit, CutTool, Scene, SceneContext};
 use crate::cut::cut_manipulator::{CutCursor, CutFrameInput, SurfaceSample};
 use crate::cut::cut_overlay;
 use crate::cut::section_view::SectionMainView;
-use crate::measure::tool::{self, ThicknessProbe, ThicknessReading};
+use crate::measure::format;
+use crate::measure::tool::{ThicknessProbe, ThicknessReading};
 use glam::Vec3;
 use occluview_mesh_edit::scene::SceneSection;
 use std::sync::Arc;
 
-/// Wheel travel (screen px) per disc-radius notch in cut mode.
-pub(super) const CUT_WHEEL_PX_PER_NOTCH: f32 = 50.0;
-
+/// Sample the follow disc's surface: hit point, world normal, and arch frame.
 fn surface_sample(
     camera: &occluview_core::Camera,
     viewport_rect: egui::Rect,
@@ -141,6 +140,20 @@ impl SceneContext<'_> {
 }
 
 impl SceneContext<'_> {
+    /// Consume a cut-view render request and render the offscreen slice when active, in Mesh mode and renderable.
+    fn maybe_render_cut_view(&mut self, ctx: &egui::Context) {
+        // `take_needs_render` always clears the flag; the offscreen slice runs only
+        // in Mesh mode.
+        if self.tools.cut_view.take_needs_render()
+            && self.tools.cut_view.is_active()
+            && self.tools.cut_view.wants_offscreen_slice()
+            && self.can_render_cut_view()
+        {
+            self.render_cut_now(ctx);
+            ctx.request_repaint();
+        }
+    }
+
     /// Draw the Cut View overlay and return true when it consumed this frame's pointer input.
     pub(super) fn show_cut_tool_overlay(
         &mut self,
@@ -298,7 +311,7 @@ impl SceneContext<'_> {
                         crate::i18n::message_id!("measure-thickness"),
                         &[(
                             "len",
-                            tool::format_length(
+                            format::format_length(
                                 f64::from(probe.thickness_mm),
                                 self.persistence.settings.unit_display,
                                 self.ui.locale.number_format(),

@@ -4,13 +4,16 @@ use std::sync::OnceLock;
 
 use eframe::egui;
 
+use crate::i18n::message_id;
+use crate::ui::icons::AppIcon;
 use crate::ui::modal_surface::show_information_modal;
-use crate::ui::ui_theme;
+use crate::ui::theme;
 
 use super::information_dialog::InformationDialog;
 use super::SceneContext;
 
 const THIRD_PARTY_NOTICES: &str = include_str!("../../../../THIRD-PARTY-NOTICES.md");
+
 const NATIVE_NOTICES: &str = include_str!("../../../../THIRD-PARTY-NOTICES-NATIVE.md");
 
 fn notice_lines() -> &'static [&'static str] {
@@ -31,20 +34,17 @@ impl SceneContext<'_> {
             return;
         }
         let mut close = false;
-        let close_label = self.ui.locale.tr(crate::i18n::message_id!("help-close"));
+        let close_label = self.ui.locale.tr(message_id!("help-close"));
         let modal_response = show_information_modal(
             ctx,
             egui::Id::new("occluview-third-party-notices-v2"),
             egui::vec2(560.0, 420.0),
             &close_label,
             |ui| {
-                ui_theme::dialog_header(
+                theme::dialog_header(
                     ui,
-                    &self
-                        .ui
-                        .locale
-                        .tr(crate::i18n::message_id!("about-licenses")),
-                    crate::ui::icons::AppIcon::Licenses,
+                    &self.ui.locale.tr(message_id!("about-licenses")),
+                    AppIcon::Licenses,
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button(&close_label).clicked() {
@@ -66,7 +66,7 @@ impl SceneContext<'_> {
                                 egui::RichText::new(*line)
                                     .monospace()
                                     .size(11.0)
-                                    .color(ui_theme::ThemeTokens::from_context(ctx).text_weak()),
+                                    .color(theme::ThemeTokens::from_context(ctx).text_weak()),
                             );
                         }
                     });

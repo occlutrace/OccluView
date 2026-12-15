@@ -1,9 +1,13 @@
 #![expect(clippy::float_cmp)] // A drained wheel must leave the camera height unchanged.
 
 use eframe::egui;
-use occluview_core::zoom_factor_from_scroll;
+
+use occluview_core::{zoom_factor_from_scroll, Camera};
 
 use super::app_test_support::{point_wheel, raw_input};
+use super::app_viewport::zoom_camera_from_wheel;
+use super::disc_frame::section_panel_wheel;
+use super::wheel_input::raw_wheel_delta;
 
 #[test]
 fn consumer_wheel_section_drain_prevents_camera_zoom() {
@@ -21,19 +25,15 @@ fn consumer_wheel_section_drain_prevents_camera_zoom() {
         }],
         ..Default::default()
     };
-    let mut camera = occluview_core::Camera::default();
+    let mut camera = Camera::default();
     let initial_height = camera.orthographic_height;
     let mut section = None;
     // Starts true so a closure that never runs fails the check below.
     let mut camera_changed = true;
 
     ctx.run_ui(input, |ui| {
-        section = Some(super::disc_frame::section_panel_wheel(
-            ui.ctx(),
-            true,
-            false,
-        ));
-        camera_changed = super::app_viewport::zoom_camera_from_wheel(
+        section = Some(section_panel_wheel(ui.ctx(), true, false));
+        camera_changed = zoom_camera_from_wheel(
             &mut camera,
             ui.ctx(),
             1.0,
@@ -62,13 +62,13 @@ fn shift_wheel_routes_to_horizontal_tool_input_once() {
 
     ctx.run_ui(
         raw_input(vec![point_wheel(egui::vec2(0.0, 24.0), shift)]),
-        |ui| first_frame = Some(super::app_input::raw_wheel_delta(ui.ctx())),
+        |ui| first_frame = Some(raw_wheel_delta(ui.ctx())),
     )
     .drop_without_applying_deltas();
 
     let mut second_frame = None;
     ctx.run_ui(raw_input(Vec::new()), |ui| {
-        second_frame = Some(super::app_input::raw_wheel_delta(ui.ctx()));
+        second_frame = Some(raw_wheel_delta(ui.ctx()));
     })
     .drop_without_applying_deltas();
 
@@ -86,9 +86,7 @@ fn viewport_wheel_preserves_zoom_factor_direction() {
             egui::Modifiers::NONE,
         )]),
         |ui| {
-            zoom_in = Some(zoom_factor_from_scroll(
-                super::app_input::raw_wheel_delta(ui.ctx()).y,
-            ));
+            zoom_in = Some(zoom_factor_from_scroll(raw_wheel_delta(ui.ctx()).y));
         },
     )
     .drop_without_applying_deltas();
@@ -100,9 +98,7 @@ fn viewport_wheel_preserves_zoom_factor_direction() {
             egui::Modifiers::NONE,
         )]),
         |ui| {
-            zoom_out = Some(zoom_factor_from_scroll(
-                super::app_input::raw_wheel_delta(ui.ctx()).y,
-            ));
+            zoom_out = Some(zoom_factor_from_scroll(raw_wheel_delta(ui.ctx()).y));
         },
     )
     .drop_without_applying_deltas();

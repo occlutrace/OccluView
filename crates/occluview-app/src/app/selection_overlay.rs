@@ -6,7 +6,9 @@ use occluview_render::{GpuMeshUniform, PreparedSceneSource};
 use crate::edit_mode::EditModeController;
 
 const SELECTION_OVERLAY_TINT: [f32; 4] = [1.0, 0.58, 0.06, 1.0];
+
 const SELECTION_OVERLAY_OPACITY: f32 = 0.34;
+
 const SELECTION_OVERLAY_VERTEX_COLOR: [u8; 4] = [255, 182, 48, 255];
 
 struct SelectionOverlaySource {
@@ -33,6 +35,7 @@ pub(super) struct SelectionOverlayScene {
 }
 
 impl SelectionOverlayScene {
+    /// Prepared sources for each selected layer in the overlay.
     pub(super) fn prepared_sources(&self) -> Vec<PreparedSceneSource<'_>> {
         self.layers
             .iter()
@@ -55,7 +58,7 @@ pub(super) fn selection_overlay_for_scene(
 }
 
 /// Build one overlay from `(layer, selection)` pairs, dropping hidden layers
-/// and selections whose triangle count no longer matches the mesh.
+/// and selections whose triangle count does not match the mesh.
 fn overlay_scene_for_selections<I>(
     scene: &Scene,
     selections: I,
@@ -130,7 +133,7 @@ fn selection_overlay_vertex(vertex: Vertex) -> Vertex {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
+    #![expect(clippy::float_cmp, reason = "fixture positions and model matrices are exact values")]
 
     use super::*;
     use glam::{Affine3A, Vec3};

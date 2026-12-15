@@ -1,22 +1,32 @@
 //! Input ownership for the sculpt brush and align tool: hotkey routing,
 //! pointer and overlay gates, and how modifiers shape a queued brush sample.
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![expect(
+    clippy::expect_used,
+    clippy::float_cmp,
+    reason = "fixtures expect valid meshes and worker state; tests compare strengths exactly"
+)]
 
 mod gesture_routing;
 
-use super::app_test_support::test_app;
-use super::*;
-use crate::mesh_editor::overlay::EditorTab;
-use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession};
-use crate::sculpt::tool::{SculptSession, SculptTip, SculptToolKind, StrokeState};
-use crate::sculpt::worker::{SculptWorker, SculptWorkerInput};
-use glam::{Affine3A, Quat, Vec3};
-use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
-use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
-use occluview_render::PreparedSceneTopology;
 use std::collections::VecDeque;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
+
+use eframe::egui;
+use glam::{Affine3A, Quat, Vec3};
+
+use occluview_core::{Camera, Mesh, Scene, SceneMesh, Vertex};
+use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
+use occluview_render::PreparedSceneTopology;
+
+use crate::app::app_test_support::test_app;
+use crate::app::workspace;
+use crate::app::OccluViewApp;
+use crate::i18n::message_id;
+use crate::mesh_editor::overlay::{self, EditorTab};
+use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushSession};
+use crate::sculpt::tool::{SculptSession, SculptTip, SculptToolKind, StrokeState};
+use crate::sculpt::worker::{SculptWorker, SculptWorkerInput};
 
 fn triangle(x: f32) -> Mesh {
     Mesh::new(
@@ -80,7 +90,7 @@ fn press_key(app: &mut OccluViewApp, key: egui::Key, modifiers: egui::Modifiers)
     consumed
 }
 
-fn flat_sculpt_fixture() -> (OccluViewApp, Arc<occluview_core::Mesh>) {
+fn flat_sculpt_fixture() -> (OccluViewApp, Arc<Mesh>) {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
     for row in 0..17_u32 {
@@ -107,7 +117,6 @@ fn flat_sculpt_fixture() -> (OccluViewApp, Arc<occluview_core::Mesh>) {
     scene.add(SceneMesh::new(mesh));
     let scene = Arc::new(scene);
     let entry = &scene.meshes()[0];
-    let layer_id = entry.id();
     let base = Arc::clone(&entry.mesh);
     let mut app = test_app("sculpt-overlay-gap-replay");
     assert!(app.workspace.scenes[0]
@@ -153,17 +162,27 @@ fn spawn_sculpt_worker(entry: &SceneMesh) -> SculptWorker {
 }
 
 fn drain_sculpt_worker(app: &mut OccluViewApp, ctx: &egui::Context, failure_message: &str) {
+    drain_sculpt_worker_until(app, ctx, failure_message, |_| true);
+}
+
+fn drain_sculpt_worker_until(
+    app: &mut OccluViewApp,
+    ctx: &egui::Context,
+    failure_message: &str,
+    done: impl Fn(&OccluViewApp) -> bool,
+) {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         app.active_context()
             .expect("live test scene")
             .poll_sculpt_worker(ctx);
-        if app.workspace.scenes[0]
-            .tools
-            .sculpt
-            .worker
-            .as_ref()
-            .is_some_and(SculptWorker::is_quiescent)
+        if done(app)
+            && app.workspace.scenes[0]
+                .tools
+                .sculpt
+                .worker
+                .as_ref()
+                .is_some_and(SculptWorker::is_quiescent)
         {
             app.active_context()
                 .expect("live test scene")
@@ -200,9 +219,9 @@ fn show_occluding_panel(ctx: &egui::Context) {
 fn sculpt_reentry_after_an_overlay_leaves_the_hidden_surface_untouched() {
     let (mut app, base) = flat_sculpt_fixture();
     let ctx = egui::Context::default();
-    crate::mesh_editor::overlay::set_sculpt_radius_mm(
+    overlay::set_sculpt_radius_mm(
         &ctx,
-        super::workspace::id::SceneKey::INITIAL,
+        workspace::id::SceneKey::INITIAL,
         SculptTip::Ball,
         0.5,
     );
@@ -584,35 +603,9 @@ fn saturated_active_input_retains_modifier_samples_across_a_path_break_before_fi
         .as_ref()
         .expect("worker")
         .set_queue_paused_for_tests(false);
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        app.active_context()
-            .expect("live test scene")
-            .poll_sculpt_worker(&ctx);
-        let finished = app.workspace.scenes[0].tools.sculpt.stroke.is_none()
-            && app.workspace.scenes[0]
-                .tools
-                .sculpt
-                .worker
-                .as_ref()
-                .is_some_and(SculptWorker::is_quiescent);
-        if finished {
-            app.active_context()
-                .expect("live test scene")
-                .poll_sculpt_worker(&ctx);
-            break;
-        }
-        let worker = app.workspace.scenes[0]
-            .tools
-            .sculpt
-            .worker
-            .as_ref()
-            .expect("worker");
-        assert!(
-            worker.wait_until_idle(deadline.saturating_duration_since(Instant::now())),
-            "retained samples did not finish"
-        );
-    }
+    drain_sculpt_worker_until(&mut app, &ctx, "retained samples did not finish", |app| {
+        app.workspace.scenes[0].tools.sculpt.stroke.is_none()
+    });
 
     let trace = app.workspace.scenes[0]
         .tools
@@ -728,7 +721,7 @@ fn sculpt_press_keeps_its_ray_while_the_surface_session_prepares() {
         Some(
             app.ui
                 .locale
-                .tr(crate::i18n::message_id!("sculpt-preparing"))
+                .tr(message_id!("sculpt-preparing"))
         ),
         "the operator is told the brush is still preparing rather than getting a dead press"
     );

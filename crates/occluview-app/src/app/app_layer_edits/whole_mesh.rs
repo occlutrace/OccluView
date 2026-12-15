@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use occluview_core::{CoreError, Mesh, Scene};
 use occluview_mesh_edit::{
-    fill_selected_holes_in_mesh, invert_mesh_orientation, CLOSE_HOLES_EDGE_CEILING,
-    CoreMeshEditResult, FaceSelection, MeshEditOptions, MeshEditReport,
+    fill_selected_holes_in_mesh, invert_mesh_orientation, CoreMeshEditResult, FaceSelection,
+    MeshEditOptions, MeshEditReport,
 };
 
 use crate::app::SceneContext;
@@ -173,21 +173,14 @@ pub(super) fn close_holes_in_mesh(
 
 /// Close Holes options: compacts output and heals cut rims; a millimeter limit caps rim perimeters.
 fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
-    match close_holes_limit_mm {
-        Some(limit_mm) => MeshEditOptions {
-            compact_vertices: true,
-            max_boundary_loop: CLOSE_HOLES_EDGE_CEILING,
-            max_rim_perimeter_mm: Some(limit_mm),
-            // Heal jagged cut rims before capping.
-            heal_boundary_rims: true,
-            ..MeshEditOptions::default()
-        },
-        None => MeshEditOptions {
-            compact_vertices: true,
-            heal_boundary_rims: true,
-            ..MeshEditOptions::default()
-        },
-    }
+    let mut options = MeshEditOptions {
+        compact_vertices: true,
+        max_rim_perimeter_mm: close_holes_limit_mm,
+        // Heal jagged cut rims before capping.
+        heal_boundary_rims: true,
+        ..MeshEditOptions::default()
+    };
+    options
 }
 
 /// Close Holes gets its rim-category status; other actions report applied or unchanged.
@@ -216,6 +209,48 @@ pub(super) fn close_holes_status(
     changed: bool,
     locale: &LocaleManager,
 ) -> String {
+    let (filled, segments) = close_holes_segments(report, close_holes_limit_mm, locale);
+
+    if !changed {
+        return if segments.is_empty() {
+            locale.tr_with(
+                message_id!("holes-nothing"),
+                &[("layer", layer_label)],
+            )
+        } else {
+            locale.tr_with(
+                message_id!("holes-partial"),
+                &[("segments", &segments.join(", ")), ("layer", layer_label)],
+            )
+        };
+    }
+    let closed = locale.tr_plural(
+        message_id!("holes-closed"),
+        &[],
+        &[("filled", filled)],
+    );
+    if segments.is_empty() {
+        locale.tr_with(
+            message_id!("holes-closed-detail"),
+            &[("closed", &closed), ("layer", layer_label)],
+        )
+    } else {
+        locale.tr_with(
+            message_id!("holes-closed-segments"),
+            &[
+                ("closed", &closed),
+                ("segments", &segments.join(", ")),
+                ("layer", layer_label),
+            ],
+        )
+    }
+}
+
+fn close_holes_segments(
+    report: Option<&MeshEditReport>,
+    close_holes_limit_mm: Option<f32>,
+    locale: &LocaleManager,
+) -> (usize, Vec<String>) {
     let (filled, border, oversize, damaged, partial, healed) =
         report.map_or((0, 0, 0, 0, 0, 0), |report| {
             (
@@ -274,40 +309,7 @@ pub(super) fn close_holes_status(
             &[("n", partial)],
         ));
     }
-
-    if !changed {
-        return if segments.is_empty() {
-            locale.tr_with(
-                message_id!("holes-nothing"),
-                &[("layer", layer_label)],
-            )
-        } else {
-            locale.tr_with(
-                message_id!("holes-partial"),
-                &[("segments", &segments.join(", ")), ("layer", layer_label)],
-            )
-        };
-    }
-    let closed = locale.tr_plural(
-        message_id!("holes-closed"),
-        &[],
-        &[("filled", filled)],
-    );
-    if segments.is_empty() {
-        locale.tr_with(
-            message_id!("holes-closed-detail"),
-            &[("closed", &closed), ("layer", layer_label)],
-        )
-    } else {
-        locale.tr_with(
-            message_id!("holes-closed-segments"),
-            &[
-                ("closed", &closed),
-                ("segments", &segments.join(", ")),
-                ("layer", layer_label),
-            ],
-        )
-    }
+    (filled, segments)
 }
 
 /// Decimal places (0 to 3) shown for a finite millimeter limit: whole, tenth,
@@ -336,7 +338,7 @@ fn noop_status(layer_label: &str, locale: &LocaleManager) -> String {
 }
 
 /// Status line naming `action` and `layer_label` for an applied layer edit.
-pub(super) fn layer_edit_status(
+fn layer_edit_status(
     layer_label: &str,
     action: LayerContextAction,
     locale: &LocaleManager,
@@ -358,7 +360,6 @@ pub(super) fn layer_edit_status(
     )
 }
 
-// Batch action labels render through the `batch-*` catalog keys.
 /// Localized label for a selection batch action.
 pub(super) fn batch_action_label(
     action: LayerContextAction,

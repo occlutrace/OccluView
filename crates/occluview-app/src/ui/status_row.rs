@@ -2,7 +2,6 @@ use eframe::egui;
 
 const STATUS_HEIGHT_PX: f32 = 22.0;
 
-/// Clears the scale-bar label.
 const STATUS_BOTTOM_OFFSET_PX: f32 = 44.0;
 
 const STATUS_MAX_WIDTH_PX: f32 = 360.0;
