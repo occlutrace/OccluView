@@ -7,6 +7,7 @@ mod common;
 use std::sync::{Arc, MutexGuard};
 
 use glam::Vec3;
+
 use occluview_contact::{ContactScale, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS};
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{

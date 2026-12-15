@@ -15,6 +15,7 @@
 mod common;
 
 use glam::Vec3;
+
 use occluview_core::{CoreError, Mesh, MeshBuilder, MeshTexture, Vertex};
 use occluview_render::{
     ClipPlane, GpuCamera, GpuMeshUniform, Offscreen, PreparedScene, PreparedSceneClipRequest,
@@ -24,6 +25,7 @@ use occluview_render::{
 use common::{gpu_test_lock, identity_uniform, test_render_deadline};
 
 const SIZE: u16 = 128;
+
 const DARK_BG: [f64; 4] = [0.04, 0.04, 0.04, 1.0];
 
 fn uv_sphere_with(

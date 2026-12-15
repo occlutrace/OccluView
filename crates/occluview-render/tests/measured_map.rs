@@ -52,6 +52,7 @@ fn is_background(px: &[u8]) -> bool {
 
 /// Deviation ramp endpoints; they mirror `occluview-align`, unchecked.
 const DEVIATION_ZERO: [u8; 4] = [49, 111, 216, 255];
+
 const DEVIATION_MAX: [u8; 4] = [222, 77, 57, 255];
 
 #[test]
