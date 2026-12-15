@@ -1,5 +1,7 @@
 use eframe::egui;
+
 use crate::sculpt::kernel::BrushMode;
+
 use super::cursor_style::{
     sculpt_cursor_action, sculpt_cursor_color, sculpt_cursor_height, sculpt_cursor_linear_rgba,
 };
