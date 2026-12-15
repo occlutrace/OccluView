@@ -3,7 +3,7 @@
 use eframe::egui;
 use occluview_contact::{ContactScale, LOAD_MAX_MM, LOAD_MIN_MM};
 
-use super::super::SceneContext;
+use super::SceneContext;
 use super::details::DetailsContent;
 use super::status_hint_key;
 use crate::app::workspace::id::SceneKey;
@@ -268,49 +268,63 @@ fn paint_strip(
         ui.scope_builder(egui::UiBuilder::new().max_rect(actions_rect), |ui| {
             ui.set_width(actions_width);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let (close_rect, close_response) = ui.allocate_exact_size(
-                    egui::vec2(CLOSE_BUTTON_WIDTH, CHIP_HEIGHT),
-                    egui::Sense::click(),
-                );
-                crate::ui::accessibility::button(
-                    &close_response,
-                    &locale.tr(crate::i18n::message_id!("contact-close-hint")),
-                    true,
-                    None,
-                );
-                crate::ui::icons::paint(
-                    ui.painter(),
-                    close_rect.shrink(5.0),
-                    AppIcon::Close,
-                    if close_response.hovered() {
-                        ui_theme::ThemeTokens::from_ui(ui).accent()
-                    } else {
-                        ui_theme::ThemeTokens::from_ui(ui).text_weak()
-                    },
-                );
-                if close_response
-                    .on_hover_text(locale.tr(crate::i18n::message_id!("contact-close-hint")))
-                    .clicked()
-                {
-                    request.close = true;
-                }
+                paint_close_control(ui, locale, request);
                 paint_details_toggle(ui, locale, view.details_open, request);
-                if view.refused
-                    && crate::ui::chip::chip(
-                        ui,
-                        78.0,
-                        None,
-                        &locale.tr(crate::i18n::message_id!("contact-retry")),
-                        !view.busy,
-                        false,
-                    )
-                    .clicked()
-                {
+                if view.refused && paint_retry_chip(ui, locale, !view.busy) {
                     request.retry = true;
                 }
             });
         });
     });
+}
+
+fn paint_close_control(
+    ui: &mut egui::Ui,
+    locale: &crate::i18n::LocaleManager,
+    request: &mut ContactBarRequest,
+) {
+    let (close_rect, close_response) = ui.allocate_exact_size(
+        egui::vec2(CLOSE_BUTTON_WIDTH, CHIP_HEIGHT),
+        egui::Sense::click(),
+    );
+    crate::ui::accessibility::button(
+        &close_response,
+        &locale.tr(crate::i18n::message_id!("contact-close-hint")),
+        true,
+        None,
+    );
+    crate::ui::icons::paint(
+        ui.painter(),
+        close_rect.shrink(5.0),
+        AppIcon::Close,
+        if close_response.hovered() {
+            ui_theme::ThemeTokens::from_ui(ui).accent()
+        } else {
+            ui_theme::ThemeTokens::from_ui(ui).text_weak()
+        },
+    );
+    if close_response
+        .on_hover_text(locale.tr(crate::i18n::message_id!("contact-close-hint")))
+        .clicked()
+    {
+        request.close = true;
+    }
+}
+
+fn paint_retry_chip(
+    ui: &mut egui::Ui,
+    locale: &crate::i18n::LocaleManager,
+    enabled: bool,
+) -> bool {
+    crate::ui::chip::chip(
+        ui,
+        78.0,
+        None,
+        &locale.tr(crate::i18n::message_id!("contact-retry")),
+        enabled,
+        false,
+    )
+    .clicked()
 }
 
 /// Width the legend may take before it crowds the depth slider and pinned actions.

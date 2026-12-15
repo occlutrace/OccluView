@@ -219,6 +219,7 @@ impl ContactState {
         self.in_flight = None;
         self.failed = None;
         self.status = None;
+        self.details_open = false;
         self.pair.take()
     }
 
