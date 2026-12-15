@@ -172,8 +172,9 @@ pub(crate) fn pixel_luma(pixel: &[u8]) -> i32 {
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::{create_private_runtime_dir, refuse_symlinked_runtime_dir};
     use std::os::unix::fs::PermissionsExt;
+
+    use super::{create_private_runtime_dir, refuse_symlinked_runtime_dir};
 
     #[test]
     fn a_symlinked_test_runtime_dir_is_refused_without_touching_the_target() {
