@@ -37,6 +37,20 @@ fn pending_manual_check() -> UpdateNotice {
 }
 
 #[test]
+fn poll_turns_disconnected_check_worker_into_failure() {
+    let (sender, receiver) = mpsc::channel();
+    drop(sender);
+    let mut notice = UpdateNotice::idle();
+    notice.check_status = UpdateCheckStatus::Checking;
+    notice.check_rx = Some(receiver);
+
+    notice.poll(&egui::Context::default());
+
+    assert!(matches!(notice.check_status(), UpdateCheckStatus::Failed(_)));
+    assert!(notice.check_rx.is_none());
+}
+
+#[test]
 fn poll_finishes_a_manual_check_without_drawing() {
     let ctx = egui::Context::default();
     let mut notice = pending_manual_check();
@@ -101,7 +115,25 @@ fn a_disconnected_download_worker_becomes_a_failure() {
 }
 
 #[test]
-#[allow(
+fn poll_surfaces_a_queued_download_failure_and_clears_the_receiver() {
+    let (sender, receiver) = mpsc::channel();
+    assert!(sender.send(DownloadEvent::Failed("download failed".to_string())).is_ok());
+    let mut notice = UpdateNotice::idle();
+    notice.phase = Phase::Failed("previous".to_string());
+    notice.download_rx = Some(receiver);
+
+    notice.poll(&egui::Context::default());
+
+    let message = match &notice.phase {
+        Phase::Failed(message) => message.as_str(),
+        _ => panic!("the queued download failure must replace the phase"),
+    };
+    assert_eq!(message, "download failed");
+    assert!(notice.download_rx.is_none());
+}
+
+#[test]
+#[expect(
     clippy::float_cmp,
     reason = "The permille arithmetic yields exact binary fractions for these inputs."
 )]
@@ -111,7 +143,7 @@ fn progress_fraction_is_zero_without_a_usable_total() {
 }
 
 #[test]
-#[allow(
+#[expect(
     clippy::float_cmp,
     reason = "The permille arithmetic yields exact binary fractions for these inputs."
 )]
@@ -120,7 +152,7 @@ fn progress_fraction_saturates_when_received_exceeds_total() {
 }
 
 #[test]
-#[allow(
+#[expect(
     clippy::float_cmp,
     reason = "The permille arithmetic yields exact binary fractions for these inputs."
 )]

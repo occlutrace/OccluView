@@ -30,6 +30,7 @@ use super::{OpenRequest, SingleInstance, FALLBACK_POLL_INTERVAL};
 
 const PIPE_BUFFER_BYTES: u32 = 256 * 1024;
 const PIPE_WAIT_TIMEOUT_MS: u32 = 150;
+const MAX_CONSECUTIVE_PIPE_FAILURES: u32 = 5;
 
 const PIPE_NAME: &str = "OccluTrace.OccluView.OpenRequests";
 
@@ -122,6 +123,8 @@ fn pipe_name_wide() -> Option<Vec<u16>> {
     Some(name.encode_utf16().chain(std::iter::once(0)).collect())
 }
 
+/// Claim the per-user mutex; when the user SID cannot be read, the process
+/// starts as primary without single-instance protection.
 pub(super) fn acquire() -> Result<SingleInstance> {
     let Some(name) = mutex_name() else {
         return Ok(SingleInstance {
@@ -139,8 +142,6 @@ pub(super) fn acquire() -> Result<SingleInstance> {
         secondary: already_exists,
     })
 }
-
-const MAX_CONSECUTIVE_PIPE_FAILURES: u32 = 5;
 
 pub(super) fn spawn_pipe_listener(sender: mpsc::Sender<OpenRequest>, repaint_ctx: egui::Context) {
     thread::spawn(move || {
