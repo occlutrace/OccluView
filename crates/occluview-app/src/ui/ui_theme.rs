@@ -363,4 +363,35 @@ mod tests {
         assert_eq!(ThemeTokens::from_context(&light).text(), light_text);
         assert_eq!(ThemeTokens::from_context(&dark).panel_fill(), dark_fill);
     }
+
+    #[test]
+    fn viewer_visuals_keep_the_established_corner_and_shadow_geometry() {
+        let visuals = viewer_visuals(ThemePreference::Light);
+
+        assert_eq!(visuals.window_corner_radius, egui::CornerRadius::same(10));
+        assert_eq!(visuals.menu_corner_radius, egui::CornerRadius::same(8));
+        assert_eq!(visuals.popup_shadow.offset, [0, 3]);
+        assert_eq!(visuals.popup_shadow.blur, 12);
+        assert_eq!(visuals.popup_shadow.spread, 0);
+        for widget in [
+            visuals.widgets.inactive,
+            visuals.widgets.hovered,
+            visuals.widgets.active,
+        ] {
+            assert_eq!(widget.corner_radius, egui::CornerRadius::same(4));
+        }
+    }
+
+    #[test]
+    fn dark_theme_keeps_the_same_geometry_with_dark_surfaces() {
+        let visuals = viewer_visuals(ThemePreference::Dark);
+
+        assert_eq!(visuals.window_corner_radius, egui::CornerRadius::same(10));
+        assert_eq!(visuals.popup_shadow.blur, 12);
+        assert_ne!(
+            visuals.widgets.inactive.weak_bg_fill,
+            egui::Color32::from_rgb(236, 239, 243),
+            "dark theme must not keep the light resting fill"
+        );
+    }
 }

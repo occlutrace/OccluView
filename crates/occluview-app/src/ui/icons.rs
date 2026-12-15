@@ -3,6 +3,7 @@
 //! (see assets/icons/LICENSE-LUCIDE.txt); custom glyphs use the same grid.
 
 use std::collections::HashMap;
+
 use eframe::egui;
 
 /// Icons used by application controls.
@@ -343,6 +344,12 @@ mod tests {
             let light_alpha: u32 = light.pixels.iter().map(|p| u32::from(p.a())).sum();
             assert_eq!(dark_alpha, light_alpha, "same coverage, different ink");
             assert!(dark_alpha > 0, "a folder glyph must actually paint pixels");
+            assert!(
+                dark.pixels.iter().zip(&light.pixels).any(|(d, l)| {
+                    d.a() > 0 && (d.r() != l.r() || d.g() != l.g() || d.b() != l.b())
+                }),
+                "ink color must reach the rendered pixels"
+            );
         }
     }
 
