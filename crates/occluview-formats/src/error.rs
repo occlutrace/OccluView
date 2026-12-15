@@ -54,7 +54,6 @@ pub enum FormatError {
     /// No reader matches the file extension.
     #[error("unsupported format (extension={extension:?})")]
     Unsupported {
-        /// Lowercase, without leading dot.
         extension: String,
     },
 

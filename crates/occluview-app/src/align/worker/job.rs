@@ -10,7 +10,6 @@ use occluview_geometry::surface::{BuildOutcome, GeometryControl};
 
 use super::{AlignFailure, AlignJob, AlignJobKind, AlignOutcome, MeasureKey, SurfaceKey};
 
-/// Results kept between Measure jobs, each tagged with the inputs it depends on.
 #[derive(Default)]
 pub(super) struct WorkerCache {
     surface: Option<(SurfaceKey, SurfaceIndex)>,
@@ -141,7 +140,6 @@ fn color_outcome(
     }
 }
 
-/// Build the fixed-surface index, mapping an empty or partial build to its failure.
 pub(super) fn surface_outcome(
     outcome: BuildOutcome<SurfaceIndex>,
 ) -> Result<SurfaceIndex, AlignFailure> {
@@ -152,7 +150,6 @@ pub(super) fn surface_outcome(
     }
 }
 
-/// Cached fixed-surface index, rebuilt on a key change; a canceled or partial build is dropped.
 pub(super) fn surface_index<'a>(
     cached: &'a mut Option<(SurfaceKey, SurfaceIndex)>,
     job: &AlignJob,
@@ -178,7 +175,6 @@ pub(super) fn surface_index<'a>(
         .ok_or(AlignFailure::MeasurementUnavailable)
 }
 
-/// Fit the clicked pairs after mapping moving points and normals to world with the authored pose.
 fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
     let moving = moving_soup(job);
     if job.pairs.len() > MAX_PAIRS {
@@ -243,7 +239,7 @@ fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
     }
 }
 
-/// Best fit: search the full surface from the authored placement; the clicked pairs are not used.
+/// Search the full surface from the authored placement. Clicked pairs are not used.
 fn execute_search(job: &AlignJob, cancel: &CancelFlag) -> AlignOutcome {
     let input = AlignmentInput {
         moving: MeshInput {

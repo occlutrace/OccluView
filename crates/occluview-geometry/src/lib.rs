@@ -1,5 +1,4 @@
-//! Geometry constants, vector and triangle math, sculpt tip falloffs and nearest-surface
-//! queries; `_mm` names assume millimeters.
+//! Geometry constants, vector and triangle math, sculpt tip falloffs and nearest-surface queries; `_mm` names assume millimeters.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::unwrap_used))]
@@ -24,8 +23,7 @@ pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 /// Inclusive dot-product floor for joining a normal group.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
-/// Average one coincident-position normal run into the first `member_count` slots of `out`;
-/// unusable sources, cancelling sums and missing output slots stay untouched.
+/// Average one coincident-position normal run into the first `member_count` slots of `out`; unusable sources and missing output slots stay untouched.
 pub fn average_duplicate_normal_group(
     member_count: usize,
     source_normal: impl Fn(usize) -> Vec3 + Copy,
@@ -105,8 +103,7 @@ pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32
     face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN
 }
 
-/// Closest parameter on segment `a -> b` to `point`, clamped to `[0, 1]`, and squared
-/// distance; a degenerate segment reports `t = 0` and distance to `a`.
+/// Closest parameter on `a -> b` to `point` in `[0, 1]` and its squared distance; a degenerate segment gives `t = 0` at `a`.
 #[must_use]
 pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {
     let along = b - a;
@@ -148,8 +145,7 @@ fn position_lane_key(value: f32) -> i32 {
     }
 }
 
-/// Summed area-weighted face normals, not normalized; invalid triangles are skipped and
-/// untouched vertices stay `Vec3::ZERO`.
+/// Summed area-weighted face normals, not normalized; invalid triangles are skipped and untouched vertices stay zero.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,
@@ -187,14 +183,11 @@ pub fn accumulate_smooth_normals(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClosestTriangleFeature {
     Face,
-    /// Edge `0` is `a`-`b`, `1` is `b`-`c`, `2` is `c`-`a`.
     Edge(u8),
-    /// Corner `0` is `a`, `1` is `b`, `2` is `c`.
     Corner(u8),
 }
 
-/// Closest point on triangle `a b c` and the feature that holds it; degenerate triangles
-/// fall back to a finite corner or edge point that is not necessarily closest.
+/// Closest point on triangle `a b c` and the feature holding it; degenerate triangles return a finite fallback point.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,

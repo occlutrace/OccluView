@@ -9,13 +9,10 @@ use super::cloud::Cloud;
 use super::solve::PlaneSystem;
 use crate::{RefinementTermination, Rigid, SurfaceIndex};
 
-/// Step below which a reach ends, in millimeters.
 const SETTLED_MM: f64 = 2e-4;
 
-/// Fewest weighted pairs for a seating step.
 const MIN_PAIRS: usize = 12;
 
-/// A surface sample: work-frame position in millimeters, unit outward normal, and the area it stands for in square millimeters.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Probe {
     pub position: DVec3,
@@ -23,19 +20,16 @@ pub(super) struct Probe {
     pub area: f64,
 }
 
-/// A surface that can be queried under a pose.
 pub(super) trait Target: Sync {
     type Scratch;
     fn scratch(&self) -> Self::Scratch;
-    /// Nearest point at or within `reach` and its outward normal.
-    /// `None` when no complete hit is at or within `reach` or on the open border.
+    /// Nearest point at or within `reach` and its outward normal; `None` when no complete hit is within `reach` or on the open border.
     fn nearest(
         &self,
         scratch: &mut Self::Scratch,
         position: DVec3,
         reach: f64,
     ) -> Option<(DVec3, DVec3)>;
-    /// Non-negative standoff at or within `reach` and the outward normal at the hit.
     fn distance(
         &self,
         scratch: &mut Self::Scratch,
@@ -103,16 +97,13 @@ pub(super) struct Meet {
 }
 
 impl Meet {
-    /// Whether `sign` times the cosine between the normals is at least `facing`.
     pub(super) fn allows(self, moving: DVec3, fixed: DVec3) -> bool {
         moving.dot(fixed) * self.sign >= self.facing
     }
 }
 
-/// Plan of one seating: reaches, rounds per reach, and the stop check.
 pub(super) struct Schedule<'a> {
     pub meet: Meet,
-    /// Reaches in millimeters, applied in order.
     pub reaches: &'a [f64],
     pub rounds: u32,
     /// Polled before and after pairing each round; `Some` ends seating with that reason.
@@ -121,22 +112,19 @@ pub(super) struct Schedule<'a> {
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Seated {
-    /// Pose after the last completed round, or the start when no round ran.
     pub pose: Rigid,
     pub rounds: u32,
     pub termination: RefinementTermination,
 }
 
-/// Probe under a pose: work-frame position, target normal, signed offset along it in millimeters, and Tukey weight in square millimeters.
+/// Probe under a pose: position, target normal, offset in millimeters, and Tukey weight.
 type Pair = (DVec3, DVec3, f64, f64);
 
-/// Tukey biweight of `area` at `ratio` of the cutoff distance; zero at or beyond the cutoff.
 pub(super) fn tukey_weight(area: f64, ratio: f64) -> f64 {
     area * (1. - ratio * ratio).max(0.).powi(2)
 }
 
-/// Pair every probe with the target under `pose`, in probe order; probes without a hit at or within
-/// `reach`, with rejected facing or zero weight yield `None`. Weight is area with Tukey's biweight at the offset over `reach`.
+/// Pair each probe with the target under `pose`; unmatched or rejected probes yield `None` and weight is Tukey at `offset / reach`.
 pub(super) fn pairs<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -167,7 +155,6 @@ struct Round {
     system: PlaneSystem,
     pairs: usize,
     pivot: DVec3,
-    /// Weighted mean squared distance of the pairs from `pivot`.
     spread: f64,
 }
 
@@ -223,8 +210,7 @@ pub(super) fn support<T: Target>(
     parts.iter().sum()
 }
 
-/// Seat `probes` on `target` from `start`; each reach runs up to `schedule.rounds` rounds in order,
-/// ending a reach on a step below `SETTLED_MM`, and a stop ends seating at the last completed pose.
+/// Seat `probes` on `target` from `start`; reaches run in order up to `schedule.rounds` rounds, ending below `SETTLED_MM` or on a stop.
 pub(super) fn seat<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -258,7 +244,6 @@ pub(super) fn seat<T: Target>(
     seated
 }
 
-/// One round: the next pose and the step size in millimeters (rotation angle times the RMS pair radius plus the pivot shift), or why it stopped.
 fn advance<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -270,7 +255,6 @@ fn advance<T: Target>(
         return Err(ended);
     }
     let found = Round::from_pairs(&pairs(probes, target, pose, reach, schedule.meet));
-    // A stop requested during pairing discards the completed pairs.
     if let Some(ended) = (schedule.stop)() {
         return Err(ended);
     }

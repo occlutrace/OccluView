@@ -25,7 +25,6 @@ pub(crate) use catalog::{SculptTip, SculptToolKind};
 pub(crate) use scale::{mean_uniform_scale, uniform_scale_factor};
 pub(crate) use session::{DabFailure, DabOutcome, SculptSession};
 
-/// Seconds between repeated dabs while the pointer is held still.
 pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
 
 const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
@@ -150,7 +149,6 @@ impl SculptTool {
         if !is_sculptable(entry) {
             return false;
         }
-        // A scalar brush radius needs a rigid or uniform-scale transform.
         if uniform_scale_factor(&entry.transform).is_none() {
             return false;
         }
@@ -163,7 +161,6 @@ impl SculptTool {
         }
 
         self.cancel_pending_preparation();
-        // A cancelled worker may still be in a non-cancellable phase.
         if !self.retired_preparations.is_empty() {
             return false;
         }
@@ -182,7 +179,6 @@ impl SculptTool {
                 if worker_cancel.load(Ordering::Relaxed) {
                     return;
                 }
-                // The BVH build cannot be interrupted.
                 if !worker_cancel.load(Ordering::Relaxed) {
                     mesh.warm_bvh();
                 }
@@ -276,12 +272,9 @@ impl Drop for SculptTool {
     }
 }
 
-/// One open drag: the last accepted ray and any retained input.
 pub(crate) struct StrokeState {
     pub(crate) layer_id: SceneMeshId,
-    /// Pointer of the last sample the worker accepted.
     pub(crate) last_pointer: [f32; 2],
-    /// Pointer of the last sample retained or accepted.
     pub(crate) input_pointer: [f32; 2],
     pub(crate) last_ray: Option<BrushRayStep>,
     pub(crate) hold_seconds: f32,
@@ -298,7 +291,6 @@ pub(crate) struct RetainedSculptSample {
 }
 
 impl StrokeState {
-    /// Retain one refused sample; adjacent continuations collapse into the newest, `false` when full.
     pub(crate) fn retain_sample(&mut self, sample: RetainedSculptSample) -> bool {
         if let Some(previous) = self.retained_samples.back_mut() {
             if !previous.break_before

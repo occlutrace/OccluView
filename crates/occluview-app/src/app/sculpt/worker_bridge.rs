@@ -1,6 +1,4 @@
-//! Bridge from the frame thread to the persistent sculpt worker: polling, flushing
-//! topology and vertex updates into the render targets, committing finished strokes,
-//! and reporting terminal failures.
+//! Bridge from the frame thread to the persistent sculpt worker.
 
 use std::sync::Arc;
 
@@ -16,7 +14,6 @@ use crate::i18n::LocaleManager;
 use crate::sculpt::worker::{SculptCompletion, SculptFailure, SculptUpdate};
 
 impl SceneContext<'_> {
-    /// Finish the edit session once a requested finish has no queued worker work.
     fn complete_pending_mesh_edit_session(&mut self, ctx: &egui::Context) {
         if !self.tools.sculpt.finish_requested || self.tools.sculpt.worker_has_pending_work() {
             return;
@@ -31,7 +28,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Apply a pending undo or redo once the worker has no queued work.
     fn complete_pending_history_navigation(&mut self, ctx: &egui::Context) {
         let Some(redo) = self.tools.sculpt.pending_history else {
             return;
@@ -107,8 +103,7 @@ impl SceneContext<'_> {
         self.complete_pending_history_navigation(ctx);
     }
 
-    /// Clear the unsaved-stroke marker once the sculpt tool is idle: no open stroke,
-    /// pending presses, preparation, worker output, pending finish or pending history step.
+    /// Clear the unsaved-stroke marker once the sculpt tool is idle.
     pub(in crate::app) fn settle_sculpt_work_marker(&mut self) {
         if !self.document.unsaved_sculpt_stroke {
             return;
@@ -119,7 +114,6 @@ impl SceneContext<'_> {
         self.document.unsaved_sculpt_stroke = false;
     }
 
-    /// Mark the cut view stale when the scene can render one.
     fn mark_sculpt_cut_view_dirty(&mut self) {
         if self.can_render_cut_view() {
             self.tools.cut_view.mark_dirty();
@@ -191,7 +185,6 @@ impl SceneContext<'_> {
             return;
         };
         let full_sync = update.full_sync;
-        // Normalize ids before reading the shared shadow.
         let mut touched = update.touched;
         if !full_sync {
             touched.sort_unstable();
@@ -272,8 +265,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Push uncommitted geometry into the prepared live viewport; `None` when a worker,
-    /// geometry, target or lock is unavailable. `Some(false)` means the GPU rejected the write.
+    /// Push uncommitted geometry into the prepared live viewport; `Some(false)` if the GPU rejected the write.
     pub(in crate::app) fn push_sculpt_shadow_live(&self) -> Option<bool> {
         let worker = self.tools.sculpt.worker.as_ref()?;
         let live_viewport = self.render.live_viewport.as_ref()?;
@@ -292,11 +284,7 @@ impl SceneContext<'_> {
         )
     }
 
-    /// Finish the drag: the worker builds the mesh off-thread and the next poll commits it.
-    /// Returns `true` when no stroke is open or the worker accepted the finish. Returns
-    /// `false` while retained samples or a rejected finish defer the stroke to a later poll,
-    /// and when the worker is gone: that path drops the stroke, invalidates the session and
-    /// reports it in the status line.
+    /// Finish the drag; false while the stroke is deferred or the worker is gone.
     pub(in crate::app) fn commit_sculpt_stroke(&mut self, ctx: &egui::Context) -> bool {
         let _ = self.flush_retained_sculpt_samples();
         if self
@@ -325,7 +313,6 @@ impl SceneContext<'_> {
             return false;
         };
         if !worker.finish_stroke() {
-            // Preserve the drag and retry after queue pressure clears.
             self.tools.sculpt.stroke = Some(stroke);
             self.tools.sculpt.finish_retry = true;
             self.scene_ui.status_message = Some(
@@ -379,8 +366,7 @@ impl SceneContext<'_> {
         };
         drop(scene);
         if self.apply_sculpt_mesh_to_scene(layer_id, sculpted, ctx) {
-            // Clicks captured while this stroke finished still target the same layer;
-            // advance only their topology fence, since this commit succeeded.
+            // Advance only the topology fence: this commit succeeded for the same layer.
             for pending in &mut self.tools.sculpt.pending_presses {
                 if pending.layer_id == layer_id
                     && pending.topology_id == topology_id
@@ -439,7 +425,6 @@ impl SceneContext<'_> {
         self.document.edit_mode.sync_to_scene(&scene_arc);
         self.document.scene = Some(scene_arc);
         self.render.invalidation.scene_geometry_changed();
-        // Alignment results measured on the old surface are stale.
         self.invalidate_alignment_for_geometry_changes(&[layer_id]);
         self.mark_sculpt_cut_view_dirty();
         ctx.request_repaint();
@@ -505,7 +490,6 @@ mod tests {
     use crate::i18n::LocaleManager;
     use crate::sculpt::worker::SculptFailure;
 
-    /// A terminal failure outlives the status line; no later result can explain it.
     #[test]
     fn a_terminal_failure_raises_the_error_dialog() {
         let locale = LocaleManager::for_tests();

@@ -51,7 +51,6 @@ pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, Bridg
     Ok(components)
 }
 
-/// Validate a closed target mesh and its request, returning the normalized request and topology.
 pub(super) fn prepare_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -103,7 +102,6 @@ fn validate_closed_topology(
     Ok((position_topology, components))
 }
 
-/// Return the edge-connected component count of a closed, oriented manifold; rejects open, non-manifold or misoriented edges and vertices.
 fn closed_manifold_component_count(
     topology: &CanonicalTopology,
 ) -> Result<usize, BridgeSplitError> {
@@ -227,7 +225,6 @@ pub(super) fn validate_output(
         })
 }
 
-/// Check that the projected gap between the parts along the request normal covers `kerf_mm`.
 pub(super) fn validate_separation(
     part_a: &MeshEditBuffers,
     part_b: &MeshEditBuffers,

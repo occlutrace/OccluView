@@ -4,7 +4,7 @@ use glam::DVec3;
 
 use crate::support::rng::Rng;
 
-/// Analytic arch parameters. `theta_range` is radians; lengths are millimeters.
+/// Analytic arch parameters. `theta_range` is radians and lengths are millimeters.
 #[derive(Clone, Debug)]
 pub struct ArchSpec {
     pub a_mm: f64,
@@ -12,7 +12,6 @@ pub struct ArchSpec {
     pub theta_range: [f64; 2],
     pub gum_half_width_mm: f64,
     pub crest_mm: f64,
-    /// Palate dome depth at its center; a nonpositive depth builds the band alone.
     pub palate_mm: f64,
     pub teeth: usize,
     pub asymmetry_seed: u64,
@@ -39,7 +38,7 @@ impl Default for ArchSpec {
     }
 }
 
-/// Point and theta/v partial derivatives on the gum/tooth band, in mm, as `(point, d/dtheta, d/dv)`.
+/// Point and theta/v partials on the gum/tooth band, in mm, as `(point, d/dtheta, d/dv)`.
 pub fn band(spec: &ArchSpec, theta: f64, v: f64) -> (DVec3, DVec3, DVec3) {
     let phase = 0.2;
     let mut z = spec.crest_mm * (0.85 * theta).cos() - 0.1 * v * v
@@ -96,7 +95,7 @@ pub fn palate(spec: &ArchSpec, theta: f64, r: f64) -> (DVec3, DVec3, DVec3) {
     )
 }
 
-/// Normalized surface normal at `uv`, zero where degenerate; region 0 is the band, region 1 the palate with negated normal and `v < 0` read as 1, others the palate, `spec.winding` negates.
+/// Normalized surface normal at `uv`, zero where degenerate. Region 0 is the band, others the palate with negated normal and `v < 0` read as 1, and `spec.winding` flips it.
 pub fn analytic_normal(spec: &ArchSpec, uv: [f64; 2], region: u16) -> DVec3 {
     let mut uv = uv;
     if region == 1 && uv[1] < 0. {

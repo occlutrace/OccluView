@@ -1,8 +1,4 @@
-//! Hole filling: walk boundary rims, cap the admitted ones, and report skips. Vocabulary:
-//! boundary loop: closed chain of directed edges with no reverse; rim: loop in ring order;
-//! cap: triangles and vertices added to close one rim; selection: per-triangle mask; scan
-//! border: outer rim kept open by `protect_scan_border`; dangling triangle: no reverse edge
-//! on all three sides, or two sides and a needle triangle.
+//! Hole filling: walk boundary rims, cap the admitted ones, and report skips.
 
 mod cap_emit;
 mod report;
@@ -28,8 +24,7 @@ use self::cap_emit::{Caps, LoopFillContext, triangulate_loop};
 use self::report::{finalize_fill_result, surviving_vertex_indices, unchanged_fill_result};
 use self::trim::{drop_triangles, mesh_without_faces, rim_box, trim_rim_teeth, TrimmedRims};
 
-/// Floor of the boundary-loop edge limit for face-selection fills, and the largest rim the
-/// hierarchical min-weight cap accepts; a selection uses `max(options.max_boundary_loop, this)`.
+/// Edge-limit floor for selection fills and largest rim the hierarchical min-weight cap accepts.
 pub const CLOSE_HOLES_EDGE_CEILING: usize = 20_000;
 
 #[derive(Copy, Clone)]
@@ -47,8 +42,7 @@ pub(crate) struct FillLoopStats {
     pub(crate) skipped_partial: usize,
 }
 
-/// Close boundary loops, leaving the scan border open when `protect_scan_border` is set; with
-/// `selection`, only rims the selection holds are closed and the scan-border guard is off.
+/// Close boundary loops; with `selection`, only rims the selection holds close and the scan-border guard is off.
 /// # Errors
 /// Returns [`MeshEditError`] for a point cloud, malformed buffers, a bad selection or invalid options.
 pub fn fill_holes(
@@ -155,7 +149,6 @@ struct FillRun {
     healed_rims: usize,
 }
 
-/// Weld and heal under `heal_boundary_rims`, clean selected leftovers, then walk, trim and cap.
 fn cap_rims(
     mesh: &MeshEditBuffers,
     mut mark: Option<MarkedFaces>,
@@ -234,13 +227,11 @@ fn cap_rims(
         closed_removed_faces,
         closed_rims,
     } = cap_trimmed_rims(&trimmed, options, &mut stats)?;
-    // A rim on a loose piece inside another rim's hole goes with that hole's cap.
     stats.skipped_damaged += trimmed
         .dropped_parents
         .iter()
         .filter(|parent| parent.is_none_or(|parent| closed_rims.binary_search(&parent).is_err()))
         .count();
-    // A rim that closed lost its teeth to the cap; one left open keeps them.
     if !closed_removed_faces.is_empty() {
         let mut next = closed_removed_faces.iter().copied().peekable();
         surface.indices = mesh
@@ -272,13 +263,11 @@ struct RimWalk {
     stats: FillLoopStats,
 }
 
-/// Walk the rims of `mesh`; `mark` decides, else the scan-border guard when `protect_scan_border`.
 fn walk_rims(
     mesh: &MeshEditBuffers,
     mark: Option<&MarkedFaces>,
     options: MeshEditOptions,
 ) -> Result<RimWalk, MeshEditError> {
-    // Shared junctions dead-end the walk, so duplicate each per incident fan.
     let at_edge = mark.map(|mark| mark.edge_corners(mesh));
     let split = super::pinch::split_boundary_pinch_vertices(mesh, at_edge.as_deref())?
         .map(|(split, _)| split);
@@ -299,7 +288,6 @@ fn walk_rims(
         &mut stats,
     )?;
 
-    // An explicit mark may close anything it holds.
     let border_guard = options.protect_scan_border && mark.is_none();
     let border_threshold = if border_guard {
         border_perimeter_threshold(mesh, &loops)
@@ -340,7 +328,6 @@ fn walk_rims(
     })
 }
 
-/// Weld a triangle soup for healing; `None` when off or nothing merged. Triangle order is kept.
 fn welded_soup(
     mesh: &MeshEditBuffers,
     heal_boundary_rims: bool,
@@ -354,13 +341,10 @@ fn welded_soup(
 
 struct CappedRun {
     caps: Caps,
-    /// Removed face positions of the rims that closed, combined and deduplicated.
     closed_removed_faces: Vec<usize>,
-    /// Places among `trimmed.rims` of the rims that closed.
     closed_rims: Vec<usize>,
 }
 
-/// Cap each trimmed rim; returns caps, the closed rims' removed faces, and their places.
 fn cap_trimmed_rims(
     trimmed: &TrimmedRims,
     options: MeshEditOptions,
@@ -377,7 +361,6 @@ fn cap_trimmed_rims(
     let mut closed_removed_faces: Vec<usize> = Vec::new();
     let mut closed_rims: Vec<usize> = Vec::new();
     for (slot, rim) in trimmed.rims.iter().enumerate() {
-        // Only a complete cap counts as a filled hole.
         if triangulate_loop(&context, &rim.vertices, options, &mut caps)? {
             stats.filled += 1;
             closed_rims.push(slot);
@@ -395,7 +378,6 @@ fn cap_trimmed_rims(
     })
 }
 
-/// Take a cut-line healing unless it removed every triangle.
 fn accept_rim_healing(
     mesh: &MeshEditBuffers,
     outcome: Option<RimHealOutcome>,

@@ -18,7 +18,7 @@ const MAX_GENERATED_PER_RIM: usize = 32;
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-/// `Plane` measures on the rim plane; `Space` uses 3D positions.
+/// `Plane` uses the rim plane; `Space` uses 3D.
 pub(super) enum CapDomain {
     Plane,
     Space,
@@ -34,7 +34,7 @@ pub(super) struct RefinedCap {
     pub(super) generated: Vec<EditVertex>,
     /// Split endpoints for `generated[i]`, both lower local indices.
     pub(super) parents: Vec<[usize; 2]>,
-    /// Triangle snapshots from repair to the final cap.
+    /// Cap triangle snapshots from repair to final.
     pub(super) levels: Vec<CapLevel>,
 }
 
@@ -46,7 +46,7 @@ impl RefinedCap {
     }
 }
 
-/// Refines a rim-only cap; `rim` is ring-ordered with at least three vertices and `initial` is rim-local.
+/// Refines a rim-only cap from a ring-ordered `rim` of at least three vertices.
 pub(super) fn refine_cap(
     rim: &[EditVertex],
     initial: Vec<[usize; 3]>,

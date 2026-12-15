@@ -1,11 +1,4 @@
 //! Workspace-scoped scene loading.
-//!
-//! The one `LoadCoordinator` holds the active decode, the parked result and the
-//! request queue. Every request carries its scene key plus the content revision
-//! and dirty flag seen at acceptance, so a Replace is authorized twice. Decoding
-//! runs on a `scene-load` thread; a result is parked while a modal dialog is open
-//! or while an Edit session blocks an Append, and the workspace memory budget is
-//! rechecked before a scene is installed.
 
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -25,7 +18,6 @@ use super::load_errors::{LoadAction, redact_paths_from_failure};
 use crate::desktop::single_instance;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
 
-/// Facts frozen when the user asks for a load, before the request reaches the queue.
 #[derive(Clone, Copy)]
 struct LoadAuthorization {
     mode: SceneLoadMode,
@@ -41,8 +33,6 @@ fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
     )
 }
 
-/// Projected retained bytes after `mode` commits: a Replace subtracts the scene it
-/// replaces, an Append keeps the workspace. Returns the budget error above the limit.
 fn workspace_memory_error(
     retained_scene_bytes: u64,
     replaced_scene_bytes: u64,
@@ -68,8 +58,7 @@ pub(super) fn native_drop_paths(files: &[egui::DroppedFileHandle]) -> Vec<PathBu
 }
 
 impl SceneContext<'_> {
-    /// Open into this scene. A replacement needing a guard parks in the scene-keyed
-    /// slot instead of starting; another scene's guard is waited on in the load queue.
+    /// Open paths into this scene; a replacement needing a guard parks until confirmed.
     pub(super) fn replace_paths(&mut self, paths: &[PathBuf], source: &'static str) {
         if paths.is_empty() {
             return;
@@ -109,7 +98,6 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Park a Replace behind the unsaved-work guard; the confirmation starts it.
     fn park_pending_replace(
         &mut self,
         paths: &[PathBuf],
@@ -264,7 +252,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Handle a parked result for this target; returns whether it belonged here.
     fn process_parked_result(&mut self, ctx: &egui::Context) -> bool {
         let Some(meta) = self.loader.parked_meta_for(self.scene_key) else {
             return false;
@@ -368,7 +355,6 @@ impl SceneContext<'_> {
         self.start_scene_load(request);
     }
 
-    /// Error dialog for a loader failure that carries no format error.
     fn loader_error_dialog(&self, append: bool, details: String) -> AppErrorDialog {
         AppErrorDialog {
             title: self.ui.locale.tr(if append {
@@ -437,7 +423,6 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Replace authorization is checked at acceptance and again at commit.
     fn replace_load_requires_guard(
         &self,
         mode: SceneLoadMode,
@@ -522,8 +507,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Install a decoded scene as one ordered transaction: memory recheck, epoch,
-    /// document and camera install, lifetime advance, recent list.
     #[expect(
         clippy::too_many_lines,
         reason = "One ordered commit: memory recheck, epoch, scene install, lifetime advance, recent list."

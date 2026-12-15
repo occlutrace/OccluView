@@ -1,4 +1,4 @@
-//! Edit-session lifecycle: entry, finish, cancel, dirty, busy, and reset.
+//! Edit-session lifecycle: entry, finish, cancel, dirty, busy, reset.
 
 use occluview_core::{Scene, SceneMesh};
 
@@ -9,8 +9,7 @@ use super::state::{EditModeState, LayerKey};
 use super::{EditModeController, EditSessionStartFailure};
 
 impl EditModeController {
-    /// Enters face selection on `layer`, storing the Cancel baseline on first entry.
-    /// Returns false when busy, unselectable, or history cannot hold the baseline.
+    /// Enters face selection on `layer`, storing the Cancel baseline on first entry; false when unavailable.
     pub(crate) fn begin_face_selection(&mut self, layer: &SceneMesh, scene: &Scene) -> bool {
         self.session_start_failure = None;
         if self.is_busy() || !is_selectable(layer) {
@@ -80,7 +79,6 @@ impl EditModeController {
         matches!(self.state, EditModeState::Busy { .. })
     }
 
-    /// Ends the session without reverting and drops its history scope.
     pub(crate) fn clear(&mut self) {
         self.reset_session_members();
         if let Some(checkpoint_id) = self.edit_checkpoint.take() {

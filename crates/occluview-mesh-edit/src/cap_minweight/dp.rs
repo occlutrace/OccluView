@@ -7,7 +7,6 @@ use crate::cap_support::TakenTriangles;
 
 #[derive(Copy, Clone)]
 struct CoverWeight {
-    /// Cosine of the sharpest fold: 1 straight on, -1 folded back.
     straightness: f32,
     area: f64,
 }
@@ -18,7 +17,6 @@ impl CoverWeight {
         area: f64::INFINITY,
     };
 
-    /// Whether this cover folds less than `other`, or folds the same and has smaller area.
     fn beats(self, other: Self) -> bool {
         #[expect(clippy::float_cmp)]
         let alike = self.straightness == other.straightness;
@@ -26,7 +24,6 @@ impl CoverWeight {
     }
 }
 
-/// Triangle normal with a zero behind it, or `Vec4::W` where there is no triangle.
 fn fold_frame(normal: Vec3) -> Vec4 {
     if normal == Vec3::ZERO {
         Vec4::W
@@ -35,7 +32,6 @@ fn fold_frame(normal: Vec3) -> Vec4 {
     }
 }
 
-/// Best cover per rim part, `W[i][j]` at `i * n + j`.
 #[derive(Clone)]
 struct CoverTable {
     straightness: Vec<f32>,
@@ -59,8 +55,7 @@ impl CoverTable {
     }
 }
 
-/// Triangulate rim `points` (ring order) at minimum weight, avoiding `taken`, as `[i, j, k]` with `i < k < j`; `rim_index` maps points to caller indices and `edges[i]` is the support across edge `i -> i + 1`.
-/// `None` outside `3..=MIN_WEIGHT_MAX_RIM` or for a degenerate result.
+/// Minimum-weight triangulation of rim `points` avoiding `taken`, as `[i, j, k]` with `i < k < j`. Returns `None` outside `3..=MIN_WEIGHT_MAX_RIM`.
 pub(super) fn min_weight_triangulation(
     points: &[Vec3],
     rim_index: &[usize],

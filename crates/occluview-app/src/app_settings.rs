@@ -71,7 +71,6 @@ impl UnitDisplay {
     }
 }
 
-/// How a ruler ending on another ruler's line meets it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum RulerLineAngle {
     #[default]
@@ -138,14 +137,12 @@ pub(crate) struct Settings {
     pub(crate) last_sculpt_tool: crate::sculpt::tool::SculptToolKind,
     #[serde(deserialize_with = "deserialize_last_sculpt_tip")]
     pub(crate) last_sculpt_tip: crate::sculpt::tool::SculptTip,
-    /// Compatibility snapshot of one normalized size mapped to each tip's radius.
     #[serde(default = "default_sculpt_radii_mm")]
     pub(crate) sculpt_radii_mm: [f32; 3],
     #[serde(deserialize_with = "deserialize_sculpt_radius_share")]
     pub(crate) sculpt_radius_share: Option<f32>,
     #[serde(default = "default_sculpt_strengths")]
     pub(crate) sculpt_strengths: [f32; 2],
-    /// Legacy 1..100 sliders, read once for migration and never written.
     #[serde(default, rename = "sculpt_size", skip_serializing)]
     legacy_sculpt_size: Option<f32>,
     #[serde(default, rename = "sculpt_intensity", skip_serializing)]

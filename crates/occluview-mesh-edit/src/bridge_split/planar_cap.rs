@@ -34,7 +34,7 @@ struct ProjectionBasis {
     tolerance: f64,
 }
 
-/// Cap every region; a refused rim fails the whole cap. Cap normals point along `expected_normal`.
+/// Cap every region, failing if any rim is refused. Caps wind along `expected_normal`.
 pub(super) fn triangulate_regions(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
@@ -43,7 +43,7 @@ pub(super) fn triangulate_regions(
     triangulate_regions_with_policy(mesh, loops, None, expected_normal, false)
 }
 
-/// Cap each region independently, skipping rejected rims and untriangulable regions; flagged rims block overlapping regions.
+/// Cap each region independently, skipping rejected or untriangulable regions. Flagged rims block overlapping regions.
 pub(super) fn triangulate_regions_best_effort(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
@@ -206,7 +206,6 @@ fn rejected_loop_bounds(
     point_bounds(&points)
 }
 
-/// Axis-aligned bounds of `points` in the projected plane; fails on an empty or non-finite slice.
 fn point_bounds(points: &[Point2]) -> Result<[Point2; 2], BridgeSplitError> {
     if points.is_empty() || points.iter().flatten().any(|value| !value.is_finite()) {
         return Err(cap_failed("cut rim has no finite spatial bounds"));
@@ -265,7 +264,6 @@ fn project_loop(
     })
 }
 
-/// Vertex-test budget for containment analysis; exhaustion refuses the cap.
 const CONTAINMENT_VERTEX_TEST_BUDGET: u64 = 5_000_000;
 
 fn containment_parents(loops: &[ProjectedLoop]) -> Result<Vec<Option<usize>>, BridgeSplitError> {
@@ -333,7 +331,6 @@ fn containment_depths(parents: &[Option<usize>]) -> Result<Vec<usize>, BridgeSpl
     Ok(depths)
 }
 
-/// Ear-clip the outer contour and its direct holes and wind triangles toward `expected_normal`.
 fn triangulate_region(
     mesh: &MeshEditBuffers,
     loops: &[ProjectedLoop],

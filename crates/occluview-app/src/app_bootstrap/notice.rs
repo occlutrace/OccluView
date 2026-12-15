@@ -93,7 +93,6 @@ const MACOS_DIALOG_SCRIPT: &str = r#"on run argv
     display dialog (item 2 of argv) with title (item 1 of argv) buttons {"OK"} default button 1
 end run"#;
 
-/// Builds an `osascript` dialog command with arguments passed after `--`.
 #[cfg(target_os = "macos")]
 pub(super) fn macos_dialog_command(title: &str, body: &str) -> Vec<String> {
     vec![

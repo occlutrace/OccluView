@@ -19,15 +19,13 @@ const MAX_SEEDS: usize = 32;
 
 const MAX_LANDMARKS: usize = 128;
 
-/// Scalars between `SearchControl::checkpoint` calls while positions are validated.
 const CHECK_BLOCK: usize = 4_096;
 
 const SIZE_CONFLICT: f64 = 0.01;
 
-/// Search for reviewable finite corrections of the authored moving frame.
-/// `settings.top_k` is clamped to 1..=5; inputs over the limits return one candidate at the first seed with `Completion::ResourceLimit`.
+/// Search for reviewable finite corrections. `top_k` clamps to 1..=5 and oversized inputs return one first-seed candidate with `Completion::ResourceLimit`.
 /// # Errors
-/// Returns the field and index of the first non-finite scalar; a canceled validation does not run the search.
+/// Returns the field and index of the first non-finite scalar. A canceled validation does not run the search.
 pub fn search_alignment(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -320,7 +318,6 @@ fn validate(
     Ok(None)
 }
 
-/// Canonicalize the seed rotation; a zero rotation becomes identity with `InvalidSeed`.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     if !q.iter().all(|value| value.is_finite()) {

@@ -204,7 +204,6 @@ impl TriangleBvh {
         best
     }
 
-    /// Nearest hit accepted by `keep`; tree traversal skips dirty ordinals and tests them directly.
     pub(super) fn pick_with_dirty_vertices<K>(
         &self,
         ray: DirtyVertexRay<'_>,

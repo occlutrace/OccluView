@@ -12,7 +12,7 @@ use super::super::SceneContext;
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
 
 impl SceneContext<'_> {
-    /// World-space pointer hit with the worker's local normal; `Err` when the worker is busy or unavailable.
+    /// World-space pointer hit with local normal; `Err` when the worker is busy or unavailable.
     pub(super) fn sculpt_surface_query(
         &self,
         viewport_rect: egui::Rect,
@@ -90,7 +90,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// Rotates `base` so `+Y` follows `requested_axis` in the tangent plane; degenerate input returns `base`.
+/// Rotates `base` so `+Y` follows `requested_axis`; degenerate input returns `base`.
 pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis: Vec3) -> Quat {
     if !surface_normal.is_finite() || surface_normal.length_squared() <= f32::EPSILON {
         return base;
@@ -114,7 +114,6 @@ pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis:
     Quat::from_axis_angle(surface_normal, angle) * base
 }
 
-/// World-space normal at `hit` facing the camera; `None` for a stale or degenerate hit.
 pub(super) fn sculpt_face_normal(
     scene: &Scene,
     hit: &ScenePickHit,
@@ -156,7 +155,6 @@ pub(super) fn sculpt_face_normal(
     }
 }
 
-/// First sculptable layer, preferring `preferred` when sculptable.
 pub(super) fn sculpt_target(
     scene: &Scene,
     preferred: Option<SceneMeshId>,

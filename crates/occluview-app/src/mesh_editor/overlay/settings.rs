@@ -5,7 +5,6 @@ use eframe::egui;
 use crate::app::workspace::id::SceneKey;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
-/// Default Close Holes rim-perimeter limit in millimeters; the limit is off by default.
 pub(super) const CLOSE_HOLES_LIMIT_DEFAULT_MM: f32 = 15.0;
 
 pub(super) const CLOSE_HOLES_LIMIT_MIN_MM: f32 = 1.0;
@@ -24,7 +23,6 @@ fn close_holes_limit_enabled_id(scene_key: SceneKey) -> egui::Id {
     scoped_id("occluview_close_holes_limit_enabled", scene_key)
 }
 
-/// Close Holes rim-perimeter limit in millimeters; `None` when off.
 pub(crate) fn close_holes_limit_mm(ctx: &egui::Context, scene_key: SceneKey) -> Option<f32> {
     close_holes_limit_enabled(ctx, scene_key).then(|| close_holes_limit_value_mm(ctx, scene_key))
 }
@@ -35,12 +33,10 @@ pub(super) fn close_holes_limit_value_mm(ctx: &egui::Context, scene_key: SceneKe
         .unwrap_or(CLOSE_HOLES_LIMIT_DEFAULT_MM)
 }
 
-/// Store the Close Holes rim-perimeter limit in millimeters; the enabled flag is separate.
 pub(super) fn set_close_holes_limit_mm(ctx: &egui::Context, scene_key: SceneKey, limit_mm: f32) {
     ctx.data_mut(|data| data.insert_temp(close_holes_limit_value_id(scene_key), limit_mm));
 }
 
-/// Turn the Close Holes perimeter limit on or off; the stored limit stays.
 pub(super) fn set_close_holes_limit_enabled(
     ctx: &egui::Context,
     scene_key: SceneKey,
@@ -100,7 +96,6 @@ fn radius_for_share(tip: SculptTip, share: f32) -> f32 {
     (min + steps * step).clamp(min, max) as f32
 }
 
-/// Brush radius as a position in `0.0..=1.0` across the tip's selectable range.
 pub(crate) fn sculpt_radius_share(ctx: &egui::Context, scene_key: SceneKey) -> f32 {
     ctx.data(|data| data.get_temp::<f32>(sculpt_radius_share_id(scene_key)))
         .filter(|share| share.is_finite())

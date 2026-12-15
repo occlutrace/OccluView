@@ -6,7 +6,6 @@ use rayon::prelude::*;
 use super::solve::rigid_from_pairs;
 use crate::Rigid;
 
-/// Smallest accepted moving and fixed pair separation, in cloud spacings.
 const MIN_APART: f64 = 4.;
 
 const LENGTH_TOLERANCE: f64 = 1.2;
@@ -15,7 +14,6 @@ const ANGLE_TOLERANCE: f64 = 0.35;
 
 const SUPPORTERS: usize = 16;
 
-/// Follow and duplicate detection distance threshold, in cloud spacings.
 const FOLLOW: f64 = 1.5;
 
 const REFITS: usize = 3;
@@ -24,7 +22,6 @@ const MIN_PARTNERS: u32 = 3;
 
 const LEADING: usize = 192;
 
-/// A candidate match from one moving point to one fixed point, in the work frame and millimeters; `moving_normal` already carries the facing sign.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pairing {
     pub moving: DVec3,
@@ -102,7 +99,7 @@ impl AgreementBits {
     }
 }
 
-/// Up to `limit` motions from `pairs`, best supported first, dropping a motion when every sampled pair moves within [`FOLLOW`] spacings of one already found.
+/// Up to `limit` motions from `pairs`, best supported first. Drops motions within [`FOLLOW`] spacings of one already found.
 pub(super) fn consensus(
     pairs: &[Pairing],
     spacing: f64,
@@ -179,7 +176,6 @@ pub(super) fn consensus(
     found
 }
 
-/// Refit `pose` at most [`REFITS`] times to pairs within `follow` millimeters of their fixed targets; returns the pose and the last followers.
 fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid, Vec<usize>) {
     let mut followers = Vec::new();
     for _ in 0..REFITS {

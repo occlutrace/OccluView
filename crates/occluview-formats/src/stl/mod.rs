@@ -1,4 +1,4 @@
-//! STL reader: binary and ASCII layout detection.
+//! STL binary and ASCII layout detection.
 
 use occluview_core::Mesh;
 
@@ -25,14 +25,14 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
 
 /// Reads an STL, detecting binary or ASCII layout.
 /// # Errors
-/// [`FormatError`] when no layout matches, the estimate is over budget, or the mesh build fails.
+/// [`FormatError`] on unknown layout, over-budget estimate, or mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
 /// Reads an STL with the requested normal handling.
 /// # Errors
-/// [`FormatError`] when no layout matches, the estimate is over budget, or the mesh build fails.
+/// [`FormatError`] on unknown layout, over-budget estimate, or mesh build failure.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)

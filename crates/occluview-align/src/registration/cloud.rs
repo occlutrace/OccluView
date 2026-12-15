@@ -15,7 +15,6 @@ pub(super) struct Point {
     pub position: DVec3,
     pub normal: DVec3,
     pub area: f64,
-    /// Position of the largest-area contributing sample; probes are placed here.
     pub anchor: DVec3,
 }
 
@@ -85,7 +84,6 @@ impl CloudBuilder {
         })
     }
 
-    /// Add one sample; out-of-range positions are dropped without their area.
     fn add(&mut self, position: DVec3, normal: DVec3, area: f64, anchor: DVec3) {
         let Some(key) = self.key(position) else {
             return;
@@ -137,7 +135,6 @@ impl CloudBuilder {
         let split = ((longest / self.spacing).ceil() as usize).clamp(1, MAX_SPLIT);
         let step = 1. / split as f64;
         let share = area * step * step;
-        // `thirds` is 1 for an upright piece, 2 for an inverted one.
         let centre = |row: usize, column: usize, thirds: f64| {
             apex + along * ((row as f64 + thirds / 3.) * step)
                 + across * ((column as f64 + thirds / 3.) * step)
@@ -173,11 +170,9 @@ pub(super) struct Cloud {
     pub spacing: f64,
     min: DVec3,
     max: DVec3,
-    /// Lookup cell side in millimeters; at least twice the spacing.
     cell: f64,
     dims: [usize; 3],
     starts: Vec<u32>,
-    /// Point ordinals grouped by grid cell; the runs are in `starts`.
     order: Vec<u32>,
 }
 
@@ -329,7 +324,6 @@ impl Cloud {
                     }
                 }
             }
-            // Every point not yet visited is at least `ring` cells away.
             let safe = ring as f64 * self.cell;
             if best.is_some_and(|(_, distance)| distance <= safe * safe) {
                 break;
@@ -338,7 +332,6 @@ impl Cloud {
         best
     }
 
-    /// Visit every representative at or within `radius` with its squared distance, in unspecified order.
     #[allow(clippy::cast_possible_truncation)]
     pub(super) fn within(&self, position: DVec3, radius: f64, mut visit: impl FnMut(u32, f64)) {
         if self.outside(position, radius) {
@@ -363,7 +356,7 @@ impl Cloud {
         }
     }
 
-    /// Ordinal and absolute offset in millimeters along the nearest representative's normal; searches `radius` plus one spacing. `None` when the offset exceeds `radius` or the hit is more than 1.5 spacings beside `position`.
+    /// Ordinal and absolute offset along the nearest normal; searches `radius` plus one spacing and rejects offsets over `radius` or hits over 1.5 spacings beside `position`.
     pub(super) fn surface_distance(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         let (ordinal, squared) = self.nearest(position, radius + self.spacing)?;
         let point = &self.points[ordinal as usize];

@@ -37,7 +37,6 @@ impl SceneContext<'_> {
         )
     }
 
-    /// Grow the window when the layer count changes and the panel does not fit; it only ever grows.
     fn grow_window_for_layers(
         &mut self,
         ctx: &egui::Context,
@@ -81,7 +80,6 @@ impl SceneContext<'_> {
         viewport_rect: egui::Rect,
         ctx: &egui::Context,
     ) {
-        // The Layers panel belongs to the workspace, so draw it once from the active scene.
         if !self.is_active {
             return;
         }
@@ -446,7 +444,6 @@ impl SceneContext<'_> {
 
     /// Which layers wear contact marks and which can open a reading.
     pub(super) fn contact_rows(&self, scene: &Scene) -> (Vec<bool>, Vec<bool>) {
-        // A reading paints both arches, so either participant can take the marks down.
         let pair = self.tools.contacts.pair();
         let marked = scene
             .meshes()
@@ -463,7 +460,6 @@ impl SceneContext<'_> {
         (marked, readable)
     }
 
-    /// Native right-click on a mesh opens the same layer context menu as the layer row.
     pub(super) fn handle_viewport_context_menu(
         &mut self,
         ctx: &egui::Context,
@@ -472,7 +468,6 @@ impl SceneContext<'_> {
         if self.tools.bridge_split_active() {
             return;
         }
-        // Drop an in-progress outline first so one click cannot leave stale lasso state.
         if response.secondary_clicked()
             && discard_lasso_outline(&mut self.document.mesh_selection_drag)
         {
@@ -495,7 +490,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Draw the menu independently of viewport input.
     pub(super) fn show_viewport_context_menu(&mut self, ctx: &egui::Context) {
         let Some((response, open_requested)) = self.scene_ui.viewport_context_menu.take() else {
             return;
@@ -524,7 +518,6 @@ impl SceneContext<'_> {
             ctx.data(|data| data.get_temp::<layers_overlay::LayerMenuTarget>(menu_id));
         let mut request = None;
         let mut scene_request = None;
-        // Empty space still gets a menu: saving the scene is the only way a moved scan survives.
         let menu_state = self.scene_menu_state();
         egui::Popup::context_menu(&response)
             .open_memory(open_requested.then_some(egui::SetOpenCommand::Bool(true)))
@@ -574,7 +567,6 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Ctrl+MiddleClick: hide the layer under the cursor.
     pub(super) fn hide_layer_under_cursor(
         &mut self,
         response: &egui::Response,
@@ -614,7 +606,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Shift+MiddleClick: toggle the layer under the cursor between opaque and translucent.
     pub(super) fn toggle_layer_translucency_under_cursor(
         &mut self,
         response: &egui::Response,
@@ -664,7 +655,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Shift+Ctrl+MiddleClick: unhide the most recently hidden layer still in the scene.
     pub(super) fn restore_last_hidden_layer(&mut self, ctx: &egui::Context) {
         if self.tools.bridge_split_active() {
             return;
@@ -683,7 +673,6 @@ impl SceneContext<'_> {
                 continue;
             };
             if entry.visible {
-                // Brought back through the layers panel; skip it.
                 continue;
             }
             entry.visible = true;
