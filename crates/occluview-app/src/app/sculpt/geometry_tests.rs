@@ -258,6 +258,42 @@ fn sculpt_face_normal_rejects_a_stale_layer_id() -> anyhow::Result<()> {
 }
 
 #[test]
+fn sculpt_face_normal_accepts_a_small_uniform_scale() -> anyhow::Result<()> {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )?;
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[index].id();
+    scene.meshes_mut()[index].transform = Affine3A::from_scale(Vec3::splat(0.001));
+    let camera = Camera {
+        yaw: 0.0,
+        pitch: 0.0,
+        target: Vec3::ZERO,
+        distance: 10.0,
+        ..Camera::default()
+    };
+    let hit = ScenePickHit {
+        layer_index: index,
+        layer_id,
+        triangle_index: 0,
+        point: Vec3::ZERO,
+        distance: 10.0,
+    };
+
+    let normal = sculpt_face_normal(&scene, &hit, &camera, Some(Vec3::NEG_Z))
+        .ok_or_else(|| anyhow::anyhow!("a small uniform scale still has a normal"))?;
+    assert!(normal.z > 0.9);
+    Ok(())
+}
+
+#[test]
 fn orient_tool_axis_aligns_y_with_the_projected_request() {
     let oriented = orient_tool_axis(Quat::IDENTITY, Vec3::Z, Vec3::X + Vec3::Z);
     let axis = oriented * Vec3::Y;

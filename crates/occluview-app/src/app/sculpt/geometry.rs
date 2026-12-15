@@ -139,7 +139,7 @@ pub(super) fn sculpt_face_normal(
         return None;
     }
     let determinant = entry.transform.matrix3.determinant();
-    if !determinant.is_finite() || determinant.abs() <= f32::EPSILON {
+    if !determinant.is_finite() || determinant.abs() <= f32::MIN_POSITIVE {
         return None;
     }
     let normal = entry
