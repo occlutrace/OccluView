@@ -8,18 +8,15 @@ use crate::ThumbnailError;
 
 use super::fallback::placeholder_for_oversize_input;
 use super::loading::load_thumbnail_mesh_from_bytes_kind;
+use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome};
 use super::preflight::{
     StreamThumbnailPreflightError, StreamThumbnailRenderPlan, prepare_stream_thumbnail_render,
 };
-use super::outcome::{
-    thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome,
-};
 use super::{
-    DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailAttempt, ThumbnailJobPermit,
-    ThumbnailJobProgress, ThumbnailRenderRequest,
-    ThumbnailRequestKey, concurrency, render_coalesced_thumbnail_by, rendering,
-    thumbnail_background_key, thumbnail_stream_cache, run_thumbnail_job_with_permit,
-    run_thumbnail_job_by_deadline,
+    DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailAttempt, ThumbnailJobPermit, ThumbnailJobProgress,
+    ThumbnailRenderRequest, ThumbnailRequestKey, concurrency, render_coalesced_thumbnail_by,
+    rendering, run_thumbnail_job_by_deadline, run_thumbnail_job_with_permit,
+    thumbnail_background_key, thumbnail_stream_cache,
 };
 
 /// A reserved stream job lane; dropping it unused releases the lane.
