@@ -210,3 +210,20 @@ fn an_authored_normal_replaces_the_winding_normal() {
     assert_eq!(cloud.points.len(), 1);
     assert!(cloud.points[0].normal.dot(-DVec3::Z) > 0.999);
 }
+
+#[test]
+fn a_zero_area_or_non_finite_triangle_adds_nothing() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add_triangle([
+        DVec3::ZERO,
+        DVec3::X,
+        DVec3::new(2., 0., 0.),
+    ]);
+    gather.add_triangle([
+        DVec3::ZERO,
+        DVec3::new(f64::NAN, 0., 0.),
+        DVec3::Y,
+    ]);
+    assert_eq!(gather.area(), 0.);
+    assert!(gather.finish().points.is_empty());
+}
