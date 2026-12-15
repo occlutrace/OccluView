@@ -135,7 +135,9 @@ impl PeerIsolationTarget {
 }
 
 pub(super) const SCULPT_PROFILE_WIDTH: u32 = 64;
+
 pub(super) const SCULPT_PROFILE_HEIGHT: u32 = 64;
+
 /// Row stride for `copy_texture_to_buffer`; must be a 256-byte multiple.
 pub(super) const SCULPT_PROFILE_BYTES_PER_ROW: u32 = SCULPT_PROFILE_WIDTH * 4;
 

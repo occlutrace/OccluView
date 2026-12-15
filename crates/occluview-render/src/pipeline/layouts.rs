@@ -65,7 +65,7 @@ pub(super) fn sculpt_tool_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupL
     )
 }
 
-/// Clip plane uniform layout (group 3 in mesh, group 2 elsewhere).
+/// Clip plane uniform layout (group 3 in mesh, group 2 in the Sculpt passes).
 pub(super) fn clip_plane_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     uniform_bind_layout(
         device,
@@ -75,7 +75,7 @@ pub(super) fn clip_plane_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLa
     )
 }
 
-/// Texture layout (group 2): colour, filtering sampler, contact field.
+/// Texture layout (group 2): color, filtering sampler, contact field.
 pub(super) fn texture_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview texture layout"),
@@ -110,7 +110,7 @@ pub(super) fn texture_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayou
     })
 }
 
-/// Cap colour uniform layout (group 1 of the cap fill pass).
+/// Cap color uniform layout (group 1 of the cap fill pass).
 pub(super) fn cap_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     uniform_bind_layout(
         device,

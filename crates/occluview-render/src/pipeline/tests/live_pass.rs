@@ -221,3 +221,15 @@ fn point_instance_layout_matches_the_cpu_vertex() {
         );
     }
 }
+
+#[test]
+fn cap_vertex_layout_matches_the_cap_shader_vertex_input() {
+    let layout = crate::pipeline::cap_vertex_layout();
+    assert_eq!(layout.array_stride, 12);
+    assert_eq!(layout.step_mode, wgpu::VertexStepMode::Vertex);
+    assert_eq!(layout.attributes.len(), 1);
+    let attribute = layout.attributes[0];
+    assert_eq!(attribute.offset, 0);
+    assert_eq!(attribute.shader_location, 0);
+    assert_eq!(attribute.format, wgpu::VertexFormat::Float32x3);
+}
