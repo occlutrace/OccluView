@@ -16,6 +16,8 @@ fn dll_get_class_object_clears_the_out_pointer_on_rejected_arguments() {
     let hr = DllGetClassObject(std::ptr::null(), std::ptr::null(), &mut out);
     assert_eq!(hr, E_POINTER);
     assert!(out.is_null());
+    let hr = DllGetClassObject(std::ptr::null(), std::ptr::null(), std::ptr::null_mut());
+    assert_eq!(hr, E_POINTER);
 }
 
 #[test]

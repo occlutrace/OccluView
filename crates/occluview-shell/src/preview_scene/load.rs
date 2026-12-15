@@ -4,14 +4,17 @@
 use std::path::Path;
 
 use occluview_core::{Camera, Mesh, Scene, SceneMesh};
-use occluview_formats::FormatKind;
-use occluview_formats::dispatch::{dispatch_by_kind, read_file};
+use occluview_formats::{FormatKind, MeshShading};
+use occluview_formats::dispatch::{
+    dispatch_by_kind, read_file_bytes_with_limit, read_file_loaded_shaded_with_limit,
+};
 use occluview_thumbnail::fast_thumb::{
-    try_read_fast_thumbnail_mesh_for_kind, try_read_fast_thumbnail_mesh_from_file,
+    try_read_fast_thumbnail_mesh, try_read_fast_thumbnail_mesh_for_kind,
 };
 use occluview_thumbnail::fidelity::{
     FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes, full_fidelity_file_bytes_for_extension,
 };
+use occluview_thumbnail::render_thumb::MAX_THUMBNAIL_INPUT_BYTES;
 use occluview_thumbnail::thumbnail_format::infer_thumbnail_format;
 
 use crate::ShellError;
@@ -29,6 +32,16 @@ impl PreviewSceneState {
         let metadata = std::fs::metadata(path).map_err(|error| {
             ShellError::Platform(format!("preview metadata read failed: {error}"))
         })?;
+        if !metadata.is_file() {
+            return Err(ShellError::Platform(
+                "preview input is not a regular file".to_string(),
+            ));
+        }
+        if metadata.len() > MAX_THUMBNAIL_INPUT_BYTES as u64 {
+            return Err(ShellError::Platform(format!(
+                "preview input too large: limit {MAX_THUMBNAIL_INPUT_BYTES} bytes"
+            )));
+        }
         let mesh = load_preview_mesh_from_file(path, metadata.len())?;
         Self::from_scene(single_mesh_scene(mesh))
     }
@@ -83,8 +96,19 @@ fn load_preview_mesh(
 fn load_preview_mesh_from_file(path: &Path, byte_len: u64) -> Result<Mesh, ShellError> {
     load_preview_mesh(
         preview_prefers_full_fidelity_parse(path, byte_len),
-        || read_file(path).map_err(ShellError::from),
-        || try_read_fast_thumbnail_mesh_from_file(path),
+        || {
+            read_file_loaded_shaded_with_limit(
+                path,
+                MeshShading::Reconstructed,
+                MAX_THUMBNAIL_INPUT_BYTES as u64,
+            )
+            .map(|loaded| loaded.mesh)
+            .map_err(ShellError::from)
+        },
+        || {
+            let bytes = read_file_bytes_with_limit(path, MAX_THUMBNAIL_INPUT_BYTES as u64).ok()?;
+            try_read_fast_thumbnail_mesh(Some(bytes.extension()), bytes.as_slice())
+        },
     )
 }
 
@@ -111,6 +135,8 @@ fn preview_prefers_full_fidelity_kind(kind: FormatKind, byte_len: u64) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::fs::File;
+
     use super::*;
     use crate::preview_scene::test_support::{
         binary_stl_triangle, noisy_obj_with_early_faces, obj_with_early_faces, valid_obj_tiles,
@@ -230,5 +256,64 @@ f 1 2 3
         let state = loaded.expect("a small STL file path should load");
         assert_eq!(state.scene.meshes().len(), 1);
         assert_eq!(state.scene.meshes()[0].mesh.triangle_count(), 1);
+    }
+
+    #[test]
+    fn preview_file_over_the_input_cap_is_rejected_before_reading() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock after the Unix epoch")
+            .as_nanos();
+        let file = std::env::temp_dir().join(format!(
+            "occluview-oversize-{}-{stamp}.stl",
+            std::process::id()
+        ));
+        let handle = File::create(&file).expect("oversize fixture should be created");
+        handle
+            .set_len(MAX_THUMBNAIL_INPUT_BYTES as u64 + 1)
+            .expect("oversize fixture should be sized");
+        drop(handle);
+
+        let loaded = PreviewSceneState::from_file(&file);
+
+        let _ = std::fs::remove_file(&file);
+        let error = match loaded {
+            Ok(_) => panic!("a preview input over the cap must fail"),
+            Err(error) => error,
+        };
+        let message = error.to_string();
+        assert!(message.contains("preview input too large"), "{message}");
+        assert!(
+            message.contains(&MAX_THUMBNAIL_INPUT_BYTES.to_string()),
+            "{message}"
+        );
+        assert!(!message.contains("occluview-oversize-"), "{message}");
+    }
+
+    #[test]
+    fn preview_file_rejects_a_directory_before_reading() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock after the Unix epoch")
+            .as_nanos();
+        let directory = std::env::temp_dir().join(format!(
+            "occluview-directory-{}-{stamp}.stl",
+            std::process::id()
+        ));
+        std::fs::create_dir(&directory).expect("directory fixture should be created");
+
+        let loaded = PreviewSceneState::from_file(&directory);
+
+        let _ = std::fs::remove_dir(&directory);
+        let error = match loaded {
+            Ok(_) => panic!("a directory preview input must fail"),
+            Err(error) => error,
+        };
+        assert!(
+            error
+                .to_string()
+                .contains("preview input is not a regular file"),
+            "{error}"
+        );
     }
 }
