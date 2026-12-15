@@ -15,8 +15,9 @@ include!(concat!(env!("OUT_DIR"), "/message_ids.rs"));
 use std::collections::HashMap;
 use std::path::Path;
 
-use catalog::{Catalog, EMBEDDED_TAGS};
 use fluent_bundle::FluentArgs;
+
+use catalog::{Catalog, EMBEDDED_TAGS};
 use preference::{SidecarDiagnostic, UiLanguagePreference};
 use tags::FALLBACK_TAG;
 

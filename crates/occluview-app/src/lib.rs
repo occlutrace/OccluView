@@ -6,16 +6,6 @@
 // Platform FFI modules opt in with their own `#![allow(unsafe_code)]`.
 #![deny(unsafe_code)]
 
-pub mod invalidation;
-mod startup;
-
-pub use startup::{
-    file_extensions, parse_args, parse_args_from, should_append_incoming_open_state, StartupArgs,
-};
-
-use anyhow::{Context, Result};
-use std::path::PathBuf;
-
 mod align;
 pub(crate) mod app;
 mod app_bootstrap;
@@ -28,6 +18,7 @@ mod cut;
 mod desktop;
 mod edit_mode;
 pub(crate) mod i18n;
+pub mod invalidation;
 mod layer_actions;
 mod layers_overlay;
 mod live_viewport;
@@ -36,10 +27,14 @@ mod mesh_editor;
 mod repair_report;
 mod scene_loading;
 mod sculpt;
+mod startup;
 mod ui;
 mod viewer;
 
 pub use app_bootstrap::main_entry;
+pub use startup::{
+    file_extensions, parse_args, parse_args_from, should_append_incoming_open_state, StartupArgs,
+};
 
 #[cfg(windows)]
 pub(crate) const APP_USER_MODEL_ID: &str = "OccluTrace.OccluView";

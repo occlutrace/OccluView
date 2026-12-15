@@ -26,7 +26,8 @@ pub(crate) const LAYER_OVERLAY_TOP_OFFSET_PX: f32 = 14.0;
 /// Space kept clear at the bottom for the scale bar and status pill.
 pub(crate) const LAYER_OVERLAY_BOTTOM_RESERVE_PX: f32 = 82.0;
 
-/// Full height for `layer_count` rows without scrolling; viewport-independent.
+/// Full height for `layer_count` rows without scrolling; an empty scene reserves
+/// one row. Viewport-independent.
 pub(crate) fn layer_overlay_desired_height(layer_count: usize) -> f32 {
     #[allow(clippy::cast_precision_loss)]
     let rows = layer_count.max(1) as f32;

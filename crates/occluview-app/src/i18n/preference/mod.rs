@@ -2,10 +2,11 @@
 //! temporary file and renamed into place, and stored outside `settings.json` so
 //! an older binary cannot drop it. Corruption degrades to `Auto`.
 
-use anyhow::{Context, Result};
-use serde::{Deserialize, Serialize};
 use std::io::Write as _;
 use std::path::Path;
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
 
 use super::tags;
 

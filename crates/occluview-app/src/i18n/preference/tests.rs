@@ -133,5 +133,17 @@ fn explicit_unavailable_catalog_is_kept_but_renders_english() {
     assert_eq!(preference, UiLanguagePreference::Explicit("ja"));
     assert_eq!(preference.effective_tag("de"), "ja");
     assert_eq!(UiLanguagePreference::Auto.effective_tag("de"), "de");
+    struct NoLocales;
+    impl crate::i18n::os::OsLocaleSource for NoLocales {
+        fn preferred_languages(&self) -> Vec<String> {
+            Vec::new()
+        }
+    }
+    let (manager, snapshot) = crate::i18n::LocaleManager::startup(Some(&dir), &NoLocales);
+    assert_eq!(snapshot.render_tag, "en");
+    assert_eq!(
+        manager.tr(crate::i18n::message_id!("settings-language-label")),
+        "Language"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
