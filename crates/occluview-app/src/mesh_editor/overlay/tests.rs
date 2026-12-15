@@ -154,6 +154,21 @@ fn close_holes_requires_a_visible_face_selection() {
 }
 
 #[test]
+fn close_cross_does_not_cancel_while_busy() {
+    assert_eq!(
+        click_panel_control(
+            &MeshEditorPanelState {
+                busy: true,
+                ..Default::default()
+            },
+            "Cancel the session (edits are reverted)"
+        ),
+        None,
+        "the close cross respects the busy gate"
+    );
+}
+
+#[test]
 fn the_window_opens_clear_of_the_status_row() {
     let ctx = egui::Context::default();
     let state = MeshEditorPanelState::default();

@@ -4,7 +4,7 @@ use eframe::egui;
 
 use crate::app::workspace::id::SceneKey;
 use crate::i18n::{message_id, LocaleManager};
-use crate::ui::accessibility::button;
+use crate::ui::accessibility::{button, spin_button};
 use crate::ui::icons::{paint, AppIcon};
 use crate::ui::ui_theme::{self, RADIUS_CELL};
 
@@ -49,7 +49,7 @@ pub(super) fn tab_strip(
         {
             action = Some(MeshEditorAction::SwitchTab(EditorTab::Sculpt));
         }
-        if close_button(ui, close_w, locale).clicked() {
+        if close_button(ui, close_w, !state.busy, locale).clicked() {
             action = Some(MeshEditorAction::Cancel);
         }
     });
@@ -96,15 +96,21 @@ fn tab_pill(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> egui::R
 fn close_button(
     ui: &mut egui::Ui,
     size: f32,
+    enabled: bool,
     locale: &LocaleManager,
 ) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(size, TAB_H), egui::Sense::click());
+    let sense = if enabled {
+        egui::Sense::click()
+    } else {
+        egui::Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(size, TAB_H), sense);
     let tokens = ui_theme::ThemeTokens::from_ui(ui);
     paint(
         ui.painter(),
         rect.shrink(3.0),
         AppIcon::Close,
-        if response.hovered() {
+        if enabled && response.hovered() {
             tokens.text()
         } else {
             tokens.text_weak()
@@ -119,7 +125,7 @@ fn close_button(
         );
     }
     let label = locale.tr(message_id!("meshedit-cancel-session"));
-    button(&response, &label, true, None);
+    button(&response, &label, enabled, None);
     response.on_hover_text(label)
 }
 
@@ -398,13 +404,11 @@ fn close_holes_limit_control(
             .speed(0.5)
             .suffix(" mm"),
     );
-    drag_value.widget_info(|| {
-        egui::WidgetInfo::labeled(
-            egui::WidgetType::DragValue,
-            enabled && armed,
-            locale.tr(message_id!("meshedit-limit-value")),
-        )
-    });
+    spin_button(
+        &drag_value,
+        &locale.tr(message_id!("meshedit-limit-value")),
+        enabled && armed,
+    );
     drag_value.on_hover_text(locale.tr(message_id!("meshedit-limit-drag-hint")));
     set_close_holes_limit_enabled(ui.ctx(), scene_key, armed);
     set_close_holes_limit_mm(ui.ctx(), scene_key, limit);

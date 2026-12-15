@@ -25,52 +25,31 @@ pub(super) fn icon_button(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
+    let tokens = ui_theme::ThemeTokens::from_ui(ui);
 
     let fg = if !enabled {
         ui.visuals().weak_text_color()
     } else if active {
-        ui_theme::ThemeTokens::from_ui(ui).accent()
+        tokens.accent()
     } else {
         ui.visuals().widgets.inactive.fg_stroke.color
     };
 
     let painter = ui.painter();
     if active {
-        painter.rect_filled(
-            rect,
-            RADIUS_CELL,
-            ui_theme::ThemeTokens::from_ui(ui)
-                .accent()
-                .gamma_multiply(0.20),
-        );
+        painter.rect_filled(rect, RADIUS_CELL, tokens.accent().gamma_multiply(0.20));
         painter.rect_stroke(
             rect,
             RADIUS_CELL,
-            egui::Stroke::new(
-                1.2_f32,
-                ui_theme::ThemeTokens::from_ui(ui)
-                    .accent()
-                    .gamma_multiply(0.90),
-            ),
+            egui::Stroke::new(1.2_f32, tokens.accent().gamma_multiply(0.90)),
             egui::StrokeKind::Middle,
         );
     } else if enabled && response.hovered() {
-        painter.rect_filled(
-            rect,
-            RADIUS_CELL,
-            ui_theme::ThemeTokens::from_ui(ui)
-                .accent()
-                .gamma_multiply(0.12),
-        );
+        painter.rect_filled(rect, RADIUS_CELL, tokens.accent().gamma_multiply(0.12));
         painter.rect_stroke(
             rect,
             RADIUS_CELL,
-            egui::Stroke::new(
-                1.0_f32,
-                ui_theme::ThemeTokens::from_ui(ui)
-                    .accent()
-                    .gamma_multiply(0.30),
-            ),
+            egui::Stroke::new(1.0_f32, tokens.accent().gamma_multiply(0.30)),
             egui::StrokeKind::Middle,
         );
     }
@@ -98,7 +77,7 @@ pub(super) fn icon_button(
         painter.rect_stroke(
             rect.shrink(1.0),
             RADIUS_CELL,
-            egui::Stroke::new(1.5_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            egui::Stroke::new(1.5_f32, tokens.accent()),
             egui::StrokeKind::Inside,
         );
     }
