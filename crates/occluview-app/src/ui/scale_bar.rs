@@ -2,6 +2,7 @@
 
 use crate::i18n::catalog::NumberFormat;
 
+/// Chosen bar length in millimeters and its rendered width at the current scale.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub(crate) struct ScaleBar {
     length_mm: f32,
@@ -28,6 +29,7 @@ impl ScaleBar {
         })
     }
 
+    /// Format the bar length in `unit`, using `number_format` for digits and separators.
     #[must_use]
     pub(crate) fn label(
         self,

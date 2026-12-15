@@ -24,7 +24,7 @@ pub(crate) fn build_proj_matrix(cam: &Camera, aspect: f32) -> Mat4 {
 }
 
 /// World-space direction toward the studio key light for `cam`.
-pub(crate) fn camera_studio_light_dir(cam: &Camera) -> Vec3 {
+fn camera_studio_light_dir(cam: &Camera) -> Vec3 {
     let forward = cam.view_direction();
     let up = cam.view_up();
     let right = forward.cross(up).normalize_or_zero();

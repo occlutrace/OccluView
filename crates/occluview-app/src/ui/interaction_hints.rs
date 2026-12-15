@@ -4,6 +4,7 @@
 use crate::app_settings::ScrollBehavior;
 use crate::i18n::LocaleManager;
 
+/// One help row: displayed gesture text and the catalog key for its action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct HintRow {
     pub(crate) gesture: &'static str,
@@ -12,6 +13,7 @@ pub(crate) struct HintRow {
 }
 
 impl HintRow {
+    /// Catalog key for this row, resolving the trackpad scroll row from `scroll_behavior`.
     pub(crate) fn action_key(self, scroll_behavior: ScrollBehavior) -> crate::i18n::MessageId {
         if self.gesture == TRACKPAD_SCROLL_GESTURE {
             trackpad_scroll_action_key(scroll_behavior)
@@ -21,12 +23,14 @@ impl HintRow {
     }
 }
 
+/// One help section: title key and its gesture rows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct HintSection {
     pub(crate) key: crate::i18n::MessageId,
     pub(crate) rows: &'static [HintRow],
 }
 
+/// Interaction mode selecting the contextual hint line.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HintContext {
     Navigation,
@@ -38,6 +42,7 @@ pub(crate) enum HintContext {
     Contacts,
 }
 
+/// Hint context and current scroll behavior for the status line.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ContextualHint {
     pub(crate) context: HintContext,

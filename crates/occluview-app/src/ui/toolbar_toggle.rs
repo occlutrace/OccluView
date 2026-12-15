@@ -139,10 +139,23 @@ mod tests {
             for icon in [AppIcon::Ruler, AppIcon::Thickness] {
                 for enabled in [false, true] {
                     for active in [false, true] {
-                        let _ = toolbar_toggle(
-                            ui,
-                            ToolbarToggle::new(icon, "Label", enabled, active, "tooltip"),
-                        );
+                        for compact in [false, true] {
+                            let response = toolbar_toggle(
+                                ui,
+                                ToolbarToggle::new(icon, "Label", enabled, active, "tooltip")
+                                    .compact(compact),
+                            );
+                            let expected = if compact {
+                                30.0
+                            } else {
+                                toolbar_toggle_width(ui, "Label", active)
+                            };
+                            assert!(
+                                (response.rect.width() - expected).abs() < 0.01,
+                                "width {} != {expected} for compact={compact}, active={active}",
+                                response.rect.width()
+                            );
+                        }
                     }
                 }
             }

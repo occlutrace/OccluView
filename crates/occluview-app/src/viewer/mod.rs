@@ -8,8 +8,7 @@ mod viewport_size;
 
 pub(crate) use axis_gizmo::{paint_axis_gizmo, AxisGizmoInput};
 pub(crate) use camera::{
-    build_proj_matrix, build_view_matrix, camera_studio_light_dir, gpu_camera,
-    home_camera_for_scene,
+    build_proj_matrix, build_view_matrix, gpu_camera, home_camera_for_scene,
 };
 pub(crate) use picking::{
     orbit_delta_from_drag, pick_layer_hit, pick_scene_hit, pick_scene_point,

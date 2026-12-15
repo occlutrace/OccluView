@@ -6,10 +6,10 @@ use eframe::egui::Pos2;
 pub(crate) const MIN_LASSO_POINTS: usize = 3;
 
 /// Pressing this close (screen px) to the first point closes the outline.
-pub(crate) const CLOSE_FIRST_RADIUS_PX: f32 = 8.0;
+const CLOSE_FIRST_RADIUS_PX: f32 = 8.0;
 
 /// Minimum cursor travel between samples and presses, in screen px.
-pub(crate) const FREEHAND_MIN_SPACING_PX: f32 = 4.0;
+const FREEHAND_MIN_SPACING_PX: f32 = 4.0;
 
 /// One frame of pointer and key input. Screen points.
 #[allow(clippy::struct_excessive_bools)]
