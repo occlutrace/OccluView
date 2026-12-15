@@ -12,9 +12,9 @@ use crate::i18n::catalog::NumberFormat;
 use crate::i18n::{LocaleManager, MessageId};
 use crate::measure::draw::{self, LABEL_LIFT_PX};
 use crate::measure::ruler::{self, LinePlacement, RulerSegment};
+use crate::measure::format::{format_angle, format_length};
 use crate::measure::tool::{
-    format_angle, format_length, MeasureTool, RulerAnchorRef, RulerEndpoint, ThicknessProbe,
-    ThicknessReading,
+    MeasureTool, RulerAnchorRef, RulerEndpoint, ThicknessProbe, ThicknessReading,
 };
 use crate::ui::ui_theme;
 use crate::viewer::{project_world_to_viewport, viewport_ray};

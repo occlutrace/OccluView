@@ -4,8 +4,6 @@
 
 use glam::Vec3;
 
-use crate::app_settings::UnitDisplay;
-use crate::i18n::catalog::NumberFormat;
 use crate::measure::ruler::{
     self, LinePlacement, Ruler, RulerEnd, RulerSegment,
 };
@@ -116,7 +114,7 @@ impl MeasureTool {
     }
 
     /// The ruler a click on `base` would place from the pending anchor.
-    pub(crate) fn line_preview(
+    pub(super) fn line_preview(
         &self,
         base: usize,
         placement: LinePlacement,
@@ -253,7 +251,7 @@ impl MeasureTool {
         self.pending
     }
 
-    pub(crate) fn probe(&self) -> Option<&ThicknessProbe> {
+    pub(super) fn probe(&self) -> Option<&ThicknessProbe> {
         self.probe.as_ref()
     }
 }
@@ -263,15 +261,6 @@ fn line_end(base: usize, placement: LinePlacement) -> Option<RulerEnd> {
     match placement {
         LinePlacement::At(t) => t.is_finite().then_some(RulerEnd::OnLine { base, t }),
         LinePlacement::Perpendicular => Some(RulerEnd::FootOn(base)),
-    }
-}
-
-/// `73.4°`: the angle to one decimal; non-finite reads `n/a`.
-pub(crate) fn format_angle(degrees: f64, number_format: NumberFormat) -> String {
-    if degrees.is_finite() {
-        format!("{}°", number_format.decimal(degrees, 1))
-    } else {
-        "n/a".to_string()
     }
 }
 
@@ -291,33 +280,6 @@ pub(crate) fn apply_menu_toggle(
 
 pub(crate) fn measure_menu_enabled(has_pickable_layer: bool, edit_session_active: bool) -> bool {
     has_pickable_layer && !edit_session_active
-}
-
-/// `12.34 mm`, two decimals; non-finite reads `n/a`.
-pub(crate) fn format_mm(mm: f64, number_format: NumberFormat) -> String {
-    if mm.is_finite() {
-        format!("{} mm", number_format.decimal(mm, 2))
-    } else {
-        "n/a".to_string()
-    }
-}
-
-/// A length in the operator's chosen unit; non-finite reads `n/a`.
-pub(crate) fn format_length(
-    mm: f64,
-    unit: UnitDisplay,
-    number_format: NumberFormat,
-) -> String {
-    match unit {
-        UnitDisplay::Millimeters => format_mm(mm, number_format),
-        UnitDisplay::Inches => {
-            if mm.is_finite() {
-                format!("{} in", number_format.decimal(mm / 25.4, 3))
-            } else {
-                "n/a".to_string()
-            }
-        }
-    }
 }
 
 #[cfg(test)]

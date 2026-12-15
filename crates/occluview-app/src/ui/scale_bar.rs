@@ -4,7 +4,7 @@ use crate::i18n::catalog::NumberFormat;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub(crate) struct ScaleBar {
-    pub(crate) length_mm: f32,
+    length_mm: f32,
     pub(crate) width_px: f32,
 }
 

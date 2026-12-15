@@ -7,6 +7,8 @@
     clippy::float_cmp
 )]
 use super::*;
+use crate::i18n::catalog::NumberFormat;
+use crate::measure::format::format_mm;
 
 #[test]
 fn ruler_pairs_complete_and_accumulate() {
@@ -264,43 +266,8 @@ fn dragging_the_start_keeps_a_perpendicular_square_and_a_place_where_it_is() {
 }
 
 #[test]
-fn format_angle_is_one_decimal_and_never_nan() {
-    let english = NumberFormat::for_tag("en");
-    assert_eq!(format_angle(73.44, english), "73.4°");
-    assert_eq!(format_angle(90.0, english), "90.0°");
-    assert_eq!(format_angle(f64::NAN, english), "n/a");
-}
-
-#[test]
 fn menu_entries_are_greyed_during_an_edit_session_or_empty_scene() {
     assert!(measure_menu_enabled(true, false));
     assert!(!measure_menu_enabled(true, true));
     assert!(!measure_menu_enabled(false, false));
-}
-
-#[test]
-fn format_mm_is_two_decimals_and_never_nan() {
-    let english = NumberFormat::for_tag("en");
-    assert_eq!(format_mm(12.344, english), "12.34 mm");
-    assert_eq!(format_mm(0.0, english), "0.00 mm");
-    assert!(!format_mm(f64::NAN, english).contains("NaN"));
-    assert!(!format_mm(f64::INFINITY, english).contains("inf"));
-}
-
-#[test]
-fn a_reading_uses_the_catalog_decimal_separator() {
-    assert_eq!(format_mm(0.05, NumberFormat::for_tag("de")), "0,05 mm");
-    assert_eq!(format_mm(0.05, NumberFormat::for_tag("ru")), "0,05 mm");
-}
-
-#[test]
-fn format_length_reads_inches_with_three_decimals_and_non_finite_as_na() {
-    let english = NumberFormat::for_tag("en");
-    assert_eq!(format_length(25.4, UnitDisplay::Inches, english), "1.000 in");
-    assert_eq!(format_length(12.7, UnitDisplay::Inches, english), "0.500 in");
-    assert_eq!(format_length(f64::NAN, UnitDisplay::Inches, english), "n/a");
-    assert_eq!(
-        format_length(f64::INFINITY, UnitDisplay::Inches, english),
-        "n/a"
-    );
 }

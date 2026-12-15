@@ -9,7 +9,8 @@ use crate::cut::cut_ruler::section_panel_contains;
 use crate::cut::probe_section;
 use crate::i18n::message_id;
 use crate::measure::overlay;
-use crate::measure::tool::{self, MeasureMode, ThicknessProbe, ThicknessReading};
+use crate::measure::format;
+use crate::measure::tool::{MeasureMode, ThicknessProbe, ThicknessReading};
 use crate::measure::wall_probe;
 
 use super::{pick_scene_hit, SceneContext};
@@ -291,7 +292,7 @@ impl SceneContext<'_> {
             return;
         };
         let number_format = self.ui.locale.number_format();
-        let length = tool::format_length(
+        let length = format::format_length(
             ruler.distance_mm(),
             self.persistence.settings.unit_display,
             number_format,
@@ -303,7 +304,7 @@ impl SceneContext<'_> {
             ),
             Some(foot) if foot.angle_deg.is_some() => {
                 let angle = foot.angle_deg.map_or_else(String::new, |degrees| {
-                    tool::format_angle(degrees, number_format)
+                    format::format_angle(degrees, number_format)
                 });
                 self.ui.locale.tr_with(
                     message_id!("measure-to-line"),
@@ -332,7 +333,7 @@ impl SceneContext<'_> {
                         message_id!("measure-thickness"),
                         &[(
                             "len",
-                            tool::format_length(
+                            format::format_length(
                                 f64::from(thickness_mm),
                                 self.persistence.settings.unit_display,
                                 self.ui.locale.number_format(),

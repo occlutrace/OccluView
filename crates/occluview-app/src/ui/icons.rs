@@ -266,7 +266,7 @@ const TEXTURE_CACHE_ID: &str = "occluview-icon-textures";
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss
 )]
-pub(crate) fn texture(
+fn texture(
     ctx: &egui::Context,
     icon: AppIcon,
     logical_size: f32,

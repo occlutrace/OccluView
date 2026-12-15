@@ -8,7 +8,7 @@ use crate::i18n::LocaleManager;
 pub(crate) struct HintRow {
     pub(crate) gesture: &'static str,
     /// Catalog key rendering the localized action.
-    pub(crate) key: crate::i18n::MessageId,
+    key: crate::i18n::MessageId,
 }
 
 impl HintRow {
@@ -370,7 +370,7 @@ pub(crate) const ALL_SECTIONS: &[HintSection] = &[
 ];
 
 #[cfg(test)]
-pub(crate) const fn contextual_line_english(
+const fn contextual_line_english(
     context: HintContext,
     _scroll_behavior: ScrollBehavior,
 ) -> &'static str {
@@ -398,7 +398,7 @@ pub(crate) const fn contextual_line_english(
     }
 }
 
-pub(crate) const fn contextual_line_key(
+const fn contextual_line_key(
     context: HintContext,
     _scroll_behavior: ScrollBehavior,
 ) -> crate::i18n::MessageId {
