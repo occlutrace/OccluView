@@ -7,6 +7,7 @@ use super::EditModeController;
 use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
 
 impl EditModeController {
+    /// Reconcile selections, active layer, state, and undo history with `scene`.
     pub(crate) fn sync_to_scene(&mut self, scene: &Scene) {
         self.sync_scene_state(scene);
         self.sync_undo_to_scene(scene);

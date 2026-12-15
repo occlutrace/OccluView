@@ -2,7 +2,7 @@
 
 use eframe::egui;
 
-use super::controls::{tool_cell, ROW_H};
+use super::controls::{cell_row, section_heading, tool_cell, ROW_H};
 use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 use crate::app::workspace::id::SceneKey;
 use crate::ui::icons::AppIcon;
@@ -51,19 +51,20 @@ pub(super) fn tab_strip(
 
 fn tab_pill(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, TAB_H), egui::Sense::click());
+    let tokens = ui_theme::ThemeTokens::from_ui(ui);
     let fill = if active {
-        ui_theme::ThemeTokens::from_ui(ui).accent()
+        tokens.accent()
     } else if response.hovered() {
-        ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16)
+        tokens.accent().gamma_multiply(0.16)
     } else {
         egui::Color32::TRANSPARENT
     };
     let painter = ui.painter();
     painter.rect_filled(rect, TAB_H * 0.5, fill);
     let text = if active {
-        ui_theme::ThemeTokens::from_ui(ui).on_accent()
+        tokens.on_accent()
     } else {
-        ui_theme::ThemeTokens::from_ui(ui).text_weak()
+        tokens.text_weak()
     };
     painter.text(
         rect.center(),
@@ -76,7 +77,7 @@ fn tab_pill(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> egui::R
         painter.rect_stroke(
             rect.shrink(1.0),
             TAB_H * 0.5,
-            egui::Stroke::new(1.5_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            egui::Stroke::new(1.5_f32, tokens.accent()),
             egui::StrokeKind::Inside,
         );
     }
@@ -91,21 +92,22 @@ fn close_button(
     locale: &crate::i18n::LocaleManager,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(size, TAB_H), egui::Sense::click());
+    let tokens = ui_theme::ThemeTokens::from_ui(ui);
     crate::ui::icons::paint(
         ui.painter(),
         rect.shrink(3.0),
         AppIcon::Close,
         if response.hovered() {
-            ui_theme::ThemeTokens::from_ui(ui).text()
+            tokens.text()
         } else {
-            ui_theme::ThemeTokens::from_ui(ui).text_weak()
+            tokens.text_weak()
         },
     );
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect.shrink(1.0),
             RADIUS_CELL,
-            egui::Stroke::new(1.5_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            egui::Stroke::new(1.5_f32, tokens.accent()),
             egui::StrokeKind::Inside,
         );
     }
@@ -399,124 +401,4 @@ fn close_holes_limit_control(
     drag_value.on_hover_text(locale.tr(crate::i18n::message_id!("meshedit-limit-drag-hint")));
     super::set_close_holes_limit_enabled(ui.ctx(), scene_key, armed);
     super::set_close_holes_limit_mm(ui.ctx(), scene_key, limit);
-}
-
-pub(super) fn section_heading(
-    ui: &mut egui::Ui,
-    locale: &crate::i18n::LocaleManager,
-    title_key: crate::i18n::MessageId,
-) {
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        let label_color = ui.visuals().weak_text_color();
-        ui.label(
-            egui::RichText::new(locale.tr(title_key))
-                .size(10.0)
-                .color(label_color),
-        );
-        let avail = ui.available_width();
-        if avail > 6.0 {
-            let hairline = ui.visuals().widgets.noninteractive.bg_stroke;
-            let (line_rect, _) =
-                ui.allocate_exact_size(egui::vec2(avail, 1.0), egui::Sense::hover());
-            ui.painter()
-                .hline(line_rect.x_range(), line_rect.center().y, hairline);
-        }
-    });
-    ui.add_space(2.0);
-}
-
-/// Width in pixels of one of `count` equal columns, never below 24.
-// Row counts are 2 to 4, exactly representable in f32.
-#[expect(clippy::cast_precision_loss)]
-fn cell_width(available: f32, count: usize, spacing: f32) -> f32 {
-    let denominator = count.max(1) as f32;
-    ((available - spacing * (denominator - 1.0)) / denominator).max(24.0)
-}
-
-/// Lay out `count` equal-width controls on one row, passing each its width.
-pub(super) fn cell_row(ui: &mut egui::Ui, count: usize, add_contents: impl FnOnce(&mut egui::Ui, f32)) {
-    ui.horizontal(|ui| {
-        let spacing = ui.spacing().item_spacing.x;
-        let width = cell_width(ui.available_width(), count, spacing);
-        add_contents(ui, width);
-    });
-    ui.add_space(2.0);
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::sculpt::tool::SculptToolKind;
-
-    use super::super::sculpt_section::sculpt;
-    use super::*;
-    #[test]
-    fn cell_width_splits_a_row_into_equal_columns() {
-        let width = cell_width(212.0, 4, 6.0);
-        assert!((width - 48.5).abs() < 0.01, "unexpected cell width {width}");
-        assert!((4.0 * width + 3.0 * 6.0 - 212.0).abs() < 0.01);
-        assert!(
-            cell_width(212.0, 3, 6.0) > cell_width(212.0, 4, 6.0),
-            "fewer controls in the same row means wider cells"
-        );
-        assert!(
-            cell_width(212.0, 4, 6.0) > cell_width(212.0, 4, 12.0),
-            "a wider gap leaves less for each cell"
-        );
-        assert!(
-            cell_width(300.0, 4, 6.0) > cell_width(212.0, 4, 6.0),
-            "a wider row means wider cells"
-        );
-    }
-
-    #[test]
-    fn cell_width_never_collapses_below_a_legible_minimum() {
-        assert!(cell_width(10.0, 4, 6.0) >= 24.0);
-    }
-
-    #[test]
-    fn every_group_renders_across_states_without_panicking() {
-        let states = [
-            MeshEditorPanelState::default(),
-            MeshEditorPanelState {
-                selected_face_count: 5,
-                can_undo: true,
-                can_redo: true,
-                lasso_armed: true,
-                object_mode: false,
-                through_mesh: true,
-                sculpt_armed: None,
-                dirty: true,
-                busy: false,
-                sculpt_pending: false,
-                active_tab: EditorTab::Sculpt,
-            },
-            MeshEditorPanelState {
-                object_mode: true,
-                ..Default::default()
-            },
-            MeshEditorPanelState {
-                sculpt_armed: Some(SculptToolKind::Smooth),
-                ..Default::default()
-            },
-            MeshEditorPanelState {
-                busy: true,
-                ..Default::default()
-            },
-        ];
-        for state in states {
-            let enabled = !state.busy && !state.sculpt_pending;
-            let locale = crate::i18n::LocaleManager::for_tests();
-            egui::__run_test_ui(|ui| {
-                ui.set_width(212.0);
-                let _ = tab_strip(ui, &state, &locale);
-                let _ = selection(ui, &state, enabled, &locale);
-                let _ = selection_commands(ui, &state, enabled, &locale);
-                let _ = close_holes(ui, SceneKey::INITIAL, &state, enabled, &locale);
-                let _ = sculpt(ui, SceneKey::INITIAL, &state, enabled, &locale);
-                super::super::session::status_line(ui, &state, &locale);
-                let _ = super::super::session::commit_bar(ui, &state, !state.busy, &locale);
-            });
-        }
-    }
 }

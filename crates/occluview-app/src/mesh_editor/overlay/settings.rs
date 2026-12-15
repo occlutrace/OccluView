@@ -184,7 +184,7 @@ pub(crate) fn set_sculpt_strength(
 mod tests {
     #![expect(
         clippy::float_cmp,
-        reason = "The tests compare radii written verbatim by the setters."
+        reason = "The tests compare settings values written verbatim."
     )]
 
     use eframe::egui;
