@@ -2,6 +2,7 @@ use std::any::Any;
 
 use super::{MemoryContribution, TransferRecord};
 
+/// A value stored by one history entry and downcast when the step is restored.
 pub(crate) trait HistoryPayload: Any {
     /// An undeclared shared buffer undercounts the ledger.
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution;

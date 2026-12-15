@@ -85,6 +85,7 @@ impl WorkspaceHistory {
         self.entries.contains_key(&id)
     }
 
+    /// Drop a pending command and recount the ledger; `false` if `id` is not pending.
     pub(crate) fn discard_pending(&mut self, id: HistoryCommandId) -> bool {
         let Some(_pending) = self.pending.remove(&id) else {
             return false;
@@ -93,7 +94,8 @@ impl WorkspaceHistory {
         true
     }
 
-    /// Top of the stack, or `None` when empty or before an open checkpoint.
+    /// Top of the stack; `None` when empty, or when the head predates the open
+    /// checkpoint's first session command.
     pub(crate) fn top_step(
         &self,
         scope: Option<SceneKey>,

@@ -260,3 +260,33 @@ fn superseded_decoder_result_frees_the_slot_and_is_reported() {
     assert!(coordinator.active_for_test().is_none());
     assert!(coordinator.decoded_for_test().is_none());
 }
+
+#[test]
+fn disconnected_decoder_releases_slot_with_loader_error() {
+    let key = SceneKey::from_raw_for_test(1, 1).expect("scene key");
+    let (sender, receiver) = mpsc::channel();
+    let mut coordinator = LoadCoordinator::default();
+    coordinator.install_active(PendingSceneLoad {
+        scene_key: key,
+        paths: vec![PathBuf::from("stopped.stl")],
+        source: "test",
+        mode: SceneLoadMode::Replace,
+        started_at: Instant::now(),
+        receiver,
+        superseded: false,
+        content_revision_at_request: 0,
+        dirty_at_request: false,
+        requested_at: Instant::now(),
+    });
+    assert!(matches!(coordinator.poll_decoder(key), DecoderPoll::Pending));
+    drop(sender);
+    let DecoderPoll::Decoded(decoded) = coordinator.poll_decoder(key) else {
+        panic!("a disconnected decoder should return a decoded error");
+    };
+    assert_eq!(
+        decoded.result.as_ref().err().map(|error| error.to_string()),
+        Some("scene loader stopped before returning a result".to_owned())
+    );
+    assert!(!coordinator.is_busy());
+    assert!(coordinator.active_for_test().is_none());
+}

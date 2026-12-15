@@ -8,7 +8,7 @@ use crate::i18n::{endonym, LocaleManager};
 use crate::ui::ui_theme;
 
 const LANGUAGE_SELECTOR_ID: &str = "settings-language-selector-v2";
-// Radio sentinel for the System row; never a catalog tag.
+// Radio sentinel for the System row; not a catalog tag.
 const SYSTEM_LANGUAGE_OPTION: &str = "__system_language__";
 
 pub(super) fn language_header(locale: &LocaleManager) -> String {
@@ -70,13 +70,10 @@ pub(super) fn language_section(
     });
 }
 
-pub(super) fn selected_language_summary(locale: &LocaleManager) -> String {
+fn selected_language_summary(locale: &LocaleManager) -> String {
     match &locale.snapshot().preference {
         UiLanguagePreference::Auto => {
             locale.tr(message_id!("settings-language-auto"))
-        }
-        UiLanguagePreference::Explicit(tag) if *tag == locale.snapshot().render_tag => {
-            endonym(tag).to_owned()
         }
         UiLanguagePreference::Explicit(_) => endonym(locale.snapshot().render_tag).to_owned(),
     }

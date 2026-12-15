@@ -4,6 +4,7 @@ use std::mem::size_of;
 use std::path::PathBuf;
 
 use occluview_core::{Mesh, Scene, SceneMesh};
+use occluview_core::test_support::simple_triangle_mesh;
 
 use super::{
     AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryRecordError,
@@ -471,7 +472,7 @@ fn full_history_admits_new_edit_and_expires_old_steps_only_after_success() {
 fn scene_snapshots_count_shared_mesh_allocations_once() {
     let scope = scene_key(10, 1);
     let layer = SceneMesh::new(
-        occluview_core::test_support::simple_triangle_mesh(None).expect("valid mesh"),
+        simple_triangle_mesh(None).expect("valid mesh"),
     );
     let mut history = WorkspaceHistory::new(usize::MAX, usize::MAX);
     let kind = HistoryStepKind::LayerEdit {
@@ -566,7 +567,7 @@ fn closing_a_participant_discards_transfer_prefix_but_keeps_later_neighbor_work(
 fn a_checkpoint_and_a_committed_snapshot_share_one_mesh_allocation() {
     let scope = scene_key(11, 1);
     let layer = SceneMesh::new(
-        occluview_core::test_support::simple_triangle_mesh(None).expect("valid mesh"),
+        simple_triangle_mesh(None).expect("valid mesh"),
     );
     let mut baseline = Scene::new();
     baseline.add(layer.clone());
@@ -685,4 +686,14 @@ fn workspace_journal_committed_edit_clears_redo() {
     assert!(history.top_step(None, HistoryDirection::Redo).is_some());
     commit_journal_edit(&mut history, "before-real-edit", 4);
     assert!(history.top_step(None, HistoryDirection::Redo).is_none());
+}
+
+#[test]
+fn constrain_limits_to_zero_count_evicts_committed_commands() {
+    let scope = scene_key(22, 1);
+    let mut history = WorkspaceHistory::new(4, 1024);
+    let edit = layer_edit(&mut history, scope, "committed");
+    history.constrain_limits(0, 1024);
+    assert!(history.payload::<String>(edit).is_none());
+    assert_eq!(history.used_bytes(), 0);
 }
