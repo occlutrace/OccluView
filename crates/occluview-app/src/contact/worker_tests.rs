@@ -400,8 +400,37 @@ fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
 
 #[test]
 fn the_worker_reports_itself_busy() {
-    let worker = ContactWorker::spawn();
+    let (started_tx, started_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
+        thread::Builder::new()
+            .name("occluview-contacts-busy-test".into())
+            .spawn(move || {
+                run_guarded(&failed, || {
+                    run_worker_with_hooks(
+                        &queue,
+                        &completions,
+                        &running,
+                        &busy,
+                        &failed,
+                        || {},
+                        move || {
+                            let _ = started_tx.send(());
+                            let _ = release_rx.recv();
+                        },
+                    );
+                });
+                signal_waiters(&queue);
+            })
+    });
+
     let _ = worker.submit(make_job(&worker, 0, -0.1));
-    assert!(worker.is_busy());
+    assert_eq!(
+        started_rx.recv_timeout(Duration::from_secs(5)),
+        Ok(()),
+        "the job must reach its execution gate"
+    );
+    assert!(worker.is_busy(), "a registered running job makes the worker busy");
+    assert!(release_tx.send(()).is_ok());
     let _ = wait_for_completion(&worker, Duration::from_secs(20));
 }

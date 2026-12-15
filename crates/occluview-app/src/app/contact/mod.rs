@@ -33,7 +33,9 @@ use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::contact::state::{
     ContactLayerField, ContactPair, ContactRequest, ContactState, ContactStatus,
 };
-use crate::contact::{can_read_contacts, contact_job_keys, CONTACT_FIELD_TEXTURE_WIDTH};
+use crate::contact::{
+    can_read_contacts, contact_job_keys, is_measurable_surface, CONTACT_FIELD_TEXTURE_WIDTH,
+};
 
 impl SceneContext<'_> {
     pub(super) fn apply_contact_context_action(
@@ -150,7 +152,7 @@ impl SceneContext<'_> {
             return;
         }
         self.tools.contacts.resume_after_drag();
-        if !can_read_contacts(&scene, pair.subject) {
+        if !is_measurable_surface(&scene, pair.subject) {
             self.tools
                 .contacts
                 .status_override(ContactStatus::SubjectUnusable);
