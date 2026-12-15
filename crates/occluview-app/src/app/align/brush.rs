@@ -358,7 +358,7 @@ impl SceneContext<'_> {
     pub(super) fn clear_align_mask(&mut self) {
         self.tools.align.markings.clear();
         if self.tools.align.overlay == AlignOverlay::Marks {
-            self.clear_deviation_overlay();
+            self.clear_align_overlay();
         }
     }
 
@@ -367,13 +367,13 @@ impl SceneContext<'_> {
     pub(super) fn refresh_marks_overlay(&mut self) {
         if !self.tools.align.brush.is_armed() {
             if self.tools.align.overlay == AlignOverlay::Marks {
-                self.clear_deviation_overlay();
+                self.clear_align_overlay();
             }
             self.measure_if_shown();
             return;
         }
         if self.tools.align.overlay == AlignOverlay::Map {
-            self.clear_deviation_overlay();
+            self.clear_align_overlay();
         }
         if let Some(worker) = self.tools.align.worker.as_ref() {
             worker.bump_generation();

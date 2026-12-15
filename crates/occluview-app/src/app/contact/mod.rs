@@ -97,7 +97,7 @@ impl SceneContext<'_> {
             )
         {
             self.tools.align.settings.show_deviation = false;
-            self.clear_deviation_overlay();
+            self.clear_align_overlay();
         }
         self.tools.contacts.open(ContactPair {
             subject: layer,

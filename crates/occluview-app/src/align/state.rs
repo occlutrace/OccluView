@@ -60,7 +60,7 @@ pub(crate) struct AlignState {
     pub(crate) geometry: AlignGeometry,
     pub(crate) painted: PaintedVertexCache,
     /// An overlay upload is owed to the renderer.
-    pub(crate) deviation_push_pending: bool,
+    pub(crate) overlay_push_pending: bool,
 
     /// What the operator marked out of the match, with its revision and coverage counts.
     pub(crate) markings: Markings,
