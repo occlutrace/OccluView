@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use glam::Vec3;
@@ -449,14 +450,17 @@ pub(super) fn noisy_obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-pub(super) fn unique_nanos() -> u128 {
-    SystemTime::now()
+pub(super) fn unique_fixture_id() -> String {
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+    let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos())
+        .map_or(0, |duration| duration.as_nanos());
+    let sequence = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    format!("{}-{nanos}-{sequence}", std::process::id())
 }
 
 pub(super) fn write_temp_fixture(extension: &str, bytes: &[u8]) -> PathBuf {
-    let unique = unique_nanos();
+    let unique = unique_fixture_id();
     let path = std::env::temp_dir().join(format!(
         "occluview-shell-full-fidelity-{unique}.{extension}"
     ));
@@ -465,10 +469,36 @@ pub(super) fn write_temp_fixture(extension: &str, bytes: &[u8]) -> PathBuf {
 }
 
 pub(super) fn write_mixed_folder_fixture(name: &str, bytes: &[u8]) -> PathBuf {
-    let unique = unique_nanos();
+    let unique = unique_fixture_id();
     let path = std::env::temp_dir().join(format!("occluview-mixed-folder-{unique}-{name}"));
     fs::write(&path, bytes).expect("write mixed folder fixture");
     path
+}
+
+#[test]
+fn concurrent_fixture_writes_use_distinct_paths() {
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(16));
+    let handles: Vec<_> = (0..16)
+        .map(|_| {
+            let barrier = barrier.clone();
+            std::thread::spawn(move || {
+                barrier.wait();
+                write_temp_fixture("stl", b"x")
+            })
+        })
+        .collect();
+    let paths: Vec<PathBuf> = handles
+        .into_iter()
+        .map(|handle| handle.join().expect("fixture writer thread"))
+        .collect();
+    for (index, path) in paths.iter().enumerate() {
+        for other in &paths[index + 1..] {
+            assert_ne!(path, other, "concurrent fixture writes shared a path");
+        }
+    }
+    for path in paths {
+        let _ = fs::remove_file(path);
+    }
 }
 
 /// Write `mesh.obj`, `material.mtl` and `image.png` under `root`; returns the OBJ path.
