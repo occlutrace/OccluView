@@ -421,6 +421,8 @@ pub(super) fn verify_corpus_unchanged(
 
 #[cfg(test)]
 mod tests {
+    use glam::{DQuat, DVec3};
+
     use occluview_align::{
         AlignmentCandidate, AlignmentSearchResult, CandidateEvidence, CandidateId, Completion,
         Confidence, EvidenceReason, InputCheck, Metric, MissingReason, RefinementTermination,
@@ -573,6 +575,92 @@ mod tests {
         assert_eq!(row.rotation_error_deg, Some(0.0));
         assert_eq!(row.translation_error_mm, Some(0.0));
         assert_eq!(row.maximum_control_landmark_error_mm, Some(0.0));
+    }
+
+    #[test]
+    fn pose_result_fails_when_a_pose_or_quality_bound_is_exceeded() {
+        let case = crate::valid_pose_case("case_0123456789ab");
+        let passing = AlignmentSearchResult {
+            candidates: vec![AlignmentCandidate {
+                id: CandidateId {
+                    family: 0,
+                    proposal: 0,
+                },
+                pose: Rigid::IDENTITY,
+                confidence: Confidence::Probable,
+                evidence: CandidateEvidence {
+                    overlap_smaller: Metric::Measured(0.75),
+                    euclidean_mm: Metric::Measured(ResidualSummary {
+                        median: 0.0,
+                        rms: 0.25,
+                        p95: 0.5,
+                    }),
+                    ..CandidateEvidence::default()
+                },
+                reasons: Vec::new(),
+                seeds: Vec::new(),
+                refinement: RefinementTermination::NotStarted,
+            }],
+            completion: Completion::Complete,
+            input_check: InputCheck::Complete,
+            work: SearchWork::default(),
+            provenance: SearchProvenance {
+                settings: SearchSettings::for_profile(SearchProfile::Standard),
+                threshold_set_id: "private-acceptance-test",
+                algorithm_version: 1,
+                input_revisions: [0, 0],
+                masked: [false, false],
+            },
+        };
+        assert!(pose_result(&case, &passing).passed);
+
+        let mut translated = passing.clone();
+        translated.candidates[0].pose.translation = DVec3::new(2.0, 0.0, 0.0);
+        assert!(!pose_result(&case, &translated).passed);
+
+        let mut rotated = passing.clone();
+        rotated.candidates[0].pose.rotation = DQuat::from_rotation_x(10.0_f64.to_radians());
+        assert!(!pose_result(&case, &rotated).passed);
+
+        let mut weak = passing.clone();
+        weak.candidates[0].confidence = Confidence::Weak;
+        assert!(!pose_result(&case, &weak).passed);
+
+        let mut low_overlap = passing.clone();
+        low_overlap.candidates[0].evidence.overlap_smaller = Metric::Measured(0.25);
+        assert!(!pose_result(&case, &low_overlap).passed);
+
+        let mut high_rms = passing.clone();
+        high_rms.candidates[0].evidence.euclidean_mm = Metric::Measured(ResidualSummary {
+            median: 0.0,
+            rms: 1.5,
+            p95: 0.5,
+        });
+        assert!(!pose_result(&case, &high_rms).passed);
+
+        let mut high_p95 = passing.clone();
+        high_p95.candidates[0].evidence.euclidean_mm = Metric::Measured(ResidualSummary {
+            median: 0.0,
+            rms: 0.25,
+            p95: 1.5,
+        });
+        assert!(!pose_result(&case, &high_p95).passed);
+
+        let mut deadline = passing.clone();
+        deadline.completion = Completion::Deadline;
+        assert!(!pose_result(&case, &deadline).passed);
+
+        let mut landmark_case = crate::valid_pose_case("case_0123456789ab");
+        if let Expectation::Pose {
+            maximum_control_landmark_error_mm,
+            ..
+        } = &mut landmark_case.expectation
+        {
+            *maximum_control_landmark_error_mm = 0.1;
+        }
+        let mut landmark_result = passing.clone();
+        landmark_result.candidates[0].pose.translation = DVec3::new(0.5, 0.0, 0.0);
+        assert!(!pose_result(&landmark_case, &landmark_result).passed);
     }
 
     #[test]

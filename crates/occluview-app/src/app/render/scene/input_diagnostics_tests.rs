@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
 use tracing_subscriber::prelude::*;
 
@@ -141,7 +142,7 @@ fn blocked_viewport_presses_log_once_until_the_gate_changes() -> anyhow::Result<
 #[derive(Clone, Debug)]
 struct CapturedDiagnostic {
     level: tracing::Level,
-    fields: std::collections::BTreeMap<&'static str, String>,
+    fields: BTreeMap<&'static str, String>,
 }
 
 impl CapturedDiagnostic {
@@ -151,7 +152,7 @@ impl CapturedDiagnostic {
 }
 
 #[derive(Clone, Default)]
-struct DiagnosticCapture(Arc<std::sync::Mutex<Vec<CapturedDiagnostic>>>);
+struct DiagnosticCapture(Arc<Mutex<Vec<CapturedDiagnostic>>>);
 
 impl DiagnosticCapture {
     fn snapshot(&self) -> anyhow::Result<Vec<CapturedDiagnostic>> {
@@ -170,9 +171,7 @@ fn skipped_input_events(events: &[CapturedDiagnostic]) -> Vec<&CapturedDiagnosti
 }
 
 #[derive(Default)]
-struct DiagnosticFieldVisitor(
-    std::collections::BTreeMap<&'static str, String>,
-);
+struct DiagnosticFieldVisitor(BTreeMap<&'static str, String>);
 
 impl tracing::field::Visit for DiagnosticFieldVisitor {
     fn record_debug(

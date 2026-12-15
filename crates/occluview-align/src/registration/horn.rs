@@ -2,9 +2,11 @@
 
 use glam::{DMat3, DQuat};
 
+/// Maximum Jacobi rotation sweeps for the dominant eigenvector.
 const HORN_SWEEPS: usize = 24;
 
-/// Rotation carrying the moving points onto the fixed ones; `covariance` uses centroid-centered offsets.
+/// Least-squares rotation carrying the moving points onto the fixed ones, as a unit quaternion;
+/// `covariance` sums each centroid-centered moving offset's outer product with its fixed offset (moving rows, fixed columns); zero covariance yields identity.
 #[expect(
     clippy::similar_names,
     reason = "matrix entry names follow the sxx, syy, szz convention"
@@ -29,6 +31,8 @@ pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
     }
 }
 
+/// Eigenvector of the largest diagonal entry after at most `HORN_SWEEPS` Jacobi rotations, in
+/// [real, i, j, k] order; sweeps stop when the squared off-diagonal sum is at most `f64::EPSILON`.
 #[expect(
     clippy::needless_range_loop,
     reason = "Jacobi sweeps index rows and columns by position"
@@ -90,5 +94,15 @@ fn rotate_columns(matrix: &mut [[f64; 4]; 4], left: usize, right: usize, cosine:
         let second = row[right];
         row[left] = cosine * first - sine * second;
         row[right] = sine * first + cosine * second;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_zero_covariance_yields_the_identity_rotation() {
+        assert_eq!(horn_quaternion(&DMat3::ZERO), DQuat::IDENTITY);
     }
 }

@@ -3,6 +3,7 @@ use eframe::egui;
 use crate::app::state_document::MeshSelectionDrag;
 use crate::app::SceneContext;
 use crate::edit_mode::ScreenPolygonSelectionRequest;
+use crate::i18n::message_id;
 use crate::mesh_editor::overlay::EditorTab;
 use crate::ui::ui_theme::ThemeTokens;
 use crate::viewer::lasso_capture::{self, LassoEvent};
@@ -217,7 +218,7 @@ impl SceneContext<'_> {
             LassoEvent::Drop => {
                 self.document.mesh_selection_drag = None;
                 self.scene_ui.status_message =
-                    Some(self.ui.locale.tr(crate::i18n::message_id!("lasso-dropped")));
+                    Some(self.ui.locale.tr(message_id!("lasso-dropped")));
                 ctx.request_repaint();
                 true
             }
@@ -230,7 +231,7 @@ impl SceneContext<'_> {
                     self.scene_ui.status_message = Some(
                         self.ui
                             .locale
-                            .tr(crate::i18n::message_id!("lasso-needs-points")),
+                            .tr(message_id!("lasso-needs-points")),
                     );
                 }
                 if outline_active {

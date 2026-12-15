@@ -207,7 +207,7 @@ fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid
     (pose, followers)
 }
 
-/// Whether every `stride`-th pair keeps an already found motion within `follow` of `pose`.
+/// Whether some motion in `found` places every `stride`-th pair's moving point within `follow` of where `pose` places it.
 fn repeats(
     found: &[Hypothesis],
     pairs: &[Pairing],
@@ -228,7 +228,7 @@ fn repeats(
 
 #[cfg(test)]
 mod tests {
-    use glam::DQuat;
+    use glam::{DQuat, DVec3};
 
     use super::*;
 
@@ -308,5 +308,18 @@ mod tests {
 
         assert_eq!(found.len(), 1);
         assert!(found[0].support >= 40, "{}", found[0].support);
+    }
+
+    #[test]
+    fn a_motion_within_the_follow_distance_is_a_repeat() {
+        let all = pairs(Rigid::IDENTITY, 6, 0);
+        let found = [Hypothesis {
+            pose: Rigid::IDENTITY,
+            support: 6,
+        }];
+        let edge = Rigid::new(DQuat::IDENTITY, DVec3::new(1.5, 0., 0.));
+        let far = Rigid::new(DQuat::IDENTITY, DVec3::new(2., 0., 0.));
+        assert!(repeats(&found, &all, edge, 1.5, 1));
+        assert!(!repeats(&found, &all, far, 1.5, 1));
     }
 }

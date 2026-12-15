@@ -1,12 +1,15 @@
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used)] // Fixtures unwrap fixed meshes and a freshly created channel.
 
-use super::{OccluViewApp, SceneContext};
-use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
-use eframe::egui;
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Instant;
+
+use eframe::egui;
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
+
+use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
+
+use super::{OccluViewApp, SceneContext};
 
 pub(super) fn test_app(_name: &str) -> OccluViewApp {
     std::env::set_var("OCCLUVIEW_NO_UPDATE_CHECK", "1");
@@ -110,5 +113,30 @@ pub(super) fn delivered_load_for(
         scene_key,
         content_revision_at_request,
         dirty_at_request: false,
+    }
+}
+
+const SCREEN_SIZE: egui::Vec2 = egui::vec2(800.0, 600.0);
+
+pub(super) fn point_wheel(delta: egui::Vec2, modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta,
+        phase: egui::TouchPhase::Move,
+        modifiers,
+    }
+}
+
+pub(super) fn raw_input(mut events: Vec<egui::Event>) -> egui::RawInput {
+    if let Some(modifiers) = events.iter().find_map(|event| match event {
+        egui::Event::MouseWheel { modifiers, .. } => Some(*modifiers),
+        _ => None,
+    }) {
+        events.insert(0, egui::Event::ModifiersChanged(modifiers));
+    }
+    egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SCREEN_SIZE)),
+        events,
+        ..Default::default()
     }
 }

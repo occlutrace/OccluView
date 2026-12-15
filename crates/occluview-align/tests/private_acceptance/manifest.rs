@@ -147,7 +147,7 @@ pub(super) fn valid_relative_file(file: &str) -> bool {
 }
 
 /// Canonical path of an asset below canonical `root`; panics on traversal, a
-/// symlink component, an unreadable or missing file, or a path that is not a
+/// symlink component, a missing file, or a path that is not a
 /// regular file.
 pub(super) fn resolve_asset(root: &Path, asset: &AssetSpec) -> PathBuf {
     let mut candidate = root.to_path_buf();

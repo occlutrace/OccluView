@@ -1,5 +1,5 @@
-#![expect(clippy::float_cmp, reason = "tests compare brush settings written verbatim")]
-#![expect(clippy::expect_used, reason = "accesskit nodes are located by name in the rendered frame")]
+#![expect(clippy::float_cmp, reason = "tests compare live brush values")]
+#![expect(clippy::expect_used, reason = "test helpers unwrap rendered tree and layout queries")]
 
 use eframe::egui;
 use glam::DVec2;
@@ -7,6 +7,9 @@ use glam::DVec2;
 use crate::app::workspace::id::SceneKey;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
+use super::sections::{close_holes, selection, selection_commands, tab_strip};
+use super::sculpt_section::sculpt;
+use super::session::{commit_bar, status_line};
 use super::{
     close_holes_limit_mm, scoped_id, sculpt_strength, sculpt_tip, set_sculpt_tip, EditorTab,
     MeshEditorAction, MeshEditorPanelState, CLOSE_HOLES_LIMIT_DEFAULT_MM,
@@ -429,5 +432,51 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
                 !pending && label == "force"
             );
         }
+    }
+}
+
+#[test]
+fn every_group_renders_across_states_without_panicking() {
+    let states = [
+        MeshEditorPanelState::default(),
+        MeshEditorPanelState {
+            selected_face_count: 5,
+            can_undo: true,
+            can_redo: true,
+            lasso_armed: true,
+            object_mode: false,
+            through_mesh: true,
+            sculpt_armed: None,
+            dirty: true,
+            busy: false,
+            sculpt_pending: false,
+            active_tab: EditorTab::Sculpt,
+        },
+        MeshEditorPanelState {
+            object_mode: true,
+            ..Default::default()
+        },
+        MeshEditorPanelState {
+            sculpt_armed: Some(SculptToolKind::Smooth),
+            ..Default::default()
+        },
+        MeshEditorPanelState {
+            busy: true,
+            ..Default::default()
+        },
+    ];
+    for state in states {
+        let enabled = !state.busy && !state.sculpt_pending;
+        let locale = crate::i18n::LocaleManager::for_tests();
+        egui::__run_test_ui(|ui| {
+            ui.set_width(212.0);
+            let _ = tab_strip(ui, &state, &locale);
+            let _ = selection(ui, &state, enabled, &locale);
+            let _ = selection_commands(ui, &state, enabled, &locale);
+            let _ = close_holes(ui, SceneKey::INITIAL, &state, enabled, &locale);
+            let _ = sculpt(ui, SceneKey::INITIAL, &state, enabled, &locale);
+            status_line(ui, &state, &locale);
+            let _ = commit_bar(ui, &state, !state.busy, &locale);
+        });
     }
 }

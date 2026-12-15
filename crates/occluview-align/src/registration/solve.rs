@@ -333,4 +333,9 @@ mod tests {
         assert!(positive(1.));
         assert!(!positive(f64::NAN));
     }
+
+    #[test]
+    fn an_empty_plane_system_has_no_step() {
+        assert!(PlaneSystem::new(DVec3::ZERO).step().is_none());
+    }
 }

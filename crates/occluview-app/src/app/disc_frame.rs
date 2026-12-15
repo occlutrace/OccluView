@@ -138,7 +138,7 @@ pub(super) fn disc_screen_placement(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::super::app_wheel_routing_tests::{point_wheel, raw_input};
+    use crate::app::app_test_support::{point_wheel, raw_input};
     use crate::app::app_input;
     use occluview_core::Mesh;
 

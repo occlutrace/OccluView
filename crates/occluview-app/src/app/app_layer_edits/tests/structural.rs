@@ -6,24 +6,19 @@
 )]
 
 use super::super::{
-    cut_separate::{apply_separate_selected_components, MAX_SEPARATE_COMPONENTS},
+    cut_separate::{
+        apply_separate_selected_components, split_selection_into_meshes,
+        MAX_SEPARATE_COMPONENTS,
+    },
     selection_ops::apply_selection_action,
     SelectedFaceEditContext,
 };
-use super::{explode_mesh_to_soup, grid_mesh, scene_with_mesh, separate_directly};
+use super::{explode_mesh_to_soup, grid_mesh, request, scene_with_mesh, separate_directly};
 use crate::edit_mode::{EditModeCommand, EditModeController};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use glam::Vec3;
 use occluview_core::{Mesh, Scene, ScenePickHit, Vertex};
 use occluview_mesh_edit::FaceSelection;
-
-fn request(scene: &Scene, action: LayerContextAction) -> LayerContextRequest {
-    LayerContextRequest {
-        index: 0,
-        layer_id: scene.meshes()[0].id(),
-        action,
-    }
-}
 
 fn select_faces(scene: &Scene, edit_mode: &mut EditModeController, triangles: &[usize]) {
     let layer_id = scene.meshes()[0].id();
@@ -49,7 +44,7 @@ fn separate_two_strips_yields_two_layers_and_deterministic_order() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1, 6, 7]);
 
-    let request = request(&scene, LayerContextAction::SeparateSelectedComponents);
+    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
     let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
         .expect("separate ok");
     assert!(apply.scene_changed && apply.structural_scene_change);
@@ -86,7 +81,7 @@ fn separate_preserves_vertex_attributes_on_components() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1]);
 
-    let request = request(&scene, LayerContextAction::SeparateSelectedComponents);
+    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
     let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
         .expect("separate ok");
     assert!(apply.scene_changed);
@@ -180,7 +175,7 @@ fn delete_removes_only_selected_faces_and_keeps_a_clean_remainder() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[2, 3]); // middle column
 
-    let request = request(&scene, LayerContextAction::DeleteSelectedFaces);
+    let request = request(&scene, 0, LayerContextAction::DeleteSelectedFaces);
     let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
         .expect("delete ok");
     assert!(apply.scene_changed);
@@ -195,7 +190,7 @@ fn crop_keeps_exactly_the_selection() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1]); // first column only
 
-    let request = request(&scene, LayerContextAction::CropToSelectedFaces);
+    let request = request(&scene, 0, LayerContextAction::CropToSelectedFaces);
     let apply =
         apply_selection_action(&mut scene, request, &mut edit_mode).expect("crop ok");
     assert!(apply.scene_changed);
@@ -216,7 +211,7 @@ fn cut_moves_selection_to_a_new_layer_preserving_presentation() {
     scene.meshes_mut()[0].show_orientation = true;
     select_faces(&scene, &mut edit_mode, &[0, 1]); // first column
 
-    let request = request(&scene, LayerContextAction::CutSelectionToNewLayer);
+    let request = request(&scene, 0, LayerContextAction::CutSelectionToNewLayer);
     let apply =
         apply_selection_action(&mut scene, request, &mut edit_mode).expect("cut ok");
     assert!(apply.scene_changed && apply.structural_scene_change);
@@ -236,7 +231,7 @@ fn separate_soup_connected_patch_is_one_part_not_confetti() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1]); // first column, one patch
 
-    let request = request(&scene, LayerContextAction::SeparateSelectedComponents);
+    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
     let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
         .expect("separate ok");
     assert!(apply.scene_changed && apply.structural_scene_change);
@@ -256,7 +251,7 @@ fn separate_soup_two_walls_become_two_parts_plus_one_remainder() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[0, 1, 6, 7]); // columns 0 and 3
 
-    let request = request(&scene, LayerContextAction::SeparateSelectedComponents);
+    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
     let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
         .expect("separate ok");
     assert!(apply.scene_changed);
@@ -281,7 +276,7 @@ fn separate_remainder_stays_one_layer_even_when_the_cut_disconnects_it() {
     let mut edit_mode = EditModeController::new(4, usize::MAX);
     select_faces(&scene, &mut edit_mode, &[2, 3]); // middle column only
 
-    let request = request(&scene, LayerContextAction::SeparateSelectedComponents);
+    let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
     let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
         .expect("separate ok");
     assert!(apply.scene_changed);
@@ -307,8 +302,11 @@ fn separate_parts_get_distinct_tints_so_the_split_is_visible() {
     let mesh = grid_mesh(4, 4);
     let tris_per_row = 2 * 4;
     let mut mask = vec![false; mesh.triangle_count()];
-    for slot in mask.iter_mut().take(tris_per_row * 2) {
-        *slot = true;
+    for row in [0, 2] {
+        let start = row * tris_per_row;
+        for slot in mask.iter_mut().skip(start).take(tris_per_row) {
+            *slot = true;
+        }
     }
     let selection = FaceSelection::new(mask);
     let mut scene = scene_with_mesh(mesh);
@@ -325,6 +323,11 @@ fn separate_parts_get_distinct_tints_so_the_split_is_visible() {
         );
     }
     let parts: Vec<_> = scene.meshes().iter().skip(1).collect();
+    assert_eq!(
+        parts.len(),
+        2,
+        "two disconnected selected rows must produce two parts"
+    );
     for (index, part) in parts.iter().enumerate() {
         for other in parts.iter().skip(index + 1) {
             assert_ne!(part.tint, other.tint, "spawned parts must have distinct tints");
@@ -340,13 +343,13 @@ fn partition_rejects_invalid_and_overlapping_components() {
         vec![vec![0, 1], vec![1, 2]],
         vec![vec![0, 0]],
     ] {
-        let result = super::super::cut_separate::split_selection_into_meshes(&source, &components);
+        let result = split_selection_into_meshes(&source, &components);
         assert!(
             result.is_err(),
             "invalid partition must be refused before constructing layers"
         );
     }
-    let split = super::super::cut_separate::split_selection_into_meshes(&source, &[vec![0], vec![1]])
+    let split = split_selection_into_meshes(&source, &[vec![0], vec![1]])
         .expect("a disjoint partition is valid");
     assert_eq!(split.components.len(), 2);
     assert_eq!(split.remainder.triangle_count(), 2);

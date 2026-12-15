@@ -1,8 +1,8 @@
 //! Shared icon renderer for application controls.
 //! Lucide SVGs are vendored under the ISC license; custom glyphs use the same grid.
 
-use eframe::egui;
 use std::collections::HashMap;
+use eframe::egui;
 
 /// Icons used by application controls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

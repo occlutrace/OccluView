@@ -143,6 +143,13 @@ fn loading_without_auto_framing_initializes_only_a_missing_camera() {
             camera.is_some(),
             "{mode:?}: a first load always needs a camera"
         );
+        if previous.is_none() {
+            assert_eq!(
+                camera.map(|camera| camera.target),
+                Some(glam::vec3(0.5, 0.5, 0.0)),
+                "{mode:?}: a missing camera frames the scene"
+            );
+        }
         if let Some(previous) = previous {
             assert_eq!(camera.map(|camera| camera.target), Some(previous.target));
             assert!(

@@ -62,6 +62,41 @@ class FuzzTargetTests(unittest.TestCase):
             self.assertIn("invalid fuzz target name", result.stderr)
             self.assertFalse(marker.exists())
 
+    def test_run_fuzz_rejects_non_numeric_limits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            shutil.copy(ROOT / "scripts" / "run-fuzz.sh", scripts / "run-fuzz.sh")
+            (root / "fuzz" / "seeds" / "stl").mkdir(parents=True)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            cargo = bin_dir / "cargo"
+            cargo.write_text(
+                '#!/usr/bin/env bash\ntouch "$(dirname "$0")/../cargo-ran"\n',
+                encoding="utf-8",
+            )
+            cargo.chmod(0o755)
+            env = dict(os.environ)
+            env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
+            cases = (
+                (["60s", "1024"], "invalid fuzz seconds"),
+                (["60", "abc"], "invalid fuzz max-len"),
+            )
+            for limits, message in cases:
+                with self.subTest(message=message):
+                    result = subprocess.run(
+                        ["bash", "scripts/run-fuzz.sh", "stl", *limits],
+                        cwd=directory,
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                    )
+                    marker = root / "cargo-ran"
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn(message, result.stderr)
+                    self.assertFalse(marker.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

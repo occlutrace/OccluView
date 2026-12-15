@@ -5,7 +5,7 @@ use glam::Vec3;
 use occluview_core::{Mesh, Vertex};
 
 use crate::viewer::OrthoProjector;
-use super::super::test_fixtures::{box_polygon, ortho_camera, polygon_selected};
+use super::super::test_fixtures::{box_polygon, grid_mesh, ortho_camera, polygon_selected};
 
 #[test]
 fn selection_projection_rejects_invalid_camera_scale_and_viewport() {
@@ -39,6 +39,13 @@ fn selection_projection_rejects_invalid_camera_scale_and_viewport() {
             "width {width}"
         );
     }
+    for height in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.0, -1.0] {
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, height));
+        assert!(
+            OrthoProjector::new(&camera, viewport).is_none(),
+            "viewport height {height}"
+        );
+    }
 }
 
 fn rot_x(p: Vec3, a: f32) -> Vec3 {
@@ -53,25 +60,15 @@ fn rot_y(p: Vec3, a: f32) -> Vec3 {
 
 /// Flat grid facing +z before `rotate`, outward-wound, then translated by `offset`.
 fn grid_plane(side: u32, extent: f32, rotate: impl Fn(Vec3) -> Vec3, offset: Vec3) -> Mesh {
-    let side_f = f32::from(u16::try_from(side).unwrap_or(1)).max(1.0);
-    let mut vertices = Vec::new();
-    for iy in 0..=side {
-        for ix in 0..=side {
-            let fx = (f32::from(u16::try_from(ix).unwrap_or(0)) / side_f) * 2.0 * extent - extent;
-            let fy = (f32::from(u16::try_from(iy).unwrap_or(0)) / side_f) * 2.0 * extent - extent;
-            vertices.push(Vertex::at(rotate(Vec3::new(fx, fy, 0.0)) + offset));
-        }
-    }
-    let mut indices = Vec::new();
-    let stride = side + 1;
-    for y in 0..side {
-        for x in 0..side {
-            let base = y * stride + x;
-            indices.extend_from_slice(&[base, base + 1, base + stride]);
-            indices.extend_from_slice(&[base + 1, base + stride + 1, base + stride]);
-        }
-    }
-    Mesh::new(Some("grid".into()), vertices, indices).expect("valid grid fixture")
+    let name = "grid";
+    let grid = grid_mesh(side, extent, name);
+    let vertices = grid
+        .vertices()
+        .iter()
+        .map(|vertex| Vertex::at(rotate(Vec3::from_array(vertex.position)) + offset))
+        .collect();
+    Mesh::new(Some(name.to_string()), vertices, grid.indices().to_vec())
+        .expect("valid grid fixture")
 }
 
 /// Flat grid with every stored vertex normal set to `normal`.

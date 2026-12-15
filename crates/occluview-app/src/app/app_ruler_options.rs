@@ -29,7 +29,7 @@ impl SceneContext<'_> {
     }
 
     /// Paint the strip while the Ruler is armed and apply a click on it.
-    /// It is its own foreground layer, so clicks never reach the viewport.
+    /// It is its own foreground layer, so clicks on it do not reach the viewport.
     pub(super) fn show_ruler_options(&mut self, ctx: &egui::Context, viewport_rect: egui::Rect) {
         if self.tools.measure.mode() != Some(MeasureMode::Ruler) {
             return;
@@ -156,7 +156,11 @@ fn shift_keycap(ui: &mut egui::Ui, held: bool) {
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     let painter = ui.painter();
     if held {
-        painter.rect_filled(rect, 3.0, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16));
+        painter.rect_filled(
+            rect,
+            3.0,
+            ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16),
+        );
     }
     painter.rect_stroke(
         rect,

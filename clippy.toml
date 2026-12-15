@@ -37,5 +37,4 @@ doc-valid-idents = [
     "..",
 ]
 
-# Lint levels live in [workspace.lints.clippy] in Cargo.toml; this file holds
-# thresholds only.
+# Lint levels live in [workspace.lints.clippy] in Cargo.toml.

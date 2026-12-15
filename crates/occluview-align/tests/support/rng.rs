@@ -1,7 +1,9 @@
-//! Deterministic random state and noise specification for registration tests.
+//! Seeded SplitMix64 state and noise specification for registration tests.
 
+/// Gaussian vertex displacement parameters: standard deviation, stream seed, and optional spatial correlation length.
 #[derive(Clone, Copy, Debug)]
 pub struct NoiseSpec {
+    /// Standard deviation in millimeters.
     pub sigma_mm: f64,
     /// Stream seed; seed and mesh reproduce the field.
     pub seed: u64,

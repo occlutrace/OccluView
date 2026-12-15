@@ -2,12 +2,14 @@ use eframe::egui;
 use glam::Vec2;
 use occluview_core::Camera;
 
+use crate::app::state_document::MeshSelectionDrag;
+use crate::app::SceneContext;
 use crate::app_settings::{ScrollBehavior, Settings};
-
-use super::{
-    desired_render_extent_px, overlay, orbit_delta_from_drag, pick_scene_point,
-    render_extent_change_requires_rerender, viewport_orbit_drag_active, viewport_pan_drag_active,
-    zoom_factor_from_scroll, MeshSelectionDrag, SceneContext,
+use crate::mesh_editor::overlay;
+use crate::viewer::{
+    desired_render_extent_px, orbit_delta_from_drag, pick_scene_point,
+    render_extent_change_requires_rerender, viewport_orbit_drag_active,
+    viewport_pan_drag_active, zoom_factor_from_scroll,
 };
 
 #[derive(Clone, Copy)]
@@ -47,7 +49,29 @@ fn pan_camera_from_point_scroll(
     true
 }
 
-/// Apply wheel and pinch input: macOS pixel scroll pans when `scroll_behavior` is `Pan`, all other input zooms.
+fn pan_camera_from_drag(camera: &mut Camera, delta: egui::Vec2, viewport_size: egui::Vec2) {
+    camera.pan_screen(
+        Vec2::new(delta.x, delta.y),
+        Vec2::new(viewport_size.x.max(1.0), viewport_size.y.max(1.0)),
+    );
+}
+
+fn orbit_camera_from_drag(
+    camera: &mut Camera,
+    motion: egui::Vec2,
+    viewport_size: egui::Vec2,
+    sensitivity: f32,
+) -> bool {
+    let Some(mut orbit_delta) = orbit_delta_from_drag(motion, viewport_size) else {
+        return false;
+    };
+    orbit_delta.x *= sensitivity;
+    orbit_delta.y *= sensitivity;
+    camera.orbit_view_by(orbit_delta.x, orbit_delta.y);
+    true
+}
+
+/// Apply wheel and pinch input: macOS pixel scroll pans when `scroll_behavior` is `Pan`, all other input zooms. Returns whether the camera changed.
 pub(super) fn update_camera_from_scroll(
     camera: &mut Camera,
     ctx: &egui::Context,
@@ -72,7 +96,7 @@ pub(super) fn update_camera_from_scroll(
     changed
 }
 
-/// Zoom at `pointer` by wheel and pinch factors raised to `zoom_sensitivity`; invalid pinch factors are ignored.
+/// Zoom at `pointer` by wheel and pinch factors raised to `zoom_sensitivity`; invalid pinch factors are ignored. Returns whether the camera changed.
 pub(super) fn zoom_camera_from_wheel(
     camera: &mut Camera,
     ctx: &egui::Context,
@@ -171,7 +195,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Track the viewport aspect and, past the rerender threshold, the render extent; invalid sizes are ignored.
+    /// Track an open scene's viewport aspect and, past the rerender threshold, the render extent; invalid sizes are ignored.
     pub(super) fn sync_render_extent(
         &mut self,
         viewport_points: egui::Vec2,
@@ -269,6 +293,19 @@ impl SceneContext<'_> {
         orbit_drag_active
     }
 
+    fn viewport_focus_pick(&self, response: &egui::Response) -> Option<glam::Vec3> {
+        let requested = (self.persistence.settings.double_click_resets_camera
+            && response.double_clicked())
+            || response.clicked_by(egui::PointerButton::Middle);
+        if !requested {
+            return None;
+        }
+        let camera = self.render.camera.as_ref()?;
+        let scene = self.document.scene.as_ref()?;
+        let pointer = response.interact_pointer_pos()?;
+        pick_scene_point(camera, response.rect, pointer, scene)
+    }
+
     /// Route one frame of viewport input: context menu, modified middle clicks, tools, selection, focus, pan, orbit and wheel.
     pub(super) fn handle_viewport_input(
         &mut self,
@@ -288,22 +325,7 @@ impl SceneContext<'_> {
             return;
         }
 
-        let scene_pick = if (self.persistence.settings.double_click_resets_camera
-            && response.double_clicked())
-            || response.clicked_by(egui::PointerButton::Middle)
-        {
-            let camera = self.render.camera;
-            let scene = self.document.scene.as_ref();
-            response
-                .interact_pointer_pos()
-                .zip(camera)
-                .zip(scene)
-                .and_then(|((pointer, camera), scene)| {
-                    pick_scene_point(&camera, response.rect, pointer, scene)
-                })
-        } else {
-            None
-        };
+        let scene_pick = self.viewport_focus_pick(response);
 
         // Modified wheel changes brush settings only while Sculpt is idle.
         let sculpt_wheel_used = self.adjust_sculpt_brush_from_wheel(ctx, response);
@@ -355,27 +377,22 @@ impl SceneContext<'_> {
         }
 
         let mut changed = false;
+        let viewport_size = viewport_rect.size();
 
         if pan_drag_active {
-            let pan_delta = secondary_pointer.motion;
-            let viewport_size = viewport_rect.size();
-            camera.pan_screen(
-                Vec2::new(pan_delta.x, pan_delta.y),
-                Vec2::new(viewport_size.x.max(1.0), viewport_size.y.max(1.0)),
-            );
+            pan_camera_from_drag(camera, secondary_pointer.motion, viewport_size);
             changed = true;
         }
 
-        if orbit_drag_active {
-            if let Some(mut orbit_delta) =
-                orbit_delta_from_drag(secondary_pointer.motion, viewport_rect.size())
-            {
-                let sensitivity = self.persistence.settings.orbit_sensitivity();
-                orbit_delta.x *= sensitivity;
-                orbit_delta.y *= sensitivity;
-                camera.orbit_view_by(orbit_delta.x, orbit_delta.y);
-                changed = true;
-            }
+        if orbit_drag_active
+            && orbit_camera_from_drag(
+                camera,
+                secondary_pointer.motion,
+                viewport_size,
+                self.persistence.settings.orbit_sensitivity(),
+            )
+        {
+            changed = true;
         }
 
         if response.hovered() && !sculpt_wheel_used {
@@ -417,272 +434,4 @@ impl SceneContext<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    #![expect(clippy::float_cmp)] // Exact camera height equality asserts an unchanged or default height.
-
-    use super::{pan_camera_from_point_scroll, zoom_camera_from_wheel};
-    use crate::app_settings::ScrollBehavior;
-    use eframe::egui;
-    use occluview_core::Camera;
-
-    #[test]
-    fn projection_invalidates_when_viewport_aspect_changes_below_texture_threshold(
-    ) -> anyhow::Result<()> {
-        let ctx = egui::Context::default();
-        let mut app = crate::app::OccluViewApp::new_for_tests(ctx);
-        let mut scene = app
-            .active_context()
-            .ok_or_else(|| anyhow::anyhow!("active scene"))?;
-        scene.set_scene(
-            crate::app::app_test_support::named_scene("surface", 0.0),
-            true,
-        );
-        scene.sync_render_extent(egui::vec2(1000.0, 700.0), 1.0);
-        scene.render.invalidation.consume_redraw();
-        let extent = scene.render.render_extent_px;
-        let target = scene.render.camera.map(|camera| camera.target);
-        scene.sync_render_extent(egui::vec2(1010.0, 700.0), 1.0);
-        assert_eq!(
-            scene.render.render_extent_px, extent,
-            "small resizes retain the texture allocation"
-        );
-        assert!(
-            scene.render.invalidation.redraw_pending(),
-            "a changed viewport aspect must upload a new projection"
-        );
-        assert_eq!(scene.render.camera.map(|camera| camera.target), target);
-        Ok(())
-    }
-
-    #[test]
-    fn rendered_projection_matches_picking_after_resizing_and_texture_clamping(
-    ) -> anyhow::Result<()> {
-        let mut app = crate::app::OccluViewApp::new_for_tests(egui::Context::default());
-        let mut scene = app
-            .active_context()
-            .ok_or_else(|| anyhow::anyhow!("active scene"))?;
-        scene.set_scene(
-            crate::app::app_test_support::named_scene("surface", 0.0),
-            true,
-        );
-        let camera = scene
-            .render
-            .camera
-            .ok_or_else(|| anyhow::anyhow!("camera"))?;
-        let point = camera.target + glam::vec3(0.25, 0.25, 0.0);
-        for size in [
-            egui::vec2(1000.0, 700.0),
-            egui::vec2(1010.0, 700.0),
-            egui::vec2(496.0, 740.0),
-            egui::vec2(1000.0, 740.0),
-            egui::vec2(5120.0, 250.0),
-        ] {
-            scene.sync_render_extent(size, 1.0);
-            let viewport = egui::Rect::from_min_size(egui::pos2(300.0, 60.0), size);
-            let (picked, _) = crate::viewer::project_world_to_viewport(&camera, viewport, point)
-                .ok_or_else(|| anyhow::anyhow!("pointer projection"))?;
-            let clip = crate::viewer::build_proj_matrix(&camera, scene.render.viewport_aspect)
-                * crate::viewer::build_view_matrix(&camera)
-                * point.extend(1.0);
-            let ndc = clip.truncate() / clip.w;
-            let rendered = egui::pos2(
-                viewport.left() + ndc.x.midpoint(1.0) * size.x,
-                viewport.top() + (1.0 - ndc.y) * 0.5 * size.y,
-            );
-            assert!(
-                rendered.distance(picked) < 0.01,
-                "{size:?}: rendered {rendered:?}, picked {picked:?}"
-            );
-            assert_eq!(
-                scene.render.camera.map(|camera| camera.target),
-                Some(camera.target)
-            );
-        }
-        let aspect = scene.render.viewport_aspect;
-        let extent = scene.render.render_extent_px;
-        for size in [
-            egui::Vec2::ZERO,
-            egui::vec2(f32::NAN, 500.0),
-            egui::vec2(500.0, f32::INFINITY),
-            egui::vec2(-5.0, 500.0),
-        ] {
-            scene.render.invalidation.consume_redraw();
-            scene.sync_render_extent(size, 1.0);
-            assert_eq!(scene.render.viewport_aspect.to_bits(), aspect.to_bits());
-            assert_eq!(scene.render.render_extent_px, extent);
-            assert!(!scene.render.invalidation.redraw_pending());
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn the_orbit_cursor_lock_and_release_are_one_decision() {
-        assert_eq!(
-            super::orbit_cursor_commands(true),
-            (egui::CursorGrab::Locked, false),
-            "a locked orbit hides the cursor while it owns it"
-        );
-        assert_eq!(
-            super::orbit_cursor_commands(false),
-            (egui::CursorGrab::None, true),
-            "releasing the orbit shows the cursor again"
-        );
-    }
-
-    fn camera_after_wheel(delta_y: f32, pointer: egui::Pos2) -> (bool, f32) {
-        let ctx = egui::Context::default();
-        let viewport_rect =
-            egui::Rect::from_min_size(egui::pos2(100.0, 80.0), egui::vec2(800.0, 600.0));
-        let input = egui::RawInput {
-            screen_rect: Some(viewport_rect),
-            events: vec![egui::Event::MouseWheel {
-                unit: egui::MouseWheelUnit::Point,
-                delta: egui::vec2(0.0, delta_y),
-                phase: egui::TouchPhase::Move,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            ..Default::default()
-        };
-        let mut camera = Camera::default();
-        let mut changed = false;
-        ctx.run_ui(input, |ui| {
-            changed = zoom_camera_from_wheel(&mut camera, ui.ctx(), 1.0, viewport_rect, pointer);
-        })
-        .drop_without_applying_deltas();
-        (changed, camera.orthographic_height)
-    }
-
-    fn camera_after_point_scroll(behavior: ScrollBehavior) -> (bool, Camera) {
-        let ctx = egui::Context::default();
-        let viewport_rect =
-            egui::Rect::from_min_size(egui::pos2(100.0, 80.0), egui::vec2(800.0, 600.0));
-        let input = egui::RawInput {
-            screen_rect: Some(viewport_rect),
-            events: vec![egui::Event::MouseWheel {
-                unit: egui::MouseWheelUnit::Point,
-                delta: egui::vec2(0.0, 40.0),
-                phase: egui::TouchPhase::Move,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            ..Default::default()
-        };
-        let mut camera = Camera::default();
-        let mut changed = false;
-        ctx.run_ui(input, |ui| {
-            changed = pan_camera_from_point_scroll(&mut camera, ui.ctx(), viewport_rect, behavior);
-            changed |= zoom_camera_from_wheel(
-                &mut camera,
-                ui.ctx(),
-                1.0,
-                viewport_rect,
-                viewport_rect.center(),
-            );
-        })
-        .drop_without_applying_deltas();
-        (changed, camera)
-    }
-
-    #[test]
-    fn pixel_scroll_setting_routes_viewport_input_to_pan_or_zoom() {
-        let initial = Camera::default();
-        let (pan_changed, panned) = camera_after_point_scroll(ScrollBehavior::Pan);
-        assert!(pan_changed);
-        assert_ne!(panned.target, initial.target);
-        assert_eq!(panned.orthographic_height, initial.orthographic_height);
-
-        let (zoom_changed, zoomed) = camera_after_point_scroll(ScrollBehavior::Zoom);
-        assert!(zoom_changed);
-        assert_eq!(zoomed.target, initial.target);
-        assert!(zoomed.orthographic_height < initial.orthographic_height);
-    }
-
-    fn camera_after_pinch(gesture_factor: f32) -> (bool, f32) {
-        let ctx = egui::Context::default();
-        let viewport_rect =
-            egui::Rect::from_min_size(egui::pos2(100.0, 80.0), egui::vec2(800.0, 600.0));
-        let input = egui::RawInput {
-            screen_rect: Some(viewport_rect),
-            events: vec![egui::Event::Zoom(gesture_factor)],
-            ..Default::default()
-        };
-        let mut camera = Camera::default();
-        let mut changed = false;
-        ctx.run_ui(input, |ui| {
-            changed = zoom_camera_from_wheel(
-                &mut camera,
-                ui.ctx(),
-                1.0,
-                viewport_rect,
-                egui::pos2(500.0, 380.0),
-            );
-        })
-        .drop_without_applying_deltas();
-        (changed, camera.orthographic_height)
-    }
-
-    #[test]
-    fn trackpad_spread_pinch_zooms_in() {
-        let (changed, height) = camera_after_pinch(1.25);
-        assert!(changed && height < 100.0);
-    }
-
-    #[test]
-    fn trackpad_together_pinch_zooms_out() {
-        let (changed, height) = camera_after_pinch(0.8);
-        assert!(changed && height > 100.0);
-    }
-
-    #[test]
-    fn consumer_wheel_camera_uses_vertical_delta_and_preserves_direction() {
-        let (inward_changed, inward_height) = camera_after_wheel(120.0, egui::pos2(500.0, 380.0));
-        let (outward_changed, outward_height) =
-            camera_after_wheel(-120.0, egui::pos2(500.0, 380.0));
-
-        assert!(inward_changed && inward_height < 100.0);
-        assert!(outward_changed && outward_height > 100.0);
-    }
-
-    #[test]
-    fn consumer_wheel_camera_nan_is_ignored_without_change() {
-        let initial_height = Camera::default().orthographic_height;
-
-        let (changed, height) = camera_after_wheel(f32::NAN, egui::pos2(500.0, 380.0));
-
-        assert!(!changed);
-        assert_eq!(height, initial_height);
-    }
-
-    #[test]
-    fn non_finite_point_scroll_does_not_report_a_camera_change() {
-        let ctx = egui::Context::default();
-        let viewport_rect =
-            egui::Rect::from_min_size(egui::pos2(100.0, 80.0), egui::vec2(800.0, 600.0));
-        let input = egui::RawInput {
-            screen_rect: Some(viewport_rect),
-            events: vec![egui::Event::MouseWheel {
-                unit: egui::MouseWheelUnit::Point,
-                delta: egui::vec2(0.0, f32::NAN),
-                phase: egui::TouchPhase::Move,
-                modifiers: egui::Modifiers::NONE,
-            }],
-            ..Default::default()
-        };
-        let mut camera = Camera::default();
-        let mut changed = true;
-        ctx.run_ui(input, |ui| {
-            changed = pan_camera_from_point_scroll(
-                &mut camera,
-                ui.ctx(),
-                viewport_rect,
-                ScrollBehavior::Pan,
-            );
-        })
-        .drop_without_applying_deltas();
-        assert!(!changed, "a non-finite delta must not report a camera change");
-        assert_eq!(camera.target, Camera::default().target);
-        assert_eq!(
-            camera.orthographic_height,
-            Camera::default().orthographic_height
-        );
-    }
-}
+mod tests;

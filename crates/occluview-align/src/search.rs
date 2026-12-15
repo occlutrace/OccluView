@@ -32,8 +32,8 @@ const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.
 /// `settings.top_k` is clamped to one through five; inputs over the resource limits
-/// skip validation and search and return one candidate at the first finite seed
-/// or identity, with `Completion::ResourceLimit`.
+/// skip validation and search and return one candidate at the first seed when it is
+/// finite, canonicalized, or identity otherwise, with `Completion::ResourceLimit`.
 /// # Errors
 /// Returns the field and index of the first non-finite scalar. A cancelled or expired
 /// validation leaves partial coverage and does not run the search.

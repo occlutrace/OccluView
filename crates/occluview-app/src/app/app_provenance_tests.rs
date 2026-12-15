@@ -1,16 +1,20 @@
-#![allow(clippy::expect_used, clippy::cast_precision_loss)]
+#![expect(clippy::expect_used)]
 
-use super::app_layer_edits;
-use super::app_test_support::{named_scene, push_named_layer, scene_names, test_app};
-use super::layers_overlay::LayerOverlayChanges;
-use super::layer_export::{
+use std::sync::Arc;
+
+use eframe::egui;
+use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+use occluview_formats::write::MeshWriteFormat;
+
+use crate::app::app_layer_edits;
+use crate::app::app_test_support::{named_scene, push_named_layer, scene_names, test_app};
+use crate::app::layer_export::{
     automatic_export_format, default_layer_export_directory, default_layer_export_stem,
 };
-use super::*;
+use crate::app::layers_overlay::LayerOverlayChanges;
 use crate::app::OccluViewApp;
 use crate::edit_mode::EditModeCommand;
-use occluview_core::{Mesh, SceneMesh, Vertex};
-use occluview_formats::write::MeshWriteFormat;
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 fn layer_ids(app: &OccluViewApp) -> Vec<occluview_core::SceneMeshId> {
     app.workspace.scenes[0]
@@ -230,6 +234,8 @@ fn add_grid_layer(scene: &mut Scene, name: &str, x_offset: f32) {
     scene.add(entry);
 }
 
+// Grid coordinates stay below 2^24.
+#[expect(clippy::cast_precision_loss)]
 fn grid_scene(name: &str) -> Scene {
     let cols = 4;
     let rows = 4;

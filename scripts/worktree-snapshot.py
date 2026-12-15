@@ -13,10 +13,14 @@ import subprocess
 
 def git(*arguments):
     """Return the stdout of a git command; a failure ends the snapshot."""
+    environment = os.environ.copy()
+    environment["GIT_CONFIG_GLOBAL"] = os.devnull
+    environment["GIT_CONFIG_SYSTEM"] = os.devnull
     try:
         return subprocess.run(
             ["git", *arguments],
             check=True,
+            env=environment,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         ).stdout

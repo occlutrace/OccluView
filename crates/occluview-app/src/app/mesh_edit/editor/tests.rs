@@ -1,15 +1,22 @@
-use super::*;
-use crate::app::OccluViewApp;
-use crate::mesh_editor::overlay;
-use glam::Vec3;
-use occluview_core::{Mesh, Scene, SceneMesh, ScenePickHit, Vertex};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use glam::Vec3;
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, ScenePickHit, Vertex};
+
+use crate::app::app_layer_edits::apply_layer_context_action_with_status;
+use crate::app::OccluViewApp;
+use crate::i18n::message_id;
+use crate::layer_actions::LayerContextRequest;
+use crate::layers_overlay::layer_label;
+use crate::mesh_editor::overlay;
+
+use super::*;
+
 fn scene_with_marked_faces(
     ctx: &egui::Context,
-) -> (OccluViewApp, BTreeSet<occluview_core::SceneMeshId>) {
+) -> (OccluViewApp, BTreeSet<SceneMeshId>) {
     let Ok(mesh) = Mesh::new(
         Some("scan".into()),
         vec![
@@ -205,17 +212,17 @@ fn whole_selection_refusal_is_visible_from_panel_and_menu() {
                 .iter()
                 .enumerate()
                 .map(|(index, entry)| {
-                    crate::layers_overlay::layer_label(&[], entry, index, &context.ui.locale)
+                    layer_label(&[], entry, index, &context.ui.locale)
                 })
                 .collect::<Vec<_>>();
             if from_menu {
                 let mut draft = original.as_ref().clone();
-                let request = crate::layer_actions::LayerContextRequest {
+                let request = LayerContextRequest {
                     index: 0,
                     layer_id: original.meshes()[0].id(),
                     action,
                 };
-                let apply = crate::app::app_layer_edits::apply_layer_context_action_with_status(
+                let apply = apply_layer_context_action_with_status(
                     &mut context,
                     &mut draft,
                     &[],
@@ -226,9 +233,9 @@ fn whole_selection_refusal_is_visible_from_panel_and_menu() {
                 context.request_edit_session_action(action, &ctx);
             }
             let key = if action == LayerContextAction::CropToSelectedFaces {
-                crate::i18n::message_id!("select-covers-all")
+                message_id!("select-covers-all")
             } else {
-                crate::i18n::message_id!("select-covers-remove")
+                message_id!("select-covers-remove")
             };
             assert_eq!(
                 context.scene_ui.status_message.as_deref(),
@@ -326,7 +333,7 @@ fn finish_session_keeps_the_edits_and_closes_the_session() {
     let expected = context
         .ui
         .locale
-        .tr(crate::i18n::message_id!("session-applied"));
+        .tr(message_id!("session-applied"));
     assert_eq!(
         context.scene_ui.status_message.as_deref(),
         Some(expected.as_str())
@@ -355,13 +362,42 @@ fn empty_selection_edit_requests_a_repaint_for_the_status() {
             context
                 .ui
                 .locale
-                .tr(crate::i18n::message_id!("edit-select-faces-first"))
+                .tr(message_id!("edit-select-faces-first"))
                 .as_str()
         )
     );
     assert!(
         repaint_ctx.has_requested_repaint(),
         "a status-only refusal must repaint the status line"
+    );
+}
+
+#[test]
+fn history_navigation_without_a_scene_change_requests_a_repaint_for_the_status() {
+    let ctx = egui::Context::default();
+    let (mut app, _) = scene_with_marked_faces(&ctx);
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.request_edit_session_action(LayerContextAction::DeleteSelectedFaces, &ctx);
+    context.document.scene = Some(Arc::new(Scene::new()));
+
+    let repaint_ctx = egui::Context::default();
+    context.apply_history_navigation_now(false, &repaint_ctx);
+
+    assert!(
+        repaint_ctx.has_requested_repaint(),
+        "a status-only history refusal must repaint the status line"
+    );
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(
+            context
+                .ui
+                .locale
+                .tr(message_id!("undo-nothing"))
+                .as_str()
+        )
     );
 }
 
@@ -412,7 +448,7 @@ fn cancel_session_restores_the_scene_and_the_pre_session_metadata() {
     let expected = context
         .ui
         .locale
-        .tr(crate::i18n::message_id!("session-reverted"));
+        .tr(message_id!("session-reverted"));
     assert_eq!(
         context.scene_ui.status_message.as_deref(),
         Some(expected.as_str())
@@ -448,7 +484,7 @@ fn ctrl_a_reports_a_selection_that_spans_layers() {
     .drop_without_applying_deltas();
 
     let expected = context.ui.locale.tr_plural(
-        crate::i18n::message_id!("edit-selected-faces-across"),
+        message_id!("edit-selected-faces-across"),
         &[],
         &[("faces", 4), ("layers", 2)],
     );
@@ -491,4 +527,39 @@ fn ctrl_shift_z_applies_a_pending_redo() {
         .meshes()
         .iter()
         .all(|entry| entry.mesh.triangle_count() == 1)));
+}
+
+#[test]
+fn ctrl_shift_z_without_a_redo_step_does_not_undo() {
+    let ctx = egui::Context::default();
+    let (mut app, _) = scene_with_marked_faces(&ctx);
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.request_edit_session_action(LayerContextAction::DeleteSelectedFaces, &ctx);
+
+    let raw = egui::RawInput {
+        events: vec![egui::Event::Key {
+            key: egui::Key::Z,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+        }],
+        ..Default::default()
+    };
+    ctx.run_ui(raw, |ui| {
+        context.handle_edit_shortcuts_unguarded(ui.ctx());
+    })
+    .drop_without_applying_deltas();
+
+    assert!(context.document.scene.as_ref().is_some_and(|scene| scene
+        .meshes()
+        .iter()
+        .all(|entry| entry.mesh.triangle_count() == 1)));
+    assert!(context
+        .document
+        .edit_mode
+        .next_history_step(HistoryDirection::Redo)
+        .is_none());
 }

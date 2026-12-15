@@ -2,11 +2,13 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use eframe::egui;
+use glam::Vec3;
 
 use occluview_core::{Aabb, Scene};
 use occluview_render::{
-    PreparedScene, PreparedSceneClipRequest, PreparedSceneTopology, PreparedViewportClipRequest,
-    PreparedViewportRequest, RenderDeadline, Renderer, ThumbnailSpec, ViewportSpec,
+    ClipPlane, PreparedScene, PreparedSceneClipRequest, PreparedSceneTopology,
+    PreparedViewportClipRequest, PreparedViewportRequest, RenderDeadline, Renderer,
+    ThumbnailSpec, ViewportSpec, cut_view_camera_focused_with_up,
 };
 
 use crate::app::align::layer_of;
@@ -14,6 +16,7 @@ use crate::app::selection_overlay::selection_overlay_for_scene;
 use crate::app::state_render::RenderedFrame;
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::app::SceneContext;
+use crate::cut::cut_ruler::{SliceBasis, SliceCam};
 use crate::cut::cut_tool::CutTool;
 use crate::sculpt::worker::SculptWorker;
 use crate::viewer::gpu_camera;
@@ -167,11 +170,11 @@ impl SceneContext<'_> {
         &mut self,
         scene: &Scene,
         bbox: Aabb,
-        plane: occluview_render::ClipPlane,
-        focus: glam::Vec3,
+        plane: ClipPlane,
+        focus: Vec3,
         half_extent: f32,
-        basis: crate::cut::cut_ruler::SliceBasis,
-    ) -> Option<(egui::ColorImage, crate::cut::cut_ruler::SliceCam)> {
+        basis: SliceBasis,
+    ) -> Option<(egui::ColorImage, SliceCam)> {
         if let Err(e) = self.ensure_offscreen() {
             tracing::error!(error = ?e, "section-view offscreen init failed");
             self.note_render_failure(&e);
@@ -182,7 +185,7 @@ impl SceneContext<'_> {
         let pixels = {
             let offscreen = self.render.offscreen.as_ref()?;
             let prepared = self.render.prepared_scene.as_ref()?;
-            let camera = occluview_render::cut_view_camera_focused_with_up(
+            let camera = cut_view_camera_focused_with_up(
                 &plane,
                 focus,
                 half_extent,
@@ -213,9 +216,9 @@ impl SceneContext<'_> {
         let preview_size = usize::from(size_px);
         let color_image =
             egui::ColorImage::from_rgba_unmultiplied([preview_size, preview_size], &pixels);
-        let slice_cam = crate::cut::cut_ruler::SliceCam {
+        let slice_cam = SliceCam {
             focus,
-            normal: glam::Vec3::from_array(plane.normal),
+            normal: Vec3::from_array(plane.normal),
             half_extent,
         };
         Some((color_image, slice_cam))
@@ -268,10 +271,10 @@ impl SceneContext<'_> {
     pub(in crate::app) fn active_viewport_clip_plane(
         &self,
         bbox: Aabb,
-    ) -> occluview_render::ClipPlane {
+    ) -> ClipPlane {
         if self.tools.bridge_split_active() {
             return self.tools.bridge_split_section.frame().map_or_else(
-                occluview_render::ClipPlane::disabled,
+                ClipPlane::disabled,
                 |frame| frame.clip_plane(),
             );
         }

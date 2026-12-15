@@ -159,7 +159,7 @@ fn normalize(histogram: &mut [f64; PER_SCALE]) {
     }
 }
 
-/// Describe every point at the given radii; `sign` -1 reads the other side.
+/// Describe every point at the given radii in millimeters, one block per scale in input order; `sign` is 1 for the stored normal side and -1 for the opposite.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<Descriptor> {
     let mut out = vec![[0f32; DESCRIPTOR_LEN]; cloud.points.len()];
@@ -179,7 +179,7 @@ pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<De
 #[cfg(test)]
 mod tests {
     #![allow(clippy::cast_precision_loss)]
-    use glam::DQuat;
+    use glam::{DQuat, DVec3};
 
     use super::super::cloud::CloudBuilder;
     use super::*;
@@ -221,6 +221,19 @@ mod tests {
         for (a, b) in here.iter().zip(back) {
             assert!((a - b).abs() < 1e-9, "{a} {b}");
         }
+    }
+
+    #[test]
+    fn pair_angles_refuse_coincident_points_or_a_parallel_normal() {
+        assert!(pair_angles(DVec3::ZERO, DVec3::Z, DVec3::ZERO, DVec3::Z).is_none());
+        assert!(pair_angles(DVec3::ZERO, DVec3::Z, DVec3::Z, DVec3::Z).is_none());
+        assert!(pair_angles(
+            DVec3::ZERO,
+            DVec3::new(f64::NAN, 0., 1.),
+            DVec3::X,
+            DVec3::Z
+        )
+        .is_none());
     }
 
     #[test]
@@ -290,5 +303,20 @@ mod tests {
             })
             .count();
         assert!(differing > front.len() / 2, "{differing}");
+    }
+
+    #[test]
+    fn a_boundary_deposit_splits_between_the_joining_bins() {
+        let mut periodic = [0f64; BINS];
+        deposit(&mut periodic, 0., 1., true);
+        let mut wrapped = [0f64; BINS];
+        deposit(&mut wrapped, 1., 1., true);
+        assert_eq!(periodic, wrapped);
+        assert!((periodic[0] - 0.5).abs() < 1e-12);
+        assert!((periodic[BINS - 1] - 0.5).abs() < 1e-12);
+        let mut edge = [0f64; BINS];
+        deposit(&mut edge, 0., 1., false);
+        assert!((edge[0] - 1.).abs() < 1e-12);
+        assert!(edge[1..].iter().all(|&bin| bin.abs() < 1e-12));
     }
 }

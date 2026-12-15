@@ -1,3 +1,6 @@
+//! Shared scan-input helpers: finite vertex lookup, evenly spaced vertex
+//! sampling, bounding box and diagonal, and a cancellation-only geometry control.
+
 use glam::DVec3;
 
 use occluview_geometry::surface::{CancelFlag, GeometryControl, Soup};

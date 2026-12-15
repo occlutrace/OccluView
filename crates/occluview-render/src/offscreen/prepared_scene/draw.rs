@@ -1,8 +1,7 @@
 use occluview_core::MeshKind;
 
-use crate::offscreen::scene_types::{
-    PreparedScene, PreparedSceneEntry, PreparedSceneTopology, SculptSurfaceFeedbackRequest,
-};
+use super::{PreparedScene, PreparedSceneEntry};
+use crate::offscreen::scene_types::{PreparedSceneTopology, SculptSurfaceFeedbackRequest};
 use crate::pipeline::{Renderer, SculptSurfaceFeedbackBindings};
 
 pub(in crate::offscreen) fn uses_blended_pass(opacity: f32) -> bool {

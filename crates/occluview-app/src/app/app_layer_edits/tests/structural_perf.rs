@@ -18,7 +18,7 @@ fn even_row_strip_selection(cols: usize, rows: usize) -> (FaceSelection, usize) 
     (FaceSelection::new(mask), components)
 }
 
-/// Upper bound for a manual perf run; `#[ignore]` keeps it out of the normal test run.
+/// Panics when a perf case's elapsed time exceeds the ceiling.
 fn assert_perf_ceiling(elapsed: std::time::Duration, case: &str) {
     let ceiling = std::time::Duration::from_secs(10);
     assert!(

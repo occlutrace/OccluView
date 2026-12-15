@@ -4,7 +4,7 @@ use glam::Vec3;
 
 use occluview_core::ScenePickHit;
 
-use crate::edit_mode::EditModeController;
+use crate::edit_mode::{EditModeController, StructuralHistoryStep};
 use crate::layer_actions::LayerContextAction;
 
 use super::{
@@ -143,11 +143,11 @@ fn visible_selection_batch_has_one_undo_for_all_layers() {
     assert!(
         matches!(
             restored,
-            crate::edit_mode::StructuralHistoryStep::Restored(_)
+            StructuralHistoryStep::Restored(_)
         ),
         "one scene undo should restore the complete batch"
     );
-    let crate::edit_mode::StructuralHistoryStep::Restored(restored) = restored else {
+    let StructuralHistoryStep::Restored(restored) = restored else {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(
@@ -181,7 +181,7 @@ fn visible_selection_batch_single_layer_delete_is_one_undo() {
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
 
     let restored = edit_mode.undo_last_scene_edit(&scene, layer_id);
-    let crate::edit_mode::StructuralHistoryStep::Restored(restored) = restored else {
+    let StructuralHistoryStep::Restored(restored) = restored else {
         panic!("one undo restores the single-layer batch");
     };
     assert_eq!(batch_scene_signature(&restored), before);
@@ -206,10 +206,10 @@ fn visible_selection_batch_undo_redo_restores_the_complete_scene() {
 
     let undo = edit_mode.undo_last_scene_edit(&scene, focus_layer_id);
     assert!(
-        matches!(undo, crate::edit_mode::StructuralHistoryStep::Restored(_)),
+        matches!(undo, StructuralHistoryStep::Restored(_)),
         "batch undo should restore the original scene"
     );
-    let crate::edit_mode::StructuralHistoryStep::Restored(undone) = undo else {
+    let StructuralHistoryStep::Restored(undone) = undo else {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(
@@ -219,10 +219,10 @@ fn visible_selection_batch_undo_redo_restores_the_complete_scene() {
 
     let redo = edit_mode.redo_last_scene_edit(&undone, focus_layer_id);
     assert!(
-        matches!(redo, crate::edit_mode::StructuralHistoryStep::Restored(_)),
+        matches!(redo, StructuralHistoryStep::Restored(_)),
         "batch redo should restore the complete edited scene"
     );
-    let crate::edit_mode::StructuralHistoryStep::Restored(redone) = redo else {
+    let StructuralHistoryStep::Restored(redone) = redo else {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(batch_scene_signature(&redone), edited_signature);

@@ -5,18 +5,16 @@
 use eframe::egui;
 
 use crate::app::workspace::id::SceneKey;
-
 use crate::sculpt::tool::SculptToolKind;
 
-use super::settings::scoped_id;
-pub(crate) use super::settings::{
+pub(crate) use self::settings::{
     close_holes_limit_mm, sculpt_radius_mm, sculpt_radius_share, sculpt_strength, sculpt_tip,
     set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
 };
-use super::settings::{
-    close_holes_limit_enabled, close_holes_limit_value_mm, set_close_holes_limit_enabled,
-    set_close_holes_limit_mm, CLOSE_HOLES_LIMIT_DEFAULT_MM, CLOSE_HOLES_LIMIT_MAX_MM,
-    CLOSE_HOLES_LIMIT_MIN_MM,
+use self::settings::{
+    close_holes_limit_enabled, close_holes_limit_value_mm, scoped_id,
+    set_close_holes_limit_enabled, set_close_holes_limit_mm, CLOSE_HOLES_LIMIT_DEFAULT_MM,
+    CLOSE_HOLES_LIMIT_MAX_MM, CLOSE_HOLES_LIMIT_MIN_MM,
 };
 
 mod controls;
@@ -24,6 +22,7 @@ mod icon_cell;
 mod sculpt_section;
 mod sections;
 mod session;
+mod settings;
 
 /// The two tabs of the editor window; exactly one is shown at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]

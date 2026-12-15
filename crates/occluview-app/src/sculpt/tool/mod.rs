@@ -8,6 +8,7 @@ use std::thread;
 
 use eframe::egui;
 use glam::Affine3A;
+
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
@@ -20,14 +21,17 @@ use crate::sculpt::worker::SculptWorker;
 mod catalog;
 mod scale;
 mod session;
+
 pub(crate) use catalog::{SculptTip, SculptToolKind};
 pub(crate) use scale::{mean_uniform_scale, uniform_scale_factor};
 pub(crate) use session::{DabFailure, DabOutcome, SculptSession};
 
 /// Seconds between repeated dabs while the pointer is held still.
 pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
+
 /// Refused pointer samples retained for replay during one stroke.
 const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
+
 /// Presses kept while no session exists; further presses are refused.
 const MAX_PENDING_SCULPT_PRESSES: usize = 64;
 
@@ -77,7 +81,7 @@ struct PendingSculptPreparation {
     thread: thread::JoinHandle<()>,
 }
 
-/// Whether a layer is a visible triangle mesh.
+/// Whether a layer is visible and has at least one triangle.
 pub(crate) fn is_sculptable(entry: &SceneMesh) -> bool {
     entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }

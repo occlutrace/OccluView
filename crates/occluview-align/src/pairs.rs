@@ -5,7 +5,7 @@
 
 use glam::{DMat3, DQuat, DVec3};
 
-use crate::registration::horn::horn_quaternion;
+use crate::registration::horn_quaternion;
 use crate::Rigid;
 
 /// Fewest pairs a fit accepts; two pairs need one clicked normal each.

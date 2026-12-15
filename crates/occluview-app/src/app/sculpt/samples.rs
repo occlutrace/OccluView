@@ -71,28 +71,13 @@ impl SceneContext<'_> {
             self.cancel_overflowed_stroke();
             return SculptSampleAdmission::Overflow;
         };
-        let retained_queue_nonempty = self
-            .tools
-            .sculpt
-            .stroke
-            .as_ref()
-            .is_some_and(|stroke| !stroke.retained_samples.is_empty());
+        let stroke = self.tools.sculpt.stroke.as_ref();
+        let retained_queue_nonempty =
+            stroke.is_some_and(|stroke| !stroke.retained_samples.is_empty());
+        let break_pending = stroke.is_some_and(|stroke| stroke.path_break_pending);
         if retained_queue_nonempty {
-            let break_before = self
-                .tools
-                .sculpt
-                .stroke
-                .as_ref()
-                .is_some_and(|stroke| stroke.path_break_pending);
-            return self.retain_sample(step, pointer, break_before);
+            return self.retain_sample(step, pointer, break_pending);
         }
-
-        let break_pending = self
-            .tools
-            .sculpt
-            .stroke
-            .as_ref()
-            .is_some_and(|stroke| stroke.path_break_pending);
         if break_pending {
             if worker.try_break_ray_path() {
                 if let Some(stroke) = self.tools.sculpt.stroke.as_mut() {
@@ -154,7 +139,7 @@ impl SceneContext<'_> {
     }
 
     /// Apply an active-drag event with that event's modifier state, not the frame's final state.
-    /// `false` only when the pointer did not move or no ray resolves; `true` also while a flush is pending.
+    /// `true` when a sample is submitted or a flush is pending; `false` with no stroke, sample, or ray.
     pub(super) fn submit_active_sculpt_sample(
         &mut self,
         ctx: &egui::Context,
