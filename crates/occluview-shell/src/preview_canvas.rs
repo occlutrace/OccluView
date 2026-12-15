@@ -1,5 +1,3 @@
-//! Platform-independent placement of a square render on the preview canvas.
-
 /// Draw an RGBA `square` centered on a `width` x `height` canvas over `background`; a short buffer draws background only.
 #[must_use]
 pub(crate) fn center_square_on_canvas(

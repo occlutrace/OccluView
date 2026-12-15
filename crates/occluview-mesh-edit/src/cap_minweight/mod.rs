@@ -16,8 +16,7 @@ const MIN_WEIGHT_MAX_RIM: usize = 512;
 
 const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
-/// Cover the closed rim `points` by ear clipping then minimum-weight arcs; `support[i]` hinges edge `i -> i + 1`.
-/// Returns `None` outside the size gate, for a degenerate rim, no cover avoiding `taken`, or a spent split budget.
+/// Cover the closed rim `points` by ear clipping then minimum-weight arcs; `support[i]` hinges edge `i -> i + 1`. Returns `None` outside the size gate, for a degenerate rim, no cover avoiding `taken`, or a spent split budget.
 pub(super) fn min_weight_triangulation_hierarchical(
     points: &[Vec3],
     support: &[RimSupport],
