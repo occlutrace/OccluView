@@ -1,0 +1,241 @@
+//! Batched file reading with parallel parsing and memory admission.
+
+use std::path::PathBuf;
+
+use rayon::prelude::*;
+
+use occluview_core::{Scene, SceneMesh};
+
+use super::{
+    FileBytes, IMPORT_BATCH_BUDGET_BYTES, IMPORT_PARALLELISM, MAX_IMPORT_BYTES,
+    read_file_bytes_with_limit,
+};
+use crate::dispatch::{LoadedMesh, dispatch_by_kind_loaded_admitted, probe_kind};
+use crate::error::FormatError;
+use crate::memory::{SCENE_IMPORT_MEMORY_BUDGET_BYTES, check_estimate, estimate_file_peak_bytes};
+use crate::probe::FormatKind;
+
+type PathResult<T> = Result<T, (PathBuf, FormatError)>;
+
+struct AdmittedInput {
+    path: PathBuf,
+    bytes: FileBytes,
+    kind: FormatKind,
+}
+
+fn import_batches(sizes: &[u64], budget: u64, parallelism: usize) -> Vec<std::ops::Range<usize>> {
+    let parallelism = parallelism.max(1);
+    let mut batches = Vec::new();
+    let mut start = 0;
+    let mut bytes = 0_u64;
+    for (index, size) in sizes.iter().enumerate() {
+        let is_first = index == start;
+        let full = index - start >= parallelism;
+        let over_budget = !is_first && bytes.saturating_add(*size) > budget;
+        if full || over_budget {
+            batches.push(start..index);
+            start = index;
+            bytes = 0;
+        }
+        bytes = bytes.saturating_add(*size);
+    }
+    if start < sizes.len() {
+        batches.push(start..sizes.len());
+    }
+    batches
+}
+
+/// Read multiple files into a [`Scene`] in the order given.
+///
+/// # Errors
+/// Returns the failing path with the [`FormatError`] that stopped the import.
+pub fn read_files(paths: &[PathBuf]) -> Result<Scene, (PathBuf, FormatError)> {
+    read_files_with_memory_budget(paths, 0)
+}
+
+/// Read files into a scene in the order given, reserving `retained_scene_bytes` for caller layers.
+///
+/// # Errors
+/// Returns the failing path with a [`FormatError`] when a file cannot be read or admitted.
+pub fn read_files_with_memory_budget(
+    paths: &[PathBuf],
+    retained_scene_bytes: u64,
+) -> Result<Scene, (PathBuf, FormatError)> {
+    let mut scene = Scene::new();
+    let Some(first_path) = paths.first() else {
+        return Ok(scene);
+    };
+    check_estimate(retained_scene_bytes).map_err(|error| (first_path.clone(), error))?;
+
+    let batches = import_batches(
+        &file_sizes(paths),
+        IMPORT_BATCH_BUDGET_BYTES,
+        IMPORT_PARALLELISM,
+    );
+    for batch in batches {
+        let current_scene_bytes =
+            retained_scene_bytes.saturating_add(scene.estimated_memory_bytes());
+        if current_scene_bytes > SCENE_IMPORT_MEMORY_BUDGET_BYTES {
+            return Err((
+                paths[batch.start].clone(),
+                FormatError::MemoryBudgetExceeded {
+                    estimated_bytes: current_scene_bytes,
+                    limit: SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+                },
+            ));
+        }
+        let batch_paths = &paths[batch.clone()];
+        let inputs = read_batch_inputs(batch_paths, current_scene_bytes)?;
+        let admitted = admit_batch(inputs, current_scene_bytes)?;
+        let meshes = parse_batch(admitted);
+        for result in meshes {
+            let loaded = result?;
+            scene.add(SceneMesh::new(loaded.mesh).with_import_units(loaded.units));
+        }
+    }
+    let final_estimate = retained_scene_bytes.saturating_add(scene.estimated_memory_bytes());
+    check_estimate(final_estimate).map_err(|error| (first_path.clone(), error))?;
+    Ok(scene)
+}
+
+fn file_sizes(paths: &[PathBuf]) -> Vec<u64> {
+    paths
+        .iter()
+        .map(|path| {
+            std::fs::metadata(path)
+                .map_or(0, |metadata| metadata.len())
+                .min(MAX_IMPORT_BYTES)
+        })
+        .collect()
+}
+
+fn read_batch_inputs(
+    paths: &[PathBuf],
+    current_scene_bytes: u64,
+) -> PathResult<Vec<(PathBuf, FileBytes)>> {
+    let mut inputs = Vec::with_capacity(paths.len());
+    let mut raw_bytes = 0_u64;
+    for path in paths {
+        let file_size = std::fs::metadata(path)
+            .map_err(FormatError::Io)
+            .map(|metadata| metadata.len())
+            .map_err(|error| (path.clone(), error))?;
+        if file_size > MAX_IMPORT_BYTES {
+            return Err((
+                path.clone(),
+                FormatError::TooLarge {
+                    bytes: file_size,
+                    limit: MAX_IMPORT_BYTES,
+                },
+            ));
+        }
+        let raw_limit = SCENE_IMPORT_MEMORY_BUDGET_BYTES
+            .saturating_sub(current_scene_bytes)
+            .saturating_sub(raw_bytes)
+            .min(MAX_IMPORT_BYTES);
+        if file_size > raw_limit {
+            return Err((
+                path.clone(),
+                memory_budget_error(
+                    current_scene_bytes
+                        .saturating_add(raw_bytes)
+                        .saturating_add(file_size),
+                ),
+            ));
+        }
+        let file_bytes = read_file_bytes_with_limit(path, raw_limit).map_err(|error| {
+            if matches!(error, FormatError::TooLarge { limit, .. } if limit < MAX_IMPORT_BYTES) {
+                let estimated_bytes = current_scene_bytes
+                    .saturating_add(raw_bytes)
+                    .saturating_add(raw_limit.saturating_add(1));
+                (path.clone(), memory_budget_error(estimated_bytes))
+            } else {
+                (path.clone(), error)
+            }
+        })?;
+        raw_bytes = raw_bytes
+            .saturating_add(u64::try_from(file_bytes.as_slice().len()).unwrap_or(u64::MAX));
+        inputs.push((path.clone(), file_bytes));
+    }
+    Ok(inputs)
+}
+
+fn admit_batch(
+    inputs: Vec<(PathBuf, FileBytes)>,
+    current_scene_bytes: u64,
+) -> PathResult<Vec<AdmittedInput>> {
+    let raw_batch_bytes = inputs.iter().fold(0_u64, |total, (_, bytes)| {
+        total.saturating_add(u64::try_from(bytes.as_slice().len()).unwrap_or(u64::MAX))
+    });
+    let Some((first_path, _)) = inputs.first() else {
+        return Ok(Vec::new());
+    };
+    let first_path = first_path.clone();
+    let mut admitted = Vec::with_capacity(inputs.len());
+    let mut estimated_batch_bytes = 0_u64;
+    for (path, bytes) in inputs {
+        let kind = probe_kind(bytes.extension(), bytes.as_slice())
+            .map_err(|error| (path.clone(), error))?;
+        let input_bytes = u64::try_from(bytes.as_slice().len()).unwrap_or(u64::MAX);
+        let reserved_bytes =
+            current_scene_bytes.saturating_add(raw_batch_bytes.saturating_sub(input_bytes));
+        let estimate = estimate_file_peak_bytes(kind, bytes.as_slice(), reserved_bytes)
+            .map_err(|error| (path.clone(), error))?
+            .saturating_add(crate::memory::estimate_companion_peak_bytes(
+                kind,
+                bytes.as_slice(),
+            ));
+        estimated_batch_bytes = estimated_batch_bytes.saturating_add(estimate);
+        admitted.push(AdmittedInput { path, bytes, kind });
+    }
+    let total_estimate = current_scene_bytes.saturating_add(estimated_batch_bytes);
+    check_estimate(total_estimate).map_err(|error| (first_path, error))?;
+    Ok(admitted)
+}
+
+fn parse_batch(admitted: Vec<AdmittedInput>) -> Vec<PathResult<LoadedMesh>> {
+    admitted
+        .into_par_iter()
+        .map(|input| {
+            let atlas = crate::companions::find(
+                &input.path,
+                crate::companions::LocateKind::for_kind(input.kind),
+                input.bytes.as_slice(),
+            )
+            .map_err(|error| (input.path.clone(), error))?;
+            let mut loaded = dispatch_by_kind_loaded_admitted(
+                input.kind,
+                input.bytes.as_slice(),
+                crate::MeshShading::Reconstructed,
+                atlas.is_some(),
+            )
+            .map_err(|error| (input.path.clone(), error))?;
+            crate::companions::attach(&mut loaded.mesh, atlas);
+            Ok(loaded)
+        })
+        .collect()
+}
+
+fn memory_budget_error(estimated_bytes: u64) -> FormatError {
+    FormatError::MemoryBudgetExceeded {
+        estimated_bytes,
+        limit: SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::import_batches;
+
+    #[test]
+    fn files_are_batched_by_byte_budget_and_parallelism() {
+        assert_eq!(import_batches(&[1, 1, 1], 1024, 2), vec![0..2, 2..3]);
+        assert_eq!(import_batches(&[600, 600, 1], 1024, 4), vec![0..1, 1..3]);
+        assert_eq!(import_batches(&[4096, 1], 1024, 4), vec![0..1, 1..2]);
+        assert_eq!(import_batches(&[512, 512], 1024, 4), vec![0..2]);
+        assert_eq!(import_batches(&[512, 513], 1024, 4), vec![0..1, 1..2]);
+        assert!(import_batches(&[], 1024, 2).is_empty());
+        assert_eq!(import_batches(&[1], 1024, 2), vec![0..1]);
+        assert_eq!(import_batches(&[1, 1], 1024, 0), vec![0..1, 1..2]);
+    }
+}

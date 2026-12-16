@@ -1,0 +1,157 @@
+//! Tests for the ASCII STL reader and its memory estimate.
+
+use super::*;
+
+const SINGLE_FACET: &str = "solid example
+  facet normal 0 0 1
+    outer loop
+      vertex 0 0 0
+      vertex 1 0 0
+      vertex 0 1 0
+    endloop
+  endfacet
+endsolid example\n";
+
+#[test]
+fn memory_estimate_accounts_for_facets_on_the_same_line() {
+    let single_line = SINGLE_FACET
+        .split_ascii_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert_eq!(
+        read(single_line.as_bytes())
+            .expect("one-line STL")
+            .triangle_count(),
+        1
+    );
+    let multiline_geometry =
+        estimate_peak_bytes(SINGLE_FACET.as_bytes()).expect("estimate") - SINGLE_FACET.len() as u64;
+    let single_line_geometry =
+        estimate_peak_bytes(single_line.as_bytes()).expect("estimate") - single_line.len() as u64;
+    assert_eq!(single_line_geometry, multiline_geometry);
+}
+
+#[test]
+fn reads_solid_names_containing_spaces() {
+    let text = SINGLE_FACET.replace("solid example", "solid upper jaw archive");
+    assert_eq!(
+        read(text.as_bytes())
+            .expect("multiword solid name")
+            .triangle_count(),
+        1
+    );
+}
+
+#[test]
+fn reads_a_solid_name_with_utf8_text() {
+    let text = SINGLE_FACET.replace("example", "Oberkiefer ä");
+    assert_eq!(
+        crate::stl::read(text.as_bytes())
+            .expect("UTF-8 solid name")
+            .triangle_count(),
+        1
+    );
+}
+
+#[test]
+fn looks_like_ascii_detects_text() {
+    assert!(looks_like_ascii(SINGLE_FACET.as_bytes()));
+}
+
+#[test]
+fn looks_like_ascii_rejects_binary_with_solid_prefix() {
+    let mut bytes = vec![0u8; 200];
+    bytes[..5].copy_from_slice(b"solid");
+    bytes[5] = b' ';
+    bytes[84] = 0xFF;
+    bytes[85] = 0x00;
+    bytes[86] = 0x80;
+    bytes[87] = 0x3F;
+    assert!(!looks_like_ascii(&bytes));
+}
+
+#[test]
+fn reads_a_single_facet() {
+    let mesh = read(SINGLE_FACET.as_bytes()).expect("valid ASCII STL");
+    assert_eq!(mesh.triangle_count(), 1);
+    assert_eq!(mesh.vertices().len(), 3);
+    assert_eq!(mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
+    for v in mesh.vertices() {
+        assert_eq!(v.normal, [0.0, 0.0, 1.0]);
+    }
+}
+
+#[test]
+fn rejects_non_utf8() {
+    let mut bytes = SINGLE_FACET.as_bytes().to_vec();
+    bytes[20] = 0xFF;
+    assert!(read(&bytes).is_err());
+}
+
+#[test]
+fn rejects_a_multibyte_character_in_the_signature_without_panicking() {
+    let error = read("soliя\n".as_bytes()).expect_err("invalid STL signature");
+    assert!(matches!(error, FormatError::BadSignature { .. }));
+}
+
+#[test]
+fn tolerates_missing_endsolid() {
+    let no_end = "solid x
+  facet normal 0 1 0
+    outer loop
+      vertex 0 0 0
+      vertex 1 0 0
+      vertex 0 0 1
+    endloop
+  endfacet\n";
+    let mesh = read(no_end.as_bytes()).expect("missing endsolid is tolerated");
+    assert_eq!(mesh.triangle_count(), 1);
+}
+
+#[test]
+fn a_truncated_facet_reports_the_file_length() {
+    let text = "solid x\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\n";
+    let error = read(text.as_bytes()).expect_err("a facet missing two vertices");
+    assert!(matches!(
+        error,
+        FormatError::Truncated { expected, got, .. } if got == text.len() && expected == got + 1
+    ));
+}
+
+#[test]
+fn errors_on_empty_facets() {
+    assert!(read(b"solid\nendsolid\n").is_err());
+}
+
+#[test]
+fn case_insensitive_keywords() {
+    let upper = "SOLID x
+  FACET NORMAL 0 0 1
+    OUTER LOOP
+      VERTEX 0 0 0
+      VERTEX 1 0 0
+      VERTEX 0 1 0
+    ENDLOOP
+  ENDFACET
+ENDSOLID\n";
+    let mesh = read(upper.as_bytes()).expect("case-insensitive parse");
+    assert_eq!(mesh.triangle_count(), 1);
+}
+
+#[test]
+fn a_facet_without_a_normal_line_gets_a_reconstructed_normal() {
+    let text = "solid x
+  facet
+    outer loop
+      vertex 0 0 0
+      vertex 1 0 0
+      vertex 0 1 0
+    endloop
+  endfacet
+endsolid x\n";
+    let mesh = read(text.as_bytes()).expect("a facet without a normal line");
+    assert_eq!(mesh.triangle_count(), 1);
+    for vertex in mesh.vertices() {
+        assert_eq!(vertex.normal, [0.0, 0.0, 1.0]);
+    }
+}

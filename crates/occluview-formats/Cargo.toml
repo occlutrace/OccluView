@@ -1,0 +1,51 @@
+# occluview-formats: file format readers/writers.
+# Layering: depends on occluview-core.
+[package]
+name = "occluview-formats"
+description = "3D file format import and export for OccluView: read STL, PLY, OBJ, OFF, and GLB; write STL, PLY, OBJ, and GLB."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+occluview-core = { workspace = true }
+thiserror      = { workspace = true }
+rayon          = { workspace = true }
+glam           = { workspace = true }
+serde          = { workspace = true }
+serde_json     = { workspace = true }
+# PNG + JPEG decode for glTF texture images (GLB embeds them in bufferViews).
+image          = { workspace = true }
+
+# `MoveFileExW` for overwrite export; create-new collisions keep
+# `ErrorKind::AlreadyExists`.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62.2"
+features = ["Win32_Storage_FileSystem"]
+
+[dev-dependencies]
+zip = { workspace = true }
+occluview-core = { workspace = true, features = ["test-support"] }
+proptest = { workspace = true }
+criterion = { workspace = true }
+tempfile = "3.27.0"
+# Production reads PNG/JPEG only; BMP is enabled in tests to prove that the
+# byte-level allowlist refuses a valid, decodable BMP.
+image = { workspace = true, features = ["bmp"] }
+
+[[example]]
+name = "smoke_real_files"
+path = "examples/smoke_real_files.rs"
+
+[[bench]]
+name = "format_read"
+harness = false
+
+# 3MF is deferred: dispatch returns `FormatError::Deferred`.

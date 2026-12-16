@@ -1,0 +1,161 @@
+//! ASCII OFF reader: header, counts, vertices, and fan-triangulated faces.
+
+use glam::Vec3;
+
+use occluview_core::{Mesh, MeshBuilder, Vertex};
+
+use super::bounded_capacity;
+use crate::error::FormatError;
+
+/// Read ASCII OFF bytes; any BOM is already stripped.
+pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
+    let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
+        format: "OFF (ascii)",
+        offset: 0,
+        reason: "file is not valid UTF-8".to_string(),
+    })?;
+    let mut lines = text.lines();
+    let first = lines.next().unwrap_or_default();
+    let keyword_tail = first
+        .trim_start()
+        .strip_prefix("OFF")
+        .map(|rest| rest.trim().trim_start_matches("ST").trim())
+        .filter(|rest| rest.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '+'));
+    let counts_line = match keyword_tail {
+        Some(tail) => tail.to_string(),
+        None => lines
+            .by_ref()
+            .find(|l| !l.trim_start().starts_with('#') && !l.trim().is_empty())
+            .ok_or(FormatError::Truncated {
+                format: "OFF (ascii)",
+                expected: bytes.len() + 1,
+                got: bytes.len(),
+            })?
+            .to_string(),
+    };
+    let counts_line = counts_line.split('#').next().unwrap_or_default().trim();
+    if !counts_line
+        .trim_start()
+        .starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '+')
+    {
+        return Err(malformed_ascii("counts line must start with a number"));
+    }
+    let mut counts = counts_line.split_whitespace();
+    let v_count: usize = counts
+        .next()
+        .ok_or_else(|| malformed_ascii("vertex count missing"))?
+        .parse()
+        .map_err(|_| malformed_ascii("bad vertex count"))?;
+    let f_count: usize = counts
+        .next()
+        .ok_or_else(|| malformed_ascii("face count missing"))?
+        .parse()
+        .map_err(|_| malformed_ascii("bad face count"))?;
+    if let Some(edge_count) = counts.next() {
+        let edge_count: i64 = edge_count
+            .parse()
+            .map_err(|_| malformed_ascii("bad edge count"))?;
+        if edge_count > 0 {
+            return Err(malformed_ascii(
+                "edge records are not supported; expected an edge count of 0",
+            ));
+        }
+    }
+
+    let mut builder = MeshBuilder::new()
+        .with_name("OFF")
+        .from_input_of(bytes.len());
+    let mut lexer = Lexer::new(lines, bytes.len());
+
+    for _ in 0..v_count {
+        let x = lexer.next_f32()?;
+        let y = lexer.next_f32()?;
+        let z = lexer.next_f32()?;
+        builder.push_vertex(Vertex::at(Vec3::new(x, y, z)));
+    }
+
+    for _ in 0..f_count {
+        let n = lexer.next_u32()? as usize;
+        if n < 3 {
+            for k in 0..n {
+                let idx = lexer.next_u32()?;
+                super::validate_face_index(idx, k, v_count)?;
+            }
+            continue;
+        }
+        let mut idxs: Vec<u32> = Vec::with_capacity(bounded_capacity::<u32>(n, bytes.len()));
+        for k in 0..n {
+            let idx = lexer.next_u32()?;
+            super::validate_face_index(idx, k, v_count)?;
+            idxs.push(idx);
+        }
+        let f0 = idxs[0];
+        for w in idxs[1..].windows(2) {
+            builder.push_triangle(f0, w[0], w[1]);
+        }
+    }
+
+    match lexer.next_token() {
+        Ok(_) => return Err(malformed_ascii("data remains after the declared elements")),
+        Err(FormatError::Truncated { .. }) => {}
+        Err(error) => return Err(error),
+    }
+    builder.build().map_err(FormatError::Core)
+}
+
+struct Lexer<'a> {
+    lines: std::str::Lines<'a>,
+    tokens: std::str::SplitWhitespace<'a>,
+    data_len: usize,
+}
+
+impl<'a> Lexer<'a> {
+    fn new(lines: std::str::Lines<'a>, data_len: usize) -> Self {
+        Self {
+            lines,
+            tokens: "".split_whitespace(),
+            data_len,
+        }
+    }
+
+    fn next_f32(&mut self) -> Result<f32, FormatError> {
+        let token = self.next_token()?;
+        token
+            .parse::<f32>()
+            .map_err(|_| malformed_ascii(&format!("bad number {token:?}")))
+            .and_then(|value| crate::finite_coordinate(value, "OFF (ascii)", 0))
+    }
+
+    fn next_u32(&mut self) -> Result<u32, FormatError> {
+        let token = self.next_token()?;
+        token
+            .parse::<u32>()
+            .map_err(|_| malformed_ascii(&format!("bad vertex index {token:?}")))
+    }
+
+    fn next_token(&mut self) -> Result<&'a str, FormatError> {
+        loop {
+            if let Some(t) = self.tokens.next() {
+                return Ok(t);
+            }
+            let line = self.lines.next().ok_or(FormatError::Truncated {
+                format: "OFF (ascii)",
+                expected: self.data_len + 1,
+                got: self.data_len,
+            })?;
+            let content = line.split('#').next().unwrap_or_default().trim();
+            if content.is_empty() {
+                continue;
+            }
+            self.tokens = content.split_whitespace();
+        }
+    }
+}
+
+fn malformed_ascii(reason: &str) -> FormatError {
+    FormatError::Malformed {
+        format: "OFF (ascii)",
+        offset: 0,
+        reason: reason.to_string(),
+    }
+}
