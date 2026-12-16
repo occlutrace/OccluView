@@ -410,3 +410,28 @@ fn cut_view_reads_bounds_through_the_mesh_cache() {
     .expect("cut view");
     assert!(cold.bbox_is_cached());
 }
+
+#[test]
+fn an_empty_mesh_cut_view_returns_only_the_background() {
+    let _gpu = gpu_test_lock();
+    let mesh = Mesh::empty();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let cut = green_cap_spec(ClipPlane::new([0.0, 0.0, 1.0], 0.0));
+    let spec = dark_thumbnail_spec();
+
+    let pixels = pollster::block_on(offscreen.render_cut_view_with_deadline(
+        &mesh,
+        &cut,
+        spec,
+        test_render_deadline(),
+    ))
+    .expect("empty cut view");
+
+    assert_eq!(
+        pixels.len(),
+        usize::from(spec.size_px) * usize::from(spec.size_px) * 4
+    );
+    assert_eq!(count_lit_pixels(&pixels), 0);
+    assert_eq!(green_cap_pixels(&pixels), 0);
+    assert_eq!(offscreen.renderer().take_gpu_error(), None);
+}

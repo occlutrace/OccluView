@@ -194,6 +194,9 @@ impl CutManipulator {
     }
 
     pub(crate) fn plant_pose(&mut self, pose: DiscPose, keep_positive: bool) {
+        if !pose_is_valid(&pose) {
+            return;
+        }
         self.radius_mm = pose.radius_mm;
         self.mode = CutMode::Planted {
             pose,
@@ -293,9 +296,12 @@ impl CutManipulator {
             out.pose_changed = pose.is_some();
             return CutMode::Off;
         }
-        if input.wheel_notches != 0.0 {
-            self.radius_mm = scale_radius(self.radius_mm, input.wheel_notches);
-            out.pose_changed = true;
+        if input.wheel_notches.is_finite() && input.wheel_notches != 0.0 {
+            let next = scale_radius(self.radius_mm, input.wheel_notches);
+            if next.to_bits() != self.radius_mm.to_bits() {
+                self.radius_mm = next;
+                out.pose_changed = true;
+            }
         }
         let Some(sample) = input.surface_hit.filter(|sample| sample.point.is_finite()) else {
             out.pose_changed |= pose.is_some();
@@ -361,10 +367,13 @@ impl CutManipulator {
             keep_positive = !keep_positive;
             out.pose_changed = true;
         }
-        if input.wheel_notches != 0.0 {
-            self.radius_mm = scale_radius(pose.radius_mm, input.wheel_notches);
-            pose.radius_mm = self.radius_mm;
-            out.pose_changed = true;
+        if input.wheel_notches.is_finite() && input.wheel_notches != 0.0 {
+            let next = scale_radius(pose.radius_mm, input.wheel_notches);
+            if next.to_bits() != pose.radius_mm.to_bits() {
+                self.radius_mm = next;
+                pose.radius_mm = next;
+                out.pose_changed = true;
+            }
         }
         match drag {
             None => {
@@ -389,7 +398,7 @@ impl CutManipulator {
                 }
             }
         }
-        if pose_moved(&prev_pose, &pose) {
+        if pose != prev_pose {
             out.pose_changed = true;
         }
         CutMode::Planted {
@@ -398,6 +407,15 @@ impl CutManipulator {
             drag,
         }
     }
+}
+
+/// Whether a pose has a finite center, non-zero finite normal, and positive finite radius.
+pub(crate) fn pose_is_valid(pose: &DiscPose) -> bool {
+    pose.center.is_finite()
+        && pose.plane_normal.is_finite()
+        && pose.plane_normal.length_squared() > f32::EPSILON
+        && pose.radius_mm.is_finite()
+        && pose.radius_mm > 0.0
 }
 
 pub(crate) fn pose_moved(a: &DiscPose, b: &DiscPose) -> bool {

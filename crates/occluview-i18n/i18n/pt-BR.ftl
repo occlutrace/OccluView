@@ -46,6 +46,10 @@ help-gesture-mmb-drag = Arrastar BRM
 help-gesture-wheel-pinch = Roda / pinça
 help-gesture-mmb-click = Clique BRM
 help-gesture-mmb-scene-tab = BRM: aba da cena
+help-gesture-open = Ctrl/Command+O
+help-gesture-undo = Ctrl/Command+Z
+help-gesture-redo = Ctrl/Command+Y / Ctrl/Command+Shift+Z
+help-gesture-delete = Del
 
 help-basic-tools = Editar / Alinhar / Vista de corte
 help-basic-sculpt = Adicionar/Remover / Suavizar
@@ -780,6 +784,7 @@ align-session-closed-running = Alinhamento fechado — um ajuste ainda estava em
 align-session-kept = Alinhamento mantido — exporte para gravar
 
 recent-clear = Limpar recentes
+jump-list-recent-scans = Escaneamentos recentes
 
 scene-already-origin = Tudo já na posição original
 scene-positions-reset = Posições redefinidas (Ctrl+Z desfaz)

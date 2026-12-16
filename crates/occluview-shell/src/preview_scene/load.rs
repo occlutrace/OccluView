@@ -48,6 +48,11 @@ impl PreviewSceneState {
 
     /// Load `bytes`, inferring the format from `extension` and the leading content.
     pub(crate) fn from_bytes(extension: Option<&str>, bytes: &[u8]) -> Result<Self, ShellError> {
+        if bytes.len() > MAX_THUMBNAIL_INPUT_BYTES {
+            return Err(ShellError::Platform(format!(
+                "preview input too large: limit {MAX_THUMBNAIL_INPUT_BYTES} bytes"
+            )));
+        }
         let kind = infer_thumbnail_format(extension, bytes)?;
         let mesh = load_preview_mesh_from_bytes_kind(kind, bytes)?;
         Self::from_scene(single_mesh_scene(mesh))

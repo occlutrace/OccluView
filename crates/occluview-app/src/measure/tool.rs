@@ -149,6 +149,16 @@ impl MeasureTool {
     }
 
     pub(crate) fn set_probe(&mut self, probe: ThicknessProbe) {
+        let valid = probe.entry.is_finite()
+            && match probe.reading {
+                ThicknessReading::Wall { exit, thickness_mm } => {
+                    exit.is_finite() && thickness_mm.is_finite() && thickness_mm >= 0.0
+                }
+                ThicknessReading::Open => true,
+            };
+        if !valid {
+            return;
+        }
         self.probe = Some(probe);
     }
 

@@ -129,12 +129,12 @@ reason = "ring requires getrandom 0.2 while current UI, test, and signing stacks
 [[bans.skip]]
 name = "getrandom"
 version = "=0.3.4"
-reason = "ahash and proptest require getrandom 0.3 beside signing and tempfile users of 0.4"
+reason = "ahash and tempfile (for proptest) require getrandom 0.3 beside minisign and zip users of 0.4"
 
 [[bans.skip]]
 name = "hashbrown"
 version = "=0.16.1"
-reason = "gpu-allocator 0.28, selected by pinned wgpu 30, requires hashbrown 0.16 beside indexmap 0.17"
+reason = "accesskit consumers and gpu-allocator 0.28, selected by pinned wgpu 30, require hashbrown 0.16 beside current hashbrown 0.17"
 
 [[bans.skip]]
 name = "itertools"
@@ -194,7 +194,7 @@ reason = "winit 0.30 requires toolkit 0.19 beside toolkit 0.20 used by egui's cl
 [[bans.skip]]
 name = "syn"
 version = "=3.0.6"
-reason = "thiserror-impl 2.0.21 uses syn 3 while the other active derive macros use syn 2"
+reason = "thiserror-impl 2.0.21 and zbus macros use syn 3 while the remaining active derive macros use syn 2"
 
 [[bans.skip]]
 name = "thiserror"

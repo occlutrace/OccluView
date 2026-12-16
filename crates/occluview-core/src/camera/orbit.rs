@@ -28,6 +28,9 @@ impl Camera {
         if !yaw_delta.is_finite() || !pitch_delta.is_finite() {
             return;
         }
+        if yaw_delta.abs().to_bits() == 0 && pitch_delta.abs().to_bits() == 0 {
+            return;
+        }
 
         let Some((right, up, _forward)) = self.view_basis() else {
             return;
@@ -59,6 +62,9 @@ impl Camera {
 
         let from = trackball_project(from_ndc);
         let to = trackball_project(to_ndc);
+        if from.to_array().map(f32::to_bits) == to.to_array().map(f32::to_bits) {
+            return;
+        }
         let local_delta = Quat::from_rotation_arc(from, to);
         if !local_delta.is_finite() || local_delta.length_squared() <= f32::EPSILON {
             return;

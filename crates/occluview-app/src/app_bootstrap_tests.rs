@@ -565,6 +565,7 @@ fn crash_log_ring_keeps_only_the_most_recent_lines() {
 
 #[test]
 fn crash_report_includes_recent_log_lines() {
+    let _ring = lock_crash_log_for_test();
     push_crash_log_line("[    0.001s]  INFO occluview: booting".to_string());
     let report_tail = recent_log_lines();
     assert!(
@@ -588,6 +589,7 @@ fn the_window_loop_must_return_fatal_errors_instead_of_exiting_silently() {
 
 #[test]
 fn a_crash_report_never_carries_a_scan_path() {
+    let _ring = lock_crash_log_for_test();
     let secret_dir = "patients";
     let secret_stem = "surname-firstname-1980";
     let path = PathBuf::from(format!("/var/scans/{secret_dir}/{secret_stem}.stl"));
@@ -626,6 +628,7 @@ fn a_crash_report_never_carries_a_scan_path() {
 
 #[test]
 fn a_path_shaped_field_never_reaches_the_crash_buffer() {
+    let _ring = lock_crash_log_for_test();
     let _dispatch = crate::test_support::lock_tracing_dispatch();
     // Unique and separator-bearing, so the value is path-shaped.
     let secret = "patients/1980-surname-firstname/scan.stl";

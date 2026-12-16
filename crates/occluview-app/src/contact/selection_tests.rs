@@ -133,3 +133,31 @@ fn the_patch_rule_is_part_of_the_measurement_identity() {
         contact_job_keys(&scene, pair, true)
     );
 }
+
+#[test]
+fn a_triangle_less_subject_has_no_candidates() {
+    let mut scene = scene_of(vec![slab(1.0, 0.0)]);
+    let candidate = scene.meshes()[0].id();
+    let bare = Mesh::new(None, Vec::new(), Vec::new()).expect("empty mesh");
+    scene.add(SceneMesh::new(bare));
+    let subject = scene.meshes()[1].id();
+    assert!(antagonist_candidates(&scene, subject).is_empty());
+    assert_eq!(antagonist_for(&scene, subject), None);
+    assert!(!can_read_contacts(&scene, subject));
+    assert!(!antagonist_candidates(&scene, subject).contains(&candidate));
+}
+
+#[test]
+fn a_non_finite_transform_cannot_join_a_contact_measurement() {
+    let mut scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    scene.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::NAN);
+    let pair = ContactPair {
+        subject: ids[0],
+        antagonist: ids[1],
+    };
+    assert!(antagonist_candidates(&scene, ids[0]).is_empty());
+    assert!(!is_measurable_surface(&scene, ids[0]));
+    assert!(!can_read_contacts(&scene, ids[0]));
+    assert_eq!(contact_job_keys(&scene, pair, false), None);
+}

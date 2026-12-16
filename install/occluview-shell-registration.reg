@@ -1,6 +1,9 @@
 Windows Registry Editor Version 5.00
 
-; Manual fallback registration. Prefer `regsvr32 occluview_shell.dll`.
+; Manual fallback registration for the app associations, Preview handlers and Edit verbs.
+; `regsvr32 occluview_shell.dll` also registers the handler CLSIDs and extension
+; keys, but does not write the Applications, Capabilities, OpenWithList or Edit
+; verb entries below.
 ; Import as administrator; HKLM keys are written.
 ; Replace <DLL_PATH>, <APP_EXE_PATH> and <APP_DIR>; backslashes must be doubled.
 ; {E357FCCD-...} and {8895B1C6-...} are the shell's thumbnail and preview-handler

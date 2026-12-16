@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use glam::{Vec2, Vec3};
+use glam::{DVec3, Vec2, Vec3};
 
 use super::cap_lawson::CapMesh;
 use super::cap_support::TakenTriangles;
 use super::{EditVertex, GeneratedVertexPolicy};
-use crate::numeric::{basis_from_normal, count_as_f32};
+use crate::numeric::{basis_from_normal, count_as_f32, narrow_f64_to_f32};
 
 const BISECT_LENGTH_FACTOR: f32 = std::f32::consts::SQRT_2;
 
@@ -59,22 +59,20 @@ pub(super) fn refine_cap(
         .iter()
         .map(|vertex| Vec3::from_array(vertex.position))
         .collect();
+    let projected = (domain == CapDomain::Plane).then(|| project_to_rim_plane(&positions));
+    let uv = projected.filter(|uv| uv.len() == rim_len && uv.iter().all(|point| point.is_finite()));
     let mut patch = CapPatch {
-        uv: (domain == CapDomain::Plane).then(|| project_to_rim_plane(&positions)),
+        uv,
         positions,
         scale: Vec::new(),
         vertices: rim.to_vec(),
         parents: Vec::new(),
     };
-    #[expect(
-        clippy::manual_midpoint,
-        reason = "preserve established last-bit cap geometry"
-    )]
     let scale = (0..rim_len)
         .map(|index| {
             let prev = (index + rim_len - 1) % rim_len;
             let next = (index + 1) % rim_len;
-            (patch.length(index, prev) + patch.length(index, next)) * 0.5
+            average_f32(patch.length(index, prev), patch.length(index, next))
         })
         .collect();
     patch.scale = scale;
@@ -107,33 +105,65 @@ pub(super) fn refine_cap(
 
 fn project_to_rim_plane(rim: &[Vec3]) -> Vec<Vec2> {
     let rim_len = rim.len();
-    let mut centroid = Vec3::ZERO;
+    let mut centroid = DVec3::ZERO;
     for &point in rim {
-        centroid += point;
+        centroid += point.as_dvec3();
     }
-    centroid /= count_as_f32(rim_len.max(1));
+    centroid /= f64::from(count_as_f32(rim_len.max(1)));
 
     // Newell normal about the centroid avoids far-origin cancellation.
-    let mut normal = Vec3::ZERO;
+    let mut normal = DVec3::ZERO;
     for index in 0..rim_len {
-        let current = rim[index] - centroid;
-        let next = rim[(index + 1) % rim_len] - centroid;
+        let current = rim[index].as_dvec3() - centroid;
+        let next = rim[(index + 1) % rim_len].as_dvec3() - centroid;
         normal.x += (current.y - next.y) * (current.z + next.z);
         normal.y += (current.z - next.z) * (current.x + next.x);
         normal.z += (current.x - next.x) * (current.y + next.y);
     }
-    let normal = if normal.is_finite() && normal.length_squared() > f32::EPSILON {
-        normal.normalize()
+    let normal = if normal.is_finite() && normal.length_squared() > f64::EPSILON {
+        normal.normalize().as_vec3()
     } else {
         Vec3::Z
     };
     let (tangent_u, tangent_v) = basis_from_normal(normal);
-    rim.iter()
-        .map(|&point| {
-            let relative = point - centroid;
-            Vec2::new(relative.dot(tangent_u), relative.dot(tangent_v))
-        })
-        .collect()
+    let (tangent_u, tangent_v) = (tangent_u.as_dvec3(), tangent_v.as_dvec3());
+    let mut projected = Vec::with_capacity(rim_len);
+    for &point in rim {
+        let relative = point.as_dvec3() - centroid;
+        let x = relative.dot(tangent_u);
+        let y = relative.dot(tangent_v);
+        let (x, y) = (narrow_f64_to_f32(x), narrow_f64_to_f32(y));
+        if !x.is_finite() || !y.is_finite() {
+            return Vec::new();
+        }
+        projected.push(Vec2::new(x, y));
+    }
+    projected
+}
+
+#[expect(
+    clippy::manual_midpoint,
+    reason = "preserve established last-bit cap geometry while avoiding overflow"
+)]
+fn average_f32(a: f32, b: f32) -> f32 {
+    let midpoint = (a + b) * 0.5;
+    if midpoint.is_finite() || !a.is_finite() || !b.is_finite() {
+        midpoint
+    } else {
+        a * 0.5 + b * 0.5
+    }
+}
+
+fn average_vec2(a: Vec2, b: Vec2) -> Vec2 {
+    Vec2::new(average_f32(a.x, b.x), average_f32(a.y, b.y))
+}
+
+fn average_vec3(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3::new(
+        average_f32(a.x, b.x),
+        average_f32(a.y, b.y),
+        average_f32(a.z, b.z),
+    )
 }
 
 struct CapPatch {
@@ -187,18 +217,21 @@ impl CapPatch {
                 continue;
             };
             let (u, v) = key;
-            #[expect(
-                clippy::manual_midpoint,
-                reason = "preserve established last-bit cap geometry"
-            )]
-            let target = (self.scale[u] + self.scale[v]) * 0.5;
-            if self.length(u, v) <= BISECT_LENGTH_FACTOR * target {
+            let target = average_f32(self.scale[u], self.scale[v]);
+            let length = self.length(u, v);
+            if !(length.is_finite() && target.is_finite() && target > 0.0) {
+                continue;
+            }
+            if length <= BISECT_LENGTH_FACTOR * target {
+                continue;
+            }
+            let midpoint = average_vec3(self.positions[u], self.positions[v]);
+            let planar = self.uv.as_ref().map(|uv| average_vec2(uv[u], uv[v]));
+            if !midpoint.is_finite() || planar.is_some_and(|point| !point.is_finite()) {
                 continue;
             }
             let midpoint_index = self.positions.len();
-            let midpoint = (self.positions[u] + self.positions[v]) * 0.5;
-            if let Some(uv) = self.uv.as_mut() {
-                let planar = (uv[u] + uv[v]) * 0.5;
+            if let (Some(uv), Some(planar)) = (self.uv.as_mut(), planar) {
                 uv.push(planar);
             }
             self.vertices
@@ -242,7 +275,8 @@ impl CapPatch {
         )]
         let factor = factor.min(f64::from(f32::MAX)) as f32;
         for s in &mut self.scale {
-            *s *= factor;
+            let scaled = *s * factor;
+            *s = if scaled.is_finite() { scaled } else { f32::MAX };
         }
     }
 }
@@ -256,20 +290,22 @@ fn midpoint_vertex(
     match policy {
         GeneratedVertexPolicy::InterpolateBoundary => {
             let mut color = [0u16; 4];
-            let mut uv = [0.0f32; 2];
             for &endpoint in &endpoints {
                 let vertex = &attrs[endpoint];
                 for (sum, &channel) in color.iter_mut().zip(&vertex.color) {
                     *sum += u16::from(channel);
                 }
-                uv[0] += vertex.uv[0];
-                uv[1] += vertex.uv[1];
             }
+            let first = attrs[endpoints[0]].uv;
+            let second = attrs[endpoints[1]].uv;
             let mut vertex = EditVertex::at(position.to_array());
             for (channel, &sum) in vertex.color.iter_mut().zip(&color) {
                 *channel = u8::try_from(sum / 2).unwrap_or(u8::MAX);
             }
-            vertex.uv = [uv[0] / 2.0, uv[1] / 2.0];
+            vertex.uv = [
+                average_f32(first[0], second[0]),
+                average_f32(first[1], second[1]),
+            ];
             vertex
         }
     }

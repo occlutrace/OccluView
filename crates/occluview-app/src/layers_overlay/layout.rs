@@ -61,6 +61,9 @@ pub(super) fn layer_overlay_rect_for_state(
     layer_count: usize,
     expanded: bool,
 ) -> egui::Rect {
+    if !viewport_rect.is_finite() {
+        return egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::ZERO);
+    }
     let offset = LAYER_OVERLAY_TOP_OFFSET_PX
         .min(viewport_rect.width().max(0.0))
         .min(viewport_rect.height().max(0.0));

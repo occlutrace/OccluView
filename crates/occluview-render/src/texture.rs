@@ -5,9 +5,16 @@ use occluview_core::MeshTexture;
 use crate::contact_texture::inert_field_texture;
 use crate::pipeline::Renderer;
 
-/// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or `limit` is 0.
+/// Box-filter `tex` until both sides fit `limit`; `None` when it already fits,
+/// `limit` is 0, or its pixel buffer does not match its dimensions.
 fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     if limit == 0 || (tex.width <= limit && tex.height <= limit) {
+        return None;
+    }
+    let expected = (tex.width as usize)
+        .checked_mul(tex.height as usize)
+        .and_then(|pixels| pixels.checked_mul(4));
+    if expected != Some(tex.rgba.len()) {
         return None;
     }
     let factor = tex.width.max(tex.height).div_ceil(limit);
@@ -345,6 +352,16 @@ mod tests {
         let fitted = super::fit_to_device(&texture, 2).expect("3 px is over a 2 px limit");
         assert_eq!((fitted.width, fitted.height), (2, 1));
         assert_eq!(fitted.rgba, vec![0, 0, 0, 255, 200, 200, 200, 255]);
+    }
+
+    #[test]
+    fn an_oversized_texture_with_a_mismatched_buffer_is_not_boxed() {
+        let texture = occluview_core::MeshTexture {
+            width: u32::MAX,
+            height: u32::MAX,
+            rgba: Vec::new(),
+        };
+        assert!(super::fit_to_device(&texture, 2).is_none());
     }
 
     #[test]

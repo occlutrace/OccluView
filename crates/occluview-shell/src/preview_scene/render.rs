@@ -20,6 +20,8 @@ impl PreviewSceneState {
             }
         }
         if changed {
+            #[cfg(test)]
+            let _guard = occluview_core::test_support::acquire_render_test_guard("shell");
             self.prepared_scene = self
                 .offscreen
                 .prepare_scene(&prepared_scene_sources(&self.scene));

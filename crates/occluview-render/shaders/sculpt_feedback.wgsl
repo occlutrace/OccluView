@@ -101,7 +101,8 @@ fn fs_sculpt_feedback(in: VertexOut) -> @location(0) vec4<f32> {
         sculpt_brush.knife_axis_min_length,
     );
     var brush_n = sculpt_brush.normal;
-    if length(brush_n) < 0.001 {
+    let brush_len = length(brush_n);
+    if !(brush_len >= 0.001) || brush_len > 1.0e38 {
         brush_n = vec3<f32>(0.0, 0.0, 1.0);
     } else {
         brush_n = normalize(brush_n);

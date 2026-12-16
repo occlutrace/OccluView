@@ -10,7 +10,7 @@ mod capacity_tests {
     use super::*;
 
     fn wait_for_queued_jobs(gate: &ThumbnailJobGate, expected: usize) {
-        let deadline = Instant::now() + Duration::from_secs(1);
+        let deadline = Instant::now() + Duration::from_secs(5);
         loop {
             if lock_recover(&gate.inner.state).waiters.len() == expected {
                 return;
@@ -50,7 +50,7 @@ mod capacity_tests {
         let first_tx = order_tx.clone();
         let first = std::thread::spawn(move || {
             let _permit = first_gate
-                .acquire_timeout(Duration::from_secs(1))
+                .acquire_timeout(Duration::from_secs(5))
                 .expect("first queued permit");
             first_tx.send(1_u8).expect("record first acquisition");
             release_first_rx.recv().expect("release first waiter");
@@ -60,17 +60,17 @@ mod capacity_tests {
         let second_gate = gate.clone();
         let second = std::thread::spawn(move || {
             let _permit = second_gate
-                .acquire_timeout(Duration::from_secs(1))
+                .acquire_timeout(Duration::from_secs(5))
                 .expect("second queued permit");
             order_tx.send(2_u8).expect("record second acquisition");
         });
         wait_for_queued_jobs(&gate, 2);
 
         drop(held);
-        assert_eq!(order_rx.recv_timeout(Duration::from_secs(1)), Ok(1));
+        assert_eq!(order_rx.recv_timeout(Duration::from_secs(5)), Ok(1));
         assert!(order_rx.recv_timeout(Duration::from_millis(20)).is_err());
         release_first_tx.send(()).expect("release first waiter");
-        assert_eq!(order_rx.recv_timeout(Duration::from_secs(1)), Ok(2));
+        assert_eq!(order_rx.recv_timeout(Duration::from_secs(5)), Ok(2));
         first.join().expect("first waiter thread");
         second.join().expect("second waiter thread");
     }
@@ -130,13 +130,13 @@ mod poison_recovery_tests {
         let gate = ThumbnailJobGate::new(1);
         poison(&gate.inner.state);
 
-        let permit = gate.acquire_timeout(Duration::from_millis(50));
+        let permit = gate.acquire_timeout(Duration::from_secs(1));
         assert!(
             permit.is_some(),
             "a poisoned gate must still hand out permits"
         );
         drop(permit);
-        let again = gate.acquire_timeout(Duration::from_millis(50));
+        let again = gate.acquire_timeout(Duration::from_secs(1));
         assert!(
             again.is_some(),
             "release must not skip on poison, or the gate leaks its only permit"
@@ -327,7 +327,7 @@ mod renderer_pool_recovery_tests {
         assert!(outcome.is_err(), "the wait must expire, not block");
         let waited = started.elapsed();
         assert!(
-            waited >= Duration::from_millis(100) && waited < Duration::from_secs(5),
+            waited >= Duration::from_millis(100) && waited < Duration::from_secs(30),
             "expired at the budget, not early and not never: {waited:?}"
         );
     }

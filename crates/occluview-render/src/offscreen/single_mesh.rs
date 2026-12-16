@@ -159,7 +159,11 @@ impl Offscreen {
         let bbox = mesh.bbox();
         let camera = cut_view_camera(&cut.plane, bbox);
         // Twice the half diagonal covers any plane through the bounds.
-        let half_extent = bbox.half_diagonal() * 2.0;
+        let half_extent = if bbox.is_empty() {
+            0.0
+        } else {
+            bbox.half_diagonal() * 2.0
+        };
         self.render_with_cut_with_deadline(CutMeshRequest {
             mesh,
             camera: &camera,
@@ -399,8 +403,11 @@ impl Offscreen {
         cut: &CutViewSpec,
         half_extent: f32,
     ) {
-        let (cap_verts, cap_indices) =
-            cap_quad(&cut.plane, mesh.bbox().center().to_array(), half_extent);
+        let center = mesh.bbox().center().to_array();
+        if !half_extent.is_finite() || center.iter().any(|value| !value.is_finite()) {
+            return;
+        }
+        let (cap_verts, cap_indices) = cap_quad(&cut.plane, center, half_extent);
         let cap_vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occluview cap vertex buffer"),
             size: (cap_verts.len() * 12) as u64,

@@ -64,7 +64,7 @@ impl HelpRow {
 }
 
 const HELP_ROWS: &[HelpRow] = &[
-    HelpRow::shortcut("Ctrl+O", "Ctrl+O"),
+    HelpRow::catalog(crate::i18n::message_id!("help-gesture-open"), "Ctrl+O"),
     HelpRow::catalog(
         crate::i18n::message_id!("help-gesture-rmb-drag"),
         "RMB drag",
@@ -82,9 +82,15 @@ const HELP_ROWS: &[HelpRow] = &[
         "MMB click",
     ),
     HelpRow::message("E / A / C", crate::i18n::message_id!("help-basic-tools")),
-    HelpRow::shortcut("Ctrl+Z", "Ctrl+Z"),
-    HelpRow::shortcut("Ctrl+Y / Ctrl+Shift+Z", "Ctrl+Y / Ctrl+Shift+Z"),
-    HelpRow::shortcut("Delete", "Delete / Backspace"),
+    HelpRow::catalog(crate::i18n::message_id!("help-gesture-undo"), "Ctrl+Z"),
+    HelpRow::catalog(
+        crate::i18n::message_id!("help-gesture-redo"),
+        "Ctrl+Y / Ctrl+Shift+Z",
+    ),
+    HelpRow::catalog(
+        crate::i18n::message_id!("help-gesture-delete"),
+        "Delete / Backspace",
+    ),
     HelpRow::message("1 / 2", crate::i18n::message_id!("help-basic-sculpt")),
     HelpRow::shortcut("F6 / Shift+F6", "F6 / Shift+F6"),
     HelpRow::catalog_message(
@@ -183,7 +189,7 @@ fn draw_help_rows(
         };
         let label = match row.label {
             HelpLabel::Shortcut(label) => crate::i18n::platform_shortcut_text(label),
-            HelpLabel::Catalog(id) => crate::i18n::platform_shortcut_text(&locale.tr(id)),
+            HelpLabel::Catalog(id) => locale.tr(id),
         };
         ui.allocate_ui_with_layout(
             egui::vec2(ui.available_width(), row_height),
@@ -244,6 +250,15 @@ mod tests {
         assert_eq!(
             locale.tr(crate::i18n::message_id!("help-gesture-wheel-pinch")),
             "Колесо / сведение"
+        );
+        assert_eq!(
+            locale.tr(crate::i18n::message_id!("help-gesture-delete")),
+            "Del"
+        );
+        let german = crate::i18n::LocaleManager::for_tests_in(&["de"]);
+        assert_eq!(
+            german.tr(crate::i18n::message_id!("help-gesture-delete")),
+            "Entf"
         );
         for row in HELP_ROWS {
             if let HelpLabel::Catalog(id) = row.label {

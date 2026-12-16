@@ -1,9 +1,9 @@
 //! Planar ear-clipping of one boundary loop, in local ring indices.
 
-use glam::Vec3;
+use glam::DVec3;
 
 use crate::holes_walk::vertex_position;
-use crate::numeric::basis_from_normal;
+use crate::numeric::{basis_from_normal, narrow_f64_to_f32};
 use crate::{MeshEditBuffers, MeshEditError};
 
 const MAX_SMALL_EARCLIP_EDGES: usize = 64;
@@ -20,37 +20,46 @@ pub(crate) fn ear_clip_cap(
     }
     let loop_len = boundary_loop.len();
 
-    let mut centroid = Vec3::ZERO;
-    for &vertex_index in boundary_loop {
-        centroid += vertex_position(mesh, vertex_index)?;
-    }
     let loop_len_u16 = u16::try_from(loop_len).map_err(|_| MeshEditError::InvalidOptions {
         reason: format!(
             "boundary loop length {loop_len} exceeds the conservative hole-filling limit"
         ),
     })?;
-    centroid /= f32::from(loop_len_u16);
+    let mut centroid = DVec3::ZERO;
+    for &vertex_index in boundary_loop {
+        centroid += vertex_position(mesh, vertex_index)?.as_dvec3();
+    }
+    centroid /= f64::from(loop_len_u16);
 
-    let mut normal = Vec3::ZERO;
+    let mut normal = DVec3::ZERO;
     for index in 0..loop_len {
-        let current = vertex_position(mesh, boundary_loop[index])? - centroid;
-        let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])? - centroid;
+        let current = vertex_position(mesh, boundary_loop[index])?.as_dvec3() - centroid;
+        let next =
+            vertex_position(mesh, boundary_loop[(index + 1) % loop_len])?.as_dvec3() - centroid;
         normal.x += (current.y - next.y) * (current.z + next.z);
         normal.y += (current.z - next.z) * (current.x + next.x);
         normal.z += (current.x - next.x) * (current.y + next.y);
     }
 
-    if !normal.is_finite() || normal.length_squared() <= f32::EPSILON {
+    if !normal.is_finite() || normal.length_squared() <= f64::EPSILON {
         return Ok(Vec::new());
     }
-    let normal = normal.normalize();
+    let normal = normal.normalize().as_vec3();
     let (u, v) = basis_from_normal(normal);
+    let centroid = centroid.as_vec3();
+    let (u, v) = (u.as_dvec3(), v.as_dvec3());
 
     let projected: Vec<[f32; 2]> = boundary_loop
         .iter()
         .map(|&vertex_index| {
-            let relative = vertex_position(mesh, vertex_index).map(|position| position - centroid);
-            relative.map(|relative| [relative.dot(u), relative.dot(v)])
+            let relative = vertex_position(mesh, vertex_index)
+                .map(|position| position.as_dvec3() - centroid.as_dvec3());
+            relative.map(|relative| {
+                [
+                    narrow_f64_to_f32(relative.dot(u)),
+                    narrow_f64_to_f32(relative.dot(v)),
+                ]
+            })
         })
         .collect::<Result<_, _>>()?;
 
@@ -96,31 +105,39 @@ fn ear_clip_cap_linked_ring(
         return Ok(Vec::new());
     };
 
-    let mut centroid_sum = glam::DVec3::ZERO;
+    let mut centroid_sum = DVec3::ZERO;
     for &vertex_index in boundary_loop {
         centroid_sum += vertex_position(mesh, vertex_index)?.as_dvec3();
     }
-    let centroid = (centroid_sum / f64::from(loop_len_u16)).as_vec3();
+    let centroid = centroid_sum / f64::from(loop_len_u16);
 
-    let mut normal = Vec3::ZERO;
+    let mut normal = DVec3::ZERO;
     for index in 0..loop_len {
-        let current = vertex_position(mesh, boundary_loop[index])? - centroid;
-        let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])? - centroid;
+        let current = vertex_position(mesh, boundary_loop[index])?.as_dvec3() - centroid;
+        let next =
+            vertex_position(mesh, boundary_loop[(index + 1) % loop_len])?.as_dvec3() - centroid;
         normal.x += (current.y - next.y) * (current.z + next.z);
         normal.y += (current.z - next.z) * (current.x + next.x);
         normal.z += (current.x - next.x) * (current.y + next.y);
     }
-    if !normal.is_finite() || normal.length_squared() <= f32::EPSILON {
+    if !normal.is_finite() || normal.length_squared() <= f64::EPSILON {
         return Ok(Vec::new());
     }
-    let normal = normal.normalize();
+    let normal = normal.normalize().as_vec3();
     let (u, v) = basis_from_normal(normal);
+    let (u, v) = (u.as_dvec3(), v.as_dvec3());
 
     let projected: Vec<[f32; 2]> = boundary_loop
         .iter()
         .map(|&vertex_index| {
-            let relative = vertex_position(mesh, vertex_index).map(|position| position - centroid);
-            relative.map(|relative| [relative.dot(u), relative.dot(v)])
+            let relative =
+                vertex_position(mesh, vertex_index).map(|position| position.as_dvec3() - centroid);
+            relative.map(|relative| {
+                [
+                    narrow_f64_to_f32(relative.dot(u)),
+                    narrow_f64_to_f32(relative.dot(v)),
+                ]
+            })
         })
         .collect::<Result<_, _>>()?;
 

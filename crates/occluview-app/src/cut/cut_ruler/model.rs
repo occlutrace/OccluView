@@ -23,6 +23,19 @@ pub(crate) struct SliceCam {
 }
 
 impl SliceCam {
+    /// Plane normal and offset, or `None` when the camera cannot define a finite plane.
+    pub(crate) fn try_plane_signature(self) -> Option<(Vec3, f32)> {
+        if !self.focus.is_finite() {
+            return None;
+        }
+        let normal = self.normal.try_normalize()?;
+        let offset = normal.dot(self.focus);
+        if !(normal.is_finite() && offset.is_finite()) {
+            return None;
+        }
+        Some(self.plane_signature())
+    }
+
     fn plane_signature(self) -> (Vec3, f32) {
         let normal = self.normal.normalize_or(Vec3::Y);
         (normal, normal.dot(self.focus))
@@ -171,6 +184,15 @@ impl SlicePlaneMap {
         half_ratio: f32,
         basis: SliceBasis,
     ) -> (Vec3, f32) {
+        let fallback = (focus, half_extent.max(0.1));
+        if !focus.is_finite()
+            || !image_rect.is_finite()
+            || !cursor.is_finite()
+            || !half_ratio.is_finite()
+            || half_ratio <= 0.0
+        {
+            return fallback;
+        }
         let right = basis.right;
         let up = basis.up;
         let half = f64::from(half_extent.max(0.1));
@@ -182,6 +204,9 @@ impl SlicePlaneMap {
         let world_cursor = focus + dir * (half as f32);
         let new_half = (half * f64::from(half_ratio)) as f32;
         let new_focus = world_cursor - dir * new_half;
+        if !new_focus.is_finite() || !new_half.is_finite() {
+            return fallback;
+        }
         (new_focus, new_half)
     }
 
@@ -211,7 +236,10 @@ pub(crate) struct CutRuler {
 impl CutRuler {
     /// Clear the measurement when the live plane differs from the placed plane.
     pub(crate) fn sync_plane(&mut self, cam: SliceCam) {
-        let live = cam.plane_signature();
+        let Some(live) = cam.try_plane_signature() else {
+            self.clear();
+            return;
+        };
         let stale = self.plane.is_some_and(|(n, d)| {
             n.dot(live.0) < 1.0 - PLANE_NORMAL_EPS || (d - live.1).abs() > PLANE_DISTANCE_EPS
         });
@@ -222,12 +250,18 @@ impl CutRuler {
 
     /// Place a distance point; a third point starts over and drops any thickness.
     pub(crate) fn place(&mut self, world: Vec3, cam: SliceCam) {
+        let Some(plane) = cam.try_plane_signature() else {
+            return;
+        };
+        if !world.is_finite() {
+            return;
+        }
         self.thickness = None;
         if self.anchors.len() >= 2 {
             self.anchors.clear();
         }
         self.anchors.push(world);
-        self.plane = Some(cam.plane_signature());
+        self.plane = Some(plane);
     }
 
     pub(crate) fn set_thickness(
@@ -237,13 +271,23 @@ impl CutRuler {
         thickness_mm: f32,
         cam: SliceCam,
     ) {
+        if !entry.is_finite()
+            || !exit.is_finite()
+            || !thickness_mm.is_finite()
+            || thickness_mm < 0.0
+        {
+            return;
+        }
+        let Some(plane) = cam.try_plane_signature() else {
+            return;
+        };
         self.anchors.clear();
         self.thickness = Some(ThicknessMark {
             entry,
             exit,
             thickness_mm,
         });
-        self.plane = Some(cam.plane_signature());
+        self.plane = Some(plane);
     }
 
     pub(crate) fn clear(&mut self) {

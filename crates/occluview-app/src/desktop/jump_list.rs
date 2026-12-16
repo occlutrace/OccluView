@@ -23,14 +23,15 @@ use windows::Win32::UI::Shell::{
     DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW, ShellLink,
 };
 
-use crate::desktop::jump_list_model::JumpListItem;
+use crate::desktop::app_paths::app_state_dir;
+use crate::desktop::jump_list_model::{recent_scans_category, JumpListItem};
 use crate::desktop::recent_files::RecentFiles;
+use crate::i18n::os::SystemLocaleSource;
+use crate::i18n::LocaleManager;
 use crate::APP_USER_MODEL_ID;
 
-const CATEGORY: &str = "Recent scans";
-
 /// Replace the app's shell Jump List with `recent`'s entries in one
-/// "Recent scans" category; an empty list deletes the Jump List. COM is
+/// localized recent-scans category; an empty list deletes the Jump List. COM is
 /// initialized for the calling thread for the duration of the call.
 pub(crate) fn publish_recent_files(recent: &RecentFiles) -> windows::core::Result<()> {
     let items = recent.jump_list_items(recent.entries().len().max(1));
@@ -44,6 +45,7 @@ pub(crate) fn publish_recent_files(recent: &RecentFiles) -> windows::core::Resul
             destination_list.DeleteList(&HSTRING::from(APP_USER_MODEL_ID))?;
             return Ok(());
         }
+        let category = localized_recent_scans_category();
         let exe_path = std::env::current_exe().map_err(|error| {
             windows::core::Error::new(
                 windows::Win32::Foundation::E_FAIL,
@@ -62,11 +64,17 @@ pub(crate) fn publish_recent_files(recent: &RecentFiles) -> windows::core::Resul
         }
 
         let object_array: IObjectArray = collection.cast()?;
-        destination_list.AppendCategory(&HSTRING::from(CATEGORY), &object_array)?;
+        destination_list.AppendCategory(&HSTRING::from(category), &object_array)?;
         destination_list.CommitList()?;
     }
 
     Ok(())
+}
+
+fn localized_recent_scans_category() -> String {
+    let state_dir = app_state_dir();
+    let (locale, _) = LocaleManager::startup(state_dir.as_deref(), &SystemLocaleSource);
+    recent_scans_category(&locale)
 }
 
 fn shell_link_for_item(exe_path: &Path, item: &JumpListItem) -> windows::core::Result<IShellLinkW> {

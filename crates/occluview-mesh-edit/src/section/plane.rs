@@ -12,7 +12,8 @@ pub enum SectionError {
     /// Normal length differs from one by more than `1.0e-4`.
     #[error("section plane normal was not unit length")]
     NonUnitNormal,
-    /// Zero-length normal, reported as [`SectionError::NonUnitNormal`].
+    /// Zero-length normal category; [`SectionPlane::new`] rejects zero-length normals as
+    /// [`SectionError::NonUnitNormal`].
     #[error("section plane normal was degenerate (near-zero length)")]
     DegenerateNormal,
 }

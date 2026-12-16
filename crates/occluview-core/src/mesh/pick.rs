@@ -1,4 +1,4 @@
-use glam::Vec3;
+use glam::{DVec3, Vec3};
 
 use super::bvh::{DirtyVertexRay, TriangleBvh};
 use super::{LiveRayPick, Mesh, MeshKind, Vertex};
@@ -67,12 +67,25 @@ impl Mesh {
         let [a, b, c] = corners else {
             return None;
         };
-        let a = vertices.get(usize::try_from(*a).ok()?)?;
-        let b = vertices.get(usize::try_from(*b).ok()?)?;
-        let c = vertices.get(usize::try_from(*c).ok()?)?;
-        let normal = (Vec3::from_array(b.position) - Vec3::from_array(a.position))
-            .cross(Vec3::from_array(c.position) - Vec3::from_array(a.position))
-            .normalize_or_zero();
+        let a = DVec3::from_array(
+            vertices
+                .get(usize::try_from(*a).ok()?)?
+                .position
+                .map(f64::from),
+        );
+        let b = DVec3::from_array(
+            vertices
+                .get(usize::try_from(*b).ok()?)?
+                .position
+                .map(f64::from),
+        );
+        let c = DVec3::from_array(
+            vertices
+                .get(usize::try_from(*c).ok()?)?
+                .position
+                .map(f64::from),
+        );
+        let normal = (b - a).cross(c - a).try_normalize()?.as_vec3();
         (normal.length_squared() > f32::EPSILON && normal.is_finite()).then_some(normal)
     }
 

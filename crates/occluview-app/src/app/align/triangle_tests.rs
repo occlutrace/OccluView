@@ -3,7 +3,7 @@ use glam::Vec3;
 use occluview_core::{Mesh, SceneMesh, Vertex};
 
 #[test]
-fn an_overflowing_triangle_falls_back_to_the_z_normal() {
+fn a_large_finite_triangle_keeps_its_unit_normal() {
     let mesh = Mesh::new(
         Some("overflow".to_string()),
         vec![
@@ -15,10 +15,11 @@ fn an_overflowing_triangle_falls_back_to_the_z_normal() {
     )
     .expect("test mesh");
 
-    assert_eq!(
-        super::triangle_normal(&SceneMesh::new(mesh), 0),
-        Vec3::Z,
-        "an overflowing cross product must not become a pair normal",
+    let normal = super::triangle_normal(&SceneMesh::new(mesh), 0);
+    let expected = Vec3::splat(1.0 / 3.0_f32.sqrt());
+    assert!(
+        (normal - expected).length() < 1e-6,
+        "a large finite triangle must keep its unit diagonal normal, got {normal:?}",
     );
 }
 

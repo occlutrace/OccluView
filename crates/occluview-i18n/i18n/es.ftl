@@ -45,6 +45,10 @@ help-gesture-mmb-drag = Arrastrar con BCM
 help-gesture-wheel-pinch = Rueda / pellizco
 help-gesture-mmb-click = Clic BCM
 help-gesture-mmb-scene-tab = BCM: pestaña de escena
+help-gesture-open = Ctrl/Command+O
+help-gesture-undo = Ctrl/Command+Z
+help-gesture-redo = Ctrl/Command+Y / Ctrl/Command+Shift+Z
+help-gesture-delete = Supr
 
 help-basic-tools = Editar / Alinear / Vista de corte
 help-basic-sculpt = Añadir/Quitar / Suavizar
@@ -779,6 +783,7 @@ align-session-closed-running = Alineación cerrada — un ajuste corría y se so
 align-session-kept = Alineación guardada — exporta el escaneo para escribirla
 
 recent-clear = Limpiar recientes
+jump-list-recent-scans = Escaneos recientes
 
 scene-already-origin = Todo ya en su posición original
 scene-positions-reset = Posiciones restablecidas (Ctrl+Z deshace)

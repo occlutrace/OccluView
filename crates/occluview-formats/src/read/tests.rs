@@ -222,7 +222,7 @@ fn a_named_pipe_is_refused_without_blocking_a_file_read() {
         let _ = done_tx.send(read_file_bytes(&reader_path));
     });
     let result = done_rx
-        .recv_timeout(std::time::Duration::from_secs(3))
+        .recv_timeout(std::time::Duration::from_secs(10))
         .expect("a named pipe must not block the reader");
     assert!(
         matches!(

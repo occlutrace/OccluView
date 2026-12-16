@@ -294,7 +294,9 @@ impl Cloud {
     }
 
     fn outside(&self, position: DVec3, radius: f64) -> bool {
-        self.points.is_empty()
+        !radius.is_finite()
+            || radius <= 0.0
+            || self.points.is_empty()
             || !position.is_finite()
             || position.cmplt(self.min - radius).any()
             || position.cmpgt(self.max + radius).any()
@@ -313,30 +315,67 @@ impl Cloud {
         let home = self.cell_of(position);
         let reach = (radius / self.cell).ceil() as i64;
         let limit = radius * radius;
+        let sizes = self.dims.map(|dim| i64::try_from(dim).unwrap_or(i64::MAX));
+        let (mut first, mut last) = (0i64, 0i64);
+        for axis in 0..3 {
+            let home = home[axis];
+            let size = sizes[axis];
+            let nearest = if home < 0 {
+                -home
+            } else if home >= size {
+                home - (size - 1)
+            } else {
+                0
+            };
+            let farthest = home.abs().max((home - (size - 1)).abs());
+            first = first.max(nearest);
+            last = last.max(farthest);
+        }
+        let top = reach.min(last);
+        if first > top {
+            return None;
+        }
         let mut best: Option<(u32, f64)> = None;
-        for ring in 0..=reach {
-            for dz in -ring..=ring {
-                for dy in -ring..=ring {
-                    let shell = dz.abs() == ring || dy.abs() == ring;
-                    let mut visit = |dx: i64| {
-                        for &ordinal in self.members([home[0] + dx, home[1] + dy, home[2] + dz]) {
-                            let distance = self.points[ordinal as usize]
-                                .position
-                                .distance_squared(position);
-                            if distance <= limit
-                                && best.is_none_or(|(other, found)| {
-                                    distance.total_cmp(&found).then(ordinal.cmp(&other)).is_lt()
-                                })
-                            {
-                                best = Some((ordinal, distance));
-                            }
+        for ring in first..=top {
+            let span = |axis: usize| -> Option<(i64, i64)> {
+                let home = home[axis];
+                let low = (-ring).max(-home);
+                let high = ring.min(sizes[axis] - 1 - home);
+                (low <= high).then_some((low, high))
+            };
+            let (Some((zlo, zhi)), Some((ylo, yhi)), Some((xlo, xhi))) =
+                (span(2), span(1), span(0))
+            else {
+                continue;
+            };
+            let mut visit = |dx: i64, dy: i64, dz: i64| {
+                for &ordinal in self.members([home[0] + dx, home[1] + dy, home[2] + dz]) {
+                    let distance = self.points[ordinal as usize]
+                        .position
+                        .distance_squared(position);
+                    if distance <= limit
+                        && best.is_none_or(|(other, found)| {
+                            distance.total_cmp(&found).then(ordinal.cmp(&other)).is_lt()
+                        })
+                    {
+                        best = Some((ordinal, distance));
+                    }
+                }
+            };
+            for dz in zlo..=zhi {
+                let z_edge = dz.abs() == ring;
+                for dy in ylo..=yhi {
+                    if z_edge || dy.abs() == ring {
+                        for dx in xlo..=xhi {
+                            visit(dx, dy, dz);
                         }
-                    };
-                    if shell {
-                        (-ring..=ring).for_each(&mut visit);
                     } else {
-                        visit(-ring);
-                        visit(ring);
+                        if xlo <= -ring && -ring <= xhi {
+                            visit(-ring, dy, dz);
+                        }
+                        if ring != -ring && xlo <= ring && ring <= xhi {
+                            visit(ring, dy, dz);
+                        }
                     }
                 }
             }
@@ -358,10 +397,17 @@ impl Cloud {
         }
         let low = self.cell_of(position - radius);
         let high = self.cell_of(position + radius);
+        let sizes = self.dims.map(|dim| i64::try_from(dim).unwrap_or(i64::MAX));
+        let (xlo, xhi) = (low[0].max(0), high[0].min(sizes[0] - 1));
+        let (ylo, yhi) = (low[1].max(0), high[1].min(sizes[1] - 1));
+        let (zlo, zhi) = (low[2].max(0), high[2].min(sizes[2] - 1));
+        if xlo > xhi || ylo > yhi || zlo > zhi {
+            return;
+        }
         let limit = radius * radius;
-        for z in low[2]..=high[2] {
-            for y in low[1]..=high[1] {
-                for x in low[0]..=high[0] {
+        for z in zlo..=zhi {
+            for y in ylo..=yhi {
+                for x in xlo..=xhi {
                     for &ordinal in self.members([x, y, z]) {
                         let distance = self.points[ordinal as usize]
                             .position
@@ -377,7 +423,13 @@ impl Cloud {
 
     /// Ordinal and absolute offset along the nearest normal; searches `radius` plus one spacing and rejects offsets over `radius` or hits over 1.5 spacings beside `position`.
     pub(super) fn surface_distance(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
-        let (ordinal, squared) = self.nearest(position, radius + self.spacing)?;
+        let search_radius = radius + self.spacing;
+        let search_radius = if search_radius.is_finite() {
+            search_radius
+        } else {
+            radius
+        };
+        let (ordinal, squared) = self.nearest(position, search_radius)?;
         let point = &self.points[ordinal as usize];
         let offset = (position - point.position).dot(point.normal).abs();
         let beside = (squared - offset * offset).max(0.).sqrt();

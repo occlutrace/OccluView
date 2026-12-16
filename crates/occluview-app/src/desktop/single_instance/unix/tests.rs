@@ -338,7 +338,7 @@ fn socket_request_write_times_out_instead_of_blocking() {
     assert!(listener.is_ok(), "socket bind failed: {listener:?}");
     let listener = listener.expect("socket bind failed");
     let _env_lock = crate::test_support::lock_process_env();
-    let _xdg_runtime_dir = crate::test_support::ProcessEnvGuard::set("XDG_RUNTIME_DIR", &base);
+    let xdg_runtime_dir = crate::test_support::ProcessEnvGuard::set("XDG_RUNTIME_DIR", &base);
 
     let request = OpenRequest {
         paths: vec![PathBuf::from("x".repeat(MAX_REQUEST_BYTES - 64))],
@@ -358,6 +358,7 @@ fn socket_request_write_times_out_instead_of_blocking() {
     );
     let _ = worker.join();
     drop(listener);
+    drop(xdg_runtime_dir);
     let _ = std::fs::remove_dir_all(&base);
 }
 

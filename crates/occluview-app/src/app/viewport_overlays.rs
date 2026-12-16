@@ -64,9 +64,13 @@ impl SceneContext<'_> {
                     .size(11.5),
                 );
                 ui.label(
-                    egui::RichText::new(crate::i18n::platform_shortcut_text("Ctrl+O"))
-                        .color(theme::ThemeTokens::from_ui(ui).text_muted())
-                        .size(10.5),
+                    egui::RichText::new(
+                        self.ui
+                            .locale
+                            .tr(crate::i18n::message_id!("help-gesture-open")),
+                    )
+                    .color(theme::ThemeTokens::from_ui(ui).text_muted())
+                    .size(10.5),
                 );
             });
         });

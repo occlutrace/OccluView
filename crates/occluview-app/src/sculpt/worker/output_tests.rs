@@ -413,3 +413,35 @@ fn a_topology_delta_with_unsorted_or_missing_face_updates_is_rejected() {
         assert!(!worker.has_pending_topology_delta());
     }
 }
+
+#[test]
+fn a_published_face_update_is_dirty_for_live_picking_without_a_kernel_dirty_list() {
+    let worker = test_worker();
+    let before = worker.live_geometry().expect("base live geometry");
+    let appended = Vertex::at(Vec3::new(0.0, 0.0, 1.0));
+    worker
+        .shadow()
+        .write()
+        .expect("display shadow")
+        .push(appended);
+    worker.state.record_topology(SculptTopologyDelta {
+        base_vertex_count: before.0.len(),
+        appended_vertices: vec![appended],
+        updated_vertices: Vec::new(),
+        base_index_count: before.1.len(),
+        live_index_count: before.1.len() + 3,
+        face_updates: vec![SculptFaceUpdate {
+            triangle: u32::try_from(before.1.len() / 3).expect("fixture triangle fits u32"),
+            indices: [0, 1, 4],
+        }],
+        dirty_triangles: Vec::new(),
+    });
+    assert_eq!(worker.take_error(), None);
+    assert!(worker
+        .state
+        .pick
+        .read()
+        .expect("pick state")
+        .dirty_triangles
+        .contains(&(before.1.len() / 3)));
+}

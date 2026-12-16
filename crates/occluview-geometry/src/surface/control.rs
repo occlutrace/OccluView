@@ -237,6 +237,7 @@ impl GeometryControl {
             self.0.limits.operations,
             count,
             self.2.as_deref(),
+            false,
         )
     }
 
@@ -321,6 +322,7 @@ impl GeometryControl {
             self.0.limits.point_pair_tests,
             count,
             None,
+            true,
         ) {
             Ok(()) => Ok(()),
             Err(stop) => {
@@ -335,7 +337,7 @@ impl GeometryControl {
     }
 
     pub(super) fn begin_query(&self) -> Result<(), GeometryStop> {
-        self.charge(&self.0.queries, self.0.limits.query_calls, 1, None)
+        self.charge(&self.0.queries, self.0.limits.query_calls, 1, None, false)
     }
 
     pub(super) fn triangle_test(&self, local: &mut u64) -> Result<(), GeometryStop> {
@@ -343,22 +345,36 @@ impl GeometryControl {
             // Per-call ceiling, not a shared stop: that would fail every later query.
             return Err(GeometryStop::WorkLimit);
         }
-        self.charge(&self.0.triangles, self.0.limits.triangle_tests, 1, None)?;
+        self.charge(
+            &self.0.triangles,
+            self.0.limits.triangle_tests,
+            1,
+            None,
+            false,
+        )?;
         *local += 1;
         Ok(())
     }
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one shared charge path carries the counter, limit, allowance and stop policy"
+    )]
     fn charge(
         &self,
         counter: &AtomicU64,
         limit: u64,
         count: u64,
         allowance: Option<&OperationAllowance>,
+        ignore_point_spent: bool,
     ) -> Result<(), GeometryStop> {
         if self.0.cancel.is_cancelled() {
             return Err(GeometryStop::Cancelled);
         }
-        if let Some(stop) = self.recorded_stop().or_else(|| self.local_stop()) {
+        if let Some(stop) = self
+            .recorded_stop()
+            .or_else(|| self.local_stop_for_charge(ignore_point_spent))
+        {
             return Err(stop);
         }
         let ticks = self.0.clock_ticks.fetch_add(count, Ordering::Relaxed);
@@ -409,15 +425,19 @@ impl GeometryControl {
     }
 
     fn local_stop(&self) -> Option<GeometryStop> {
-        (self
-            .1
-            .as_ref()
-            .is_some_and(|local| local.stopped.load(Ordering::Relaxed))
-            || self
-                .2
-                .as_ref()
-                .is_some_and(|local| local.stopped.load(Ordering::Relaxed)))
-        .then_some(GeometryStop::WorkLimit)
+        self.local_stop_for_charge(false)
+    }
+
+    fn local_stop_for_charge(&self, ignore_point_spent: bool) -> Option<GeometryStop> {
+        let point_pairs = self.1.as_ref().is_some_and(|local| {
+            local.stopped.load(Ordering::Relaxed)
+                || (!ignore_point_spent && local.used.load(Ordering::Relaxed) >= local.limit)
+        });
+        let operations = self.2.as_ref().is_some_and(|local| {
+            local.stopped.load(Ordering::Relaxed)
+                || self.0.operations.load(Ordering::Relaxed) >= local.ceiling
+        });
+        (point_pairs || operations).then_some(GeometryStop::WorkLimit)
     }
 
     /// Reserve resident bytes until the returned guard drops.
@@ -501,7 +521,7 @@ pub enum BuildOutcome<T> {
         /// Stop that ended the build.
         reason: GeometryStop,
     },
-    /// No triangle survived preprocessing, so no index was built.
+    /// No kept facet survived preprocessing, so no index was built.
     Empty,
 }
 
@@ -560,6 +580,7 @@ mod tests {
         let local = parent.with_operation_allowance(2);
         let nested = local.with_point_pair_allowance(1);
         assert!(nested.charge_operations(2).is_ok());
+        assert_eq!(local.checkpoint(), Some(GeometryStop::WorkLimit));
         assert_eq!(nested.charge_operations(1), Err(GeometryStop::WorkLimit));
         assert_eq!(local.checkpoint(), Some(GeometryStop::WorkLimit));
         assert_eq!(nested.begin_query(), Err(GeometryStop::WorkLimit));
@@ -582,6 +603,7 @@ mod tests {
         );
         let local = parent.with_point_pair_allowance(2);
         assert!(local.charge_point_pairs(2).is_ok());
+        assert_eq!(local.checkpoint(), Some(GeometryStop::WorkLimit));
         assert_eq!(local.charge_point_pairs(1), Err(GeometryStop::WorkLimit));
         assert_eq!(local.checkpoint(), Some(GeometryStop::WorkLimit));
         assert_eq!(parent.checkpoint(), None);
@@ -649,5 +671,19 @@ mod tests {
         assert!(!flag.is_cancelled());
         echo.cancel();
         assert!(flag.is_cancelled(), "cancellation reaches every clone");
+    }
+
+    #[test]
+    fn zero_allowances_are_spent_from_the_start() {
+        let parent = GeometryControl::unlimited();
+        assert_eq!(
+            parent.with_operation_allowance(0).checkpoint(),
+            Some(GeometryStop::WorkLimit)
+        );
+        assert_eq!(
+            parent.with_point_pair_allowance(0).checkpoint(),
+            Some(GeometryStop::WorkLimit)
+        );
+        assert_eq!(parent.checkpoint(), None);
     }
 }

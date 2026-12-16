@@ -736,6 +736,19 @@ fn wall_prime_rejects_non_finite_inputs_and_an_empty_budget() {
 }
 
 #[test]
+fn wall_prime_is_refused_while_a_stroke_is_open() {
+    let worker = test_worker();
+    assert!(worker.try_prime_wall_region(DVec3::ZERO, 1.0, 1));
+    assert!(worker.wait_until_idle(Duration::from_secs(2)));
+    assert!(worker.try_prime_wall_region(DVec3::ZERO, 1.0, 1));
+    open_queued_stroke(&worker);
+    assert!(
+        !worker.try_prime_wall_region(DVec3::ZERO, 1.0, 1),
+        "even a nearby repeat must not report success during an open stroke"
+    );
+}
+
+#[test]
 fn a_poisoned_pick_lock_leaves_geometry_revision_even() {
     let worker = test_worker();
     assert!(worker.try_apply(dab(), BrushMode::Add));

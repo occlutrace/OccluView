@@ -166,7 +166,7 @@ fn point_splat_corner(vertex_index: u32) -> vec2<f32> {
 
 fn normalize_or_z(v: vec3<f32>) -> vec3<f32> {
     let len = length(v);
-    if len < 0.001 {
+    if !(len >= 0.001) || len > 1.0e38 {
         return vec3<f32>(0.0, 0.0, 1.0);
     }
     return normalize(v);
@@ -333,14 +333,14 @@ fn fs_main(
         n = -n;
     }
 
-    let key = normalize(camera.light_dir);
-    let camera_fill = normalize(view_dir * 0.72 - key * 0.20);
+    let key = normalize_or_z(camera.light_dir);
+    let camera_fill = normalize_or_z(view_dir * 0.72 - key * 0.20);
     let ndotl = max(dot(n, key), 0.0);
     let wrapped_key = pow(clamp(ndotl * 0.66 + 0.34, 0.0, 1.0), 0.96);
     let fill_lit = pow(max(dot(n, camera_fill), 0.0), 0.82);
     let fresnel = pow(1.0 - clamp(dot(n, view_dir), 0.0, 1.0), 2.60);
     let rim_lit = pow(fresnel, 1.45);
-    let half_vec = normalize(key + view_dir);
+    let half_vec = normalize_or_z(key + view_dir);
     let half_dot = max(dot(n, half_vec), 0.0);
     let tight_specular = pow(half_dot, 96.0);
     let broad_specular = pow(half_dot, 30.0);

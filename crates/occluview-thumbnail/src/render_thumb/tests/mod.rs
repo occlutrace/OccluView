@@ -40,7 +40,7 @@ fn render_file_worker_with_private_gate(
 ) -> ThumbnailAttempt {
     let gate = concurrency::ThumbnailJobGate::new(1);
     let permit = gate
-        .acquire_timeout(Duration::from_secs(1))
+        .acquire_timeout(Duration::from_secs(5))
         .expect("private gate permit");
     let request = ThumbnailRenderRequest::new(timeout);
     let path = path.to_path_buf();

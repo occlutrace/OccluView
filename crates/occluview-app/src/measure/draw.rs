@@ -270,7 +270,7 @@ fn clip_segment(
     rect: egui::Rect,
 ) -> Option<(egui::Pos2, egui::Pos2)> {
     let d = b - a;
-    if !(a.is_finite() && d.x.is_finite() && d.y.is_finite()) {
+    if !(rect.is_finite() && a.is_finite() && d.x.is_finite() && d.y.is_finite()) {
         return None;
     }
     let (mut enter, mut leave) = (0.0_f32, 1.0_f32);

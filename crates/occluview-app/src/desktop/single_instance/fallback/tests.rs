@@ -190,7 +190,7 @@ fn disk_fallback_listener_exits_when_listener_is_dropped() {
     let _ = std::fs::remove_dir_all(&state_dir);
     assert!(std::fs::create_dir_all(&state_dir).is_ok());
     let _env_lock = crate::test_support::lock_process_env();
-    let _state_dir_env = crate::test_support::ProcessEnvGuard::set(
+    let state_dir_env = crate::test_support::ProcessEnvGuard::set(
         crate::desktop::app_paths::TEST_STATE_DIR_ENV,
         &state_dir,
     );
@@ -213,6 +213,7 @@ fn disk_fallback_listener_exits_when_listener_is_dropped() {
         matches!(exited_rx.recv_timeout(Duration::from_secs(5)), Ok(Ok(()))),
         "disk fallback poller did not exit within 5 s of its listener being dropped"
     );
+    drop(state_dir_env);
     let _ = std::fs::remove_dir_all(&state_dir);
 }
 

@@ -237,6 +237,9 @@ pub(super) fn dilate_sparse_thumbnail_pixels(mut pixels: Vec<u8>, size_px: u16) 
                         continue;
                     }
                     let dst = ((ny * size) + nx) * 4;
+                    if source[dst + 3] != 0 {
+                        continue;
+                    }
                     pixels[dst] = source[src];
                     pixels[dst + 1] = source[src + 1];
                     pixels[dst + 2] = source[src + 2];
@@ -249,7 +252,12 @@ pub(super) fn dilate_sparse_thumbnail_pixels(mut pixels: Vec<u8>, size_px: u16) 
 }
 
 pub(super) fn thumbnail_mesh_uniform(mesh: &Mesh) -> GpuMeshUniform {
-    let has_texture = mesh.texture().is_some();
+    let has_texture = mesh.texture().is_some_and(|texture| {
+        let expected = (texture.width as usize)
+            .checked_mul(texture.height as usize)
+            .and_then(|pixels| pixels.checked_mul(4));
+        texture.width > 0 && texture.height > 0 && expected == Some(texture.rgba.len())
+    });
     GpuMeshUniform {
         tint: if has_texture {
             [1.0, 1.0, 1.0, 1.0]

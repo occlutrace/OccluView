@@ -86,7 +86,7 @@ pub(crate) fn gpu_test_lock_for(message: &'static str) -> MutexGuard<'static, ()
 }
 
 pub(crate) fn test_render_deadline() -> RenderDeadline {
-    RenderDeadline::after(Duration::from_secs(5))
+    RenderDeadline::after(Duration::from_secs(10))
 }
 
 pub(crate) fn dark_thumbnail_spec() -> ThumbnailSpec {

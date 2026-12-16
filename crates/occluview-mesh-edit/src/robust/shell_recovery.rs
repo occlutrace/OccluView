@@ -296,7 +296,15 @@ fn signed_volume(positions: &[[f64; 3]], indices: &[u64]) -> Result<f64, RobustC
             .map(DVec3::from_array)
             .ok_or_else(|| invalid_input("shell index is out of range"))
     };
-    let origin = position(indices[0])?;
+    let Some(&first) = indices.first() else {
+        return Err(invalid_input("shell has no triangles"));
+    };
+    if !indices.len().is_multiple_of(3) {
+        return Err(invalid_input(
+            "shell index count is not a multiple of three",
+        ));
+    }
+    let origin = position(first)?;
     indices
         .as_chunks::<3>()
         .0

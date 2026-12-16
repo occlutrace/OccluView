@@ -5,6 +5,12 @@
 use std::path::{Path, PathBuf};
 
 use crate::desktop::recent_files::{RecentEntry, RecentFiles};
+use crate::i18n::{message_id, LocaleManager};
+
+/// Localized Jump List category label for recent scenes.
+pub(super) fn recent_scans_category(locale: &LocaleManager) -> String {
+    locale.tr(message_id!("jump-list-recent-scans"))
+}
 
 /// One Jump List entry for a recent scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -184,5 +190,13 @@ C:\cases\lower scan.ply"
         let command_line = windows_command_line_for_wide_paths([path]);
 
         assert_eq!(command_line, expected);
+    }
+
+    #[test]
+    fn recent_scans_category_follows_the_active_catalog() {
+        let english = LocaleManager::for_tests();
+        assert_eq!(recent_scans_category(&english), "Recent scans");
+        let russian = LocaleManager::for_tests_in(&["ru"]);
+        assert_eq!(recent_scans_category(&russian), "Недавние сканы");
     }
 }

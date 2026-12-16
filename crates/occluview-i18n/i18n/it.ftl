@@ -45,6 +45,10 @@ help-gesture-mmb-drag = Trascina CM
 help-gesture-wheel-pinch = Rotella / pizzico
 help-gesture-mmb-click = Clic CM
 help-gesture-mmb-scene-tab = CM: scheda scena
+help-gesture-open = Ctrl/Command+O
+help-gesture-undo = Ctrl/Command+Z
+help-gesture-redo = Ctrl/Command+Y / Ctrl/Command+Shift+Z
+help-gesture-delete = Canc
 
 help-basic-tools = Modifica / Allinea / Vista in sezione
 help-basic-sculpt = Aggiungi/Rimuovi / Leviga
@@ -779,6 +783,7 @@ align-session-closed-running = Allineamento chiuso — un adattamento era in cor
 align-session-kept = Allineamento tenuto — esporta la scansione per scriverlo
 
 recent-clear = Pulisci recenti
+jump-list-recent-scans = Scansioni recenti
 
 scene-already-origin = Tutto già in posizione originale
 scene-positions-reset = Posizioni resettate (Ctrl+Z annulla)

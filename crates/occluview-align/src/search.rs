@@ -305,6 +305,7 @@ fn validate(
             i * 3,
         )?;
     }
+    let mut normals_checked = 0usize;
     for (i, pair) in input.landmarks.iter().enumerate() {
         finite(
             InputField::LandmarkMoving,
@@ -317,8 +318,17 @@ fn validate(
             i * 3,
         )?;
         if let Some([moving, fixed]) = pair.normals_local {
-            finite(InputField::LandmarkNormals, &moving.to_array(), i * 6)?;
-            finite(InputField::LandmarkNormals, &fixed.to_array(), i * 6 + 3)?;
+            finite(
+                InputField::LandmarkNormals,
+                &moving.to_array(),
+                normals_checked,
+            )?;
+            finite(
+                InputField::LandmarkNormals,
+                &fixed.to_array(),
+                normals_checked + 3,
+            )?;
+            normals_checked += 6;
         }
     }
     Ok(None)
@@ -358,8 +368,8 @@ mod tests {
 
     use super::{canonical_seed, search_alignment};
     use crate::{
-        AlignmentInput, Completion, EvidenceReason, InputCheck, MeshInput, Rigid, SearchControl,
-        SearchSettings,
+        AlignmentInput, Completion, EvidenceReason, InputCheck, MeshInput, PointPair, Rigid,
+        SearchControl, SearchSettings,
     };
 
     #[test]
@@ -490,6 +500,76 @@ mod tests {
             Err(crate::AlignmentInputError::NonFinite {
                 field: crate::InputField::SeedTranslation,
                 index: 3,
+            })
+        );
+    }
+
+    #[test]
+    fn landmark_normal_offsets_skip_landmarks_without_normals() {
+        let positions = [0., 0., 0., 1., 0., 0., 0., 1., 0.];
+        let indices = [0, 1, 2];
+        let soup = Soup {
+            positions: &positions,
+            indices: &indices,
+            mask: None,
+        };
+        let mesh = MeshInput {
+            soup,
+            world_from_local: DAffine3::IDENTITY,
+            revision: 0,
+        };
+        let mut bad_moving = DVec3::Z;
+        bad_moving.x = f64::NAN;
+        let mut bad_fixed = DVec3::Z;
+        bad_fixed.y = f64::NAN;
+        let pairs = [
+            PointPair {
+                moving_local: DVec3::ZERO,
+                fixed_local: DVec3::ZERO,
+                normals_local: None,
+            },
+            PointPair {
+                moving_local: DVec3::ZERO,
+                fixed_local: DVec3::ZERO,
+                normals_local: Some([bad_moving, DVec3::Z]),
+            },
+            PointPair {
+                moving_local: DVec3::ZERO,
+                fixed_local: DVec3::ZERO,
+                normals_local: Some([DVec3::Z, bad_fixed]),
+            },
+        ];
+        let input = AlignmentInput {
+            moving: mesh,
+            fixed: mesh,
+            landmarks: &pairs,
+            seeds: &[],
+        };
+        assert_eq!(
+            search_alignment(
+                &input,
+                &SearchSettings::default(),
+                &SearchControl::default()
+            ),
+            Err(crate::AlignmentInputError::NonFinite {
+                field: crate::InputField::LandmarkNormals,
+                index: 0,
+            })
+        );
+        let skipped = [pairs[0], pairs[2]];
+        let input = AlignmentInput {
+            landmarks: &skipped,
+            ..input
+        };
+        assert_eq!(
+            search_alignment(
+                &input,
+                &SearchSettings::default(),
+                &SearchControl::default()
+            ),
+            Err(crate::AlignmentInputError::NonFinite {
+                field: crate::InputField::LandmarkNormals,
+                index: 4,
             })
         );
     }

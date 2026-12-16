@@ -44,3 +44,20 @@ fn short_source_buffers_are_returned_unchanged_without_panicking() {
         short
     );
 }
+
+#[test]
+fn sparse_dilation_preserves_adjacent_visible_pixels() {
+    let mut pixels = vec![0_u8; 3 * 3 * 4];
+    for (index, color) in [(0usize, [200, 10, 20, 255]), (1usize, [30, 210, 40, 255])] {
+        pixels[index * 4..index * 4 + 4].copy_from_slice(&color);
+    }
+
+    let out = rendering::dilate_sparse_thumbnail_pixels(pixels, 3);
+
+    assert_eq!(&out[0..4], &[200, 10, 20, 255]);
+    assert_eq!(&out[4..8], &[30, 210, 40, 255]);
+    assert_eq!(&out[8..12], &[30, 210, 40, 255]);
+    assert_eq!(out[12 + 3], 255);
+    assert_eq!(out[16 + 3], 255);
+    assert_eq!(&out[32..36], &[0, 0, 0, 0]);
+}

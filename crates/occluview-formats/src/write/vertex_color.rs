@@ -11,13 +11,10 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
     if mesh.kind() != MeshKind::TriangleMesh || !mesh.has_uvs() || mesh.indices().is_empty() {
         return None;
     }
-    if texture.width == 0
-        || texture.height == 0
-        || texture.rgba.len()
-            != (texture.width as usize)
-                .saturating_mul(texture.height as usize)
-                .saturating_mul(4)
-    {
+    let expected_length = (texture.width as usize)
+        .checked_mul(texture.height as usize)
+        .and_then(|pixels| pixels.checked_mul(4));
+    if texture.width == 0 || texture.height == 0 || expected_length != Some(texture.rgba.len()) {
         return None;
     }
     Some(

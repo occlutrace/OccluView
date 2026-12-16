@@ -87,6 +87,9 @@ pub(super) fn scale_radius(radius: f32, notches: f32) -> f32 {
 pub(super) fn begin_drag(pose: &DiscPose, input: &CutFrameInput) -> Option<DiscDrag> {
     let center = input.disc_center_screen?;
     let pointer = input.pointer?;
+    if !input.disc_radius_screen.is_finite() {
+        return None;
+    }
     let distance = (pointer - center).length();
     let radius = input.disc_radius_screen.max(0.0);
     if input.ctrl {
@@ -142,18 +145,20 @@ pub(super) fn apply_drag(pose: &mut DiscPose, drag: DiscDrag, input: &CutFrameIn
         }
         DiscDrag::Tilt { normal0, pointer0 } => {
             if let (Some(pointer), Some(center)) = (input.pointer, input.disc_center_screen) {
-                let rotation = arcball_rotation(
-                    center,
-                    pointer0,
-                    pointer,
-                    input.disc_radius_screen.max(1.0),
-                    input.camera_right,
-                    input.camera_up,
-                    input.view_dir,
-                );
-                if let Some(normal) = (rotation * normal0).try_normalize() {
-                    if normal.is_finite() {
-                        pose.plane_normal = normal;
+                if pointer.is_finite() && pointer != pointer0 {
+                    let rotation = arcball_rotation(
+                        center,
+                        pointer0,
+                        pointer,
+                        input.disc_radius_screen.max(1.0),
+                        input.camera_right,
+                        input.camera_up,
+                        input.view_dir,
+                    );
+                    if let Some(normal) = (rotation * normal0).try_normalize() {
+                        if normal.is_finite() {
+                            pose.plane_normal = normal;
+                        }
                     }
                 }
             }
@@ -167,8 +172,18 @@ fn translate_in_plane(
     ray_origin_now: Vec3,
     view_dir: Vec3,
 ) -> Vec3 {
+    if !center0.is_finite()
+        || !ray_origin0.is_finite()
+        || !ray_origin_now.is_finite()
+        || !view_dir.is_finite()
+    {
+        return center0;
+    }
     let delta = ray_origin_now - ray_origin0;
     let view = view_dir.normalize_or_zero();
+    if view.length_squared() <= f32::EPSILON {
+        return center0;
+    }
     let planar = delta - view * delta.dot(view);
     let moved = center0 + planar;
     if moved.is_finite() {
@@ -283,12 +298,22 @@ pub(super) fn snap_to_contour<I>(
 where
     I: IntoIterator<Item = (Vec3, Vec3)>,
 {
+    if !click.is_finite() || !radius_px.is_finite() || radius_px < 0.0 {
+        return None;
+    }
     let radius_sq = radius_px * radius_px;
     let mut best: Option<(f32, Vec3)> = None;
     for (world_a, world_b) in segments {
+        if !world_a.is_finite() || !world_b.is_finite() {
+            continue;
+        }
         let (t, dist_sq) = closest_param_on_segment(click, project(world_a), project(world_b));
-        if dist_sq <= radius_sq && best.is_none_or(|(best_dist, _)| dist_sq < best_dist) {
-            best = Some((dist_sq, world_a.lerp(world_b, t)));
+        let snapped = world_a.lerp(world_b, t);
+        if snapped.is_finite()
+            && dist_sq <= radius_sq
+            && best.is_none_or(|(best_dist, _)| dist_sq < best_dist)
+        {
+            best = Some((dist_sq, snapped));
         }
     }
     best.map(|(_, world)| world)

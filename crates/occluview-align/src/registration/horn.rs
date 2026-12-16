@@ -4,12 +4,40 @@ use glam::{DMat3, DQuat};
 
 const HORN_SWEEPS: usize = 24;
 
+const OFF_DIAGONAL_FLOOR: f64 = f64::EPSILON * f64::EPSILON;
+
 /// Unit quaternion aligning centered moving points to fixed from their cross-covariance.
 pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
     let entries = covariance.to_cols_array_2d();
-    let (sxx, sxy, sxz) = (entries[0][0], entries[1][0], entries[2][0]);
-    let (syx, syy, syz) = (entries[0][1], entries[1][1], entries[2][1]);
-    let (szx, szy, szz) = (entries[0][2], entries[1][2], entries[2][2]);
+    let largest = entries
+        .iter()
+        .flatten()
+        .map(|value| value.abs())
+        .fold(0., f64::max);
+    if !largest.is_finite() || largest <= 0. {
+        return DQuat::IDENTITY;
+    }
+    let exponent = (largest.to_bits() >> 52) & 0x7ff;
+    let scale = if exponent == 0 {
+        f64::from_bits(1 << 52)
+    } else {
+        f64::from_bits(exponent << 52)
+    };
+    let (sxx, sxy, sxz) = (
+        entries[0][0] / scale,
+        entries[1][0] / scale,
+        entries[2][0] / scale,
+    );
+    let (syx, syy, syz) = (
+        entries[0][1] / scale,
+        entries[1][1] / scale,
+        entries[2][1] / scale,
+    );
+    let (szx, szy, szz) = (
+        entries[0][2] / scale,
+        entries[1][2] / scale,
+        entries[2][2] / scale,
+    );
     let matrix = [
         [sxx + syy + szz, syz - szy, szx - sxz, sxy - syx],
         [syz - szy, sxx - syy - szz, sxy + syx, szx + sxz],
@@ -41,7 +69,7 @@ fn dominant_eigenvector(mut matrix: [[f64; 4]; 4]) -> [f64; 4] {
                 off_diagonal += matrix[row][column] * matrix[row][column];
             }
         }
-        if off_diagonal <= f64::EPSILON {
+        if off_diagonal <= OFF_DIAGONAL_FLOOR {
             break;
         }
         for row in 0..4 {
@@ -96,5 +124,21 @@ mod tests {
     #[test]
     fn a_zero_covariance_yields_the_identity_rotation() {
         assert_eq!(horn_quaternion(&DMat3::ZERO), DQuat::IDENTITY);
+    }
+
+    #[test]
+    fn rescaling_the_covariance_keeps_its_rotation() {
+        use glam::DVec3;
+
+        let truth = DQuat::from_axis_angle(DVec3::new(0.2, 0.5, 0.7).normalize(), 1.1);
+        let covariance =
+            DMat3::from_diagonal(DVec3::new(1., 2., 3.)) * DMat3::from_quat(truth.conjugate());
+        for scale in [1., 1.0e-300, 4.0e307] {
+            let found = horn_quaternion(&(covariance * scale));
+            assert!(
+                found.dot(truth).abs() > 0.999_999,
+                "scale {scale}: {found:?} vs {truth:?}"
+            );
+        }
     }
 }

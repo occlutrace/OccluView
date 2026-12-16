@@ -116,6 +116,7 @@ pub(crate) struct ContactState {
     measured: Option<ContactJobKeys>,
     in_flight: Option<ContactRequest>,
     failed: Option<ContactJobKeys>,
+    failure: Option<ContactFailure>,
     held: bool,
     stats: Option<ContactStats>,
     worker: Option<ContactWorker>,
@@ -137,6 +138,7 @@ impl Default for ContactState {
             measured: None,
             in_flight: None,
             failed: None,
+            failure: None,
             held: false,
             stats: None,
             worker: None,
@@ -200,6 +202,7 @@ impl ContactState {
         self.drop_fields();
         self.in_flight = None;
         self.failed = None;
+        self.failure = None;
         self.held = false;
         self.status = Some(ContactStatus::Measuring);
         self.override_active = false;
@@ -209,6 +212,7 @@ impl ContactState {
         self.drop_fields();
         self.in_flight = None;
         self.failed = None;
+        self.failure = None;
         self.status = None;
         self.override_active = false;
         self.held = false;
@@ -233,7 +237,12 @@ impl ContactState {
         ) {
             // Hiding leaves geometry and pose unchanged, so the keys rebuild the dropped fields.
             if self.fields.is_empty() {
-                self.status = None;
+                self.status = self
+                    .in_flight
+                    .is_none()
+                    .then_some(self.failure)
+                    .flatten()
+                    .map(ContactStatus::Failed);
             } else {
                 self.drop_fields();
                 self.status = Some(ContactStatus::Remeasuring);
@@ -340,6 +349,7 @@ impl ContactState {
         self.measured = Some(request.keys);
         self.in_flight = None;
         self.failed = None;
+        self.failure = None;
         self.stats = Some(stats);
         self.status = None;
         self.override_active = false;
@@ -370,6 +380,7 @@ impl ContactState {
         self.in_flight = None;
         self.drop_fields();
         self.failed = Some(keys);
+        self.failure = Some(failure);
         self.status = Some(ContactStatus::Failed(failure));
         self.override_active = false;
         true
@@ -379,6 +390,7 @@ impl ContactState {
         self.in_flight = None;
         self.drop_fields();
         self.failed = Some(keys);
+        self.failure = Some(ContactFailure::WorkerFailed);
         self.status = Some(ContactStatus::Failed(ContactFailure::WorkerFailed));
         self.override_active = false;
     }
@@ -454,6 +466,7 @@ impl ContactState {
 
     pub(crate) fn forget_failure(&mut self) {
         self.failed = None;
+        self.failure = None;
     }
 
     /// Close the reading when a pair member left the scene; returns the layers to repaint.
@@ -466,11 +479,13 @@ impl ContactState {
             return Vec::new();
         }
         let mut orphaned = Vec::new();
-        if present(pair.subject) {
-            orphaned.push(pair.subject);
+        for layer in [pair.subject, pair.antagonist] {
+            if present(layer) && !orphaned.contains(&layer) {
+                orphaned.push(layer);
+            }
         }
         for field in &self.fields {
-            if !orphaned.contains(&field.layer) {
+            if present(field.layer) && !orphaned.contains(&field.layer) {
                 orphaned.push(field.layer);
             }
         }

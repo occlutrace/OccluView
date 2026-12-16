@@ -45,6 +45,10 @@ help-gesture-mmb-drag = MMB ziehen
 help-gesture-wheel-pinch = Rad / Pinch
 help-gesture-mmb-click = MMB klicken
 help-gesture-mmb-scene-tab = MMB: Szenenreiter
+help-gesture-open = Strg/Command+O
+help-gesture-undo = Strg/Command+Z
+help-gesture-redo = Strg/Command+Y / Strg/Command+Shift+Z
+help-gesture-delete = Entf
 
 help-basic-tools = Bearbeiten / Ausrichten / Schnittansicht
 help-basic-sculpt = Hinzufügen/Entfernen / Glätten
@@ -778,6 +782,7 @@ align-session-closed-running = Ausrichtung geschlossen — eine Anpassung lief n
 align-session-kept = Ausrichtung behalten — Scan speichern für die Platte
 
 recent-clear = Zuletzt verwendete löschen
+jump-list-recent-scans = Letzte Scans
 
 scene-already-origin = Alle Ebenen bereits in Ausgangsposition
 scene-positions-reset = Ebenenpositionen zurückgesetzt (Strg+Z macht rückgängig)

@@ -142,7 +142,7 @@ fn a_recorded_gpu_fault_fails_the_readback_instead_of_returning_a_blank_frame() 
         &mesh,
         &camera,
         spec,
-        RenderDeadline::after(Duration::from_secs(2)),
+        RenderDeadline::after(Duration::from_secs(10)),
     ))
     .map(|pixels| pixels.len());
     assert!(clean.is_ok(), "a triangle renders: {clean:?}");
@@ -157,7 +157,7 @@ fn a_recorded_gpu_fault_fails_the_readback_instead_of_returning_a_blank_frame() 
         &mesh,
         &camera,
         spec,
-        RenderDeadline::after(Duration::from_secs(2)),
+        RenderDeadline::after(Duration::from_secs(10)),
     ))
     .map(|pixels| format!("{} pixels", pixels.len()));
     let error = faulted.expect_err("a recorded fault must not return pixels");

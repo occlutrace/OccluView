@@ -153,6 +153,9 @@ impl Search<'_> {
         if self.settings.profile != SearchProfile::Local && !stop() {
             let fixed = Described::new(&self.fixed.coarse, 1.);
             for &sign in signs {
+                if stop() {
+                    break;
+                }
                 let family = if sign > 0. {
                     SeedOrigin::FeatureSame
                 } else {
@@ -169,6 +172,9 @@ impl Search<'_> {
                 );
                 for motion in motions {
                     all.add(motion.pose, family, sign);
+                }
+                if stop() {
+                    break;
                 }
                 for pose in starts::principal(&self.moving.coarse, &self.fixed.coarse) {
                     all.add(pose, SeedOrigin::PrincipalFrame, sign);
@@ -251,12 +257,18 @@ impl Search<'_> {
         let reaches = COARSE_REACH.map(|spacings| spacings * self.layout.coarse_mm);
         let mut rounds = 0;
         for start in starts.iter_mut() {
+            if self.ended().is_some() {
+                break;
+            }
             rounds += self.seat_on(
                 start,
                 &self.moving_coarse,
                 &self.fixed.coarse,
                 (&reaches, COARSE_ROUNDS, ROUGH_FACING),
             );
+            if self.ended().is_some() {
+                break;
+            }
             start.support = self.coarse_support(start, COARSE_REACH[2]);
         }
         shortlist(starts, &self.moving_coarse, same, FINE_KEPT);
@@ -269,12 +281,18 @@ impl Search<'_> {
         let reaches = self.fine_reaches();
         let mut rounds = 0;
         for start in starts.iter_mut() {
+            if self.ended().is_some() {
+                break;
+            }
             rounds += self.seat_on(
                 start,
                 &self.moving_seat,
                 &self.fixed.fine,
                 (&reaches, ROUNDS, evidence::FACING),
             );
+            if self.ended().is_some() {
+                break;
+            }
             start.support = Self::support(
                 start,
                 (&self.moving_read, &self.moving.fine),
@@ -307,6 +325,9 @@ impl Search<'_> {
         };
         let mut rounds = 0;
         for start in starts {
+            if self.ended().is_some() {
+                break;
+            }
             rounds += self.seat_on(
                 start,
                 &self.moving_seat,
@@ -318,6 +339,15 @@ impl Search<'_> {
     }
 
     fn evidence(&self, start: &Start) -> CandidateEvidence {
+        if self.ended().is_some() {
+            return CandidateEvidence {
+                original_surface_exact: [
+                    self.moving.indexed().is_some(),
+                    self.fixed.indexed().is_some(),
+                ],
+                ..CandidateEvidence::default()
+            };
+        }
         let mut found = match (self.moving.indexed(), self.fixed.indexed()) {
             (Some(moving), Some(fixed)) => self.read(start, &moving, &fixed, EXACT_REACH[1]),
             (Some(moving), None) => self.read(start, &moving, &self.fixed.fine, self.cloud_reach()),

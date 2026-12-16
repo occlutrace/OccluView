@@ -135,7 +135,8 @@ impl PersistenceState {
         }
     }
 
-    /// Seed a newly active scene from the shared brush preference, then sync it back.
+    /// On the first frame of a new active scene with remembering on, seed its brush
+    /// from the shared settings, then sync the active scene's controls back.
     pub(super) fn sync_active_sculpt_preferences(
         &mut self,
         ctx: &egui::Context,

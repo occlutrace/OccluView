@@ -291,6 +291,17 @@ fn fast_binary_stl_accepts_a_utf8_bom() {
 }
 
 #[test]
+fn fast_binary_stl_accepts_a_header_starting_with_bom_bytes() {
+    let mut bytes =
+        binary_stl_from_triangles(&[([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])]);
+    bytes[..3].copy_from_slice(&[0xEF, 0xBB, 0xBF]);
+
+    let mesh = try_read_fast_thumbnail_mesh(Some("obj"), &bytes)
+        .expect("binary header starting with BOM bytes");
+    assert_eq!(mesh.triangle_count(), 1);
+}
+
+#[test]
 fn obj_fast_path_builds_triangle_mesh_with_vertex_colors_when_faces_exist() {
     let bytes = br"
 v 0 0 0 255 200 100

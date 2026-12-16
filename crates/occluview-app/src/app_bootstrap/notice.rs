@@ -245,9 +245,12 @@ fn show_fatal_message_box(report_path: Option<&Path>, details: &str, text: &Star
             details
         )
     } else {
-        format!("{}\n\n{details}", text.fatal_heading)
+        format!(
+            "{}\n\n{}\n\n{details}",
+            text.fatal_heading, text.fatal_report_none
+        )
     };
-    let title = HSTRING::from(text.window_title.as_str());
+    let title = HSTRING::from(text.fatal_title.as_str());
     let message = HSTRING::from(message);
     // SAFETY: HSTRINGs are live NUL-terminated wide strings; null owner has no parent.
     unsafe {

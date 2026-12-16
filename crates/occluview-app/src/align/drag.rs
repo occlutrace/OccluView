@@ -180,6 +180,10 @@ pub(crate) fn rotation_about_pivot(turn: Quat, pivot: Vec3) -> Affine3A {
     if !pivot.is_finite() || !turn.is_finite() {
         return Affine3A::IDENTITY;
     }
+    let turn = turn.normalize();
+    if !turn.is_finite() {
+        return Affine3A::IDENTITY;
+    }
     Affine3A::from_translation(pivot)
         * Affine3A::from_quat(turn)
         * Affine3A::from_translation(-pivot)

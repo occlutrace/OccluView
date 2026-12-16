@@ -134,7 +134,7 @@ fn edge_radial(
 ) -> Result<DVec3, RobustCsgError> {
     let opposite = indexed_position(positions, edge_use.opposite)?;
     let unit_edge = edge_direction.normalize();
-    let radial = opposite - (edge_start + edge_direction * 0.5);
+    let radial = (opposite - edge_start) - edge_direction * 0.5;
     let radial = radial - unit_edge * radial.dot(unit_edge);
     if radial.length_squared() <= f64::EPSILON {
         return Err(invalid_input("edge fan has a degenerate adjacent face"));

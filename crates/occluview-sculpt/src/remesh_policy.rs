@@ -84,6 +84,13 @@ impl RemeshPolicy {
 
     /// Largest edge length that may collapse for `target`; edges at or above it are kept.
     pub fn collapse_threshold(&self, target: f64) -> f64 {
+        if !target.is_finite()
+            || target <= 0.0
+            || !self.collapse_hysteresis.is_finite()
+            || self.collapse_hysteresis <= 0.0
+        {
+            return 0.0;
+        }
         let threshold = target * self.collapse_hysteresis;
         if threshold.is_finite() && threshold > 0.0 {
             threshold
@@ -129,5 +136,11 @@ mod tests {
         assert_eq!(policy.collapse_threshold(1.0), 0.0);
         policy.collapse_hysteresis = f64::INFINITY;
         assert_eq!(policy.collapse_threshold(1.0), 0.0);
+        policy.collapse_hysteresis = -1.0;
+        assert_eq!(policy.collapse_threshold(-1.0), 0.0);
+        let mut policy = RemeshPolicy::standard();
+        policy.collapse_hysteresis = 0.8;
+        assert_eq!(policy.collapse_threshold(-1.0), 0.0);
+        assert_eq!(policy.collapse_threshold(f64::INFINITY), 0.0);
     }
 }

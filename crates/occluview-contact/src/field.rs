@@ -186,12 +186,18 @@ fn probe(
 
 fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
     let signed = delta.dot(normal);
-    if signed < -f64::from(PENETRATION_EPS_MM) {
-        return to_f32(signed);
-    }
-    let gap = delta.length();
-    if gap <= gap_gate_mm {
-        to_f32(gap)
+    let value = if signed < -f64::from(PENETRATION_EPS_MM) {
+        to_f32(signed)
+    } else {
+        let gap = delta.length();
+        if gap <= gap_gate_mm {
+            to_f32(gap)
+        } else {
+            NO_CONTACT_MM
+        }
+    };
+    if value.is_finite() {
+        value
     } else {
         NO_CONTACT_MM
     }
@@ -237,6 +243,12 @@ mod tests {
         let gap = classify(DVec3::new(0.4, 0.0, 0.3), normal, 1.0);
         assert!((penetration + 0.3).abs() < 1e-6);
         assert!((gap - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_penetration_beyond_the_f32_range_is_unmeasured() {
+        let value = classify(DVec3::new(0.0, 0.0, -f64::MAX), DVec3::Z, 1.0);
+        assert_eq!(value.to_bits(), NO_CONTACT_MM.to_bits());
     }
 
     #[test]

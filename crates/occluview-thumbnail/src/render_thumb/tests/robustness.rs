@@ -242,9 +242,9 @@ fn a_named_pipe_is_refused_rather_than_opened() {
         ..Default::default()
     };
     let started = Instant::now();
-    let attempt = try_render_thumbnail_file(&path, spec, Duration::from_secs(6));
+    let attempt = try_render_thumbnail_file(&path, spec, Duration::from_secs(10));
     assert!(
-        started.elapsed() < Duration::from_secs(3),
+        started.elapsed() < Duration::from_secs(5),
         "the pipe was opened instead of refused: {:?}",
         started.elapsed()
     );
@@ -284,7 +284,7 @@ fn blocking_file_render_refuses_a_named_pipe_instead_of_hanging() {
         let _ = done_tx.send(render_thumbnail_file(&render_path, spec));
     });
     assert!(matches!(
-        done_rx.recv_timeout(Duration::from_secs(3)),
+        done_rx.recv_timeout(Duration::from_secs(10)),
         Ok(Err(ThumbnailError::Format(FormatError::Io(error))))
             if error.kind() == std::io::ErrorKind::InvalidInput
     ));

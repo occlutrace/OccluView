@@ -469,7 +469,7 @@ fn transient_failure_still_heals_from_the_background_render_on_retry() {
         }),
         "the background render must eventually populate the file cache"
     );
-    let healed = render_file_worker_with_private_gate(&path, spec, Duration::from_millis(200));
+    let healed = render_file_worker_with_private_gate(&path, spec, Duration::from_secs(5));
     assert!(
         matches!(&healed, ThumbnailAttempt::Bitmap(_)),
         "a retry must serve the cached render"

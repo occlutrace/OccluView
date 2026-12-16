@@ -89,6 +89,9 @@ struct RulerPlacement<'a> {
 
 /// The docked panel rect, or `None` when it cannot fit clear of the chrome.
 pub(crate) fn section_panel_rect(viewport_rect: egui::Rect) -> Option<egui::Rect> {
+    if !viewport_rect.is_finite() {
+        return None;
+    }
     let chrome_h = PANEL_HEADER_PX + PANEL_FOOTER_PX + PANEL_PAD_PX * 2.0;
     let top_reserve = viewport_rect.top()
         + crate::viewer::axis_gizmo::AXIS_GIZMO_LIFT_RESERVE_PX.max(CHROME_GAP_PX);

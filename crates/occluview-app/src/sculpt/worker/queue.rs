@@ -138,7 +138,8 @@ impl SculptCommandQueue {
     }
 
     /// Queue a path break for the open stroke; `true` when queued, already last, or no stroke
-    /// is open. `false` when shut down, full, or the lock is poisoned.
+    /// is open. `false` when shut down, when a needed break does not fit, or when the lock is
+    /// poisoned.
     pub(super) fn push_break_path(&self) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
@@ -265,7 +266,8 @@ impl SculptCommandQueue {
     }
 
     /// Queue a Finish marker for the open stroke; `true` when no stroke is open or the marker
-    /// is queued. `false` when shut down, full, or the lock is poisoned.
+    /// is queued. `false` when shut down, when a needed marker does not fit, or when the lock is
+    /// poisoned.
     pub(super) fn push_finish(&self) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
@@ -348,6 +350,17 @@ impl SculptCommandQueue {
             Err(TryLockError::Poisoned(_)) => {
                 self.report_failure();
                 false
+            }
+        }
+    }
+
+    pub(super) fn has_open_stroke(&self) -> bool {
+        match self.state.try_lock() {
+            Ok(state) => state.open_stroke.is_some(),
+            Err(TryLockError::WouldBlock) => true,
+            Err(TryLockError::Poisoned(_)) => {
+                self.report_failure();
+                true
             }
         }
     }

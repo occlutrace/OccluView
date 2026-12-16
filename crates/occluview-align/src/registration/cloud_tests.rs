@@ -272,3 +272,62 @@ fn representatives_keep_first_fill_order_and_bounds() {
     assert_eq!(cloud.points[1].position, DVec3::ZERO);
     assert_eq!(cloud.bounds(), (DVec3::ZERO, DVec3::new(5., 0., 0.)));
 }
+
+#[test]
+fn invalid_radii_have_no_neighbor_or_cells() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::ZERO, DVec3::Z, 1., DVec3::ZERO);
+    let cloud = gather.finish();
+    for radius in [-1., 0., f64::NAN, f64::INFINITY] {
+        assert_eq!(cloud.nearest(DVec3::ZERO, radius), None, "{radius}");
+        let mut visited = 0;
+        cloud.within(DVec3::ZERO, radius, |_, _| visited += 1);
+        assert_eq!(visited, 0, "{radius}");
+    }
+}
+
+#[test]
+fn a_far_query_with_a_large_radius_stays_inside_the_grid() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::ZERO, DVec3::Z, 1., DVec3::ZERO);
+    let cloud = gather.finish();
+    let query = DVec3::new(1.0e6, 0., 0.);
+    assert_eq!(cloud.nearest(query, 1.0e6), Some((0, 1.0e12)));
+    let mut visited = 0;
+    cloud.within(query, 1.0e6, |ordinal, squared| {
+        assert_eq!((ordinal, squared), (0, 1.0e12));
+        visited += 1;
+    });
+    assert_eq!(visited, 1);
+}
+
+#[test]
+fn a_wide_radius_agrees_with_a_full_scan() {
+    let cloud = sheet(0.5);
+    let query = DVec3::new(3.3, 4.1, 0.7);
+    let radius = 100.;
+    let expected = cloud
+        .points
+        .iter()
+        .enumerate()
+        .map(|(ordinal, point)| (ordinal, point.position.distance_squared(query)))
+        .filter(|(_, distance)| *distance <= radius * radius)
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+    assert_eq!(
+        cloud
+            .nearest(query, radius)
+            .map(|(ordinal, _)| ordinal as usize),
+        expected.map(|(ordinal, _)| ordinal)
+    );
+    let mut visited = 0;
+    cloud.within(query, radius, |ordinal, _| {
+        assert!(
+            cloud.points[ordinal as usize]
+                .position
+                .distance_squared(query)
+                <= radius * radius
+        );
+        visited += 1;
+    });
+    assert_eq!(visited, cloud.points.len());
+}

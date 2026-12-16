@@ -314,7 +314,8 @@ pub(super) fn validate_graphics_environment_values(
     Ok(())
 }
 
-/// Request a device before the window exists, trying every adapter.
+/// Request a device before the window exists, trying every hardware adapter
+/// before falling back to software adapters.
 pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
     let (descriptor, power_preference) = native_graphics_profile();
     let backends = descriptor.backends;

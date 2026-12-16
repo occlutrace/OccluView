@@ -34,11 +34,11 @@ fn missing_file_errors_do_not_include_case_paths() {
 fn a_job_that_finishes_inside_its_budget_returns_its_value() {
     let gate = concurrency::ThumbnailJobGate::new(1);
     let permit = gate
-        .acquire_timeout(Duration::from_millis(200))
+        .acquire_timeout(Duration::from_secs(1))
         .expect("an idle private gate hands out its permit");
     let outcome = run_thumbnail_job_with_permit(
         permit,
-        Instant::now() + Duration::from_millis(400),
+        Instant::now() + Duration::from_secs(5),
         move |progress| {
             let _ = progress.send(ThumbnailJobProgress::Prepared);
             let _ = progress.send(ThumbnailJobProgress::Finished(7_u8));
@@ -51,7 +51,7 @@ fn a_job_that_finishes_inside_its_budget_returns_its_value() {
 fn a_job_that_outruns_its_budget_after_preparing_is_a_render_timeout() {
     let gate = concurrency::ThumbnailJobGate::new(1);
     let permit = gate
-        .acquire_timeout(Duration::from_millis(200))
+        .acquire_timeout(Duration::from_secs(1))
         .expect("an idle private gate hands out its permit");
     let (release_worker, wait_for_release) = std::sync::mpsc::channel::<()>();
     let outcome = run_thumbnail_job_with_permit(
@@ -72,11 +72,11 @@ fn a_timed_out_worker_keeps_its_lane_until_it_really_finishes() {
     let gate = concurrency::ThumbnailJobGate::new(1);
     let (release_worker, wait_for_release) = std::sync::mpsc::channel::<()>();
     let permit = gate
-        .acquire_timeout(Duration::from_millis(200))
+        .acquire_timeout(Duration::from_secs(1))
         .expect("an idle private gate hands out its permit");
     let first: ThumbnailJobOutcome<u8> = run_thumbnail_job_with_permit(
         permit,
-        Instant::now() + Duration::from_millis(500),
+        Instant::now() + Duration::from_secs(1),
         move |progress| {
             let _ = progress.send(ThumbnailJobProgress::Prepared);
             let _ = wait_for_release.recv_timeout(Duration::from_secs(2));

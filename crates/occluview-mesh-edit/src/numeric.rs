@@ -33,6 +33,15 @@ pub(crate) fn finite_f64_to_f32(value: f64) -> f32 {
     value as f32
 }
 
+/// Narrow a caller-validated or clamped `f64` to `f32`.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "callers validate or clamp the narrowed geometry value"
+)]
+pub(crate) fn narrow_f64_to_f32(value: f64) -> f32 {
+    value as f32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

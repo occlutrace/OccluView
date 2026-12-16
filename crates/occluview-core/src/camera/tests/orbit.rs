@@ -282,3 +282,20 @@ fn orbit_view_and_trackball_ignore_non_finite_input() {
 
     assert_eq!(camera, before);
 }
+
+#[test]
+fn zero_view_orbit_and_trackball_motion_leave_the_camera_unchanged() {
+    let mut camera = Camera {
+        target: Vec3::new(10.0, 0.0, 0.0),
+        distance: 100.0,
+        ..Camera::default()
+    };
+    let before = camera;
+
+    camera.orbit_view_by(0.0, 0.0);
+    assert_eq!(camera, before);
+    camera.orbit_trackball(Vec2::new(0.2, -0.3), Vec2::new(0.2, -0.3));
+    assert_eq!(camera, before);
+    camera.orbit_trackball(Vec2::new(2.0, 0.0), Vec2::new(3.0, 0.0));
+    assert_eq!(camera, before);
+}

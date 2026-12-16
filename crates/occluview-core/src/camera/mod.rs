@@ -49,7 +49,7 @@ pub struct Camera {
     /// Visible height of the orthographic view in millimeters.
     pub orthographic_height: f32,
     /// Vertical field of view in radians; framing derives `distance` from it, accepts `[0, π)`,
-    /// uses the radius fallback at zero, and rejects values outside that range; projection ignores it.
+    /// uses the radius fallback near zero, and rejects values outside that range; projection ignores it.
     pub fovy: f32,
     /// Near clip distance in millimeters; orthographic `near` may be negative.
     pub near: f32,

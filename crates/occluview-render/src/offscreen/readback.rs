@@ -5,8 +5,9 @@ use crate::error::RenderError;
 use super::{Offscreen, RenderDeadline};
 
 pub(super) fn padded_bytes_per_row(width: u32) -> u32 {
-    let unpadded = width * 4;
-    unpadded.div_ceil(256) * 256
+    let unpadded = u64::from(width) * 4;
+    let padded = unpadded.div_ceil(256) * 256;
+    u32::try_from(padded).unwrap_or(0xFFFF_FF00)
 }
 
 /// Copy the first `width * 4` bytes of each row, skipping padding; `None` if `data` is short.
@@ -197,6 +198,13 @@ mod tests {
         assert_eq!(padded_bytes_per_row(64), 256);
         assert_eq!(padded_bytes_per_row(65), 512);
         assert_eq!(padded_bytes_per_row(129), 768);
+    }
+
+    #[test]
+    fn row_stride_stays_aligned_for_an_unrepresentable_width() {
+        let padded = padded_bytes_per_row(u32::MAX);
+        assert_eq!(padded % 256, 0);
+        assert!(padded > 0);
     }
 
     #[test]

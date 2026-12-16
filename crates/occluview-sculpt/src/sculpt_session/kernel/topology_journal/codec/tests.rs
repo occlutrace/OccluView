@@ -298,3 +298,29 @@ fn decoded_journal_refuses_an_empty_material_section() {
     words.push(0);
     assert!(TopoJournal::decode(&words, &floats).is_none());
 }
+
+#[test]
+fn decoded_journal_refuses_out_of_range_corners_and_slots() {
+    let mut journal = TopoJournal {
+        base_verts: 3,
+        base_tris: 1,
+        base_groups: 3,
+        base_live_tris: 1,
+        live_tris: 1,
+        ..TopoJournal::default()
+    };
+    journal.push_rewire(TopoRewire {
+        tri: 0,
+        before: [0, 1, 2],
+        after: [0, 1, 2],
+    });
+    let words = journal.encode_u32();
+    let floats = journal.encode_f32();
+    assert!(TopoJournal::decode(&words, &floats).is_some());
+
+    journal.rewired[0].after[0] = 3;
+    assert!(TopoJournal::decode(&journal.encode_u32(), &floats).is_none());
+    journal.rewired[0].after[0] = 0;
+    journal.rewired[0].tri = 1;
+    assert!(TopoJournal::decode(&journal.encode_u32(), &floats).is_none());
+}

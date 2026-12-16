@@ -344,3 +344,29 @@ fn zoom_at_cursor_holds_after_an_extreme_pan() {
         );
     }
 }
+
+#[test]
+fn invalid_points_or_cameras_cannot_corrupt_the_ruler() {
+    let valid = cam(Vec3::Z, 8.0);
+    let mut ruler = CutRuler::default();
+    ruler.place(Vec3::ZERO, valid);
+    ruler.place(Vec3::X, valid);
+    let before = ruler.distance_mm();
+    ruler.place(Vec3::NAN, valid);
+    assert_eq!(ruler.anchors().len(), 2);
+    assert_eq!(ruler.distance_mm(), before);
+
+    ruler.set_thickness(Vec3::ZERO, Vec3::Y, 2.0, valid);
+    ruler.set_thickness(Vec3::ZERO, Vec3::Y, f32::NAN, valid);
+    ruler.set_thickness(Vec3::ZERO, Vec3::NAN, 2.0, valid);
+    assert_eq!(ruler.thickness_reading_mm(), Some(2.0));
+
+    let broken = SliceCam {
+        focus: Vec3::NAN,
+        ..valid
+    };
+    assert!(broken.try_plane_signature().is_none());
+    ruler.sync_plane(broken);
+    assert!(ruler.thickness_probe().is_none());
+    assert!(ruler.anchors().is_empty());
+}

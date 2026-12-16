@@ -242,6 +242,10 @@ pub(crate) fn axis_gizmo_footprint_for(
 }
 
 fn axis_gizmo_center(viewport: egui::Rect, avoid: Option<egui::Rect>) -> egui::Pos2 {
+    if !viewport.is_finite() {
+        return egui::Pos2::ZERO;
+    }
+    let avoid = avoid.filter(egui::Rect::is_finite);
     let half = AXIS_GIZMO_FOOTPRINT_PX * 0.5;
     let inset_x = (AXIS_GIZMO_MARGIN_PX + half).min(viewport.width() * 0.5);
     let inset_y = (AXIS_GIZMO_MARGIN_PX + half).min(viewport.height() * 0.5);
@@ -330,5 +334,16 @@ mod tests {
             let center = axis_gizmo_center(viewport, Some(panel));
             assert!(viewport.contains(center), "{center:?} outside {viewport:?}");
         }
+    }
+
+    #[test]
+    fn non_finite_viewports_do_not_panic_placement() {
+        let bad = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(f32::NAN, 400.0));
+        let panel = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(320.0, 400.0));
+        let footprint = axis_gizmo_footprint_for(bad, Some(panel));
+        assert!(footprint.center().is_finite());
+        let bad_panel = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(f32::NAN, 400.0));
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let _ = axis_gizmo_footprint_for(viewport, Some(bad_panel));
     }
 }

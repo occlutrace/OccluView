@@ -46,6 +46,10 @@ help-gesture-mmb-drag = MMB drag
 help-gesture-wheel-pinch = Wheel / pinch
 help-gesture-mmb-click = MMB click
 help-gesture-mmb-scene-tab = MMB: scene tab
+help-gesture-open = Ctrl/Command+O
+help-gesture-undo = Ctrl/Command+Z
+help-gesture-redo = Ctrl/Command+Y / Ctrl/Command+Shift+Z
+help-gesture-delete = Delete
 
 help-basic-tools = Edit / Align / Cut View
 help-basic-sculpt = Add/Remove / Smooth
@@ -781,6 +785,7 @@ align-session-closed-running = Alignment closed — a fit was still running and 
 align-session-kept = Alignment kept — save the scan to keep it on disk
 
 recent-clear = Clear recent
+jump-list-recent-scans = Recent scans
 
 scene-already-origin = Every layer is already at its original position
 scene-positions-reset = Layer positions reset (Ctrl+Z undoes)

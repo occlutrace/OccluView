@@ -11,10 +11,13 @@ pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<Sc
     let Some(subject) = scene.meshes().iter().find(|entry| entry.id() == layer) else {
         return Vec::new();
     };
-    if subject.mesh.is_point_cloud() {
+    if subject.mesh.is_point_cloud() || subject.mesh.indices().len() < 3 {
         return Vec::new();
     }
     let subject_centre = world_center(subject);
+    if !subject_centre.is_finite() {
+        return Vec::new();
+    }
     let mut candidates: Vec<(f32, SceneMeshId)> = scene
         .meshes()
         .iter()
@@ -22,11 +25,11 @@ pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<Sc
         .filter(|entry| entry.visible && !entry.mesh.is_point_cloud())
         .filter(|entry| !entry.mesh.bbox().is_empty())
         .filter(|entry| entry.mesh.indices().len() >= 3)
-        .map(|entry| {
-            (
-                world_center(entry).distance_squared(subject_centre),
-                entry.id(),
-            )
+        .filter_map(|entry| {
+            let center = world_center(entry);
+            center
+                .is_finite()
+                .then_some((center.distance_squared(subject_centre), entry.id()))
         })
         .collect();
     candidates.sort_by(|left, right| {
@@ -73,7 +76,10 @@ pub(crate) fn is_measurable_surface(scene: &Scene, layer: SceneMeshId) -> bool {
         .iter()
         .find(|entry| entry.id() == layer)
         .is_some_and(|entry| {
-            entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.indices().len() >= 3
+            entry.visible
+                && entry.transform.is_finite()
+                && !entry.mesh.is_point_cloud()
+                && entry.mesh.indices().len() >= 3
         })
 }
 
@@ -91,6 +97,9 @@ pub(crate) fn contact_job_keys(
     let entry = |id: SceneMeshId| scene.meshes().iter().find(|entry| entry.id() == id);
     let subject = entry(pair.subject)?;
     let antagonist = entry(pair.antagonist)?;
+    if !subject.transform.is_finite() || !antagonist.transform.is_finite() {
+        return None;
+    }
     Some(ContactJobKeys {
         subject: (subject.mesh.geometry_id(), transform_key(subject.transform)),
         antagonist: (

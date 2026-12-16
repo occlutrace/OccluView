@@ -325,3 +325,30 @@ fn non_finite_drag_targets_are_refused() {
     assert_eq!(tool.update_line_end_drag(LinePlacement::At(f32::NAN)), None);
     assert_eq!(tool.ruler_segment(1), Some(on_line));
 }
+
+#[test]
+fn non_finite_thickness_probes_are_refused() {
+    let mut tool = MeasureTool::default();
+    tool.arm(MeasureMode::Thickness);
+    tool.set_probe(ThicknessProbe {
+        entry: Vec3::NAN,
+        reading: ThicknessReading::Open,
+    });
+    assert!(tool.probe().is_none());
+    tool.set_probe(ThicknessProbe {
+        entry: Vec3::ZERO,
+        reading: ThicknessReading::Wall {
+            exit: Vec3::X,
+            thickness_mm: f32::INFINITY,
+        },
+    });
+    assert!(tool.probe().is_none());
+    tool.set_probe(ThicknessProbe {
+        entry: Vec3::ZERO,
+        reading: ThicknessReading::Wall {
+            exit: Vec3::X,
+            thickness_mm: 1.0,
+        },
+    });
+    assert!(tool.probe().is_some());
+}

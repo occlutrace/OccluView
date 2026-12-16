@@ -374,11 +374,17 @@ impl SculptSession {
         tolerance_mm: f64,
         journal: &mut TopoJournal,
     ) {
-        let diagonal_limit_mm = if target.is_finite() && target > 0.0 {
-            target * policy.split_hysteresis
-        } else {
-            f64::INFINITY
-        };
+        if !target.is_finite()
+            || target <= 0.0
+            || !policy.split_hysteresis.is_finite()
+            || policy.split_hysteresis <= 0.0
+        {
+            return;
+        }
+        let diagonal_limit_mm = target * policy.split_hysteresis;
+        if !diagonal_limit_mm.is_finite() || diagonal_limit_mm <= 0.0 {
+            return;
+        }
         let mut edges: Vec<(u32, u32)> = Vec::new();
         let walked = self.next_stamp();
         'walk: for point in region {

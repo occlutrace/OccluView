@@ -65,7 +65,7 @@ impl GpuMesh {
         }
 
         let (wireframe_index_buffer, wireframe_index_count, wireframe_index_capacity_bytes) =
-            if include_wireframe && !mesh.is_point_cloud() && !indices.is_empty() {
+            if include_wireframe && !mesh.is_point_cloud() {
                 let wireframe_indices = wireframe_indices_for_triangle_mesh(indices);
                 let wireframe_index_bytes: &[u8] = bytemuck::cast_slice(&wireframe_indices);
                 let capacity = Mesh::gpu_buffer_capacity_bytes(wireframe_index_bytes.len());
@@ -77,7 +77,9 @@ impl GpuMesh {
                         | wgpu::BufferUsages::COPY_SRC,
                     mapped_at_creation: false,
                 });
-                queue.write_buffer(&wireframe_index_buffer, 0, wireframe_index_bytes);
+                if !wireframe_index_bytes.is_empty() {
+                    queue.write_buffer(&wireframe_index_buffer, 0, wireframe_index_bytes);
+                }
                 (
                     Some(wireframe_index_buffer),
                     u32::try_from(wireframe_indices.len()).unwrap_or(u32::MAX),

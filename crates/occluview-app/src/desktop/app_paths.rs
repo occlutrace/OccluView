@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+#[cfg(not(test))]
 const APP_STATE_DIR_NAME: &str = "OccluView";
 
 /// Redirect the application state directory in tests.
@@ -9,16 +10,20 @@ pub(crate) const TEST_STATE_DIR_ENV: &str = "OCCLUVIEW_TEST_STATE_DIR";
 /// Root for persisted viewer state and single-instance files: settings, recent
 /// files, language preference, update state, startup journal, crash reports,
 /// and the single-instance lock and open-request handoff; `None` when no
-/// absolute platform base is available.
+/// absolute platform base is available. Test builds resolve only an explicit
+/// `TEST_STATE_DIR_ENV` override and never the operator's state directory.
 pub(crate) fn app_state_dir() -> Option<PathBuf> {
     #[cfg(test)]
-    if let Some(directory) = std::env::var_os(TEST_STATE_DIR_ENV) {
-        return Some(PathBuf::from(directory));
+    {
+        std::env::var_os(TEST_STATE_DIR_ENV).map(PathBuf::from)
     }
-    platform_state_base_dir().map(|base| base.join(APP_STATE_DIR_NAME))
+    #[cfg(not(test))]
+    {
+        platform_state_base_dir().map(|base| base.join(APP_STATE_DIR_NAME))
+    }
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, not(test)))]
 fn platform_state_base_dir() -> Option<PathBuf> {
     windows_state_base_dir_from_env(
         std::env::var_os("APPDATA").map(PathBuf::from),
@@ -36,7 +41,7 @@ fn windows_state_base_dir_from_env(
         .or_else(|| local_appdata.filter(|path| path.is_absolute()))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(test)))]
 fn platform_state_base_dir() -> Option<PathBuf> {
     macos_state_base_dir_from_home(std::env::var_os("HOME").map(PathBuf::from))
 }
@@ -47,7 +52,7 @@ fn macos_state_base_dir_from_home(home: Option<PathBuf>) -> Option<PathBuf> {
         .map(|home| home.join("Library/Application Support"))
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(all(not(any(windows, target_os = "macos")), not(test)))]
 fn platform_state_base_dir() -> Option<PathBuf> {
     unix_state_base_dir_from_env(
         std::env::var_os("XDG_STATE_HOME").map(PathBuf::from),

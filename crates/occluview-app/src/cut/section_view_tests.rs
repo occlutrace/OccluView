@@ -76,3 +76,65 @@ fn switching_back_to_lines_drops_a_pending_mesh_render() {
     assert!(!view.needs_render());
     assert!(!view.wants_offscreen_slice());
 }
+
+#[test]
+fn non_finite_poses_cannot_make_a_section_frame() {
+    let valid = DiscPose {
+        center: Vec3::ZERO,
+        plane_normal: Vec3::Z,
+        radius_mm: 4.0,
+    };
+    assert!(SectionViewFrame::new(valid, Vec3::Z).is_some());
+    for broken in [
+        DiscPose {
+            center: Vec3::NAN,
+            ..valid
+        },
+        DiscPose {
+            plane_normal: Vec3::ZERO,
+            ..valid
+        },
+        DiscPose {
+            radius_mm: f32::INFINITY,
+            ..valid
+        },
+    ] {
+        assert!(SectionViewFrame::new(broken, Vec3::Z).is_none());
+    }
+    assert!(SectionViewFrame::new(valid, Vec3::NAN).is_none());
+}
+
+#[test]
+fn clearing_the_pose_in_mesh_mode_cancels_a_pending_slice() {
+    let mut view = SectionView::default();
+    view.sync(Some(frame(Vec3::ZERO, 4.0)));
+    view.set_display_mode(SectionDisplay::Mesh);
+    assert!(view.needs_render());
+    view.sync(None);
+    assert!(!view.needs_render(), "no frame means no slice to render");
+    assert!(!view.slice_visible());
+}
+
+#[test]
+fn slice_storage_requires_a_live_mesh_frame() {
+    let ctx = egui::Context::default();
+    let image = egui::ColorImage::filled([2, 2], egui::Color32::WHITE);
+    let mut view = SectionView::default();
+    view.sync(Some(frame(Vec3::ZERO, 4.0)));
+    let cam = view.live_cam().expect("live section camera");
+    view.store_slice(&ctx, image.clone(), cam);
+    assert!(
+        !view.slice_ready(),
+        "a Lines-mode section must not accept a mesh slice"
+    );
+    view.set_display_mode(SectionDisplay::Mesh);
+    view.store_slice(&ctx, image.clone(), cam);
+    assert!(view.slice_visible());
+
+    view.sync(None);
+    view.store_slice(&ctx, image, cam);
+    assert!(
+        !view.slice_visible(),
+        "a render that lands after the pose cleared must be dropped"
+    );
+}

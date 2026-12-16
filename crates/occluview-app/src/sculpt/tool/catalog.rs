@@ -62,7 +62,11 @@ impl SculptToolKind {
 
     /// Kernel strength for one dab, clamped to 0..=1; Shift boosts Smooth strength.
     pub(crate) fn dab_strength(self, intensity01: f32, shift: bool) -> f32 {
-        let strength = intensity01.clamp(0.0, 1.0);
+        let strength = if intensity01.is_nan() {
+            0.0
+        } else {
+            intensity01.clamp(0.0, 1.0)
+        };
         match self {
             Self::Smooth if shift => 1.0 - (1.0 - strength).powi(SHIFT_STRENGTH_CURVE_POWER),
             _ => strength,

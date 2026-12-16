@@ -170,6 +170,12 @@ impl WorkerState {
         }
         pick.dirty_triangles
             .extend(delta.dirty_triangles.iter().copied());
+        pick.dirty_triangles.extend(
+            delta
+                .face_updates
+                .iter()
+                .map(|update| update.triangle as usize),
+        );
         if let Err(failure) = Self::refit_dirty_pick_mesh(&mut pick) {
             self.set_error(failure);
             return;

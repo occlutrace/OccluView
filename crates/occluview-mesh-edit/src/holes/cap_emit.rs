@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use glam::Vec3;
+use glam::{DVec3, Vec3};
 
 use crate::cap_fair::{shape_cap, Continuity, RimSupport};
 use crate::cap_guard::{
@@ -190,6 +190,9 @@ fn settle_cap(
     generated_base: usize,
     mut interior: Vec<Vec3>,
 ) -> Option<Vec<Vec3>> {
+    if interior.iter().any(|point| !point.is_finite()) {
+        return None;
+    }
     let rim_len = rim.vertices.len();
     let mut gave_way = vec![false; interior.len()];
     let mut neighbours: Vec<Vec<usize>> = Vec::new();
@@ -266,6 +269,9 @@ fn settle_cap(
             &relaxed,
             &mut interior,
         );
+        if interior.iter().any(|point| !point.is_finite()) {
+            return None;
+        }
     }
     None
 }
@@ -285,13 +291,14 @@ fn relax_positions(
     for _ in 0..MAX_RELAX_SWEEPS {
         let mut moved = 0.0_f32;
         for &at in relaxed {
-            let mut sum = Vec3::ZERO;
+            let mut sum = DVec3::ZERO;
             for &local in &neighbours[at] {
                 sum += local
                     .checked_sub(rim_len)
-                    .map_or_else(|| rim_positions[local], |other| interior[other]);
+                    .map_or_else(|| rim_positions[local], |other| interior[other])
+                    .as_dvec3();
             }
-            let midway = sum / count_as_f32(neighbours[at].len().max(1));
+            let midway = (sum / f64::from(count_as_f32(neighbours[at].len().max(1)))).as_vec3();
             moved = moved.max(midway.distance(interior[at]));
             interior[at] = midway;
         }
@@ -357,6 +364,9 @@ fn emit_shaped_cap(
     let Some(interior) = accepted else {
         return Ok(false);
     };
+    if interior.len() != cap.generated.len() || interior.iter().any(|point| !point.is_finite()) {
+        return Ok(false);
+    }
     for (vertex, position) in cap.generated.iter_mut().zip(interior) {
         vertex.position = position.to_array();
     }

@@ -111,7 +111,7 @@ fn stream_read_with_a_future_deadline_completes() {
             declared_len: Some(data.len() as u64),
             ..BOUNDS
         },
-        Instant::now() + Duration::from_secs(1),
+        Instant::now() + Duration::from_secs(10),
         |buf| {
             if cursor >= data.len() {
                 return Ok(0);

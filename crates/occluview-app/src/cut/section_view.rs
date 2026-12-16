@@ -82,7 +82,12 @@ impl SectionMainView {
 impl SectionViewFrame {
     pub(crate) fn new(pose: DiscPose, normal: Vec3) -> Option<Self> {
         let normal = normal.normalize_or_zero();
-        (normal.length_squared() > f32::EPSILON).then_some(Self { pose, normal })
+        let pose_finite = pose.center.is_finite()
+            && pose.plane_normal.is_finite()
+            && pose.plane_normal.length_squared() > f32::EPSILON
+            && pose.radius_mm.is_finite();
+        (normal.is_finite() && normal.length_squared() > f32::EPSILON && pose_finite)
+            .then_some(Self { pose, normal })
     }
 
     fn pose(self) -> DiscPose {
@@ -146,7 +151,7 @@ impl SectionView {
         }
         if changed {
             self.slice_ready = false;
-            self.needs_render = self.wants_offscreen_slice();
+            self.needs_render = self.wants_offscreen_slice() && self.current_frame.is_some();
         }
         if replanted {
             self.slice_view = SliceView::default();
@@ -222,6 +227,15 @@ impl SectionView {
         image: egui::ColorImage,
         cam: SliceCam,
     ) {
+        if self.current_frame.is_none() || !self.wants_offscreen_slice() {
+            return;
+        }
+        if cam.try_plane_signature().is_none()
+            || !cam.half_extent.is_finite()
+            || cam.half_extent <= 0.0
+        {
+            return;
+        }
         if let Some(texture) = self.texture.as_mut() {
             texture.set(image, egui::TextureOptions::LINEAR);
         } else {
@@ -237,11 +251,17 @@ impl SectionView {
 
     pub(crate) fn focus(&self, bbox: Aabb) -> (Vec3, f32) {
         self.posed_focus().unwrap_or_else(|| {
-            let center = bbox.center() + self.slice_view.pan;
-            (
-                center,
-                (bbox.half_diagonal().max(1.0) / self.slice_view.zoom).max(0.05),
-            )
+            let center = if bbox.is_empty() {
+                Vec3::ZERO
+            } else {
+                bbox.center()
+            } + self.slice_view.pan;
+            let diagonal = if bbox.is_empty() {
+                1.0
+            } else {
+                bbox.half_diagonal().max(1.0)
+            };
+            (center, (diagonal / self.slice_view.zoom).max(0.05))
         })
     }
 
@@ -476,10 +496,17 @@ impl SectionView {
     fn posed_focus(&self) -> Option<(Vec3, f32)> {
         let pose = self.current_frame?.pose();
         let half = (pose.radius_mm * 1.6).max(1.0);
-        Some((
-            pose.center + self.slice_view.pan,
-            (half / self.slice_view.zoom).max(0.05),
-        ))
+        let pan = if self.slice_view.pan.is_finite() {
+            self.slice_view.pan
+        } else {
+            Vec3::ZERO
+        };
+        let center = pose.center + pan;
+        let half_extent = (half / self.slice_view.zoom).max(0.05);
+        if !center.is_finite() || !half_extent.is_finite() {
+            return None;
+        }
+        Some((center, half_extent))
     }
 }
 

@@ -1,6 +1,5 @@
 use wgpu::TextureView;
 
-use super::readback::padded_bytes_per_row;
 use crate::error::RenderError;
 
 pub(super) struct RenderTargets<'a> {
@@ -25,7 +24,16 @@ pub(super) fn validate_render_extent(
             limits.max_texture_dimension_2d
         )));
     }
-    let readback_bytes = u64::from(padded_bytes_per_row(width)).saturating_mul(u64::from(height));
+    let padded_row_bytes = u64::from(width)
+        .saturating_mul(4)
+        .div_ceil(256)
+        .saturating_mul(256);
+    if padded_row_bytes > u64::from(0xFFFF_FF00_u32) {
+        return Err(RenderError::Surface(format!(
+            "offscreen render width {width} does not fit a readback row"
+        )));
+    }
+    let readback_bytes = padded_row_bytes.saturating_mul(u64::from(height));
     if readback_bytes > limits.max_buffer_size {
         return Err(RenderError::Surface(format!(
             "offscreen readback needs {readback_bytes} bytes, above device buffer limit {}",
@@ -165,6 +173,15 @@ mod tests {
         assert!(validate_render_extent(&tiny_budget, 64, 2).is_ok());
         assert!(matches!(
             validate_render_extent(&tiny_budget, 64, 8),
+            Err(RenderError::Surface(_))
+        ));
+        let huge = wgpu::Limits {
+            max_texture_dimension_2d: u32::MAX,
+            max_buffer_size: u64::MAX,
+            ..wgpu::Limits::downlevel_defaults()
+        };
+        assert!(matches!(
+            validate_render_extent(&huge, u32::MAX, 1),
             Err(RenderError::Surface(_))
         ));
     }

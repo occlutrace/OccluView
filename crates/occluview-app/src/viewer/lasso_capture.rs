@@ -75,6 +75,9 @@ pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
         let Some(pos) = input.pointer_pos else {
             return LassoEvent::None;
         };
+        if !pos.is_finite() {
+            return LassoEvent::None;
+        }
         if outline_active
             && input.point_count >= MIN_LASSO_POINTS
             && input
@@ -91,6 +94,9 @@ pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
 
     if input.down && outline_active && input.over_viewport {
         if let Some(pos) = input.pointer_pos {
+            if !pos.is_finite() {
+                return LassoEvent::None;
+            }
             if point_is_new(pos, input.last_point) {
                 return LassoEvent::Sample(pos);
             }
@@ -319,5 +325,22 @@ mod tests {
             ..frame(&[pos2(100.0, 100.0)])
         };
         assert_eq!(decide(&inside_freehand_spacing), LassoEvent::None);
+    }
+
+    #[test]
+    fn non_finite_pointer_positions_are_ignored() {
+        let pressed = LassoFrameInput {
+            pressed: true,
+            down: true,
+            pointer_pos: Some(pos2(f32::NAN, 10.0)),
+            ..frame(&[])
+        };
+        assert_eq!(decide(&pressed), LassoEvent::None);
+        let dragged = LassoFrameInput {
+            down: true,
+            pointer_pos: Some(pos2(10.0, f32::INFINITY)),
+            ..frame(&[pos2(0.0, 0.0)])
+        };
+        assert_eq!(decide(&dragged), LassoEvent::None);
     }
 }

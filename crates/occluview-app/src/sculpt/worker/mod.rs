@@ -318,6 +318,9 @@ impl SculptWorker {
         if !self.is_quiescent() {
             return false;
         }
+        if self.queue.has_open_stroke() {
+            return false;
+        }
         let Ok(mut last_prime) = self.last_wall_prime.lock() else {
             return false;
         };

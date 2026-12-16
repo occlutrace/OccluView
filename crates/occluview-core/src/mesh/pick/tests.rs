@@ -47,6 +47,25 @@ fn live_geometry_queries_reject_short_vertices_and_malformed_indices() {
 }
 
 #[test]
+fn a_normal_stays_unit_for_large_finite_triangle_positions() {
+    let large = 1.0e38_f32;
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::new(large, 0.0, 0.0)),
+            Vertex::at(Vec3::new(0.0, large, 0.0)),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    let normal = mesh
+        .triangle_normal_local_with_vertices(mesh.vertices(), 0)
+        .expect("a finite non-collinear triangle has a normal");
+    assert!((normal - Vec3::Z).length() < 1e-5, "normal {normal:?}");
+}
+
+#[test]
 fn an_out_of_range_dirty_triangle_index_is_ignored() {
     let mesh = Mesh::new(
         None,

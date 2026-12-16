@@ -45,6 +45,10 @@ help-gesture-mmb-drag = Glisser BMM
 help-gesture-wheel-pinch = Molette / pincement
 help-gesture-mmb-click = Clic BMM
 help-gesture-mmb-scene-tab = BMM : onglet de scène
+help-gesture-open = Ctrl/Command+O
+help-gesture-undo = Ctrl/Command+Z
+help-gesture-redo = Ctrl/Command+Y / Ctrl/Command+Maj+Z
+help-gesture-delete = Suppr
 
 help-basic-tools = Éditer / Aligner / Vue en coupe
 help-basic-sculpt = Ajouter/Retirer / Lisser
@@ -779,6 +783,7 @@ align-session-closed-running = Alignement fermé — un ajustement tournait, lâ
 align-session-kept = Alignement gardé — exporter le scan pour l’écrire
 
 recent-clear = Effacer les récents
+jump-list-recent-scans = Scans récents
 
 scene-already-origin = Tout déjà à sa place d’origine
 scene-positions-reset = Positions réinitialisées (Ctrl+Z annule)

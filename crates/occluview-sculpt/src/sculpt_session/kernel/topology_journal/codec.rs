@@ -201,9 +201,8 @@ impl TopoJournal {
             return None;
         }
         let (base_verts, base_tris, base_groups) = (words[0] as usize, words[1] as usize, words[2]);
-        if words[0].checked_add(words[5]).is_none() || base_groups.checked_add(words[5]).is_none() {
-            return None;
-        }
+        let end_vertices = words[0].checked_add(words[5])?;
+        let end_groups = base_groups.checked_add(words[5])?;
         let (n_rewired, reserved_word, n_added_verts, n_added_tris) = (
             words[3] as usize,
             words[4] as usize,
@@ -344,6 +343,28 @@ impl TopoJournal {
                 before: [value[0], value[1], value[2]],
                 after: [value[3], value[4], value[5]],
             });
+        }
+        let corner_in_range =
+            |corners: &[u32; 3]| corners.iter().all(|&vertex| vertex < end_vertices);
+        let max_tris = base_tris.checked_add(n_added_tris)?;
+        if !journal.added_tris.iter().all(&corner_in_range)
+            || !journal.rewired.iter().all(|rewire| {
+                corner_in_range(&rewire.before)
+                    && corner_in_range(&rewire.after)
+                    && (rewire.tri as usize) < max_tris
+            })
+            || !journal.collapsed.iter().all(|slot| {
+                corner_in_range(&slot.at_removed_corners)
+                    && corner_in_range(&slot.at_last_corners)
+                    && (slot.removed as usize) < max_tris
+                    && (slot.last as usize) < max_tris
+            })
+            || journal.retired.iter().any(|&group| group >= end_groups)
+            || material_vertices
+                .iter()
+                .any(|&vertex| vertex >= end_vertices)
+        {
+            return None;
         }
         Some(journal)
     }

@@ -236,6 +236,35 @@ fn an_empty_triangle_mesh_wireframe_flag_does_not_force_a_scene_rebuild() {
 }
 
 #[test]
+fn an_empty_wireframe_scene_accepts_sculpt_geometry() {
+    let _gpu = gpu_test_lock();
+    let empty = Mesh::empty();
+    let replacement = render_triangle_mesh().expect("valid triangle mesh");
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let uniform = identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0);
+    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &empty,
+        uniform,
+        visible: true,
+        wireframe: true,
+        contact: None,
+    }]);
+    let topology = PreparedSceneTopology::from_mesh(&empty);
+
+    assert!(
+        prepared
+            .write_entry_sculpt_geometry(
+                offscreen.renderer(),
+                &topology,
+                replacement.vertices(),
+                replacement.indices(),
+            )
+            .is_some(),
+        "the stored wireframe buffer must allow the first sculpt geometry upload"
+    );
+}
+
+#[test]
 fn prepared_scene_refuses_wireframe_without_stored_wireframe_indices() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");

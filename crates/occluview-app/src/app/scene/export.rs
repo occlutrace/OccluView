@@ -80,8 +80,9 @@ impl SceneContext<'_> {
 
         let default_format = format_for_mesh_payload(&mesh);
         let extension = mesh_write_extension(default_format);
+        let scene_name = self.ui.locale.tr(message_id!("workspace-scene-fallback"));
         let mut dialog = layer_export_file_dialog(default_format, &self.ui.locale)
-            .set_file_name(format!("scene.{extension}"));
+            .set_file_name(format!("{scene_name}.{extension}"));
         if let Some(directory) = default_layer_export_directory(
             &self.document.current_paths,
             0,

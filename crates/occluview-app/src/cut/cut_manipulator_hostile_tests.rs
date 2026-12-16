@@ -603,3 +603,34 @@ fn a_non_finite_surface_hit_never_becomes_a_poisoned_follow_pose() {
     assert!(m.pose().is_none());
     assert!(!m.is_planted());
 }
+
+#[test]
+fn a_non_finite_wheel_step_keeps_the_planted_pose_and_reports_no_change() {
+    let mut m = planted();
+    let before = m.pose().expect("planted pose");
+    for notches in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let out = m.update(&CutFrameInput {
+            wheel_notches: notches,
+            ..base()
+        });
+        assert_eq!(m.pose(), Some(before));
+        assert!(!out.pose_changed);
+    }
+}
+
+#[test]
+fn a_non_finite_plant_pose_is_refused_without_arming() {
+    let mut m = CutManipulator::default();
+    m.arm();
+    let before = m.pose();
+    m.plant_pose(
+        crate::cut::cut_manipulator::DiscPose {
+            center: Vec3::NAN,
+            plane_normal: Vec3::Z,
+            radius_mm: 4.0,
+        },
+        true,
+    );
+    assert!(!m.is_planted());
+    assert_eq!(m.pose(), before);
+}

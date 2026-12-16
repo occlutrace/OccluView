@@ -46,6 +46,10 @@ help-gesture-mmb-drag = СКМ перетаскивание
 help-gesture-wheel-pinch = Колесо / сведение
 help-gesture-mmb-click = Клик СКМ
 help-gesture-mmb-scene-tab = СКМ: вкладка сцены
+help-gesture-open = Ctrl/Command+O
+help-gesture-undo = Ctrl/Command+Z
+help-gesture-redo = Ctrl/Command+Y / Ctrl/Command+Shift+Z
+help-gesture-delete = Del
 
 help-basic-tools = Правка / Сопоставление / Сечение
 help-basic-sculpt = Добавить/Удалить / Сгладить
@@ -873,6 +877,7 @@ align-session-closed-running = Сопоставление закрыто — п�
 align-session-kept = Сопоставление сохранено — сохраните скан для записи на диск
 
 recent-clear = Очистить недавние
+jump-list-recent-scans = Недавние сканы
 
 scene-already-origin = Все слои уже в исходной позиции
 scene-positions-reset = Позиции слоёв сброшены (Ctrl+Z отменяет)

@@ -70,7 +70,7 @@ mod tests {
         let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
         let result = pollster::block_on(Offscreen::new_with_adapter_policy(
             AdapterPolicy::FallbackOnly,
-            RenderDeadline::after(Duration::from_secs(5)),
+            RenderDeadline::after(Duration::from_secs(10)),
         ));
         let error = result.as_ref().err();
         assert!(

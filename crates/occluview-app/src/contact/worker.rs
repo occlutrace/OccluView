@@ -519,7 +519,10 @@ fn mark_failed(failed: &AtomicBool, reason: &'static str) {
 }
 
 fn carries_triangle(positions: &[f32], indices: &[u32]) -> bool {
-    positions.len() >= 9 && positions.len().is_multiple_of(3) && indices.len() >= 3
+    positions.len() >= 9
+        && positions.len().is_multiple_of(3)
+        && indices.len() >= 3
+        && indices.len().is_multiple_of(3)
 }
 
 #[cfg(test)]

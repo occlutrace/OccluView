@@ -95,13 +95,15 @@ fn fs_main(
     }
 
     var n = in.normal;
-    if length(n) < 0.001 {
+    let n_len = length(n);
+    if !(n_len >= 0.001) || n_len > 1.0e38 {
         n = vec3<f32>(0.0, 0.0, 1.0);
     } else {
         n = normalize(n);
     }
     var view_dir = camera.camera_pos - in.world_pos;
-    if length(view_dir) < 0.001 {
+    let view_len = length(view_dir);
+    if !(view_len >= 0.001) || view_len > 1.0e38 {
         view_dir = vec3<f32>(0.0, 0.0, 1.0);
     } else {
         view_dir = normalize(view_dir);

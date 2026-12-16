@@ -16,12 +16,18 @@ pub(super) fn positive(value: f64) -> bool {
     value.is_finite() && value > 0.
 }
 
-/// Weighted least-squares rigid motion; `None` below three pairs, with non-positive total weight, or with a non-finite pose.
+/// Weighted least-squares rigid motion; `None` below three positive-weight pairs, with a negative or non-finite weight, or with a non-finite pose.
 pub(super) fn rigid_from_pairs(
     pairs: impl Iterator<Item = (DVec3, DVec3, f64)> + Clone,
 ) -> Option<Rigid> {
     let (mut moving, mut fixed, mut total, mut count) = (DVec3::ZERO, DVec3::ZERO, 0., 0usize);
     for (from, to, weight) in pairs.clone() {
+        if !weight.is_finite() || weight < 0. {
+            return None;
+        }
+        if weight == 0. {
+            continue;
+        }
         total += weight;
         let share = if total == 0. { 0. } else { weight / total };
         moving += (from - moving) * share;
@@ -95,10 +101,10 @@ impl PlaneSystem {
             if let Some(found) = solve_symmetric(&damped, &self.gradient) {
                 let rotation = DQuat::from_scaled_axis(DVec3::new(found[0], found[1], found[2]));
                 let shift = DVec3::new(found[3], found[4], found[5]);
-                return Some(Rigid::new(
-                    rotation,
-                    self.pivot - rotation * self.pivot + shift,
-                ));
+                let pose = Rigid::new(rotation, self.pivot - rotation * self.pivot + shift);
+                if pose.is_finite() {
+                    return Some(pose);
+                }
             }
             damping *= DAMPING_GROWTH;
         }
@@ -155,6 +161,24 @@ pub(super) fn eigen<const N: usize>(mut matrix: [[f64; N]; N]) -> ([f64; N], [[f
     for (index, row) in vectors.iter_mut().enumerate() {
         row[index] = 1.;
     }
+    let scale = matrix
+        .iter()
+        .flatten()
+        .map(|value| value.abs())
+        .fold(0., f64::max);
+    if scale == 0. {
+        let mut order: [usize; N] = std::array::from_fn(|i| i);
+        order.sort_by(|&a, &b| matrix[a][a].total_cmp(&matrix[b][b]).then(a.cmp(&b)));
+        return (
+            order.map(|i| matrix[i][i]),
+            order.map(|i| std::array::from_fn(|row| vectors[row][i])),
+        );
+    }
+    for row in &mut matrix {
+        for value in row {
+            *value /= scale;
+        }
+    }
     for _ in 0..JACOBI_SWEEPS {
         let mut off = 0f64;
         for p in 0..N {
@@ -191,7 +215,7 @@ pub(super) fn eigen<const N: usize>(mut matrix: [[f64; N]; N]) -> ([f64; N], [[f
     let mut order: [usize; N] = std::array::from_fn(|i| i);
     order.sort_by(|&a, &b| matrix[a][a].total_cmp(&matrix[b][b]).then(a.cmp(&b)));
     (
-        order.map(|i| matrix[i][i]),
+        order.map(|i| matrix[i][i] * scale),
         order.map(|i| std::array::from_fn(|row| vectors[row][i])),
     )
 }
@@ -338,6 +362,65 @@ mod tests {
         let moving = points();
         let pairs = moving.iter().take(4).map(|&point| (point, point, 0.));
         assert!(rigid_from_pairs(pairs).is_none());
+    }
+
+    #[test]
+    fn zero_or_negative_weight_pairs_do_not_count_toward_the_minimum() {
+        let moving = points();
+        let truth = Rigid::new(
+            DQuat::from_axis_angle(DVec3::new(0.2, 0.9, -0.4).normalize(), 2.1),
+            DVec3::new(12., -3., 7.),
+        );
+        let pairs: Vec<_> = moving
+            .iter()
+            .take(3)
+            .enumerate()
+            .map(|(index, &point)| (point, truth.apply(point), if index < 2 { 1. } else { 0. }))
+            .collect();
+        assert!(rigid_from_pairs(pairs.into_iter()).is_none());
+        let negative = moving
+            .iter()
+            .take(4)
+            .map(|&point| (point, point, if point.x > 0. { -1. } else { 1. }));
+        assert!(rigid_from_pairs(negative).is_none());
+        let non_finite = moving.iter().take(4).map(|&point| (point, point, f64::NAN));
+        assert!(rigid_from_pairs(non_finite).is_none());
+    }
+
+    #[test]
+    fn an_overflowing_plane_step_gives_no_pose() {
+        let mut system = PlaneSystem::new(DVec3::ZERO);
+        system.add(DVec3::X, DVec3::Y, 1.0e308, 1.);
+        assert!(system.step().is_none());
+    }
+
+    #[test]
+    fn eigen_is_stable_when_the_matrix_is_rescaled() {
+        let base = [
+            [4., 1., 0., 0., 0., 0.],
+            [1., 3., 0.5, 0., 0., 0.],
+            [0., 0.5, 2., 0.25, 0., 0.],
+            [0., 0., 0.25, 1.5, 0.2, 0.],
+            [0., 0., 0., 0.2, 1., 0.1],
+            [0., 0., 0., 0., 0.1, 0.5],
+        ];
+        for scale in [1.0e-20, 1.0e200] {
+            let matrix = base.map(|row| row.map(|value| value * scale));
+            let (values, vectors) = eigen(matrix);
+            assert!(values.windows(2).all(|pair| pair[0] <= pair[1]));
+            for i in 0..6 {
+                for k in 0..6 {
+                    let rebuilt: f64 = (0..6)
+                        .map(|mode| values[mode] * vectors[mode][i] * vectors[mode][k])
+                        .sum();
+                    assert!(
+                        (rebuilt - matrix[i][k]).abs() <= scale * 1e-8,
+                        "scale {scale}: {i} {k} rebuilt {rebuilt} vs {}",
+                        matrix[i][k]
+                    );
+                }
+            }
+        }
     }
 
     #[test]

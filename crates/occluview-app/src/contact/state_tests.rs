@@ -456,3 +456,55 @@ fn opening_and_closing_a_reading_release_a_stale_hand_drag_hold() {
         "reopening after close must measure even if a drag held the old reading"
     );
 }
+
+#[test]
+fn clearing_an_unusable_override_restores_the_previous_failure() {
+    let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    let pair = ContactPair {
+        subject: ids[0],
+        antagonist: ids[1],
+    };
+    let keys = contact_job_keys(&scene, pair, false).expect("a pair in the scene");
+    let mut state = ContactState::default();
+    state.open(pair);
+    state.mark_submitted(request(1, keys, pair), ContactStatus::Measuring);
+    assert!(state.mark_failed(1, keys, ContactFailure::NoSurface));
+    state.status_override(ContactStatus::SubjectUnusable);
+
+    assert!(state.clear_status_override());
+    assert_eq!(
+        state.status(),
+        Some(ContactStatus::Failed(ContactFailure::NoSurface)),
+        "showing the scan again must not hide the failure that stopped measurement"
+    );
+    assert!(state.refused());
+}
+
+#[test]
+fn forgetting_a_measured_reading_only_repaints_layers_still_present() {
+    let mut scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
+    let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
+    let pair = ContactPair {
+        subject: ids[0],
+        antagonist: ids[1],
+    };
+    let keys = contact_job_keys(&scene, pair, false).expect("a pair in the scene");
+    let mut state = ContactState::default();
+    state.open(pair);
+    state.mark_submitted(request(1, keys, pair), ContactStatus::Measuring);
+    assert!(state.store_measured(
+        request(1, keys, pair),
+        field(pair.subject, 0.0),
+        field(pair.antagonist, 0.0),
+        ContactStats::default(),
+    ));
+    scene.remove(0);
+
+    assert_eq!(
+        state.forget_missing(&scene),
+        vec![ids[1]],
+        "only the opponent still exists and needs repainting"
+    );
+    assert!(!state.is_open());
+}

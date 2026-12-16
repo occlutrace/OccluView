@@ -6,7 +6,9 @@ use occluview_core::{Aabb, SceneMeshId};
 use occluview_mesh_edit::scene::{SceneSection, SectionPlane};
 use occluview_render::{ClipPlane, CutViewSpec};
 
-use crate::cut::cut_manipulator::{CutFrameInput, CutManipulator, CutUpdate, DiscPose};
+use crate::cut::cut_manipulator::{
+    pose_is_valid, CutFrameInput, CutManipulator, CutUpdate, DiscPose,
+};
 use crate::cut::probe_section::SliceProbe;
 use crate::cut::section_view::{
     SectionMainView, SectionView, SectionViewFrame, SectionViewUiOutcome,
@@ -107,6 +109,14 @@ impl CutTool {
         keep_positive: bool,
         seed: SliceProbe,
     ) {
+        if !pose_is_valid(&pose)
+            || !seed.entry.is_finite()
+            || !seed.exit.is_finite()
+            || !seed.thickness_mm.is_finite()
+            || seed.thickness_mm < 0.0
+        {
+            return;
+        }
         if !self.manipulator.is_active() {
             self.manipulator.arm();
             self.section.reset();

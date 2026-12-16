@@ -112,7 +112,12 @@ impl SculptSession {
         append_base: u32,
         tolerance: f64,
     ) -> Option<CollapsePlan> {
-        if a == b || !(target > 0.0) {
+        if a == b
+            || !target.is_finite()
+            || target <= 0.0
+            || !policy.split_hysteresis.is_finite()
+            || policy.split_hysteresis <= 0.0
+        {
             return None;
         }
         let length = (self.group_v(a) - self.group_v(b)).length();

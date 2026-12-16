@@ -450,6 +450,8 @@ impl SurfaceTopology {
     /// the caller also truncates its own buffers to the same ids.
     pub fn truncate_appended(&mut self, base_groups: u32, base_triangles: u32) {
         let base = self.base_groups;
+        let base_groups = base_groups.max(base);
+        let base_triangle_count = self.triangle_off.last().copied().unwrap_or(0) / 3;
         self.added_members
             .truncate(base_groups.saturating_sub(base) as usize);
         self.vertex_group.retain(|&group| group < base_groups);
@@ -457,7 +459,8 @@ impl SurfaceTopology {
             .retain(|&group, _| group < base_groups);
         self.incident_overlay
             .retain(|&group, _| group < base_groups);
-        self.triangles.truncate(base_triangles as usize);
+        self.triangles
+            .truncate(base_triangles.max(base_triangle_count) as usize);
     }
 
     /// Test helper: expand `vertices` over exactly `rings` connected one-rings into welded groups.

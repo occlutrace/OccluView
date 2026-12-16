@@ -291,8 +291,14 @@ impl BrushSession {
                 continue;
             };
             let offset = vertex as usize * 3;
-            row.position = [live[offset], live[offset + 1], live[offset + 2]];
-            row.normal = [normals[offset], normals[offset + 1], normals[offset + 2]];
+            let (Some(position), Some(normal)) = (
+                live.get(offset..offset + 3),
+                normals.get(offset..offset + 3),
+            ) else {
+                continue;
+            };
+            row.position = [position[0], position[1], position[2]];
+            row.normal = [normal[0], normal[1], normal[2]];
         }
         if added.is_empty() {
             return;

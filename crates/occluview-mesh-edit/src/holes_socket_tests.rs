@@ -60,6 +60,43 @@ fn far_boundary_healing_contract_regression() {
     }
 }
 
+#[test]
+fn far_origin_cap_generation_stays_finite() {
+    let rim_len = 16usize;
+    let mut vertices = vec![EditVertex::at([1.0e38_f32, 0.0, 0.0])];
+    for index in 0..rim_len {
+        let theta = std::f32::consts::TAU * (index as f32) / (rim_len as f32);
+        vertices.push(EditVertex::at([1.0e38_f32, theta.cos(), theta.sin()]));
+    }
+    let mut indices = Vec::new();
+    for index in 0..rim_len {
+        let a = 1 + index as u32;
+        let b = 1 + ((index + 1) % rim_len) as u32;
+        indices.extend_from_slice(&[0, a, b]);
+    }
+    let mesh = MeshEditBuffers {
+        vertices,
+        indices,
+        topology: MeshTopology::TriangleMesh,
+    };
+    let result = fill_holes(
+        &mesh,
+        None,
+        MeshEditOptions {
+            protect_scan_border: false,
+            ..MeshEditOptions::default()
+        },
+    )
+    .expect("far-origin hole fill must complete");
+    assert_eq!(result.report.filled_holes, 1);
+    assert_eq!(result.report.skipped_damaged_rims, 0);
+    assert!(result.mesh.indices.len() > mesh.indices.len());
+    for vertex in &result.mesh.vertices {
+        assert!(vertex.position.iter().all(|value| value.is_finite()));
+        assert!(vertex.normal.iter().all(|value| value.is_finite()));
+    }
+}
+
 fn dome_with_tooth(nu: usize, nv: usize) -> MeshEditBuffers {
     let (width, depth, vault) = (20.0_f32, 14.0_f32, 6.0_f32);
     let (tooth_cx, tooth_r, tooth_h) = (0.15_f32, 0.26_f32, 2.4_f32);
