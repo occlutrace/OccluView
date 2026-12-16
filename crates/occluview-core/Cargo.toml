@@ -1,0 +1,33 @@
+# occluview-core: product data model (math, units, mesh, scene graph, camera).
+# No I/O, GPU or Win32 in production code; mesh editing lives in `occluview-mesh-edit`.
+[package]
+name = "occluview-core"
+description = "Pure logic for OccluView: math, units, mesh data model, scene graph, camera."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+test-support = []
+
+[dependencies]
+glam      = { workspace = true }
+bytemuck  = { workspace = true }
+thiserror = { workspace = true }
+rayon     = { workspace = true }
+occluview-geometry = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+
+[[bench]]
+name = "mesh_bvh"
+harness = false
