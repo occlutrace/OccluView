@@ -101,7 +101,7 @@ occluview-shell   = { path = "crates/occluview-shell" }
 occluview-update  = { path = "crates/occluview-update" }
 
 # Math / numerics.
-glam    = "0.33.11"         # permissive (MIT OR Apache-2.0)
+glam    = "0.34.3"         # permissive (MIT OR Apache-2.0)
 bytemuck = { version = "1.25.2", features = ["derive"] }
 
 # Hashing for update manifests, thumbnail cache keys, and test fixtures.
@@ -115,7 +115,7 @@ thiserror = "2.0.21"
 anyhow    = "1.0"           # binaries only
 
 # Mesh operations.
-manifold-csg = "0.4.1"      # Native CSG fallback for meshes outside the primary boolean path.
+manifold-csg = "0.5.1"      # Native CSG fallback for meshes outside the primary boolean path.
 earcutr = "0.5.0"           # constrained planar triangulation for caps with inner rims
 
 # Serialization (glTF JSON parsing).
@@ -127,7 +127,7 @@ roxmltree = "0.21.1"
 serde_yaml_ng = "0.10.0"
 
 # WGSL validation in renderer tests.
-naga = { version = "=30.0.1", features = ["wgsl-in"] }
+naga = { version = "=31.0.1", features = ["wgsl-in"] }
 
 # Async runtime for offscreen render in the GUI app.
 pollster   = "1.0.1"
@@ -144,13 +144,13 @@ tracing            = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # GPU / rendering.
-wgpu = "=30.0.1"             # pinned; bumps need tests
+wgpu = "=31.0.1"             # pinned; bumps need tests
 
 # Windowing / GUI.
-egui    = "=0.36.1"
-eframe  = { version = "=0.36.1", default-features = false, features = ["accesskit", "wgpu", "default_fonts", "links"] }
+egui    = "=0.36.2"
+eframe  = { version = "=0.36.2", default-features = false, features = ["accesskit", "wgpu", "default_fonts", "links"] }
 # Native file dialogs.
-rfd     = { version = "0.17.2", default-features = false, features = ["xdg-portal", "wayland"] }
+rfd     = { version = "0.18.0", default-features = false, features = ["xdg-portal", "wayland"] }
 
 # Fluent localization stack shared by app and shell: named variables, per-locale
 # plural/select, build-time validatable catalogs. Crates are MIT/Apache-2.0 (see
@@ -161,7 +161,7 @@ sys-locale     = "0.3"
 # Build-time and test-only: catalog parsing, font coverage, headless wireframes.
 fluent-syntax        = "0.12"
 epaint_default_fonts = "0.36"
-skrifa               = "0.44"
+skrifa               = "0.46"
 
 # Linux window activation. The app uses the system Wayland connection exposed
 # by winit to forward startup/handoff activation tokens to its existing surface.

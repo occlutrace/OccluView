@@ -28,7 +28,7 @@ occluview-i18n    = { workspace = true }
 anyhow            = { workspace = true }
 egui              = { workspace = true }
 # Lucide icon rasterization: SVG -> RGBA at draw size, see src/ui/icons.rs.
-resvg             = { version = "0.48.1", default-features = false }
+resvg             = { version = "0.51.0", default-features = false }
 serde             = { workspace = true }
 serde_json        = { workspace = true }
 # Localization runtime: Fluent catalogs + OS locale detection.
