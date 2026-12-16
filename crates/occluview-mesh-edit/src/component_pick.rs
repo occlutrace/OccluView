@@ -1,0 +1,224 @@
+//! Component lookup for a selected face.
+
+use super::{FaceSelection, selected_connected_components, validate_face_edit_buffers};
+use super::{MeshEditBuffers, MeshEditError};
+
+/// Ascending triangle indices of the component owning `triangle_index`; `Ok(None)` if absent.
+///
+/// # Errors
+/// [`MeshEditError::UnsupportedPointCloud`] for point clouds,
+/// [`MeshEditError::MalformedMesh`] for inconsistent buffers.
+pub fn component_at_triangle(
+    mesh: &MeshEditBuffers,
+    triangle_index: usize,
+) -> Result<Option<Vec<usize>>, MeshEditError> {
+    validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
+
+    let triangle_count = mesh.triangle_count();
+    if triangle_index >= triangle_count {
+        return Ok(None);
+    }
+
+    let selection = FaceSelection::new(vec![true; triangle_count]);
+    let components = selected_connected_components(mesh, &selection)?;
+    Ok(components
+        .into_iter()
+        .find(|component| component.binary_search(&triangle_index).is_ok()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{EditVertex, MeshTopology};
+
+    fn two_object_soup() -> MeshEditBuffers {
+        let mut vertices = Vec::new();
+        let mut indices = Vec::new();
+        for base_x in [0.0_f32, 100.0] {
+            let quad = [
+                [base_x, 0.0, 0.0],
+                [base_x + 1.0, 0.0, 0.0],
+                [base_x + 1.0, 1.0, 0.0],
+                [base_x, 1.0, 0.0],
+            ];
+            for corner in [quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]] {
+                indices.push(vertices.len() as u32);
+                vertices.push(EditVertex::at(corner));
+            }
+        }
+        MeshEditBuffers {
+            vertices,
+            indices,
+            topology: MeshTopology::TriangleMesh,
+        }
+    }
+
+    #[test]
+    fn picks_the_whole_object_not_confetti_and_not_the_neighbour() {
+        let mesh = two_object_soup();
+        for picked in [0_usize, 1] {
+            let component = component_at_triangle(&mesh, picked)
+                .expect("valid mesh")
+                .expect("picked triangle belongs to a component");
+            assert_eq!(component, vec![0, 1], "click on A selects all of A");
+        }
+        for picked in [2_usize, 3] {
+            let component = component_at_triangle(&mesh, picked)
+                .expect("valid mesh")
+                .expect("picked triangle belongs to a component");
+            assert_eq!(component, vec![2, 3], "click on B selects all of B");
+        }
+    }
+
+    #[test]
+    fn single_object_returns_every_triangle() {
+        let mut vertices = Vec::new();
+        let mut indices = Vec::new();
+        let quad = [
+            [0.0_f32, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+        ];
+        for corner in [quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]] {
+            indices.push(vertices.len() as u32);
+            vertices.push(EditVertex::at(corner));
+        }
+        let mesh = MeshEditBuffers {
+            vertices,
+            indices,
+            topology: MeshTopology::TriangleMesh,
+        };
+        let component = component_at_triangle(&mesh, 1)
+            .expect("valid mesh")
+            .expect("component");
+        assert_eq!(component, vec![0, 1]);
+    }
+
+    #[test]
+    fn out_of_range_triangle_is_a_none_noop() {
+        let mesh = two_object_soup();
+        assert_eq!(component_at_triangle(&mesh, 4), Ok(None));
+        assert_eq!(component_at_triangle(&mesh, usize::MAX), Ok(None));
+    }
+
+    #[test]
+    fn faceless_mesh_is_a_none_noop_not_a_panic() {
+        let mesh = MeshEditBuffers {
+            vertices: vec![EditVertex::at([0.0, 0.0, 0.0])],
+            indices: Vec::new(),
+            topology: MeshTopology::TriangleMesh,
+        };
+        assert_eq!(component_at_triangle(&mesh, 0), Ok(None));
+    }
+
+    #[test]
+    fn point_cloud_is_rejected_like_the_sibling_kernels() {
+        let mesh = MeshEditBuffers {
+            vertices: vec![EditVertex::at([0.0, 0.0, 0.0])],
+            indices: Vec::new(),
+            topology: MeshTopology::PointCloud,
+        };
+        assert_eq!(
+            component_at_triangle(&mesh, 0),
+            Err(MeshEditError::UnsupportedPointCloud)
+        );
+    }
+
+    #[test]
+    fn is_deterministic_across_repeated_calls() {
+        let mesh = two_object_soup();
+        let first = component_at_triangle(&mesh, 3)
+            .expect("valid")
+            .expect("some");
+        let second = component_at_triangle(&mesh, 3)
+            .expect("valid")
+            .expect("some");
+        assert_eq!(first, second);
+    }
+
+    #[test]
+    fn nan_and_degenerate_triangles_do_not_panic() {
+        let nan = f32::NAN;
+        let mut vertices = Vec::new();
+        let mut indices = Vec::new();
+        let quad = [
+            [0.0_f32, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+        ];
+        for corner in [quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]] {
+            indices.push(vertices.len() as u32);
+            vertices.push(EditVertex::at(corner));
+        }
+        for corner in [[nan, 0.0, 0.0], [nan, 1.0, 0.0], [nan, 0.0, 1.0]] {
+            indices.push(vertices.len() as u32);
+            vertices.push(EditVertex::at(corner));
+        }
+        let mesh = MeshEditBuffers {
+            vertices,
+            indices,
+            topology: MeshTopology::TriangleMesh,
+        };
+        assert_eq!(
+            component_at_triangle(&mesh, 0)
+                .expect("valid")
+                .expect("some"),
+            vec![0, 1],
+            "the clean object is unaffected by the NaN facet"
+        );
+        let nan_component = component_at_triangle(&mesh, 2)
+            .expect("valid")
+            .expect("some");
+        assert!(
+            nan_component.contains(&2),
+            "the NaN facet resolves to a component without panicking"
+        );
+    }
+
+    fn soup_grid(cells: u32) -> MeshEditBuffers {
+        let mut vertices = Vec::new();
+        let mut indices = Vec::new();
+        let point = |x: u32, y: u32| [x as f32, y as f32, 0.0];
+        for iy in 0..cells {
+            for ix in 0..cells {
+                let corners = [
+                    point(ix, iy),
+                    point(ix + 1, iy),
+                    point(ix + 1, iy + 1),
+                    point(ix, iy),
+                    point(ix + 1, iy + 1),
+                    point(ix, iy + 1),
+                ];
+                for corner in corners {
+                    indices.push(vertices.len() as u32);
+                    vertices.push(EditVertex::at(corner));
+                }
+            }
+        }
+        MeshEditBuffers {
+            vertices,
+            indices,
+            topology: MeshTopology::TriangleMesh,
+        }
+    }
+
+    #[test]
+    fn component_pick_over_a_half_million_triangle_soup_returns_the_whole_object() {
+        let cells = 500;
+        let mesh = soup_grid(cells);
+        let triangle_count = mesh.triangle_count();
+        assert_eq!(triangle_count, (cells * cells * 2) as usize);
+
+        let component = component_at_triangle(&mesh, triangle_count / 2)
+            .expect("valid mesh")
+            .expect("picked triangle belongs to the one welded object");
+
+        assert_eq!(
+            component.len(),
+            triangle_count,
+            "the welded grid is one object, so the pick returns every triangle"
+        );
+    }
+}

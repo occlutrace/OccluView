@@ -1,0 +1,196 @@
+//! Cap open cut rims after bridge splitting and preserve source provenance.
+
+use std::collections::BTreeMap;
+
+use glam::DVec3;
+
+use super::lineage::{ClipProvenance, LineageKey};
+use super::planar_cap::{CapPlan, triangulate_regions, triangulate_regions_best_effort};
+use super::rims::{
+    CutLoop, build_closed_cut_loops_with_provenance, build_cut_loops_with_provenance,
+};
+use crate::topology::canonical_position_key;
+use crate::{BridgeSplitError, MeshEditBuffers, MeshEditError, recompute_all_normals};
+
+#[cfg(test)]
+use super::rims::{build_closed_cut_loops, build_cut_loops};
+
+#[cfg(test)]
+pub(super) fn cap_open_part(
+    mesh: MeshEditBuffers,
+    cut_edges: &[[u32; 2]],
+    expected_normal: DVec3,
+) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
+    let loops = build_cut_loops(&mesh, cut_edges)?;
+    cap_open_part_from_loops(mesh, untagged_loops(loops), None, expected_normal)
+}
+
+/// Cap a clipped part from its cut loops; any damaged or ambiguous rim fails.
+pub(super) fn cap_open_part_with_provenance(
+    mesh: MeshEditBuffers,
+    cut_edges: &[[u32; 2]],
+    provenance: &ClipProvenance,
+    expected_normal: DVec3,
+) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
+    let loops = build_cut_loops_with_provenance(&mesh, cut_edges, provenance)?;
+    cap_open_part_from_loops(mesh, loops, Some(provenance), expected_normal)
+}
+
+#[cfg(test)]
+pub(super) fn cap_surface_part_best_effort(
+    mesh: MeshEditBuffers,
+    cut_edges: &[[u32; 2]],
+    expected_normal: DVec3,
+) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
+    let loops = build_closed_cut_loops(&mesh, cut_edges)?;
+    cap_open_part_from_loops_best_effort(mesh, untagged_loops(loops), None, expected_normal)
+}
+
+/// Recover rims leniently, cap each clean region and skip refused ones.
+pub(super) fn cap_surface_part_best_effort_with_provenance(
+    mesh: MeshEditBuffers,
+    cut_edges: &[[u32; 2]],
+    provenance: &ClipProvenance,
+    expected_normal: DVec3,
+) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
+    let loops = build_closed_cut_loops_with_provenance(&mesh, cut_edges, provenance)?;
+    cap_open_part_from_loops_best_effort(mesh, loops, Some(provenance), expected_normal)
+}
+
+fn cap_open_part_from_loops(
+    mesh: MeshEditBuffers,
+    loops: Vec<CutLoop>,
+    provenance: Option<&ClipProvenance>,
+    expected_normal: DVec3,
+) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
+    if loops.iter().any(|ring| !ring.cap_eligible) {
+        return Err(BridgeSplitError::DamagedCutRim {
+            reason: "strict cut rim has ambiguous source lineage".to_string(),
+        });
+    }
+    let rings = loop_vertices(&loops);
+    let plan = triangulate_regions(&mesh, &rings, expected_normal)?;
+    apply_cap_plan(mesh, &loops, plan, provenance)
+}
+
+/// Skip refused rims and untriangulable regions; containment, bounds or empty results are errors.
+fn cap_open_part_from_loops_best_effort(
+    mesh: MeshEditBuffers,
+    loops: Vec<CutLoop>,
+    provenance: Option<&ClipProvenance>,
+    expected_normal: DVec3,
+) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
+    let rings = loop_vertices(&loops);
+    // Ambiguous rims and bounds-only components are not capped; they block overlapping regions.
+    let rejected_geometry: Vec<_> = loops
+        .iter()
+        .map(|ring| !ring.cap_eligible || ring.bounds_only)
+        .collect();
+    let plan = triangulate_regions_best_effort(&mesh, &rings, &rejected_geometry, expected_normal)?;
+    apply_cap_plan(mesh, &loops, plan, provenance)
+}
+
+fn apply_cap_plan(
+    mut mesh: MeshEditBuffers,
+    loops: &[CutLoop],
+    plan: CapPlan,
+    provenance: Option<&ClipProvenance>,
+) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
+    let CapPlan {
+        indices,
+        accepted_loop_indices,
+    } = plan;
+    apply_cut_rim_aliases(&mut mesh, loops, &accepted_loop_indices, provenance)?;
+    mesh.indices.extend(indices);
+    crate::attributes::remove_unreferenced_vertices(&mut mesh)?;
+    recompute_all_normals(&mut mesh.vertices, &mesh.indices)?;
+    Ok((mesh, accepted_loop_indices.len()))
+}
+
+#[cfg(test)]
+fn untagged_loops(loops: Vec<Vec<usize>>) -> Vec<CutLoop> {
+    loops
+        .into_iter()
+        .map(|vertices| CutLoop {
+            lineages: vec![None; vertices.len()],
+            vertices,
+            cap_eligible: true,
+            bounds_only: false,
+        })
+        .collect()
+}
+
+fn loop_vertices(loops: &[CutLoop]) -> Vec<Vec<usize>> {
+    loops.iter().map(|ring| ring.vertices.clone()).collect()
+}
+
+fn apply_cut_rim_aliases(
+    mesh: &mut MeshEditBuffers,
+    loops: &[CutLoop],
+    accepted_loop_indices: &[usize],
+    provenance: Option<&ClipProvenance>,
+) -> Result<(), MeshEditError> {
+    // Lineage is part of the key, so a coincident corner from another fan stays separate.
+    let Some(provenance) = provenance else {
+        return Ok(());
+    };
+    if provenance.corner_lineages.len() != mesh.indices.len() {
+        return Err(MeshEditError::MalformedMesh {
+            reason: "triangle corner lineage count does not match clipped indices".to_string(),
+        });
+    }
+
+    let mut representative_by_lineage_position = BTreeMap::<([u32; 3], LineageKey), u32>::new();
+    for &loop_index in accepted_loop_indices {
+        let ring = loops
+            .get(loop_index)
+            .ok_or_else(|| MeshEditError::MalformedMesh {
+                reason: "accepted cap loop index is out of range".to_string(),
+            })?;
+        if !ring.cap_eligible || ring.bounds_only {
+            continue;
+        }
+        if ring.vertices.len() != ring.lineages.len() {
+            return Err(MeshEditError::MalformedMesh {
+                reason: "cap loop lineage count does not match its vertices".to_string(),
+            });
+        }
+        for (&vertex_index, lineage) in ring.vertices.iter().zip(&ring.lineages) {
+            let Some(lineage) = lineage else {
+                continue;
+            };
+            let vertex =
+                mesh.vertices
+                    .get(vertex_index)
+                    .ok_or_else(|| MeshEditError::MalformedMesh {
+                        reason: "cut rim vertex is out of range while matching lineage".to_string(),
+                    })?;
+            let representative =
+                u32::try_from(vertex_index).map_err(|_| MeshEditError::MalformedMesh {
+                    reason: "cut rim representative exceeds u32::MAX".to_string(),
+                })?;
+            representative_by_lineage_position
+                .entry((canonical_position_key(vertex.position), *lineage))
+                .or_insert(representative);
+        }
+    }
+
+    for (corner, index) in mesh.indices.iter_mut().enumerate() {
+        let lineage = provenance.corner_lineages[corner];
+        if lineage.ambiguous {
+            continue;
+        }
+        let vertex =
+            mesh.vertices
+                .get(*index as usize)
+                .ok_or_else(|| MeshEditError::MalformedMesh {
+                    reason: "cut rim alias references an out-of-range index".to_string(),
+                })?;
+        if let Some(&representative) = representative_by_lineage_position
+            .get(&(canonical_position_key(vertex.position), lineage.key))
+        {
+            *index = representative;
+        }
+    }
+    Ok(())
+}
