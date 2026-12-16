@@ -1,7 +1,7 @@
 import hashlib
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from script_under_test import load
 
@@ -20,9 +20,7 @@ MACOS_DMG = "OccluView-macOS-AppleSilicon.dmg"
 def write_assets(folder: Path, *names: str) -> None:
     for name in names:
         (folder / name).write_bytes(f"package bytes for {name}".encode())
-        (folder / (name + ".minisig")).write_text(
-            f"signature for {name}\n", encoding="utf-8"
-        )
+        (folder / (name + ".minisig")).write_text(f"signature for {name}\n", encoding="utf-8")
 
 
 def manifest_for(folder: Path, platforms: dict[str, str]) -> dict:
@@ -44,9 +42,7 @@ class ReleaseManifestTests(unittest.TestCase):
         self.folder = Path(directory.name)
 
     def validate(self, manifest, primaries):
-        publish_release.validate_manifest(
-            manifest, TAG, REPO, primaries, self.folder
-        )
+        publish_release.validate_manifest(manifest, TAG, REPO, primaries, self.folder)
 
     def assert_rejected(self, manifest, primaries, message):
         with self.assertRaises(SystemExit) as raised:

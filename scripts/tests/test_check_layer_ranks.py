@@ -13,9 +13,7 @@ check_layer_ranks = load("check-layer-ranks.py", "check_layer_ranks")
 def package(name, *dependencies):
     return {
         "name": name,
-        "dependencies": [
-            {"name": dependency, "kind": kind} for dependency, kind in dependencies
-        ],
+        "dependencies": [{"name": dependency, "kind": kind} for dependency, kind in dependencies],
     }
 
 
@@ -44,9 +42,7 @@ class CheckRanksTests(unittest.TestCase):
                 "metadata": {"layer-ranks": {"a": 1, "c": 0}},
             }
         )
-        self.assertEqual(
-            problems, ["c: rank for a crate that is not a workspace member"]
-        )
+        self.assertEqual(problems, ["c: rank for a crate that is not a workspace member"])
 
     def test_same_rank_dependency_is_reported(self):
         problems = check_layer_ranks.check_ranks(
@@ -132,9 +128,7 @@ class CheckRanksTests(unittest.TestCase):
                 "metadata": {"layer-ranks": {"a": "1", "b": 0}},
             }
         )
-        self.assertEqual(
-            problems, ["a: layer rank must be a non-negative integer"]
-        )
+        self.assertEqual(problems, ["a: layer rank must be a non-negative integer"])
 
     def test_negative_rank_is_reported(self):
         problems = check_layer_ranks.check_ranks(
@@ -143,36 +137,35 @@ class CheckRanksTests(unittest.TestCase):
                 "metadata": {"layer-ranks": {"a": -1, "b": 0}},
             }
         )
-        self.assertEqual(
-            problems, ["a: layer rank must be a non-negative integer"]
-        )
+        self.assertEqual(problems, ["a: layer rank must be a non-negative integer"])
 
     def test_missing_cargo_is_reported(self):
-        with mock.patch.object(
-            check_layer_ranks.subprocess, "run", side_effect=FileNotFoundError
-        ), contextlib.redirect_stderr(io.StringIO()) as stderr:
+        with (
+            mock.patch.object(check_layer_ranks.subprocess, "run", side_effect=FileNotFoundError),
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
             status = check_layer_ranks.main()
         self.assertEqual(status, 2)
-        self.assertEqual(
-            stderr.getvalue().strip(), "layer ranks: cargo was not found on PATH"
-        )
+        self.assertEqual(stderr.getvalue().strip(), "layer ranks: cargo was not found on PATH")
 
     def test_cargo_metadata_failure_reports_stderr(self):
         failure = subprocess.CalledProcessError(
             101, ["cargo"], stderr="error: the lock file needs to be updated"
         )
-        with mock.patch.object(
-            check_layer_ranks.subprocess, "run", side_effect=failure
-        ), contextlib.redirect_stderr(io.StringIO()) as stderr:
+        with (
+            mock.patch.object(check_layer_ranks.subprocess, "run", side_effect=failure),
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
             status = check_layer_ranks.main()
         self.assertEqual(status, 2)
         self.assertIn("lock file", stderr.getvalue())
 
     def test_invalid_cargo_metadata_json_is_reported(self):
         result = subprocess.CompletedProcess(["cargo"], 0, stdout="{")
-        with mock.patch.object(
-            check_layer_ranks.subprocess, "run", return_value=result
-        ), contextlib.redirect_stderr(io.StringIO()) as stderr:
+        with (
+            mock.patch.object(check_layer_ranks.subprocess, "run", return_value=result),
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
             status = check_layer_ranks.main()
         self.assertEqual(status, 2)
         self.assertIn("invalid JSON", stderr.getvalue())
@@ -183,9 +176,7 @@ class CheckRanksTests(unittest.TestCase):
             0,
             stdout='{"packages": [], "metadata": {"layer-ranks": {}}}',
         )
-        with mock.patch.object(
-            check_layer_ranks.subprocess, "run", return_value=result
-        ) as run:
+        with mock.patch.object(check_layer_ranks.subprocess, "run", return_value=result) as run:
             status = check_layer_ranks.main()
         self.assertEqual(status, 0)
         self.assertEqual(run.call_args.kwargs["encoding"], "utf-8")
@@ -204,9 +195,10 @@ class CheckRanksTests(unittest.TestCase):
                 }
             ),
         )
-        with mock.patch.object(
-            check_layer_ranks.subprocess, "run", return_value=result
-        ), contextlib.redirect_stderr(io.StringIO()) as stderr:
+        with (
+            mock.patch.object(check_layer_ranks.subprocess, "run", return_value=result),
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
             status = check_layer_ranks.main()
         self.assertEqual(status, 0)
         self.assertEqual(stderr.getvalue(), "")
@@ -225,14 +217,13 @@ class CheckRanksTests(unittest.TestCase):
                 }
             ),
         )
-        with mock.patch.object(
-            check_layer_ranks.subprocess, "run", return_value=result
-        ), contextlib.redirect_stderr(io.StringIO()) as stderr:
+        with (
+            mock.patch.object(check_layer_ranks.subprocess, "run", return_value=result),
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
             status = check_layer_ranks.main()
         self.assertEqual(status, 1)
-        self.assertEqual(
-            stderr.getvalue().strip(), "a (1) depends on b (1, normal)"
-        )
+        self.assertEqual(stderr.getvalue().strip(), "a (1) depends on b (1, normal)")
 
 
 if __name__ == "__main__":

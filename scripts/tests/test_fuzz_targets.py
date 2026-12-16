@@ -1,4 +1,3 @@
-from pathlib import Path
 import os
 import re
 import shutil
@@ -6,6 +5,7 @@ import subprocess
 import tempfile
 import tomllib
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FUZZ = ROOT / "fuzz"
@@ -23,9 +23,7 @@ class FuzzTargetTests(unittest.TestCase):
             seeds = FUZZ / "seeds" / target["name"]
             self.assertTrue(seeds.is_dir(), seeds)
             self.assertTrue(any(seeds.iterdir()), seeds)
-        seed_directories = {
-            path.name for path in (FUZZ / "seeds").iterdir() if path.is_dir()
-        }
+        seed_directories = {path.name for path in (FUZZ / "seeds").iterdir() if path.is_dir()}
         self.assertEqual(names, seed_directories)
         workflow = WORKFLOW.read_text(encoding="utf-8")
         invocations = re.findall(r"\bscripts/run-fuzz\.sh\s+(\S+)", workflow)
@@ -56,6 +54,7 @@ class FuzzTargetTests(unittest.TestCase):
                 env=env,
                 capture_output=True,
                 text=True,
+                check=False,
             )
             marker = root / "cargo-ran"
             self.assertEqual(result.returncode, 2, result.stderr)
@@ -91,6 +90,7 @@ class FuzzTargetTests(unittest.TestCase):
                         env=env,
                         capture_output=True,
                         text=True,
+                        check=False,
                     )
                     marker = root / "cargo-ran"
                     self.assertEqual(result.returncode, 2, result.stderr)

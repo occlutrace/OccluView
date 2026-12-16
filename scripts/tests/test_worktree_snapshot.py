@@ -1,21 +1,17 @@
 import os
-from pathlib import Path
 import shlex
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "worktree-snapshot.py"
 
 
 def base_environment():
-    return {
-        name: value
-        for name, value in os.environ.items()
-        if not name.startswith("GIT_")
-    }
+    return {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
 
 
 def git(cwd, *arguments):
@@ -119,9 +115,7 @@ class WorktreeSnapshotTests(unittest.TestCase):
             encoding="utf-8",
         )
         (home / "ignore").write_text("note.txt\n", encoding="utf-8")
-        with mock.patch.dict(
-            os.environ, {"HOME": str(home), "XDG_CONFIG_HOME": str(home)}
-        ):
+        with mock.patch.dict(os.environ, {"HOME": str(home), "XDG_CONFIG_HOME": str(home)}):
             root = self.create_repository()
             initial = self.snapshot(root)
             self.assertTrue(initial.startswith("clean "))
@@ -153,10 +147,12 @@ class WorktreeSnapshotTests(unittest.TestCase):
         self.assertNotEqual(staged.split()[1], initial.split()[1])
 
     def test_tracked_textconv_driver_cannot_hide_content_changes(self):
-        root = self.create_repository({
-            "tracked.txt": "a",
-            ".gitattributes": "tracked.txt diff=constant\n",
-        })
+        root = self.create_repository(
+            {
+                "tracked.txt": "a",
+                ".gitattributes": "tracked.txt diff=constant\n",
+            }
+        )
         git(root, "config", "diff.constant.textconv", "printf constant")
         initial = self.snapshot(root)
         self.assertTrue(initial.startswith("clean "))

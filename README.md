@@ -1,39 +1,53 @@
-# OccluView
-
-**A native desktop workspace for opening, comparing, and editing dental 3D scans.**
-
-[![CI](https://img.shields.io/github/actions/workflow/status/occlutrace/OccluView/pr.yml?branch=main)](https://github.com/occlutrace/OccluView/actions)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![MSRV](https://img.shields.io/badge/MSRV-1.98-blue.svg)](rust-toolchain.toml)
-[![Coverage](https://codecov.io/gh/occlutrace/OccluView/branch/main/graph/badge.svg)](https://codecov.io/gh/occlutrace/OccluView)
-<a href="https://github.com/occlutrace/OccluView/releases/latest"><img src="https://img.shields.io/github/v/release/occlutrace/OccluView?label=latest%20release&amp;sort=semver" alt="Latest release"></a> · [All releases](https://github.com/occlutrace/OccluView/releases)
-
 <p align="center">
-  <img src="assets/occluview-workspace.png" width="100%" alt="OccluView Windows workspace with a dental scan and editing tools">
+  <img src="assets/occluview-logo.png" width="112" alt="OccluView logo">
 </p>
 
-## Work with scans
+<h1 align="center">OccluView</h1>
 
-- **Align**: position two scans and inspect their deviation on a color map with a millimeter scale.
-- **Contacts**: measure the gap and penetration between two scans in millimeters, with a Contacts band and a wider Approach proximity view.
-- **Sculpt**: add, remove, or smooth local surface detail with adjustable brushes.
-- **Bridge Split**: position a separator disc, preview the split, and apply it to a bridge.
-- **Scenes**: keep two independent workspaces open and move scan layers between them.
-- **Mesh Editing and Repair**: select, cut, crop, separate, and repair scan geometry; close pinholes at or below an optional rim perimeter limit.
-- **Windows Explorer**: the installer adds scan thumbnails and an interactive Preview Pane.
+<p align="center"><strong>Open, compare, and edit dental 3D scans in one native desktop workspace.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/occlutrace/OccluView/actions/workflows/pr.yml"><img src="https://img.shields.io/github/actions/workflow/status/occlutrace/OccluView/pr.yml?branch=main&label=ci" alt="CI"></a>
+  <a href="https://github.com/occlutrace/OccluView/actions/workflows/canary.yml"><img src="https://img.shields.io/github/actions/workflow/status/occlutrace/OccluView/canary.yml?branch=main&label=canary" alt="Toolchain canary"></a>
+  <a href="https://github.com/occlutrace/OccluView/actions/workflows/miri.yml"><img src="https://img.shields.io/github/actions/workflow/status/occlutrace/OccluView/miri.yml?branch=main&label=miri" alt="Miri"></a>
+  <a href="https://codecov.io/gh/occlutrace/OccluView"><img src="https://codecov.io/gh/occlutrace/OccluView/branch/main/graph/badge.svg" alt="Coverage"></a>
+  <a href="https://github.com/occlutrace/OccluView/releases/latest"><img src="https://img.shields.io/github/v/release/occlutrace/OccluView?label=release&sort=semver" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
+  <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/MSRV-1.98-blue.svg" alt="MSRV"></a>
+</p>
+
+![OccluView workspace with a dental scan and editing tools](assets/occluview-workspace.png)
+
+OccluView brings scan alignment, occlusal contact inspection, sculpting, bridge
+splitting, and mesh repair into one fast desktop app for dental technicians and
+clinicians. It runs on Windows, Linux, and Apple Silicon macOS, with a headless
+CLI for batch work and Windows Explorer thumbnails and previews.
+
+## Highlights
+
+| Align and compare | Inspect contacts | Sculpt and repair |
+| --- | --- | --- |
+| Place matching points on two scans and review deviation on a millimeter color map. | Measure occlusal gap and penetration with contact bands, hover readouts, and local statistics. | Shape detail with adjustable brushes, split bridges with a separator disc, and repair holes or non-manifold geometry. |
+
+- **Two independent scenes:** keep related scans side by side and move layers between them with full undo.
+- **Mesh editing:** select, cut, crop, separate, orient, and clean up scan geometry without leaving the workspace.
+- **Windows Explorer integration:** optional thumbnail provider and interactive Preview Pane in the installer.
+- **Local and private:** files stay on the workstation; updates are offer-only and verified with minisign signatures.
+
+## See it in action
 
 <details>
-<summary>Sculpt demo</summary>
+<summary>Sculpting a dental scan</summary>
 <p><img src="assets/sculpt-demo.gif" width="100%" alt="Sculpting a dental scan with the Smooth brush"></p>
 </details>
 
 <details>
-<summary>Scan alignment demo</summary>
+<summary>Aligning two scans</summary>
 <p><img src="assets/align-demo.gif" width="100%" alt="Placing matching points on two dental scans"></p>
 </details>
 
 <details>
-<summary>Bridge Split demo</summary>
+<summary>Bridge Split</summary>
 <p><img src="assets/bridge-split-demo.gif" width="100%" alt="Positioning and applying a Bridge Split"></p>
 </details>
 
@@ -47,20 +61,17 @@
 <p><img src="assets/explorer-preview.png" width="100%" alt="Dental scan thumbnails and an interactive Windows Explorer preview"></p>
 </details>
 
-## Supported platforms
-
-OccluView is published for Windows on x86_64, Linux on x86_64, and macOS on
-Apple Silicon with macOS 14 or later. Other targets are not published or
-supported.
-
 ## Download
+
+OccluView is published for Windows x86_64, Linux x86_64, and macOS on Apple
+Silicon with macOS 14 or later. Other targets are not published or supported.
 
 | Platform | Package | Notes |
 | --- | --- | --- |
 | Windows x86_64 | [Installer (.msi)](https://github.com/occlutrace/OccluView/releases/latest/download/OccluView-Windows-Setup.msi) | Installs OccluView and Windows Explorer integration. |
 | Windows x86_64 | [Portable (.zip)](https://github.com/occlutrace/OccluView/releases/latest/download/OccluView-Windows-Portable.zip) | Runs without installing; no Explorer integration. |
 | Linux x86_64 | [Debian package (.deb)](https://github.com/occlutrace/OccluView/releases/latest/download/OccluView-Linux.deb) | Debian and Ubuntu package. |
-| macOS Apple Silicon | [Releases page](https://github.com/occlutrace/OccluView/releases/latest) | Signed, notarized `.pkg` and `.dmg` are listed when a release includes them. |
+| macOS Apple Silicon | [Releases page](https://github.com/occlutrace/OccluView/releases/latest) | Signed, notarized `.pkg` and `.dmg` when a release includes them. |
 
 ## File formats
 
@@ -74,9 +85,9 @@ supported.
 
 ## Command line
 
-The headless `occluview-cli` helper renders thumbnails, converts meshes, closes
-holes, and prints mesh statistics. Each subcommand takes the input file first,
-and `-h` or `--help` in that position prints usage.
+`occluview-cli` renders thumbnails, converts meshes, closes holes, and prints
+mesh statistics. Each subcommand takes the input file first; `-h` or `--help`
+in that position prints usage.
 
 ```bash
 occluview-cli thumbnail scan.stl -o scan.png --size 512
@@ -85,129 +96,63 @@ occluview-cli close-holes scan.stl -o repaired.stl --limit-mm 25
 occluview-cli info upper.stl lower.stl
 ```
 
-`thumbnail` writes a PNG at 256 pixels by default and accepts sizes from 1 to
-4096. `convert` picks STL, PLY, or OBJ from the output extension. `close-holes`
-optionally skips rims larger than a positive perimeter limit in millimeters.
-`info` prints format, units, counts, color, UV, texture presence, and the bbox
-for one file; with several files it prints per-file counts, kind, units, and
-bbox plus an aggregate scene bounding box.
-
-## Build
+## Build from source
 
 The pinned toolchain in `rust-toolchain.toml` is Rust 1.98.0. Building also
 needs CMake and a C++ compiler for the bundled Manifold geometry kernel. Build
-the viewer with the shipped profile:
+the viewer with the shipping profile:
 
 ```bash
 cargo build --locked --profile release-unwind -p occluview-app
 ```
 
-The binary is `target/release-unwind/occluview` (`occluview.exe` on Windows). Packaging scripts live in `install/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workspace layout and verification commands.
+The binary is `target/release-unwind/occluview` (`occluview.exe` on Windows).
+Packaging scripts live in `install/`; see [CONTRIBUTING.md](CONTRIBUTING.md) for
+tests, release checks, and the workspace layout.
 
 ## Engineering
 
-- The workspace contains 14 ranked crates. `scripts/check-layer-ranks.py` reads `cargo metadata` in the pull-request and manual-verification workflows and fails when a crate depends on a crate at the same or a higher rank.
-- Workspace lints deny `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `dbg_macro`, `print_stdout`, and `print_stderr` in production code; tests may use unwrap, expect, and panic through `clippy.toml`.
-- Four parser fuzz targets (`dispatch`, `stl`, `ply`, `glb`) use committed seeds and a dictionary; the manual verification workflow runs each one.
-- Updates are offer-only. The update manifest and installer are verified with minisign signatures and SHA-256 before install, against the public key compiled into the binary.
-- Render tests use a software rasterizer (Lavapipe on Linux, WARP on Windows), so the test suite needs no GPU; the macOS lane uses Metal.
-- Unsafe code is forbidden at crate root except named FFI boundary modules, and every unsafe block carries a `SAFETY:` comment.
-- Criterion benchmarks cover BVH build and ray picking, STL and PLY reads, local registration and one sculpt dab; the pull-request workflow also publishes coverage to Codecov.
+- **Layered workspace:** sixteen ranked crates separate geometry kernels, data
+  model, formats, rendering, measurement, shared presentation, tool
+  controllers, and the desktop shell. Layer ranks are checked in CI; see
+  [ARCHITECTURE.md](ARCHITECTURE.md).
+- **Strict gates:** workspace lints deny panics, `unwrap`, `expect`, and unsafe
+  shortcuts in production; Clippy runs with all features on Linux, Windows, and
+  macOS; rustdoc builds with warnings denied.
+- **Reproducible checks:** 4,300+ tests, property and fuzz coverage for parsers,
+  Criterion benchmarks, coverage reporting, and a weekly canary plus Miri run.
+- **Safe updates:** manifest and installer are verified with minisign and
+  SHA-256 against the compiled-in key before anything is installed.
+- **Portable rendering:** software rasterizers keep the render test suite
+  GPU-free on Linux and Windows; macOS uses Metal.
 
-```mermaid
-flowchart TD
-  subgraph rank0["Rank 0: leaf libraries"]
-    geometry["occluview-geometry"]
-    i18n["occluview-i18n"]
-    update["occluview-update"]
-  end
-  subgraph rank1["Rank 1"]
-    sculpt["occluview-sculpt"]
-    core["occluview-core"]
-  end
-  subgraph rank2["Rank 2"]
-    mesh_edit["occluview-mesh-edit"]
-    contact["occluview-contact"]
-  end
-  subgraph rank3["Rank 3"]
-    formats["occluview-formats"]
-    render["occluview-render"]
-  end
-  subgraph rank4["Rank 4"]
-    thumbnail["occluview-thumbnail"]
-    align["occluview-align"]
-  end
-  subgraph rank5["Rank 5: entry points"]
-    shell["occluview-shell"]
-    app["occluview-app"]
-    cli["occluview-cli"]
-  end
-  sculpt --> geometry
-  core --> geometry
-  mesh_edit --> core
-  mesh_edit --> geometry
-  contact --> geometry
-  align --> geometry
-  formats --> core
-  render --> core
-  render --> geometry
-  thumbnail --> core
-  thumbnail --> formats
-  thumbnail --> render
-  shell --> core
-  shell --> formats
-  shell --> geometry
-  shell --> i18n
-  shell --> render
-  shell --> thumbnail
-  app --> align
-  app --> contact
-  app --> core
-  app --> formats
-  app --> geometry
-  app --> i18n
-  app --> mesh_edit
-  app --> render
-  app --> sculpt
-  app --> update
-  cli --> core
-  cli --> formats
-  cli --> mesh_edit
-  cli --> render
-  cli --> thumbnail
-```
-
-## Performance
-
-Representative release-mode results from the home compute node (AMD Ryzen 5
-5500, 12 threads, CPU-only); see [docs/benchmarks.md](docs/benchmarks.md) for
-fixtures, confidence intervals and commands.
+Representative results on the reference machine (see
+[docs/benchmarks.md](docs/benchmarks.md) for all benchmarks and hardware):
 
 | Benchmark | Time |
 | --- | --- |
-| BVH build, 64,082 triangles | 5.69 ms |
-| Warm ray pick | 918 ns |
-| Binary STL read, 32,258 triangles | 5.76 ms |
-| Binary PLY read, 32,258 triangles | 3.51 ms |
-| Local registration, 80x32 curved surface | 48.6 ms |
-| One Deposit sculpt dab, 28,322 triangles | 1.44 ms |
+| BVH build, 64,082 triangles | 5.56 ms |
+| Binary STL read, 32,258 triangles | 5.26 ms |
+| One Deposit sculpt dab, 28,322 triangles | 1.40 ms |
 
 ## Documentation
 
+- [Architecture](ARCHITECTURE.md)
+- [Decision records](docs/adr/README.md)
 - [Measurement definitions and units](docs/measurements.md)
 - [Benchmarks](docs/benchmarks.md)
-- [Architecture](ARCHITECTURE.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
-- [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
 
 ## Project
 
-- [Releases and downloads](https://github.com/occlutrace/OccluView/releases)
+- [Releases](https://github.com/occlutrace/OccluView/releases)
 - [Report a problem](https://github.com/occlutrace/OccluView/issues)
 - [OccluTrace](https://occlutrace.ai): dental CAD in the browser.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE) and
+[THIRD-PARTY-NOTICES.md](docs/legal/THIRD-PARTY-NOTICES.md).

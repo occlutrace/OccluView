@@ -20,8 +20,10 @@ the shipped profiles, and the `[workspace.metadata.layer-ranks]` table.
 | `occluview-render` | 3 | wgpu renderer for the live viewport, the shell preview pane, and the offscreen thumbnail path. |
 | `occluview-thumbnail` | 4 | Platform-neutral thumbnail loading, rendering, caching, and placeholder fallback. |
 | `occluview-align` | 4 | Scan-to-scan registration and signed deviation metrology. |
+| `occluview-ui` | 4 | Shared egui presentation primitives, theme tokens, icon assets, locale runtime, and presentation settings. |
+| `occluview-tools` | 5 | Tool controllers, overlays, viewers, and platform integration consumed by the desktop app. |
 | `occluview-shell` | 5 | Windows COM shell extension: thumbnail provider and preview handler. |
-| `occluview-app` | 5 | Desktop viewer library and the `occluview` binary, built with egui and wgpu. |
+| `occluview-app` | 6 | Desktop viewer library and the `occluview` binary; owns app composition, workspace state, and startup. |
 | `occluview-cli` | 5 | Headless `occluview-cli` helper. |
 
 ## Dependency direction
@@ -35,10 +37,12 @@ Dependencies point down the ranks. `occluview-geometry`, `occluview-i18n`, and
 is a dev-dependency. `occluview-formats` depends on core, and
 `occluview-render` depends on core and geometry; contact is a dev-dependency.
 `occluview-thumbnail` depends on core, formats, and render. `occluview-shell`
-depends on core, render, formats, i18n, thumbnail, and geometry. `occluview-app`
-depends on align, contact, sculpt, core, mesh-edit, formats, i18n, render,
-update, and geometry. `occluview-cli` depends on core, mesh-edit, formats,
-render, and thumbnail.
+depends on core, render, formats, i18n, thumbnail, and geometry. `occluview-ui`
+depends on core, formats, and i18n. `occluview-tools` depends on `occluview-ui`
+and the align, contact, sculpt, core, mesh-edit, formats, render, update, and
+geometry crates. `occluview-app` depends on `occluview-tools`, `occluview-ui`,
+and the kernels it composes directly. `occluview-cli` depends on core,
+mesh-edit, formats, render, and thumbnail.
 
 The ranks are enforced by `scripts/check-layer-ranks.py`, which reads
 `cargo metadata` in the pull-request and manual-verification workflows.
@@ -47,11 +51,11 @@ The ranks are enforced by `scripts/check-layer-ranks.py`, which reads
 it. The leaf libraries `occluview-geometry` and `occluview-i18n` are also
 absent from `default-members`; use `--workspace` to cover every crate.
 
-`occluview-app` is intentionally the largest crate: it owns the desktop
-composition, scene state, tool controllers, egui panels, and localized
-operator-facing text. Extracting the theme and widgets into a separate UI crate
-would add another layer without reducing coupling today; revisit that boundary
-when a second UI target needs the same widgets.
+`occluview-app` owns the desktop shell: composition, workspace state, startup,
+and app-level panels, with at most 12 root modules. Shared presentation
+primitives and localized text live in `occluview-ui`; tool controllers,
+overlays, viewers, and platform integration live in `occluview-tools`. Each
+desktop crate stays within 12 root modules and 50,000 production source lines.
 
 ## Terminology
 
@@ -194,11 +198,11 @@ publish it after a complete write.
 
 ## Platform boundaries
 
-Platform-facing app code lives in `desktop`: state paths, recent files, the
-Windows jump list and shell refresh, the single-instance handoff, system
-information, and the update notice. Window creation, graphics preflight, and
-the startup handoff live in `bootstrap`; argument parsing lives at the
-crate root.
+Platform-facing tool and desktop code lives in `occluview-tools`' `desktop`
+module: state paths, recent files, the Windows jump list and shell refresh, the
+single-instance handoff, system information, and the update notice. Window
+creation, graphics preflight, and the startup handoff live in app `bootstrap`;
+argument parsing lives at the app crate root.
 
 `occluview-shell` contains the COM components behind `#[cfg(windows)]`: the
 thumbnail provider, the preview handler, and registration. COM entry points

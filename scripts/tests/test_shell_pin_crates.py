@@ -17,10 +17,7 @@ def load_manifests():
         manifest = tomllib.loads(path.read_text(encoding="utf-8"))
         names = set()
         tables = [manifest.get("dependencies", {})]
-        tables += [
-            target.get("dependencies", {})
-            for target in manifest.get("target", {}).values()
-        ]
+        tables += [target.get("dependencies", {}) for target in manifest.get("target", {}).values()]
         for table in tables:
             for key, spec in table.items():
                 names.add(spec.get("package", key) if isinstance(spec, dict) else key)
@@ -44,9 +41,7 @@ def shell_dependency_closure(manifests):
 class ShellPinCratesTests(unittest.TestCase):
     def test_shell_crates_match_the_shell_dependency_closure(self):
         pin = json.loads(SHELL_PIN.read_text(encoding="utf-8"))
-        self.assertEqual(
-            set(pin["shell_crates"]), shell_dependency_closure(load_manifests())
-        )
+        self.assertEqual(set(pin["shell_crates"]), shell_dependency_closure(load_manifests()))
 
     def test_shell_crates_lists_each_crate_once(self):
         pin = json.loads(SHELL_PIN.read_text(encoding="utf-8"))

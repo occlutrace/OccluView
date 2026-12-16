@@ -54,15 +54,15 @@ class CommitMessageTests(unittest.TestCase):
             self.assertEqual(module.revisions_from_environment(), ["-1", "HEAD"])
 
     def test_partial_range_environment_is_rejected(self):
-        with mock.patch.dict(os.environ, {"COMMIT_BASE_SHA": "a" * 40}, clear=True):
-            with self.assertRaises(SystemExit):
-                module.revisions_from_environment()
+        with (
+            mock.patch.dict(os.environ, {"COMMIT_BASE_SHA": "a" * 40}, clear=True),
+            self.assertRaises(SystemExit),
+        ):
+            module.revisions_from_environment()
 
     def test_commit_messages_uses_the_selected_revision_range(self):
         completed = subprocess.CompletedProcess([], 0, "feat(app): change\0", "")
-        with mock.patch.object(
-            module.subprocess, "run", return_value=completed
-        ) as run:
+        with mock.patch.object(module.subprocess, "run", return_value=completed) as run:
             messages = module.commit_messages(["base..head"])
         self.assertEqual(messages, ["feat(app): change"])
         self.assertEqual(

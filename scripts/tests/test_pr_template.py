@@ -1,10 +1,11 @@
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / ".github" / "pull_request_template.md"
+EXPECTED_BACKTICKS = 2
 
 
 def shell_test_loop() -> str:
@@ -17,7 +18,7 @@ def shell_test_loop() -> str:
     if len(matches) != 1:
         raise AssertionError(f"expected one shell test loop line, found {len(matches)}")
     line = matches[0]
-    if line.count("`") != 2:
+    if line.count("`") != EXPECTED_BACKTICKS:
         raise AssertionError("shell test loop line must contain exactly two backticks")
     return line.split("`")[1]
 
@@ -35,6 +36,7 @@ class PullRequestTemplateTests(unittest.TestCase):
                 cwd=directory,
                 capture_output=True,
                 text=True,
+                check=False,
             )
         self.assertNotEqual(result.returncode, 0)
 
@@ -49,6 +51,7 @@ class PullRequestTemplateTests(unittest.TestCase):
                 cwd=directory,
                 capture_output=True,
                 text=True,
+                check=False,
             )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("skipped: scripts/tests/test-a.sh", result.stdout)

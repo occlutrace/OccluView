@@ -37,12 +37,12 @@ class CommentHygieneTests(unittest.TestCase):
             self.assertEqual(len(problems), 1)
             self.assertIn("comment exceeds 100 columns", problems[0])
 
-    def test_long_file_without_module_doc_is_reported(self):
+    def test_production_file_without_module_doc_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "src" / "lib.rs"
             source.parent.mkdir(parents=True)
-            source.write_text("fn line() {}\n" * 101, encoding="utf-8")
+            source.write_text("fn line() {}\n", encoding="utf-8")
             problems = module.check(root)
             self.assertEqual(len(problems), 1)
             self.assertIn("missing //! module documentation", problems[0])
@@ -70,6 +70,22 @@ class CommentHygieneTests(unittest.TestCase):
             self.assertEqual(len(problems), 1)
             self.assertIn("missing //! module documentation", problems[0])
 
+    def test_test_file_may_omit_module_doc(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "src" / "tests.rs"
+            source.parent.mkdir(parents=True)
+            source.write_text("fn case() {}\n", encoding="utf-8")
+            self.assertEqual(module.check(root), [])
+
+    def test_single_line_reexport_may_omit_module_doc(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "src" / "catalog.rs"
+            source.parent.mkdir(parents=True)
+            source.write_text("pub use inner::Catalog;\n", encoding="utf-8")
+            self.assertEqual(module.check(root), [])
+
     def test_errors_heading_requires_blank_doc_line(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -88,7 +104,7 @@ class CommentHygieneTests(unittest.TestCase):
             root = Path(directory) / "target" / "repo"
             source = root / "src" / "lib.rs"
             source.parent.mkdir(parents=True)
-            source.write_text("// " + "x" * 101 + "\n", encoding="utf-8")
+            source.write_text("//! Demo.\n// " + "x" * 101 + "\n", encoding="utf-8")
             problems = module.check(root)
             self.assertEqual(len(problems), 1)
             self.assertIn("comment exceeds 100 columns", problems[0])

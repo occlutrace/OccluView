@@ -9,19 +9,20 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repo_root"
+cargo_target_dir="${CARGO_TARGET_DIR:-target}"
 
 if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
   echo "SKIP: requires a native Apple Silicon Mac" >&2
   exit 77
 fi
 
-if [[ ! -x target/aarch64-apple-darwin/release-unwind/occluview ||
-  ! -x target/aarch64-apple-darwin/release-unwind/occluview-cli ]]; then
+if [[ ! -x "$cargo_target_dir/aarch64-apple-darwin/release-unwind/occluview" ||
+  ! -x "$cargo_target_dir/aarch64-apple-darwin/release-unwind/occluview-cli" ]]; then
   echo "SKIP: run the Apple Silicon release build once before this test" >&2
   exit 77
 fi
 
-bundle=target/macos/OccluView.app
+bundle="$cargo_target_dir/macos/OccluView.app"
 (umask 077; bash install/macos/build-app.sh --no-build >/dev/null)
 (umask 077; bash install/macos/build-pkg.sh --no-build >/dev/null)
 
@@ -38,7 +39,7 @@ for path in \
 done
 
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$bundle/Contents/Info.plist")"
-package="target/macos/OccluView-${version}-aarch64.pkg"
+package="$cargo_target_dir/macos/OccluView-${version}-aarch64.pkg"
 if [[ ! -f "$package" ]]; then
   echo "FAIL: build-pkg.sh did not create $package" >&2
   exit 1
@@ -59,7 +60,7 @@ if [[ "$mode" != 755 ]]; then
 fi
 
 (umask 077; bash install/macos/build-dmg.sh --no-build >/dev/null)
-disk_image="target/macos/OccluView-${version}-aarch64.dmg"
+disk_image="$cargo_target_dir/macos/OccluView-${version}-aarch64.dmg"
 if [[ ! -f "$disk_image" ]]; then
   echo "FAIL: build-dmg.sh did not create $disk_image" >&2
   exit 1

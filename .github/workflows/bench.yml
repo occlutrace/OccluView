@@ -1,0 +1,118 @@
+name: Benchmarks
+
+on:
+  schedule:
+    - cron: "37 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    name: criterion benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: "1.98.0"
+      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+      - name: Cache critcmp
+        id: cache-critcmp
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/critcmp
+          key: critcmp-0.1.8-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}
+      - name: Install critcmp
+        if: steps.cache-critcmp.outputs.cache-hit != 'true'
+        run: cargo install critcmp --version 0.1.8 --locked
+      - name: Restore benchmark baseline
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: bench-data
+          key: bench-data-${{ github.run_id }}
+          restore-keys: bench-data-
+      - name: Run Criterion suite
+        run: cargo bench --workspace --all-features --locked -- --save-baseline nightly
+      - name: Export baseline
+        run: |
+          mkdir -p bench-data
+          rm -f bench-data/status.txt
+          critcmp --export nightly > bench-data/current.json
+          if [ ! -f bench-data/baseline.json ]; then
+            cp bench-data/current.json bench-data/baseline.json
+          else
+            critcmp bench-data/baseline.json bench-data/current.json \
+              > bench-data/comparison.txt || true
+          fi
+      - name: Check regression streaks
+        id: regression
+        continue-on-error: true
+        run: |
+          if [ -f bench-data/baseline.json ] && ! cmp -s bench-data/baseline.json bench-data/current.json; then
+            python3 scripts/check-bench-regressions.py \
+              --previous bench-data/baseline.json \
+              --current bench-data/current.json \
+              --state bench-data/streaks.json \
+              --status-file bench-data/status.txt \
+              --threshold 10 \
+              --min-streak 3
+          else
+            echo "No previous baseline yet; storing the first one."
+          fi
+      - name: Accept clean baseline
+        if: always()
+        run: |
+          if [ -f bench-data/status.txt ] && [ "$(cat bench-data/status.txt)" = clean ]; then
+            cp bench-data/current.json bench-data/baseline.json
+          fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: benchmark-baseline
+          path: bench-data/
+          retention-days: 30
+      - name: Open or update benchmark regression issue
+        if: steps.regression.outcome == 'failure'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const title = 'Nightly benchmark regression streak';
+            const body = [
+              'A benchmark regressed by more than 10% for three consecutive nightly runs.',
+              `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+              'The comparison and streak state are attached as the `benchmark-baseline` artifact.',
+            ].join('\n');
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'benchmark',
+              per_page: 100,
+            });
+            const existing = issues.data.find((issue) => issue.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['benchmark'],
+              });
+            }

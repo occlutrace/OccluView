@@ -1,5 +1,5 @@
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 from workflow_steps import step_body
 
@@ -25,12 +25,8 @@ class ChecksWorkflowTests(unittest.TestCase):
     def test_commit_message_check_uses_the_pull_request_range(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         body = step_body(workflow, "check commit message policy")
-        self.assertIn(
-            "COMMIT_BASE_SHA: ${{ github.event.pull_request.base.sha }}", body
-        )
-        self.assertIn(
-            "COMMIT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}", body
-        )
+        self.assertIn("COMMIT_BASE_SHA: ${{ github.event.pull_request.base.sha }}", body)
+        self.assertIn("COMMIT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}", body)
 
 
 if __name__ == "__main__":

@@ -13,11 +13,7 @@ def step_body(workflow: str, name: str) -> str:
     while job != -1 and workflow.startswith(" ", job + len(JOB_START)):
         job = workflow.find(JOB_START, job + len(JOB_START))
     end = min(
-        (
-            position
-            for position in (workflow.find(STEP_START, start + 1), job)
-            if position != -1
-        ),
+        (position for position in (workflow.find(STEP_START, start + 1), job) if position != -1),
         default=len(workflow),
     )
     return workflow[start:end]

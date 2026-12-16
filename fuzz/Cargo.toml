@@ -13,7 +13,8 @@ publish = false
 cargo-fuzz = true
 
 [dependencies]
-occluview-formats = { path = "../crates/occluview-formats" }
+occluview-formats = { path = "../crates/occluview-formats", features = ["fuzz"] }
+occluview-update = { path = "../crates/occluview-update", features = ["fuzz"] }
 libfuzzer-sys = "0.4.13"
 
 # cargo does not discover `fuzz_targets/`, so each target needs a `[[bin]]`
@@ -42,6 +43,27 @@ bench = false
 [[bin]]
 name = "glb"
 path = "fuzz_targets/glb.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "update"
+path = "fuzz_targets/update.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "companions"
+path = "fuzz_targets/companions.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "texture"
+path = "fuzz_targets/texture.rs"
 test = false
 doc = false
 bench = false

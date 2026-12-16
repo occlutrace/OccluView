@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
 # Keep in step with MANIFEST_SCHEMA in crates/occluview-update/src/lib.rs.
 SCHEMA = 1
@@ -38,12 +38,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "macos_sha256", nargs="?", default="", help="lowercase hex SHA-256 of the .pkg"
     )
-    parser.add_argument(
-        "macos_signature", nargs="?", default="", help="path to the .pkg .minisig"
-    )
-    parser.add_argument(
-        "--output", default="dist/latest.json", help="where to write the manifest"
-    )
+    parser.add_argument("macos_signature", nargs="?", default="", help="path to the .pkg .minisig")
+    parser.add_argument("--output", default="dist/latest.json", help="where to write the manifest")
     args = parser.parse_args()
     if re.fullmatch(r"\d+\.\d+\.\d+", args.version) is None:
         parser.error("version must be X.Y.Z")
@@ -69,9 +65,7 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def platform_entry(
-    release_url: str, name: str, sha256: str, signature_path: str
-) -> dict[str, str]:
+def platform_entry(release_url: str, name: str, sha256: str, signature_path: str) -> dict[str, str]:
     return {
         "url": f"{release_url}/{name}",
         "signature": Path(signature_path).read_text(encoding="utf-8"),

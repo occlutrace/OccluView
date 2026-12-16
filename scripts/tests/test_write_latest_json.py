@@ -1,11 +1,20 @@
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import dataclass
+from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "write-latest-json.py"
+
+
+@dataclass(frozen=True)
+class LatestJsonOptions:
+    macos_arguments: tuple[str, str, str] = ()
+    version: str = "1.3.0"
+    tag: str = "v1.3.0"
+    windows_sha256: str = "0" * 64
 
 
 def write_signatures(root):
@@ -20,24 +29,23 @@ def run_latest_json(
     windows_signature,
     linux_signature,
     output,
-    macos_arguments=(),
-    version="1.3.0",
-    tag="v1.3.0",
-    windows_sha256="0" * 64,
+    options=None,
 ):
+    if options is None:
+        options = LatestJsonOptions()
     return subprocess.run(
         [
             sys.executable,
             str(SCRIPT),
-            version,
-            tag,
+            options.version,
+            options.tag,
             "OccluView-Windows-Setup.msi",
-            windows_sha256,
+            options.windows_sha256,
             str(windows_signature),
             "OccluView-Linux.deb",
             "0" * 64,
             str(linux_signature),
-            *macos_arguments,
+            *options.macos_arguments,
             "--output",
             str(output),
         ],
@@ -54,9 +62,7 @@ class WriteLatestJsonTests(unittest.TestCase):
             ("OccluView.pkg", "", "OccluView.pkg.minisig"),
             ("", "0" * 64, "OccluView.pkg.minisig"),
         ):
-            with self.subTest(
-                name=macos_name, sha256=macos_sha256, signature=macos_signature
-            ):
+            with self.subTest(name=macos_name, sha256=macos_sha256, signature=macos_signature):
                 directory = tempfile.TemporaryDirectory()
                 self.addCleanup(directory.cleanup)
                 root = Path(directory.name)
@@ -66,7 +72,7 @@ class WriteLatestJsonTests(unittest.TestCase):
                     windows_signature,
                     linux_signature,
                     output,
-                    (macos_name, macos_sha256, macos_signature),
+                    LatestJsonOptions(macos_arguments=(macos_name, macos_sha256, macos_signature)),
                 )
                 self.assertEqual(completed.returncode, 2)
                 self.assertIn(
@@ -87,9 +93,7 @@ class WriteLatestJsonTests(unittest.TestCase):
                 "windows_sha256 must be a lowercase hexadecimal SHA-256",
             ),
         ):
-            with self.subTest(
-                version=version, tag=tag, windows_sha256=windows_sha256
-            ):
+            with self.subTest(version=version, tag=tag, windows_sha256=windows_sha256):
                 directory = tempfile.TemporaryDirectory()
                 self.addCleanup(directory.cleanup)
                 root = Path(directory.name)
@@ -99,9 +103,11 @@ class WriteLatestJsonTests(unittest.TestCase):
                     windows_signature,
                     linux_signature,
                     output,
-                    version=version,
-                    tag=tag,
-                    windows_sha256=windows_sha256,
+                    LatestJsonOptions(
+                        version=version,
+                        tag=tag,
+                        windows_sha256=windows_sha256,
+                    ),
                 )
                 self.assertEqual(completed.returncode, 2)
                 self.assertIn(expected, completed.stderr)
@@ -123,9 +129,7 @@ class WriteLatestJsonTests(unittest.TestCase):
                 else:
                     windows_signature.write_bytes(b"\xff\xfe")
                 output = root / "dist" / "latest.json"
-                completed = run_latest_json(
-                    windows_signature, linux_signature, output
-                )
+                completed = run_latest_json(windows_signature, linux_signature, output)
                 self.assertEqual(completed.returncode, 2)
                 self.assertIn("signature file is unreadable", completed.stderr)
                 self.assertNotIn("Traceback", completed.stderr)
@@ -139,9 +143,7 @@ class WriteLatestJsonTests(unittest.TestCase):
         output = root / "latest.json"
         completed = run_latest_json(windows_signature, linux_signature, output)
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertNotIn(
-            "\u2014", json.loads(output.read_text(encoding="utf-8"))["notes"]
-        )
+        self.assertNotIn("\u2014", json.loads(output.read_text(encoding="utf-8"))["notes"])
 
 
 if __name__ == "__main__":

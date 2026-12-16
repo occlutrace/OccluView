@@ -1,5 +1,5 @@
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 from workflow_steps import step_body
 
@@ -14,8 +14,7 @@ class PackageWorkflowTests(unittest.TestCase):
         self.assertIn("if: inputs.windows_configuration != 'diagnostic'", certificate)
         build = step_body(workflow, "Build MSI")
         self.assertIn(
-            '$signMode = if ($configuration -eq "diagnostic") '
-            '{ "none" } else { "auto" }',
+            '$signMode = if ($configuration -eq "diagnostic") { "none" } else { "auto" }',
             build,
         )
         self.assertIn("SignMode = $signMode", build)
@@ -52,9 +51,7 @@ class PackageWorkflowTests(unittest.TestCase):
     def test_signing_cleanup_removes_temporary_secret_files(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         windows = step_body(workflow, "Remove release signing certificate")
-        self.assertIn(
-            'Join-Path $env:RUNNER_TEMP "occluview-signing.pfx"', windows
-        )
+        self.assertIn('Join-Path $env:RUNNER_TEMP "occluview-signing.pfx"', windows)
         self.assertIn("Remove-Item", windows)
         macos = step_body(workflow, "Remove the signing keychain")
         for path in (

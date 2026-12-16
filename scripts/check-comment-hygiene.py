@@ -3,7 +3,8 @@
 
 Rules:
 - Every line comment or doc comment must fit in 100 columns.
-- Every `mod.rs` and every Rust file longer than 100 lines starts with a `//!` doc comment.
+- Every production Rust file starts with a `//!` doc comment; single-line
+  re-export modules are the only exception.
 """
 
 from __future__ import annotations
@@ -13,10 +14,14 @@ import sys
 from pathlib import Path
 
 MAX_COLUMNS = 100
-LONG_FILE_LINES = 100
 MODULE_DOC_LOOKAHEAD = 40
 SKIPPED_DIRECTORIES = {"target", ".git"}
 DOC_HEADINGS = {"/// # Errors", "/// # Panics", "/// # Safety", "//! # Errors"}
+TEST_PATH_PARTS = {"tests", "test_support", "primary_ui_tests"}
+INCLUDED_BUILD_HELPERS = {
+    "build/windows_resource_helpers.rs",
+    "build/windows_versioninfo.rs",
+}
 
 
 def source_files(root: Path) -> list[Path]:
@@ -56,6 +61,22 @@ def starts_with_module_doc(lines: list[str]) -> bool:
     return False
 
 
+def is_test_source(relative: Path) -> bool:
+    """Return whether a path holds test-only code or fixtures."""
+    if any(part in TEST_PATH_PARTS for part in relative.parts):
+        return True
+    name = relative.name
+    return name.endswith("_tests.rs") or name in {"tests.rs", "test_support.rs"}
+
+
+def is_reexport_module(lines: list[str]) -> bool:
+    """Return whether a file is a single re-export or module declaration."""
+    code = [line.strip() for line in lines if line.strip() and not line.lstrip().startswith("//")]
+    if len(code) != 1:
+        return False
+    return code[0].startswith(("pub use ", "pub(crate) use "))
+
+
 def violations_in_file(path: Path, root: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
@@ -64,9 +85,7 @@ def violations_in_file(path: Path, root: Path) -> list[str]:
     for number, line in enumerate(lines, start=1):
         stripped = line.lstrip()
         if stripped.startswith("//") and len(line.expandtabs(4)) > MAX_COLUMNS:
-            problems.append(
-                f"{relative}:{number}: comment exceeds {MAX_COLUMNS} columns"
-            )
+            problems.append(f"{relative}:{number}: comment exceeds {MAX_COLUMNS} columns")
         if stripped in DOC_HEADINGS:
             previous = lines[number - 2].lstrip() if number > 1 else ""
             comment_prefix = stripped[:3]
@@ -74,7 +93,11 @@ def violations_in_file(path: Path, root: Path) -> list[str]:
                 problems.append(
                     f"{relative}:{number}: missing blank doc line before {stripped[4:]}"
                 )
-    needs_module_doc = path.name == "mod.rs" or len(lines) > LONG_FILE_LINES
+    needs_module_doc = (
+        not is_test_source(relative)
+        and not is_reexport_module(lines)
+        and relative.as_posix() not in INCLUDED_BUILD_HELPERS
+    )
     if needs_module_doc and not starts_with_module_doc(lines):
         problems.append(f"{relative}:1: missing //! module documentation")
     return problems
@@ -83,9 +106,7 @@ def violations_in_file(path: Path, root: Path) -> list[str]:
 def check(root: Path, paths: list[Path] | None = None) -> list[str]:
     if paths:
         files = [
-            path
-            for base in paths
-            for path in ([base] if base.is_file() else source_files(base))
+            path for base in paths for path in ([base] if base.is_file() else source_files(base))
         ]
     else:
         files = source_files(root)

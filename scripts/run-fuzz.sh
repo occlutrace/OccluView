@@ -22,6 +22,9 @@ cd "$repo_root"
 seeds="fuzz/seeds/$target"
 corpus="fuzz/corpus/$target"
 dictionary="fuzz/dictionaries/formats.dict"
+if [[ -f "fuzz/dictionaries/$target.dict" ]]; then
+  dictionary="fuzz/dictionaries/$target.dict"
+fi
 
 if [[ ! -d "$seeds" ]]; then
   echo "no seed directory for target '$target' at $seeds" >&2

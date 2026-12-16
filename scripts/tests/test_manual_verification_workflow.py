@@ -1,6 +1,6 @@
-from pathlib import Path
 import re
 import unittest
+from pathlib import Path
 
 from workflow_steps import USES
 
@@ -35,10 +35,10 @@ def parse_jobs(workflow: str) -> dict[str, str]:
 
 def parse_steps(job: str) -> list[str]:
     starts = [match.start() for match in STEP_START.finditer(job)]
-    return [
-        job[start:end]
-        for start, end in zip(starts, starts[1:] + [len(job)])
-    ]
+    if not starts:
+        return []
+    ends = [*starts[1:], len(job)]
+    return [job[start:end] for start, end in zip(starts, ends, strict=True)]
 
 
 def step_run(step: str) -> str:

@@ -5,6 +5,41 @@ All notable changes to OccluView are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.2.4] - 2026-12-16
+
+### Added
+
+- Crate READMEs, architecture decision records, crate-level API docs, module docs,
+  and REUSE license metadata.
+- Canary toolchain, weekly Miri, scheduled fuzzing, and nightly benchmark workflows.
+- Criterion benchmarks for mesh editing, contact fields, thumbnails, and CPU render
+  preparation; benchmarks now cover at least 15 cases across eight crates.
+- Typed error enums for workspace transfer, workspace commands, graphics preflight,
+  i18n catalog loading, and offscreen readback.
+
+### Changed
+
+- Internal refactoring with no user-visible behavior change: crate layout and
+  module grouping, function decomposition, unified test layout, typed UI metrics,
+  Python lint/type configuration, and stricter Clippy, allow, and must-use lints.
+- Shared presentation and locale code moved to `occluview-ui` and tool
+  controllers, overlays, and platform integration moved to `occluview-tools`;
+  each desktop crate stays within the production-source size and root-module
+  limits.
+- The clean history on `main-clean` replaces the development log with focused
+  Conventional Commits. The `v1.2.3` tag stays on its original commit.
+
+### Fixed
+
+- The geometry surface-index cancellation test is scheduler-independent and uses
+  a deterministic checkpoint hook.
+- Optional Windows/macOS/Unix cleanup paths treat best-effort failures explicitly
+  and log cleanup errors at debug level.
+- Dependency lockfile refreshed for patched `zip`, `rustls`, and workspace
+  dependencies.
+
 ## [1.2.3] - 2026-10-23
 
 ### Added
@@ -28,4 +63,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stale or superseded background results are discarded before they reach the scene.
 - Crash reports and logs omit scan paths and case identifiers.
 
+[Unreleased]: https://github.com/occlutrace/OccluView/compare/v1.2.4...HEAD
+[1.2.4]: https://github.com/occlutrace/OccluView/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/occlutrace/OccluView/releases/tag/v1.2.3

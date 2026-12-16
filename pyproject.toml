@@ -1,0 +1,15 @@
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = [".git", "target", "fuzz/target", "scripts/tests/__pycache__"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "PL"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["scripts"]
+exclude = ["scripts/tests"]
+namespace_packages = true
+explicit_package_bases = true

@@ -1,0 +1,29 @@
+coverage:
+  precision: 2
+  round: down
+  range: "60...95"
+  status:
+    project:
+      default:
+        target: 85%
+        threshold: 1%
+    patch:
+      default:
+        target: 80%
+        threshold: 5%
+
+ignore:
+  - "fuzz/**"
+  - "build/**"
+  - "crates/*/benches/**"
+  - "crates/**/tests/**"
+  - "crates/**/tests.rs"
+  - "crates/**/test_support.rs"
+  - "crates/**/*_tests.rs"
+  - "crates/**/primary_ui_tests/**"
+  - "crates/**/tool_cross_tests/**"
+  - "crates/**/dev/**"
+
+comment:
+  layout: "condensed, diff, files"
+  require_changes: true

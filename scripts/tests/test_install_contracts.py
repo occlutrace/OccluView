@@ -1,21 +1,23 @@
-from pathlib import Path
 import re
 import unittest
+from pathlib import Path
 
 from icon_sizes import (
     BUILD_DEB,
     CHECK_DEB,
     GENERATOR,
     ICONS,
-    EXPECTED_SIZES as EXPECTED_ICON_SIZES,
-    generator_sizes as generator_icon_sizes,
     shell_icon_sizes,
+)
+from icon_sizes import (
+    EXPECTED_SIZES as EXPECTED_ICON_SIZES,
+)
+from icon_sizes import (
+    generator_sizes as generator_icon_sizes,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-COLLECTOR = (
-    ROOT / "install" / "diagnostics" / "Collect-PreviewDiagnostics.ps1"
-)
+COLLECTOR = ROOT / "install" / "diagnostics" / "Collect-PreviewDiagnostics.ps1"
 INSTALLER = ROOT / "install" / "occluview.wxs"
 REGISTRATION = ROOT / "install" / "occluview-shell-registration.reg"
 
@@ -109,9 +111,7 @@ class InstallContractTests(unittest.TestCase):
     def test_registration_file_matches_installer(self):
         installer = INSTALLER.read_text(encoding="utf-8")
         registration = REGISTRATION.read_text(encoding="utf-8")
-        sections = set(
-            re.findall(r"^\[([^\]]+)\]$", registration, re.MULTILINE)
-        )
+        sections = set(re.findall(r"^\[([^\]]+)\]$", registration, re.MULTILINE))
         for define in ("ShellClsid", "PreviewClsid"):
             clsid = wxs_define(installer, define)
             with self.subTest(define=define):
@@ -142,17 +142,11 @@ class InstallContractTests(unittest.TestCase):
                     f"HKEY_CLASSES_ROOT\\SystemFileAssociations\\{extension}\\shell\\OccluView.Edit\\command",
                     sections,
                 )
-        self.assertEqual(
-            registration.count('@="Edit in OccluView"'), len(extensions)
-        )
-        self.assertEqual(
-            registration.count('"Icon"="<APP_EXE_PATH>"'), len(extensions)
-        )
+        self.assertEqual(registration.count('@="Edit in OccluView"'), len(extensions))
+        self.assertEqual(registration.count('"Icon"="<APP_EXE_PATH>"'), len(extensions))
 
     def test_check_deb_requires_exact_exec_lines(self):
-        script = (ROOT / "install" / "linux" / "check-deb.sh").read_text(
-            encoding="utf-8"
-        )
+        script = (ROOT / "install" / "linux" / "check-deb.sh").read_text(encoding="utf-8")
         self.assertIn(
             'grep -Fxq "Exec=occluview %F" '
             '"$root/usr/share/applications/ai.occlutrace.OccluView.desktop" >/dev/null',
@@ -169,9 +163,7 @@ class InstallContractTests(unittest.TestCase):
         script = ROOT / "install" / "build-msi.ps1"
         join_path_lines = [
             (number, line)
-            for number, line in enumerate(
-                script.read_text(encoding="utf-8").splitlines(), start=1
-            )
+            for number, line in enumerate(script.read_text(encoding="utf-8").splitlines(), start=1)
             if "Join-Path" in line
         ]
         self.assertTrue(join_path_lines)
@@ -186,14 +178,10 @@ class InstallContractTests(unittest.TestCase):
 
         def array_block(variable: str) -> str:
             start = next(
-                index
-                for index, line in enumerate(lines)
-                if line.strip() == f"${variable} = @("
+                index for index, line in enumerate(lines) if line.strip() == f"${variable} = @("
             )
             end = next(
-                index
-                for index in range(start + 1, len(lines))
-                if lines[index].strip() == ")"
+                index for index in range(start + 1, len(lines)) if lines[index].strip() == ")"
             )
             return "\n".join(lines[start : end + 1])
 

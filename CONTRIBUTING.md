@@ -25,9 +25,18 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --lock
 cargo deny --all-features check
 python3 scripts/check-layer-ranks.py
 python3 scripts/check-comment-hygiene.py
+python3 scripts/check-test-layout.py
+python3 scripts/check-ui-literals.py
 python3 scripts/check-commit-messages.py
+python3 scripts/check-changelog.py
 cargo machete
+typos
+reuse lint
+lychee --no-progress --accept 200,204,206,301,302,403,429 \
+  './*.md' './docs/**/*.md' './crates/**/*.md'
 ```
+
+Architecture decisions are recorded in [docs/adr/](docs/adr/README.md).
 
 `scripts/check-commit-messages.py` checks the latest commit unless
 `COMMIT_BASE_SHA` and `COMMIT_HEAD_SHA` name a commit range.
@@ -35,15 +44,17 @@ cargo machete
 The benchmark suite uses Criterion and runs in release mode on a quiet machine:
 
 ```bash
-cargo bench -p occluview-core --bench mesh_bvh
-cargo bench -p occluview-formats --bench format_read
-cargo bench -p occluview-align --bench registration
-cargo bench -p occluview-sculpt --bench sculpt_dab
+cargo bench --workspace --all-features --locked
+python3 scripts/render-benchmarks.py --markdown docs/benchmarks.md
 ```
 
 Measured numbers and machine details live in [docs/benchmarks.md](docs/benchmarks.md).
 The pull-request coverage job writes `lcov.info` and `coverage.json` artifacts
-and uploads the same report to Codecov.
+and uploads the same report to Codecov. The unit-test baseline measured with
+`cargo llvm-cov --workspace --lib --locked --lcov --output-path lcov.info` is
+87.3% production line coverage (82,973 of 95,061 instrumented lines).
+`codecov.yml` keeps the project status within 1% of the 85% target and requires
+80% patch coverage within a 5% threshold.
 
 The script tests run from the repository root and need no Rust toolchain:
 
@@ -83,11 +94,13 @@ The workspace contains these crates:
 - `occluview-mesh-edit`: Product-neutral mesh-editing kernel plus the adapter to core meshes; the `robust` module owns the optional native CSG fallback (feature `robust-csg`).
 - `occluview-align`: Scan registration and signed deviation metrology.
 - `occluview-contact`: Occlusal contact metrology and contact color laws.
+- `occluview-ui`: Shared egui presentation primitives, theme tokens, icons, locale runtime, and presentation settings.
+- `occluview-tools`: Tool controllers, overlays, viewers, and platform integration used by the desktop app.
 - `occluview-formats`: Import and export readers and writers for the supported scan formats.
 - `occluview-render`: wgpu renderer for the live viewer and the offscreen thumbnail path.
 - `occluview-thumbnail`: Platform-neutral thumbnail loading, rendering and fallback.
 - `occluview-shell`: Windows COM shell extension: Explorer thumbnails and the preview pane.
-- `occluview-app`: Desktop viewer binary (`occluview`), built with egui and wgpu.
+- `occluview-app`: Desktop viewer binary (`occluview`), built with egui and wgpu; app composition, workspace state, startup, and app-level panels.
 - `occluview-cli`: Headless CLI (`occluview-cli`): renders PNG thumbnails, converts formats, closes holes, and reports mesh statistics.
 
 New crate names follow `occluview-<noun>` and avoid role suffixes; do not add

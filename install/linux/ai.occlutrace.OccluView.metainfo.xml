@@ -37,6 +37,7 @@
     <binary>occluview-cli</binary>
   </provides>
   <releases>
+    <release version="1.2.4" date="2026-12-16"/>
     <release version="1.2.3" date="2026-10-23"/>
     <release version="1.2.1" date="2026-09-27"/>
     <release version="1.2.0" date="2026-09-14"/>

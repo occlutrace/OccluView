@@ -11,8 +11,10 @@ allow-expect-in-tests = true
 allow-unwrap-in-tests = true
 allow-panic-in-tests = true
 
-# Function length: `too_many_lines` keeps its default of 100; longer functions
-# carry a local allow. No file-length limit.
+# Function length and cognitive complexity: functions stay at 80 lines and
+# complexity 20; longer or more complex functions are decomposed. No file-length limit.
+too-many-lines-threshold = 80
+cognitive-complexity-threshold = 20
 
 # Enum variant size: warn on large variants (helps keep types cache-friendly).
 enum-variant-size-threshold = 256

@@ -27,6 +27,8 @@ flamegraph.svg
 
 # Generated docs locally
 /target/doc
+/coverage.json
+/lcov.info
 
 # Local downloads / media / logs
 *.zip

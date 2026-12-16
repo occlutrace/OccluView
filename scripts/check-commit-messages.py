@@ -50,9 +50,7 @@ def revisions_from_environment() -> list[str]:
     if base and head:
         return [f"{base}..{head}"]
     if base or head:
-        raise SystemExit(
-            "COMMIT_BASE_SHA and COMMIT_HEAD_SHA must be set together"
-        )
+        raise SystemExit("COMMIT_BASE_SHA and COMMIT_HEAD_SHA must be set together")
     return ["-1", "HEAD"]
 
 

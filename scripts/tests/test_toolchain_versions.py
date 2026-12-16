@@ -1,19 +1,20 @@
-from pathlib import Path
 import re
 import tomllib
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 EXPECTED_MAJOR_MINOR = "1.98"
 EXPECTED_CHANNEL = "1.98.0"
+MIN_VERSION_PARTS = 2
 
 
 def major_minor(version: str) -> str:
     parts = version.split(".")
-    if len(parts) < 2:
+    if len(parts) < MIN_VERSION_PARTS:
         raise AssertionError(f"not a version: {version}")
-    return ".".join(parts[:2])
+    return ".".join(parts[:MIN_VERSION_PARTS])
 
 
 def workflow_toolchains() -> list[str]:
@@ -22,7 +23,7 @@ def workflow_toolchains() -> list[str]:
         text = workflow.read_text(encoding="utf-8")
         for match in re.finditer(r"^\s*toolchain:\s*(.+?)\s*$", text, re.MULTILINE):
             value = match.group(1).split("#", 1)[0].strip().strip("\"'")
-            if value.startswith("nightly"):
+            if value.startswith(("nightly", "${{", "[")):
                 continue
             values.append(value)
     return values

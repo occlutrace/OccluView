@@ -189,6 +189,9 @@ gzip -9 -n -c install/linux/occluview.1 \
   > "$pkg_root/usr/share/man/man1/occluview.1.gz"
 gzip -9 -n -c install/linux/occluview-cli.1 \
   > "$pkg_root/usr/share/man/man1/occluview-cli.1.gz"
+chmod 0644 \
+  "$pkg_root/usr/share/man/man1/occluview.1.gz" \
+  "$pkg_root/usr/share/man/man1/occluview-cli.1.gz"
 # Changelog date: SOURCE_DATE_EPOCH, else the source commit date.
 release_epoch="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || true)}"
 if [[ -z "$release_epoch" ]]; then
@@ -207,6 +210,7 @@ occluview ($version) stable; urgency=medium
 
  -- Dental Cloud Technologies <support@occlutrace.ai>  $release_date_rfc
 CHANGELOG
+chmod 0644 "$pkg_root/usr/share/doc/occluview/changelog.gz"
 
 installed_size="$(du -sk "$pkg_root/usr" | awk '{ print $1 }')"
 cat > "$pkg_root/DEBIAN/control" <<CONTROL
@@ -224,6 +228,7 @@ Description: advanced Mesh Repair and Mesh Editing for dental CAD
  OccluView is a native desktop dental CAD workspace for inspection, editing,
  repair, alignment, export, and file-manager thumbnails.
 CONTROL
+chmod 0644 "$pkg_root/DEBIAN/control"
 
 cat > "$pkg_root/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh

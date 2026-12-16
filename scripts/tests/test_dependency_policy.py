@@ -1,9 +1,9 @@
-from pathlib import Path
 import sys
 import tempfile
 import tomllib
 import unittest
 import unittest.mock
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CARGO = ROOT / "Cargo.toml"
@@ -15,11 +15,7 @@ NOTICES = ROOT / "docs" / "legal" / "THIRD-PARTY-NOTICES.md"
 
 def image_lock_versions(lock_path: Path) -> list[str]:
     lock = tomllib.loads(lock_path.read_text(encoding="utf-8"))
-    return [
-        package["version"]
-        for package in lock["package"]
-        if package["name"] == "image"
-    ]
+    return [package["version"] for package in lock["package"] if package["name"] == "image"]
 
 
 def workspace_image_requirement() -> str:
@@ -42,12 +38,14 @@ class DependencyPolicyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             missing = Path(directory) / "Cargo.toml"
             missing.write_text("[workspace]\n", encoding="utf-8")
-            with unittest.mock.patch.object(sys.modules[__name__], "CARGO", missing):
-                with self.assertRaisesRegex(
+            with (
+                unittest.mock.patch.object(sys.modules[__name__], "CARGO", missing),
+                self.assertRaisesRegex(
                     AssertionError,
                     "Cargo.toml does not declare an image requirement",
-                ):
-                    workspace_image_requirement()
+                ),
+            ):
+                workspace_image_requirement()
 
     def test_about_and_deny_license_allow_lists_match(self):
         about = tomllib.loads(ABOUT.read_text(encoding="utf-8"))
@@ -56,10 +54,7 @@ class DependencyPolicyTests(unittest.TestCase):
 
     def test_about_pins_every_bundled_font_license_file(self):
         about = tomllib.loads(ABOUT.read_text(encoding="utf-8"))
-        pinned = {
-            entry["path"]
-            for entry in about["epaint_default_fonts"]["clarify"]["files"]
-        }
+        pinned = {entry["path"] for entry in about["epaint_default_fonts"]["clarify"]["files"]}
         self.assertEqual(
             pinned,
             {
@@ -90,10 +85,7 @@ class DependencyPolicyTests(unittest.TestCase):
 
     def test_deny_skipped_versions_exist_in_lock(self):
         deny = tomllib.loads(DENY.read_text(encoding="utf-8"))
-        skipped = {
-            (entry["name"], entry["version"].lstrip("="))
-            for entry in deny["bans"]["skip"]
-        }
+        skipped = {(entry["name"], entry["version"].lstrip("=")) for entry in deny["bans"]["skip"]}
         lock = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))
         packages = {(package["name"], package["version"]) for package in lock["package"]}
         self.assertEqual(skipped - packages, set())
