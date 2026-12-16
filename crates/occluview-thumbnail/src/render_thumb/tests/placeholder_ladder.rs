@@ -1,0 +1,165 @@
+//! Failure-to-placeholder mapping: corrupt files get the "!" badge, other failures a plain cube.
+
+use std::fs;
+
+use occluview_core::CoreError;
+use occluview_formats::FormatError;
+use occluview_render::RenderError;
+
+use crate::ThumbnailError;
+use crate::fast_thumb::stl::FORMAT_NAME;
+use crate::placeholder::{PlaceholderKind, placeholder_thumbnail_kind};
+use crate::render_thumb::fallback::placeholder_kind_for_error;
+
+use super::*;
+
+#[test]
+fn broken_recognized_formats_get_the_corrupt_badge() {
+    let corrupt = [
+        ThumbnailError::Format(FormatError::Truncated {
+            format: FORMAT_NAME,
+            expected: 134,
+            got: 12,
+        }),
+        ThumbnailError::Format(FormatError::BadSignature {
+            format: "PLY",
+            offset: 0,
+        }),
+        ThumbnailError::Format(FormatError::Malformed {
+            format: "OBJ",
+            offset: 4,
+            reason: "bad face".to_string(),
+        }),
+        ThumbnailError::Format(FormatError::Core(CoreError::IndexCountNotMultipleOfThree {
+            index_count: 7,
+        })),
+    ];
+    for error in &corrupt {
+        assert_eq!(
+            placeholder_kind_for_error(error),
+            PlaceholderKind::Corrupt,
+            "{error:?} should map to the corrupt badge"
+        );
+    }
+}
+
+#[test]
+fn malformed_errors_stay_corrupt_whatever_the_reader_label() {
+    let error = ThumbnailError::Format(FormatError::Malformed {
+        format: "thumbnail cache",
+        offset: 0,
+        reason: "bad header".to_string(),
+    });
+    assert_eq!(placeholder_kind_for_error(&error), PlaceholderKind::Corrupt);
+}
+
+#[test]
+fn deferred_unsupported_and_infra_failures_stay_plain() {
+    let plain = [
+        ThumbnailError::Format(FormatError::Deferred {
+            format: "3MF",
+            reason: "This container is not supported.".to_string(),
+        }),
+        ThumbnailError::Format(FormatError::Unsupported {
+            extension: "xyz".to_string(),
+        }),
+        ThumbnailError::Format(FormatError::Io(std::io::Error::from(
+            std::io::ErrorKind::NotFound,
+        ))),
+        ThumbnailError::Format(FormatError::MemoryBudgetExceeded {
+            estimated_bytes: 3_u64 << 30,
+            limit: 2_u64 << 30,
+        }),
+        ThumbnailError::Format(FormatError::TooLarge {
+            bytes: 600 * 1024 * 1024,
+            limit: 512 * 1024 * 1024,
+        }),
+        ThumbnailError::Format(FormatError::UnsafePath {
+            format: "3MF",
+            path: "../outside".to_string(),
+        }),
+        ThumbnailError::Render(RenderError::NoAdapter),
+        ThumbnailError::Render(RenderError::Surface("lost the offscreen lease".to_string())),
+    ];
+    for error in &plain {
+        assert_eq!(
+            placeholder_kind_for_error(error),
+            PlaceholderKind::Plain,
+            "{error:?} should map to the plain cube"
+        );
+    }
+}
+
+#[test]
+fn corrupt_file_render_returns_the_badged_placeholder() {
+    let mut bytes = vec![0u8; 84];
+    bytes[..7].copy_from_slice(b"corrupt");
+    bytes[80..84].copy_from_slice(&5_000_000u32.to_le_bytes());
+    bytes.extend_from_slice(b"not-triangles");
+    let path = fixtures::write_temp_fixture("stl", &bytes);
+
+    let spec = spec_256();
+    let pixels = render_thumbnail_file_or_placeholder(&path, spec);
+    assert_eq!(
+        pixels,
+        placeholder_thumbnail_kind(spec, PlaceholderKind::Corrupt),
+        "a corrupt recognized file should yield the badged placeholder cube"
+    );
+    assert_ne!(
+        pixels,
+        placeholder_thumbnail_kind(spec, PlaceholderKind::Plain),
+        "the corrupt placeholder must be visually distinct from the plain one"
+    );
+    let _ = fs::remove_file(path);
+}
+
+#[test]
+fn unsupported_extension_returns_the_plain_placeholder() {
+    let path = fixtures::write_temp_fixture("xyz", b"not a mesh at all");
+    let spec = spec_256();
+    let pixels = render_thumbnail_file_or_placeholder(&path, spec);
+    assert_eq!(
+        pixels,
+        placeholder_thumbnail_kind(spec, PlaceholderKind::Plain),
+        "an unsupported extension should yield the quiet plain placeholder cube"
+    );
+    let _ = fs::remove_file(path);
+}
+
+#[test]
+fn over_budget_input_returns_the_plain_placeholder() {
+    let spec = spec_256();
+    let path = fixtures::write_temp_fixture("stl", b"");
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .expect("open sparse fixture")
+        .set_len(MAX_THUMBNAIL_FILE_BYTES as u64 + 1)
+        .expect("grow sparse fixture above the thumbnail cap");
+    let pixels = render_thumbnail_file_or_placeholder(&path, spec);
+    assert_eq!(
+        pixels,
+        placeholder_thumbnail_kind(spec, PlaceholderKind::Plain),
+        "over-budget files should get the plain placeholder, not the corrupt badge"
+    );
+    let _ = fs::remove_file(path);
+}
+
+#[test]
+fn healthy_mesh_renders_a_real_thumbnail_not_a_placeholder() {
+    let path = fixtures::write_temp_fixture("stl", &fixtures::binary_stl_cube());
+    let spec = spec_256();
+    let pixels = render_thumbnail_file_or_placeholder(&path, spec);
+    assert_ne!(
+        pixels,
+        placeholder_thumbnail_kind(spec, PlaceholderKind::Plain),
+        "a healthy mesh must render a real thumbnail, not the plain placeholder"
+    );
+    assert_ne!(
+        pixels,
+        placeholder_thumbnail_kind(spec, PlaceholderKind::Corrupt),
+        "a healthy mesh must render a real thumbnail, not the corrupt placeholder"
+    );
+    assert_transparent_thumbnail_with_mesh_pixels(&pixels, spec);
+    let _ = fs::remove_file(path);
+}

@@ -1,0 +1,124 @@
+//! Thumbnail attempt outcomes and conversion to pixels or placeholders.
+
+use std::time::Instant;
+
+use occluview_formats::FormatError;
+use occluview_render::ThumbnailSpec;
+
+use crate::ThumbnailError;
+use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
+
+use super::concurrency::ThumbnailJobOutcome;
+use super::fallback::placeholder_kind_for_error;
+use super::request::ThumbnailRenderRequest;
+
+/// Result of one request; a transient failure is never cached.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ThumbnailAttempt {
+    /// RGBA8 pixels of one square image, rows top to bottom.
+    Bitmap(Vec<u8>),
+    /// No cacheable verdict; the caller reports a failure for this request.
+    TransientFailure,
+}
+
+impl ThumbnailAttempt {
+    /// Pixels for display, with a placeholder for a transient failure.
+    #[must_use]
+    pub fn into_pixels_or_placeholder(self, spec: ThumbnailSpec) -> Vec<u8> {
+        match self {
+            Self::Bitmap(pixels) => pixels,
+            Self::TransientFailure => placeholder_thumbnail(spec),
+        }
+    }
+}
+
+pub(super) fn thumbnail_attempt_for_worker_outcome(
+    outcome: ThumbnailJobOutcome<ThumbnailAttempt>,
+    request: ThumbnailRenderRequest,
+    source: &'static str,
+) -> ThumbnailAttempt {
+    let timeout = request.response_timeout();
+    match outcome {
+        ThumbnailJobOutcome::Finished(attempt) => {
+            if Instant::now() < request.response_deadline() {
+                attempt
+            } else {
+                tracing::warn!(
+                    response_timeout = ?request.response_timeout(),
+                    source,
+                    "thumbnail completion arrived after the response deadline; reporting transient failure"
+                );
+                ThumbnailAttempt::TransientFailure
+            }
+        }
+        ThumbnailJobOutcome::SetupTimedOut => {
+            tracing::warn!(
+                ?timeout,
+                source,
+                "thumbnail exceeded its end-to-end budget before preparation completed; reporting transient failure"
+            );
+            ThumbnailAttempt::TransientFailure
+        }
+        ThumbnailJobOutcome::RenderTimedOut => {
+            tracing::warn!(
+                ?timeout,
+                source,
+                "thumbnail render timed out after renderer checkout; reporting transient failure"
+            );
+            ThumbnailAttempt::TransientFailure
+        }
+        ThumbnailJobOutcome::Failed => {
+            tracing::warn!(
+                source,
+                "thumbnail worker failed; reporting transient failure"
+            );
+            ThumbnailAttempt::TransientFailure
+        }
+    }
+}
+
+pub(super) fn thumbnail_attempt_for_job_result(
+    result: Result<Vec<u8>, ThumbnailError>,
+    spec: ThumbnailSpec,
+    source: &'static str,
+) -> ThumbnailAttempt {
+    match result {
+        Ok(pixels) => ThumbnailAttempt::Bitmap(pixels),
+        Err(error) => match &error {
+            ThumbnailError::Format(FormatError::Deferred { .. }) => {
+                tracing::warn!(
+                    ?error,
+                    source,
+                    "thumbnail source needs a supported feature or key unavailable in this process; reporting transient failure"
+                );
+                ThumbnailAttempt::TransientFailure
+            }
+            ThumbnailError::Format(FormatError::Io(_)) => {
+                tracing::warn!(
+                    ?error,
+                    source,
+                    "thumbnail source I/O failed mid-decode; reporting transient failure"
+                );
+                ThumbnailAttempt::TransientFailure
+            }
+            ThumbnailError::Format(_) => {
+                let kind = placeholder_kind_for_error(&error);
+                tracing::warn!(
+                    ?error,
+                    ?kind,
+                    source,
+                    "thumbnail decode failed; returning placeholder verdict"
+                );
+                ThumbnailAttempt::Bitmap(placeholder_thumbnail_kind(spec, kind))
+            }
+            ThumbnailError::Render(_) => {
+                tracing::warn!(
+                    ?error,
+                    source,
+                    "thumbnail render failed; reporting transient failure"
+                );
+                ThumbnailAttempt::TransientFailure
+            }
+        },
+    }
+}
