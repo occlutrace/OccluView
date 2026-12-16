@@ -1,0 +1,68 @@
+use std::env;
+use std::fs;
+use std::path::PathBuf;
+
+#[allow(
+    dead_code,
+    reason = "shared helper; each build script calls a different subset"
+)]
+pub(super) fn target_is_windows() -> bool {
+    env::var_os("CARGO_CFG_WINDOWS").is_some()
+}
+
+/// Locate rc.exe or llvm-rc: $RC, then PATH, then Windows Kits x64.
+pub(super) fn find_resource_compiler() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    if let Some(rc) = env::var_os("RC") {
+        return Ok(PathBuf::from(rc));
+    }
+    for candidate in ["rc.exe", "llvm-rc.exe", "llvm-rc"] {
+        if let Some(path) = find_in_path(candidate) {
+            return Ok(path);
+        }
+    }
+    for base in program_files_roots() {
+        let bin_root = base.join("Windows Kits").join("10").join("bin");
+        let Ok(entries) = fs::read_dir(bin_root) else {
+            continue;
+        };
+        let mut candidates = entries
+            .filter_map(Result::ok)
+            .map(|entry| entry.path().join("x64").join("rc.exe"))
+            .filter(|path| path.exists())
+            .collect::<Vec<_>>();
+        candidates.sort();
+        if let Some(path) = candidates.pop() {
+            return Ok(path);
+        }
+    }
+    Err("Windows SDK resource compiler rc.exe was not found".into())
+}
+
+fn find_in_path(command: &str) -> Option<PathBuf> {
+    let paths = env::var_os("PATH")?;
+    env::split_paths(&paths)
+        .map(|path| path.join(command))
+        .find(|path| path.is_file())
+}
+
+fn program_files_roots() -> Vec<PathBuf> {
+    ["ProgramFiles(x86)", "ProgramFiles"]
+        .into_iter()
+        .filter_map(env::var_os)
+        .map(PathBuf::from)
+        .collect()
+}
+
+pub(super) fn version_tuple(version: &str) -> (u16, u16, u16) {
+    let mut parts = version.split('.');
+    (
+        parse_version_part(parts.next()),
+        parse_version_part(parts.next()),
+        parse_version_part(parts.next()),
+    )
+}
+
+fn parse_version_part(part: Option<&str>) -> u16 {
+    part.and_then(|value| value.parse::<u16>().ok())
+        .unwrap_or(0)
+}

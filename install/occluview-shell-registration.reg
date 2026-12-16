@@ -1,0 +1,340 @@
+Windows Registry Editor Version 5.00
+
+; Manual fallback registration for the app associations, Preview handlers and Edit verbs.
+; `regsvr32 occluview_shell.dll` also registers the handler CLSIDs and extension
+; keys, but does not write the Applications, Capabilities, OpenWithList or Edit
+; verb entries below.
+; Import as administrator; HKLM keys are written.
+; Replace <DLL_PATH>, <APP_EXE_PATH> and <APP_DIR>; backslashes must be doubled.
+; {E357FCCD-...} and {8895B1C6-...} are the shell's thumbnail and preview-handler
+; categories. The AppID key is Windows-owned and is not written.
+
+[HKEY_CLASSES_ROOT\CLSID\{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}]
+@="OccluView Thumbnail Provider"
+
+[HKEY_CLASSES_ROOT\CLSID\{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}\InprocServer32]
+@="<DLL_PATH>"
+"ThreadingModel"="Apartment"
+
+[HKEY_CLASSES_ROOT\CLSID\{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}]
+@="OccluView Preview Handler"
+"AppID"="{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}"
+
+[HKEY_CLASSES_ROOT\CLSID\{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}\InprocServer32]
+@="<DLL_PATH>"
+"ThreadingModel"="Apartment"
+
+[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved]
+"{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"="OccluView Thumbnail Provider"
+"{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"="OccluView Preview Handler"
+
+[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\PreviewHandlers]
+"{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"="OccluView Preview Handler"
+
+[HKEY_CLASSES_ROOT\.stl]
+@="MeshFile.STL"
+"ThumbnailCutoff"=dword:00000001
+"TypeOverlay"=""
+
+[HKEY_CLASSES_ROOT\.stl\DefaultIcon]
+@="<APP_DIR>\\occluview-3d.ico"
+
+[HKEY_CLASSES_ROOT\.stl\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\.stl\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.stl\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.stl\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.stl\shell\OccluView.Edit]
+@="Edit in OccluView"
+"Icon"="<APP_EXE_PATH>"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.stl\shell\OccluView.Edit\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\.ply]
+@="MeshFile.PLY"
+"ThumbnailCutoff"=dword:00000001
+"TypeOverlay"=""
+
+[HKEY_CLASSES_ROOT\.ply\DefaultIcon]
+@="<APP_DIR>\\occluview-3d.ico"
+
+[HKEY_CLASSES_ROOT\.ply\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\.ply\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.ply\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.ply\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.ply\shell\OccluView.Edit]
+@="Edit in OccluView"
+"Icon"="<APP_EXE_PATH>"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.ply\shell\OccluView.Edit\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\.obj]
+@="MeshFile.OBJ"
+"ThumbnailCutoff"=dword:00000001
+"TypeOverlay"=""
+
+[HKEY_CLASSES_ROOT\.obj\DefaultIcon]
+@="<APP_DIR>\\occluview-3d.ico"
+
+[HKEY_CLASSES_ROOT\.obj\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\.obj\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.obj\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.obj\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.obj\shell\OccluView.Edit]
+@="Edit in OccluView"
+"Icon"="<APP_EXE_PATH>"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.obj\shell\OccluView.Edit\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\.off]
+@="MeshFile.OFF"
+"ThumbnailCutoff"=dword:00000001
+"TypeOverlay"=""
+
+[HKEY_CLASSES_ROOT\.off\DefaultIcon]
+@="<APP_DIR>\\occluview-3d.ico"
+
+[HKEY_CLASSES_ROOT\.off\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\.off\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.off\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.off\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.off\shell\OccluView.Edit]
+@="Edit in OccluView"
+"Icon"="<APP_EXE_PATH>"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.off\shell\OccluView.Edit\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\.glb]
+@="MeshFile.GLB"
+"ThumbnailCutoff"=dword:00000001
+"TypeOverlay"=""
+
+[HKEY_CLASSES_ROOT\.glb\DefaultIcon]
+@="<APP_DIR>\\occluview-3d.ico"
+
+[HKEY_CLASSES_ROOT\.glb\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\.glb\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.glb\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.glb\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.glb\shell\OccluView.Edit]
+@="Edit in OccluView"
+"Icon"="<APP_EXE_PATH>"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.glb\shell\OccluView.Edit\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\MeshFile.STL]
+@="STL File"
+"FriendlyTypeName"="STL File"
+"ThumbnailCutoff"=dword:00000001
+"TypeOverlay"=""
+
+[HKEY_CLASSES_ROOT\MeshFile.STL\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\MeshFile.STL\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\MeshFile.STL\DefaultIcon]
+@="<APP_DIR>\\occluview-3d.ico"
+
+[HKEY_CLASSES_ROOT\MeshFile.STL\shell]
+
+[HKEY_CLASSES_ROOT\MeshFile.STL\shell\open]
+
+[HKEY_CLASSES_ROOT\MeshFile.STL\shell\open\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\MeshFile.PLY]
+@="PLY File"
+"FriendlyTypeName"="PLY File"
+"ThumbnailCutoff"=dword:00000001
+"TypeOverlay"=""
+
+[HKEY_CLASSES_ROOT\MeshFile.PLY\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\MeshFile.PLY\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\MeshFile.PLY\DefaultIcon]
+@="<APP_DIR>\\occluview-3d.ico"
+
+[HKEY_CLASSES_ROOT\MeshFile.PLY\shell]
+
+[HKEY_CLASSES_ROOT\MeshFile.PLY\shell\open]
+
+[HKEY_CLASSES_ROOT\MeshFile.PLY\shell\open\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\MeshFile.OBJ]
+@="OBJ File"
+"FriendlyTypeName"="OBJ File"
+"ThumbnailCutoff"=dword:00000001
+"TypeOverlay"=""
+
+[HKEY_CLASSES_ROOT\MeshFile.OBJ\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\MeshFile.OBJ\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\MeshFile.OBJ\DefaultIcon]
+@="<APP_DIR>\\occluview-3d.ico"
+
+[HKEY_CLASSES_ROOT\MeshFile.OBJ\shell]
+
+[HKEY_CLASSES_ROOT\MeshFile.OBJ\shell\open]
+
+[HKEY_CLASSES_ROOT\MeshFile.OBJ\shell\open\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\MeshFile.OFF]
+@="OFF File"
+"FriendlyTypeName"="OFF File"
+"ThumbnailCutoff"=dword:00000001
+"TypeOverlay"=""
+
+[HKEY_CLASSES_ROOT\MeshFile.OFF\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\MeshFile.OFF\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\MeshFile.OFF\DefaultIcon]
+@="<APP_DIR>\\occluview-3d.ico"
+
+[HKEY_CLASSES_ROOT\MeshFile.OFF\shell]
+
+[HKEY_CLASSES_ROOT\MeshFile.OFF\shell\open]
+
+[HKEY_CLASSES_ROOT\MeshFile.OFF\shell\open\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\MeshFile.GLB]
+@="GLB File"
+"FriendlyTypeName"="GLB File"
+"ThumbnailCutoff"=dword:00000001
+"TypeOverlay"=""
+
+[HKEY_CLASSES_ROOT\MeshFile.GLB\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}"
+
+[HKEY_CLASSES_ROOT\MeshFile.GLB\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
+@="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\MeshFile.GLB\DefaultIcon]
+@="<APP_DIR>\\occluview-3d.ico"
+
+[HKEY_CLASSES_ROOT\MeshFile.GLB\shell]
+
+[HKEY_CLASSES_ROOT\MeshFile.GLB\shell\open]
+
+[HKEY_CLASSES_ROOT\MeshFile.GLB\shell\open\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\Applications\occluview.exe]
+@="OccluView 3D Viewer"
+"FriendlyAppName"="OccluView 3D Viewer"
+
+[HKEY_CLASSES_ROOT\Applications\occluview.exe\shell]
+
+[HKEY_CLASSES_ROOT\Applications\occluview.exe\shell\open]
+
+[HKEY_CLASSES_ROOT\Applications\occluview.exe\shell\open\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
+[HKEY_CLASSES_ROOT\Applications\occluview.exe\SupportedTypes]
+".stl"=""
+".ply"=""
+".obj"=""
+".glb"=""
+".off"=""
+
+[HKEY_CLASSES_ROOT\.stl\OpenWithProgids]
+"MeshFile.STL"=""
+
+[HKEY_CLASSES_ROOT\.ply\OpenWithProgids]
+"MeshFile.PLY"=""
+
+[HKEY_CLASSES_ROOT\.obj\OpenWithProgids]
+"MeshFile.OBJ"=""
+
+[HKEY_CLASSES_ROOT\.glb\OpenWithProgids]
+"MeshFile.GLB"=""
+
+[HKEY_CLASSES_ROOT\.off\OpenWithProgids]
+"MeshFile.OFF"=""
+
+[HKEY_CLASSES_ROOT\.stl\OpenWithList\occluview.exe]
+@=""
+
+[HKEY_CLASSES_ROOT\.ply\OpenWithList\occluview.exe]
+@=""
+
+[HKEY_CLASSES_ROOT\.obj\OpenWithList\occluview.exe]
+@=""
+
+[HKEY_CLASSES_ROOT\.glb\OpenWithList\occluview.exe]
+@=""
+
+[HKEY_CLASSES_ROOT\.off\OpenWithList\occluview.exe]
+@=""
+
+[HKEY_LOCAL_MACHINE\Software\RegisteredApplications]
+"OccluView"="Software\\OccluTrace\\OccluView\\Capabilities"
+
+[HKEY_LOCAL_MACHINE\Software\OccluTrace\OccluView\Capabilities]
+"ApplicationName"="OccluView 3D Viewer"
+"ApplicationDescription"="Advanced Mesh Repair and Mesh Editing for dental CAD scans."
+"ApplicationIcon"="<APP_EXE_PATH>,0"
+
+[HKEY_LOCAL_MACHINE\Software\OccluTrace\OccluView\Capabilities\FileAssociations]
+".stl"="MeshFile.STL"
+".ply"="MeshFile.PLY"
+".obj"="MeshFile.OBJ"
+".glb"="MeshFile.GLB"
+".off"="MeshFile.OFF"
