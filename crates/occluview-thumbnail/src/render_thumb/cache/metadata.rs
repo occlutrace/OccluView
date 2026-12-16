@@ -1,3 +1,6 @@
+//! File metadata snapshots used for thumbnail cache keys and source change detection.
+//! Stat failures become format I/O errors; missing mtimes stay zero and failed rechecks unchanged.
+
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 

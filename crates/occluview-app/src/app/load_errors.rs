@@ -9,6 +9,17 @@ use super::{AppErrorAction, AppErrorDialog};
 
 const BYTES_PER_GIBIBYTE: f64 = 1_073_741_824.0;
 
+/// Bit shift used to convert bytes to whole gibibytes for display.
+const GIBIBYTE_SHIFT: u32 = 30;
+/// Decimal scale used to round displayed gibibyte values up to one decimal.
+const GIBIBYTE_ROUNDING_SCALE: f64 = 10.0;
+/// Start of a left-to-right Unicode isolate used in localized summaries.
+#[cfg(test)]
+const LEFT_TO_RIGHT_ISOLATE: char = '\u{2068}';
+/// Pop character ending a Unicode isolate used in localized summaries.
+#[cfg(test)]
+const POP_DIRECTIONAL_ISOLATE: char = '\u{2069}';
+
 /// The user action a failed load belongs to; selects the title and summary wording.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum LoadAction {
@@ -47,7 +58,7 @@ fn too_large_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> Opti
                 "size",
                 &locale.number_format().decimal(gibibytes(*bytes), 1),
             ),
-            ("limit", &format!("{}", *limit >> 30)),
+            ("limit", &format!("{}", *limit >> GIBIBYTE_SHIFT)),
         ],
     ))
 }
@@ -137,7 +148,8 @@ fn memory_budget_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> 
         return None;
     };
     // Round up so a value above the limit can never display as the limit.
-    let size_gib = (gibibytes(*estimated_bytes) * 10.0).ceil() / 10.0;
+    let size_gib =
+        (gibibytes(*estimated_bytes) * GIBIBYTE_ROUNDING_SCALE).ceil() / GIBIBYTE_ROUNDING_SCALE;
     Some(locale.tr_with(
         crate::i18n::message_id!("load-memory-budget-exceeded"),
         &[
@@ -154,10 +166,19 @@ fn memory_budget_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> 
 mod tests {
     use super::*;
 
+    /// Shift for half a gibibyte in bytes.
+    const HALF_GIBIBYTE_SHIFT: u32 = 29;
+    /// Estimated byte count of five half-gibibyte units.
+    const FIVE_HALF_GIB_BYTES: u64 = 5_u64 << HALF_GIBIBYTE_SHIFT;
+    /// Estimated byte count one byte above two gibibytes.
+    const JUST_OVER_TWO_GIB_BYTES: u64 = (2_u64 << GIBIBYTE_SHIFT) + 1;
+    /// File size of three gibibytes in bytes.
+    const THREE_GIB_BYTES: u64 = 3_u64 << GIBIBYTE_SHIFT;
+
     #[test]
     fn memory_budget_failure_uses_the_localized_scene_limit_summary() {
         let error = Error::new(occluview_formats::FormatError::MemoryBudgetExceeded {
-            estimated_bytes: 5_u64 << 29,
+            estimated_bytes: FIVE_HALF_GIB_BYTES,
             limit: occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
         })
         .context("upper.stl: format reader failed");
@@ -172,7 +193,9 @@ mod tests {
         let summary = load_failure_summary(&locale, LoadAction::Add, &error);
         let summary_without_directional_marks: String = summary
             .chars()
-            .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
+            .filter(|character| {
+                !matches!(*character, LEFT_TO_RIGHT_ISOLATE | POP_DIRECTIONAL_ISOLATE)
+            })
             .collect();
         assert!(
             summary_without_directional_marks.contains("2.5 GiB"),
@@ -188,14 +211,16 @@ mod tests {
         );
 
         let just_over_limit = Error::new(occluview_formats::FormatError::MemoryBudgetExceeded {
-            estimated_bytes: (2_u64 << 30) + 1,
+            estimated_bytes: JUST_OVER_TWO_GIB_BYTES,
             limit: occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
         });
         let just_over_limit_summary =
             load_failure_summary(&locale, LoadAction::Open, &just_over_limit);
         let just_over_limit_without_directional_marks: String = just_over_limit_summary
             .chars()
-            .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
+            .filter(|character| {
+                !matches!(*character, LEFT_TO_RIGHT_ISOLATE | POP_DIRECTIONAL_ISOLATE)
+            })
             .collect();
         assert!(
             just_over_limit_without_directional_marks.contains("2.1 GiB"),
@@ -206,15 +231,17 @@ mod tests {
     #[test]
     fn file_size_failure_labels_binary_bytes_as_gibibytes() {
         let error = Error::new(occluview_formats::FormatError::TooLarge {
-            bytes: 3_u64 << 30,
-            limit: 1_u64 << 30,
+            bytes: THREE_GIB_BYTES,
+            limit: 1_u64 << GIBIBYTE_SHIFT,
         });
         let locale = crate::i18n::LocaleManager::for_tests();
 
         let summary = load_failure_summary(&locale, LoadAction::Open, &error);
         let summary_without_directional_marks: String = summary
             .chars()
-            .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
+            .filter(|character| {
+                !matches!(*character, LEFT_TO_RIGHT_ISOLATE | POP_DIRECTIONAL_ISOLATE)
+            })
             .collect();
         assert!(
             summary_without_directional_marks.contains("3.0 GiB"),

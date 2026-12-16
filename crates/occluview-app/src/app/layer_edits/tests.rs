@@ -255,4 +255,6 @@ mod repair;
 
 mod structural;
 
+mod structural_face;
+
 mod structural_perf;

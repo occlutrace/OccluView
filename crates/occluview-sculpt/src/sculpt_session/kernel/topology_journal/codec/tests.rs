@@ -139,6 +139,16 @@ fn decoded_collapse_refuses_a_removed_slot_past_the_tail() {
 
 #[test]
 fn encoded_journal_round_trips_every_record_kind() {
+    let journal = build_journal_with_every_record_kind();
+    let words = journal.encode_u32();
+    let floats = journal.encode_f32();
+    assert_eq!(journal.encoded_size_words(), words.len() + floats.len());
+    let decoded = TopoJournal::decode(&words, &floats).expect("encoded journal must decode");
+    assert_encoded_journal_header(&decoded);
+    assert_encoded_journal_records(decoded, journal);
+}
+
+fn build_journal_with_every_record_kind() -> TopoJournal {
     let mut journal = TopoJournal {
         base_verts: 3,
         base_tris: 2,
@@ -181,16 +191,19 @@ fn encoded_journal_round_trips_every_record_kind() {
         before: [0.0, 0.0, 0.0],
         after: [0.1, 0.2, 0.3],
     });
-    let words = journal.encode_u32();
-    let floats = journal.encode_f32();
-    assert_eq!(journal.encoded_size_words(), words.len() + floats.len());
-    let decoded = TopoJournal::decode(&words, &floats).expect("encoded journal must decode");
+    journal
+}
+
+fn assert_encoded_journal_header(decoded: &TopoJournal) {
     assert_eq!(
         (decoded.base_verts, decoded.base_tris, decoded.base_groups),
         (3, 2, 3)
     );
     assert_eq!((decoded.base_live_tris, decoded.live_tris), (2, 2));
     assert_eq!((decoded.base_revision, decoded.next_revision), (7, 9));
+}
+
+fn assert_encoded_journal_records(decoded: TopoJournal, journal: TopoJournal) {
     assert_eq!(
         (
             decoded.rewired[0].tri,

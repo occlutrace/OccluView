@@ -1,3 +1,6 @@
+//! Windows shell path helpers for locating the sibling app executable and checking paths.
+//! UTF-16 HSTRING values convert to owned Rust strings lossily.
+
 use windows::Win32::Storage::FileSystem::GetFileAttributesW;
 use windows::core::{HSTRING, PCWSTR};
 

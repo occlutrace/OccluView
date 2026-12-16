@@ -8,6 +8,15 @@ use occluview_mesh_edit::FaceSelection;
 use super::screen_polygon::{ScreenPoint, triangle_intersects_polygon};
 use crate::viewer::OrthoProjector;
 
+/// Number of vertex indices in one triangle.
+const TRIANGLE_VERTICES: usize = 3;
+
+/// Minimum vertices required for a selection polygon.
+const MIN_POLYGON_VERTICES: usize = 3;
+
+/// Squared edge scale below which a triangle normal is treated as degenerate.
+const DEGENERATE_NORMAL_EPSILON: f64 = 1e-24;
+
 /// Lasso or marquee region request in screen coordinates.
 #[derive(Clone, Debug)]
 pub(crate) struct ScreenPolygonSelectionRequest<'a> {
@@ -152,7 +161,13 @@ impl FaceSelectionState {
         let mut changed = false;
 
         let vertices = entry.mesh.vertices();
-        for (triangle_index, triangle) in entry.mesh.indices().as_chunks::<3>().0.iter().enumerate()
+        for (triangle_index, triangle) in entry
+            .mesh
+            .indices()
+            .as_chunks::<TRIANGLE_VERTICES>()
+            .0
+            .iter()
+            .enumerate()
         {
             let [a, b, c] = triangle_world_points(vertices, triangle, entry.transform)?;
 
@@ -223,7 +238,7 @@ fn triangle_world_points(
     vertices: &[Vertex],
     triangle: &[u32],
     transform: Affine3A,
-) -> Option<[Vec3; 3]> {
+) -> Option<[Vec3; TRIANGLE_VERTICES]> {
     let ia = usize::try_from(*triangle.first()?).ok()?;
     let ib = usize::try_from(*triangle.get(1)?).ok()?;
     let ic = usize::try_from(*triangle.get(2)?).ok()?;
@@ -237,7 +252,8 @@ fn triangle_world_points(
 /// Outline bounds clipped to `viewport_rect`; `None` when the outline or clipped bounds
 /// are invalid.
 fn outline_bounds(polygon_px: &[egui::Pos2], viewport_rect: egui::Rect) -> Option<egui::Rect> {
-    if polygon_px.len() < 3 || polygon_px.iter().any(|point| !point.is_finite()) {
+    if polygon_px.len() < MIN_POLYGON_VERTICES || polygon_px.iter().any(|point| !point.is_finite())
+    {
         return None;
     }
     let mut bounds = egui::Rect::NOTHING;
@@ -253,17 +269,11 @@ fn faces_viewer(a: Vec3, b: Vec3, c: Vec3, toward_viewer: Vec3) -> bool {
     let e2 = (c - a).as_dvec3();
     let normal = e1.cross(e2);
     let edge_scale = e1.length_squared() * e2.length_squared();
-    if normal.length_squared() <= edge_scale * 1e-24 {
+    if normal.length_squared() <= edge_scale * DEGENERATE_NORMAL_EPSILON {
         return false;
     }
     normal.dot(toward_viewer.as_dvec3()) > 0.0
 }
 
 #[cfg(test)]
-mod polygon_tests;
-
-#[cfg(test)]
-mod projection_tests;
-
-#[cfg(test)]
-mod perf_tests;
+mod tests;

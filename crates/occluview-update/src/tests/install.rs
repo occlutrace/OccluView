@@ -83,7 +83,7 @@ fn an_installer_swapped_after_download_is_caught_before_launch() {
     };
 
     let dir = std::env::temp_dir().join(format!("occluview-update-swap-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    drop(std::fs::remove_dir_all(&dir));
     std::fs::create_dir_all(&dir).expect("create the test directory");
     let installer = dir.join("occluview.deb");
 
@@ -99,7 +99,7 @@ fn an_installer_swapped_after_download_is_caught_before_launch() {
         "expected the swap to be caught, got {error}"
     );
 
-    let _ = std::fs::remove_dir_all(&dir);
+    drop(std::fs::remove_dir_all(&dir));
 }
 
 #[test]
@@ -127,7 +127,7 @@ fn verify_installer_with_rejects_a_matching_payload_signed_by_an_untrusted_key()
         "a matching hash must not bypass signature verification, got {result:?}"
     );
 
-    let _ = std::fs::remove_file(&installer);
+    drop(std::fs::remove_file(&installer));
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn verify_installer_without_platform_artifact_is_refused_before_opening_the_file
     };
     let missing =
         std::env::temp_dir().join(format!("occluview-update-missing-{}", std::process::id()));
-    let _ = std::fs::remove_file(&missing);
+    drop(std::fs::remove_file(&missing));
 
     let result = verify_installer_with(&update, &[], &missing);
     assert!(

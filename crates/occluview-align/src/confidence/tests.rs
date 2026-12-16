@@ -171,8 +171,7 @@ fn a_degenerate_information_metric_is_ambiguous() {
     );
 }
 
-#[test]
-fn each_failed_clause_records_its_evidence_reason() {
+fn assert_failed_clauses_record_reasons() {
     let cases: [ClauseCase; 8] = [
         (
             |c| c.evidence.overlap_smaller = Metric::Measured(0.19),
@@ -222,7 +221,9 @@ fn each_failed_clause_records_its_evidence_reason() {
         assert_eq!(candidate.confidence, confidence);
         assert!(candidate.reasons.contains(&reason), "{reason:?} missing");
     }
+}
 
+fn assert_incomplete_and_local_searches_downgrade() {
     let mut partial = clause_fixture();
     classify_candidate(
         &mut partial,
@@ -259,6 +260,12 @@ fn each_failed_clause_records_its_evidence_reason() {
             .reasons
             .contains(&EvidenceReason::UniquenessNotEstablished)
     );
+}
+
+#[test]
+fn each_failed_clause_records_its_evidence_reason() {
+    assert_failed_clauses_record_reasons();
+    assert_incomplete_and_local_searches_downgrade();
 }
 
 #[test]

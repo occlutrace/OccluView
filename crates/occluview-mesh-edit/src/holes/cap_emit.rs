@@ -182,6 +182,29 @@ fn emit_plain_cap(
     Ok(())
 }
 
+fn local_neighbours(
+    triangles: &[[usize; 3]],
+    interior_len: usize,
+    rim_len: usize,
+) -> Vec<Vec<usize>> {
+    let mut neighbours = vec![Vec::new(); interior_len];
+    for triangle in triangles {
+        for side in 0..3 {
+            let (from, to) = (triangle[side], triangle[(side + 1) % 3]);
+            for (vertex, other) in [(from, to), (to, from)] {
+                if let Some(list) = vertex
+                    .checked_sub(rim_len)
+                    .and_then(|at| neighbours.get_mut(at))
+                    && !list.contains(&other)
+                {
+                    list.push(other);
+                }
+            }
+        }
+    }
+    neighbours
+}
+
 /// Relax a shaped cap clear of itself and the surface; `None` when it cannot settle.
 fn settle_cap(
     context: &LoopFillContext<'_>,
@@ -216,21 +239,7 @@ fn settle_cap(
             break;
         }
         if neighbours.is_empty() {
-            neighbours = vec![Vec::new(); interior.len()];
-            for triangle in triangles {
-                for side in 0..3 {
-                    let (from, to) = (triangle[side], triangle[(side + 1) % 3]);
-                    for (vertex, other) in [(from, to), (to, from)] {
-                        if let Some(list) = vertex
-                            .checked_sub(rim_len)
-                            .and_then(|at| neighbours.get_mut(at))
-                            && !list.contains(&other)
-                        {
-                            list.push(other);
-                        }
-                    }
-                }
-            }
+            neighbours = local_neighbours(triangles, interior.len(), rim_len);
         }
         let mut front: Vec<usize> = piercing
             .iter()

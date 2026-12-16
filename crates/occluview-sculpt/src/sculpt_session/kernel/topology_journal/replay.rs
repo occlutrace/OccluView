@@ -563,6 +563,36 @@ impl SculptSession {
     /// Undo one stroke's journal; the caller must have accepted it with
     /// [`Self::topology_history_is_valid`].
     pub(crate) fn apply_topo_inverse(&mut self, journal: &TopoJournal) -> bool {
+        if !self.validate_topo_inverse_journal(journal) {
+            return false;
+        }
+        // Reverse order removes appended faces before restoring collapsed slots.
+        for event in journal.events.iter().rev() {
+            if !self.apply_event(journal, *event, ReplayDirection::Inverse) {
+                return false;
+            }
+        }
+        self.live_tris = journal.base_live_tris as u32;
+        {
+            let live_verts = journal.base_verts;
+            for face in self.tris[..self.live_tris as usize * 3].as_chunks::<3>().0 {
+                if face.iter().any(|&vertex| vertex as usize >= live_verts) {
+                    return false;
+                }
+            }
+        }
+        let touched = self.journal_corner_groups(journal, journal.base_groups);
+        self.truncate_topo_inverse_indices(journal);
+        self.bump_topology_generations();
+        self.rebuild_rows(&touched);
+        let changed = journal.changed_faces();
+        self.rays
+            .reconcile_history(&self.verts, &self.tris, self.live_tris, &changed);
+        self.hit_triangle = None;
+        true
+    }
+
+    fn validate_topo_inverse_journal(&self, journal: &TopoJournal) -> bool {
         if self.tris.len() / 3 != journal.live_tris as usize
             || self.topology.triangle_len() as usize != journal.live_tris as usize
             || self.face_origin.len() != journal.live_tris as usize
@@ -601,22 +631,10 @@ impl SculptSession {
                 }
             }
         }
-        // Reverse order removes appended faces before restoring collapsed slots.
-        for event in journal.events.iter().rev() {
-            if !self.apply_event(journal, *event, ReplayDirection::Inverse) {
-                return false;
-            }
-        }
-        self.live_tris = journal.base_live_tris as u32;
-        {
-            let live_verts = journal.base_verts;
-            for face in self.tris[..self.live_tris as usize * 3].as_chunks::<3>().0 {
-                if face.iter().any(|&vertex| vertex as usize >= live_verts) {
-                    return false;
-                }
-            }
-        }
-        let touched = self.journal_corner_groups(journal, journal.base_groups);
+        true
+    }
+
+    fn truncate_topo_inverse_indices(&mut self, journal: &TopoJournal) {
         self.brush_grid.drop_groups(journal.base_groups);
         self.topology
             .truncate_appended(journal.base_groups, journal.base_tris as u32);
@@ -655,13 +673,6 @@ impl SculptSession {
         self.ray_test_marks.truncate(journal.base_tris);
         self.face_origin.truncate(journal.base_tris);
         self.live_tris = journal.base_live_tris as u32;
-        self.bump_topology_generations();
-        self.rebuild_rows(&touched);
-        let changed = journal.changed_faces();
-        self.rays
-            .reconcile_history(&self.verts, &self.tris, self.live_tris, &changed);
-        self.hit_triangle = None;
-        true
     }
 
     /// Redo one stroke's journal in record order; the caller must have accepted it

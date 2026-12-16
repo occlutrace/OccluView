@@ -1,3 +1,5 @@
+//! Undo snapshots for mesh edits, with byte accounting for the workspace history ledger.
+
 use std::mem::{size_of, size_of_val};
 
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};

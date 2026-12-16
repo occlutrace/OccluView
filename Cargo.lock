@@ -2700,7 +2700,7 @@ dependencies = [
 
 [[package]]
 name = "occluview-align"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "criterion",
  "glam",
@@ -2715,52 +2715,37 @@ dependencies = [
 
 [[package]]
 name = "occluview-app"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "anyhow",
  "bytemuck",
  "eframe",
  "egui",
- "epaint_default_fonts",
- "fluent-bundle",
- "fluent-syntax",
  "glam",
  "image",
- "objc2 0.6.4",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
  "occluview-align",
  "occluview-contact",
  "occluview-core",
  "occluview-formats",
- "occluview-geometry",
- "occluview-i18n",
  "occluview-mesh-edit",
  "occluview-render",
- "occluview-sculpt",
- "occluview-update",
+ "occluview-tools",
+ "occluview-ui",
  "pollster 1.0.1",
- "raw-window-handle",
- "rayon",
  "resvg",
  "rfd",
  "roxmltree",
  "serde",
  "serde_json",
- "skrifa",
- "sys-locale",
+ "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
- "unic-langid",
- "wayland-client",
- "wayland-protocols",
  "windows",
- "x11rb",
 ]
 
 [[package]]
 name = "occluview-cli"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "anyhow",
  "image",
@@ -2776,8 +2761,9 @@ dependencies = [
 
 [[package]]
 name = "occluview-contact"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
+ "criterion",
  "glam",
  "occluview-geometry",
  "rayon",
@@ -2785,7 +2771,7 @@ dependencies = [
 
 [[package]]
 name = "occluview-core"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "bytemuck",
  "criterion",
@@ -2797,7 +2783,7 @@ dependencies = [
 
 [[package]]
 name = "occluview-formats"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "criterion",
  "glam",
@@ -2809,13 +2795,14 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "tracing",
  "windows",
  "zip",
 ]
 
 [[package]]
 name = "occluview-geometry"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "glam",
  "proptest",
@@ -2823,17 +2810,19 @@ dependencies = [
 
 [[package]]
 name = "occluview-i18n"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "fluent-bundle",
  "sys-locale",
+ "thiserror 2.0.21",
  "unic-langid",
 ]
 
 [[package]]
 name = "occluview-mesh-edit"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
+ "criterion",
  "earcutr",
  "glam",
  "manifold-csg",
@@ -2845,9 +2834,10 @@ dependencies = [
 
 [[package]]
 name = "occluview-render"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "bytemuck",
+ "criterion",
  "glam",
  "image",
  "naga",
@@ -2862,7 +2852,7 @@ dependencies = [
 
 [[package]]
 name = "occluview-sculpt"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "criterion",
  "glam",
@@ -2873,7 +2863,7 @@ dependencies = [
 
 [[package]]
 name = "occluview-shell"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "glam",
  "occluview-core",
@@ -2894,8 +2884,9 @@ dependencies = [
 
 [[package]]
 name = "occluview-thumbnail"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
+ "criterion",
  "glam",
  "occluview-core",
  "occluview-formats",
@@ -2907,8 +2898,62 @@ dependencies = [
 ]
 
 [[package]]
+name = "occluview-tools"
+version = "1.2.4"
+dependencies = [
+ "anyhow",
+ "eframe",
+ "egui",
+ "glam",
+ "objc2 0.6.4",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "occluview-align",
+ "occluview-contact",
+ "occluview-core",
+ "occluview-formats",
+ "occluview-geometry",
+ "occluview-mesh-edit",
+ "occluview-render",
+ "occluview-sculpt",
+ "occluview-ui",
+ "occluview-update",
+ "raw-window-handle",
+ "rayon",
+ "serde",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+ "wayland-client",
+ "wayland-protocols",
+ "windows",
+ "x11rb",
+]
+
+[[package]]
+name = "occluview-ui"
+version = "1.2.4"
+dependencies = [
+ "anyhow",
+ "egui",
+ "epaint_default_fonts",
+ "fluent-bundle",
+ "fluent-syntax",
+ "occluview-core",
+ "occluview-formats",
+ "occluview-i18n",
+ "resvg",
+ "serde",
+ "serde_json",
+ "skrifa",
+ "sys-locale",
+ "tracing",
+ "unic-langid",
+]
+
+[[package]]
 name = "occluview-update"
-version = "1.2.3"
+version = "1.2.4"
 dependencies = [
  "minisign",
  "minisign-verify",
@@ -2917,6 +2962,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.0",
  "thiserror 2.0.21",
+ "tracing",
  "ureq",
 ]
 

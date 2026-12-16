@@ -1,0 +1,44 @@
+# occluview-ui: shared presentation primitives and localization runtime.
+[package]
+name = "occluview-ui"
+description = "Shared UI primitives, theme tokens, icons, localization runtime, and presentation settings for OccluView."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "occluview_ui"
+path = "src/lib.rs"
+
+[dependencies]
+occluview-core    = { workspace = true }
+occluview-formats = { workspace = true }
+occluview-i18n    = { workspace = true }
+anyhow            = { workspace = true }
+egui              = { workspace = true }
+# Lucide icon rasterization: SVG -> RGBA at draw size, see src/ui/icons.rs.
+resvg             = { version = "0.48.1", default-features = false }
+serde             = { workspace = true }
+serde_json        = { workspace = true }
+# Localization runtime: Fluent catalogs + OS locale detection.
+fluent-bundle     = { workspace = true }
+sys-locale        = { workspace = true }
+tracing           = { workspace = true }
+
+# Catalog identifiers compile against the English Fluent catalog.
+[build-dependencies]
+fluent-syntax = { workspace = true }
+
+# Test-only: catalog contract validation (AST walk) + font-coverage probing.
+[dev-dependencies]
+fluent-syntax        = { workspace = true }
+unic-langid          = { workspace = true }
+epaint_default_fonts = { workspace = true }
+skrifa               = { workspace = true }

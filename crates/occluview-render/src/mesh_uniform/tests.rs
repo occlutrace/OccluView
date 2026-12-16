@@ -91,7 +91,21 @@ fn struct_fields(module: &naga::Module, name: &str) -> Vec<(String, usize, Strin
 fn mesh_uniform_shader_layout_matches_the_host_buffer() {
     let shader = parse_shader(include_str!("../../shaders/mesh.wgsl"));
     let actual = struct_fields(&shader, "MeshUniform");
-    let expected = [
+    let expected = compute_mesh_uniform_expected_fields();
+
+    assert_eq!(actual.len(), expected.len());
+    for ((name, offset, ty), (expected_name, expected_offset, expected_ty)) in
+        actual.iter().zip(expected)
+    {
+        assert_eq!(name, expected_name);
+        assert_eq!(*offset, expected_offset);
+        assert_eq!(ty, expected_ty);
+    }
+    assert_eq!(size_of::<GpuMeshUniform>(), 400);
+}
+
+fn compute_mesh_uniform_expected_fields() -> [(&'static str, usize, &'static str); 16] {
+    [
         ("model", offset_of!(GpuMeshUniform, model), "mat4x4<f32>"),
         ("tint", offset_of!(GpuMeshUniform, tint), "vec4<f32>"),
         ("opacity", offset_of!(GpuMeshUniform, opacity), "f32"),
@@ -160,17 +174,7 @@ fn mesh_uniform_shader_layout_matches_the_host_buffer() {
             offset_of!(GpuMeshUniform, contact_padding) + size_of::<u32>(),
             "u32",
         ),
-    ];
-
-    assert_eq!(actual.len(), expected.len());
-    for ((name, offset, ty), (expected_name, expected_offset, expected_ty)) in
-        actual.iter().zip(expected)
-    {
-        assert_eq!(name, expected_name);
-        assert_eq!(*offset, expected_offset);
-        assert_eq!(ty, expected_ty);
-    }
-    assert_eq!(size_of::<GpuMeshUniform>(), 400);
+    ]
 }
 
 #[test]

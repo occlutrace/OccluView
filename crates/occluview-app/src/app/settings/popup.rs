@@ -29,6 +29,41 @@ mod language_shots;
 
 const PANEL_MARGIN: i8 = 12;
 
+/// Gap between the settings popup and its toggle in points.
+const SETTINGS_POPUP_GAP: f32 = 4.0;
+/// Preferred width of the settings popup in points.
+const SETTINGS_POPUP_WIDTH: f32 = 312.0;
+/// Width of the settings popup content in points.
+const SETTINGS_POPUP_INNER_WIDTH: f32 = 286.0;
+/// Corner radius of the settings popup frame in points.
+const SETTINGS_POPUP_CORNER_RADIUS: u8 = 6;
+/// Vertical spacing between settings popup sections in points.
+const SETTINGS_CONTENT_SPACING: f32 = 4.0;
+/// Fallback screen height used to size the settings scroll area in points.
+const SETTINGS_SCROLL_FALLBACK_HEIGHT: f32 = 600.0;
+/// Space reserved below the trigger for the settings scroll area in points.
+const SETTINGS_SCROLL_TRIGGER_RESERVE: f32 = 130.0;
+/// Minimum height of the settings scroll area in points.
+const SETTINGS_SCROLL_MIN_HEIGHT: f32 = 200.0;
+/// Font size of settings notes and section labels in points.
+const SETTINGS_NOTE_FONT_SIZE: f32 = 10.5;
+/// Minimum UI scale in the settings slider.
+const SETTINGS_UI_SCALE_MIN: f32 = 0.85;
+/// Maximum UI scale in the settings slider.
+const SETTINGS_UI_SCALE_MAX: f32 = 1.5;
+/// Minimum sensitivity in settings sliders.
+const SETTINGS_SENSITIVITY_MIN: f32 = 0.25;
+/// Maximum sensitivity in settings sliders.
+const SETTINGS_SENSITIVITY_MAX: f32 = 4.0;
+/// Gap between the footer buttons in points.
+const SETTINGS_FOOTER_GAP: f32 = 6.0;
+/// Height of the settings popup header row in points.
+const SETTINGS_HEADER_HEIGHT: f32 = 22.0;
+/// Size of the settings popup header icon in points.
+const SETTINGS_HEADER_ICON_SIZE: f32 = 17.0;
+/// Font size of the settings popup header title in points.
+const SETTINGS_HEADER_TITLE_FONT_SIZE: f32 = 14.0;
+
 const ROW_HEIGHT: f32 = 26.0;
 
 const FOOTER_BUTTON_HEIGHT: f32 = 26.0;
@@ -114,32 +149,34 @@ pub(in crate::app::settings) fn settings_popup(
         .id(settings_popup_id())
         .align(egui::RectAlign::BOTTOM_END)
         .align_alternatives(&[])
-        .gap(4.0)
+        .gap(SETTINGS_POPUP_GAP)
         .layout(egui::Layout::top_down_justified(egui::Align::Min))
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-        .width(312.0)
+        .width(SETTINGS_POPUP_WIDTH)
         .frame(
             egui::Frame::new()
                 .fill(theme.panel_fill())
                 .stroke(egui::Stroke::new(1.0_f32, theme.panel_stroke()))
-                .corner_radius(6)
+                .corner_radius(SETTINGS_POPUP_CORNER_RADIUS)
                 .shadow(theme::panel_shadow())
                 .inner_margin(egui::Margin::same(PANEL_MARGIN)),
         )
         .show(|ui| {
             let mut action = None;
-            ui.set_width(286.0);
+            ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
             panel_header(ui, locale);
-            ui.add_space(4.0);
+            ui.add_space(SETTINGS_CONTENT_SPACING);
 
             let scroll_budget = ui
                 .ctx()
                 .input(|input| input.raw.screen_rect)
-                .map_or(600.0, |rect| rect.height() - trigger.rect.bottom() - 130.0);
+                .map_or(SETTINGS_SCROLL_FALLBACK_HEIGHT, |rect| {
+                    rect.height() - trigger.rect.bottom() - SETTINGS_SCROLL_TRIGGER_RESERVE
+                });
             egui::ScrollArea::vertical()
-                .max_height(scroll_budget.max(200.0))
+                .max_height(scroll_budget.max(SETTINGS_SCROLL_MIN_HEIGHT))
                 .show(ui, |ui| {
-                    ui.set_width(286.0);
+                    ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
 
                     appearance_section(ui, settings, locale, language_save_error, &mut action);
                     files_section(ui, settings, locale, &mut action);
@@ -151,7 +188,7 @@ pub(in crate::app::settings) fn settings_popup(
             if save_error.is_some() {
                 ui.label(
                     egui::RichText::new(locale.tr(message_id!("settings-save-error")))
-                        .size(10.5)
+                        .size(SETTINGS_NOTE_FONT_SIZE)
                         .color(theme.danger()),
                 )
                 .on_hover_text(locale.tr(message_id!("settings-save-error-hint")));
@@ -199,7 +236,7 @@ fn appearance_section(
         SliderRow {
             label: &locale.tr(message_id!("settings-scale")),
             value: settings.ui_scale,
-            range: 0.85..=1.5,
+            range: SETTINGS_UI_SCALE_MIN..=SETTINGS_UI_SCALE_MAX,
             suffix: "×",
             tooltip: &locale.tr(message_id!("settings-scale-hint")),
         },
@@ -209,7 +246,7 @@ fn appearance_section(
     if language_save_error.is_some() {
         ui.label(
             egui::RichText::new(locale.tr(message_id!("settings-language-save-error")))
-                .size(10.5)
+                .size(SETTINGS_NOTE_FONT_SIZE)
                 .color(theme.danger()),
         );
     }
@@ -320,7 +357,7 @@ fn scene_camera_rows(
         SliderRow {
             label: &locale.tr(message_id!("settings-orbit")),
             value: settings.orbit_sensitivity,
-            range: 0.25..=4.0,
+            range: SETTINGS_SENSITIVITY_MIN..=SETTINGS_SENSITIVITY_MAX,
             suffix: "×",
             tooltip: &locale.tr(message_id!("settings-orbit-hint")),
         },
@@ -333,7 +370,7 @@ fn scene_camera_rows(
         SliderRow {
             label: &locale.tr(message_id!("settings-zoom")),
             value: settings.zoom_sensitivity,
-            range: 0.25..=4.0,
+            range: SETTINGS_SENSITIVITY_MIN..=SETTINGS_SENSITIVITY_MAX,
             suffix: "×",
             tooltip: &locale.tr(message_id!("settings-zoom-hint")),
         },
@@ -399,9 +436,9 @@ fn footer_actions(ui: &mut egui::Ui, locale: &LocaleManager, action: &mut Option
     ui.add_space(2.0);
     ui.separator();
     ui.add_space(2.0);
-    let button_width = (ui.available_width() - 6.0) * 0.5;
+    let button_width = (ui.available_width() - SETTINGS_FOOTER_GAP) * 0.5;
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.spacing_mut().item_spacing.x = SETTINGS_FOOTER_GAP;
         if ui
             .add_sized(
                 [button_width, FOOTER_BUTTON_HEIGHT],
@@ -426,21 +463,23 @@ fn footer_actions(ui: &mut egui::Ui, locale: &LocaleManager, action: &mut Option
 
 fn panel_header(ui: &mut egui::Ui, locale: &LocaleManager) {
     ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), 22.0),
+        egui::vec2(ui.available_width(), SETTINGS_HEADER_HEIGHT),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            let (icon_rect, _) =
-                ui.allocate_exact_size(egui::vec2(17.0, 17.0), egui::Sense::hover());
+            let (icon_rect, _) = ui.allocate_exact_size(
+                egui::vec2(SETTINGS_HEADER_ICON_SIZE, SETTINGS_HEADER_ICON_SIZE),
+                egui::Sense::hover(),
+            );
             crate::ui::icons::paint(
                 ui.painter(),
                 icon_rect,
                 AppIcon::Settings,
                 theme::ThemeTokens::from_ui(ui).text(),
             );
-            ui.add_space(4.0);
+            ui.add_space(SETTINGS_CONTENT_SPACING);
             ui.label(
                 egui::RichText::new(locale.tr(message_id!("settings-header")))
-                    .size(14.0)
+                    .size(SETTINGS_HEADER_TITLE_FONT_SIZE)
                     .strong()
                     .color(theme::ThemeTokens::from_ui(ui).text()),
             );
@@ -451,7 +490,7 @@ fn panel_header(ui: &mut egui::Ui, locale: &LocaleManager) {
 fn section_label(ui: &mut egui::Ui, label: &str) {
     ui.label(
         egui::RichText::new(label)
-            .size(10.5)
+            .size(SETTINGS_NOTE_FONT_SIZE)
             .strong()
             .color(theme::ThemeTokens::from_ui(ui).text_muted()),
     );

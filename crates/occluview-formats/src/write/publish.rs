@@ -7,6 +7,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::error::FormatError;
 
+/// Remove a file when present; cleanup failures are logged at debug level.
+pub fn remove_best_effort(path: &Path) {
+    if let Err(error) = std::fs::remove_file(path) {
+        tracing::debug!(%error, path = %path.display(), "best-effort file removal failed");
+    }
+}
+
 /// Resolve a symlink chain to its overwrite target; non-symlinks and missing paths return the
 /// current path.
 ///
@@ -88,8 +95,7 @@ pub(super) fn create_export_temp(
                     && let Err(error) = file.set_permissions(requested)
                 {
                     drop(file);
-                    // Best-effort cleanup of the temporary file after permission failure.
-                    let _ = std::fs::remove_file(&temporary);
+                    remove_best_effort(&temporary);
                     return Err(error.into());
                 }
                 return Ok((temporary, file));
@@ -111,8 +117,7 @@ pub(super) fn create_export_temp(
 pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     match std::fs::hard_link(temporary, destination) {
         Ok(()) => {
-            // A cleanup failure must not fail the published export.
-            let _ = std::fs::remove_file(temporary);
+            remove_best_effort(temporary);
             Ok(())
         }
         Err(error) if !should_publish_by_copy(&error) => Err(error),
@@ -137,13 +142,11 @@ fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) -> std::io::R
     drop(target);
     match copied {
         Ok(()) => {
-            // Best-effort cleanup of the temporary copy after publishing.
-            let _ = std::fs::remove_file(temporary);
+            remove_best_effort(temporary);
             Ok(())
         }
         Err(error) => {
-            // Best-effort cleanup of the partial destination copy.
-            let _ = std::fs::remove_file(destination);
+            remove_best_effort(destination);
             Err(error)
         }
     }

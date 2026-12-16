@@ -17,4 +17,4 @@ mod uniform;
 pub(in crate::app) use contact::scene_mesh_uniform_with_contact;
 
 #[cfg(test)]
-mod offscreen_tests;
+mod tests;

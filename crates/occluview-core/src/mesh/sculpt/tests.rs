@@ -201,7 +201,7 @@ fn reading_the_box_caches_it() {
         .with_sculpted_vertices_uncached(arch_like_mesh().vertices().to_vec())
         .expect("same vertex count");
     assert!(!cold.bbox_is_cached());
-    let _ = cold.bbox();
+    let _ignored = cold.bbox();
     assert!(cold.bbox_is_cached(), "bbox() should fill the cache");
 }
 

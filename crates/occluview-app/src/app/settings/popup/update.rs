@@ -1,3 +1,5 @@
+//! Settings row showing update-check status and emitting a check-for-updates action.
+
 use eframe::egui;
 
 use super::SettingsAction;

@@ -1,3 +1,6 @@
+//! Validated section plane (normal dot point equals distance) with a finite offset.
+//! Normals must be finite and within 1.0e-4 of unit length and are stored unchanged.
+
 use glam::{DVec3, Vec3};
 use thiserror::Error;
 

@@ -1,3 +1,6 @@
+//! Composites a centered RGBA square over a filled canvas with source-over blending.
+//! Canvas and square sizes are clamped, and a short square buffer draws background only.
+
 /// Draw an RGBA `square` centered on a `width` x `height` canvas over `background`; a short
 /// buffer draws background only.
 #[must_use]

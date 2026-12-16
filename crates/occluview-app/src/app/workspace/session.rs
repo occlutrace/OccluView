@@ -1,3 +1,5 @@
+//! Per-scene session state pairing identity with document, render, tool and presentation state.
+
 use super::history::{DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT, WorkspaceHistoryHandle};
 use super::id::{PaneId, SceneKey};
 use super::input::PaneTarget;

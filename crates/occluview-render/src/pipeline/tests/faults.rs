@@ -102,11 +102,13 @@ fn an_acknowledged_fault_can_be_cleared_and_re_raised() {
 fn gpu_error_latch_poison_is_ignored_not_fatal() {
     let latch: GpuErrorLatch = Arc::new(Mutex::new(None));
     let poisoned = Arc::clone(&latch);
-    let _ = thread::spawn(move || {
-        let _guard = poisoned.lock().expect("lock");
-        panic!("poison the latch");
-    })
-    .join();
+    drop(
+        thread::spawn(move || {
+            let _guard = poisoned.lock().expect("lock");
+            panic!("poison the latch");
+        })
+        .join(),
+    );
     assert!(
         drain_gpu_error(&latch).is_none(),
         "poisoned latch drains to None instead of panicking"

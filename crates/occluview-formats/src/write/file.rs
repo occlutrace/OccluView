@@ -9,7 +9,8 @@ use occluview_core::Mesh;
 use crate::error::FormatError;
 
 use super::publish::{
-    create_export_temp, publish_new_export_file, replace_export_file, resolve_overwrite_destination,
+    create_export_temp, publish_new_export_file, remove_best_effort, replace_export_file,
+    resolve_overwrite_destination,
 };
 use super::{
     MeshWriteFormat, MeshWriteOptions, MeshWriteReport, ensure_format_can_represent,
@@ -77,8 +78,7 @@ fn write_via_temp(
     let report = match write_mesh_to_sink(file, mesh, format, options) {
         Ok(report) => report,
         Err(error) => {
-            // Best-effort cleanup of the temporary file after the write failure.
-            let _ = std::fs::remove_file(&temporary);
+            remove_best_effort(&temporary);
             return Err(error);
         }
     };
@@ -88,8 +88,7 @@ fn write_via_temp(
         replace_export_file(&temporary, &destination)
     };
     if let Err(error) = published {
-        // Best-effort cleanup of the temporary file after the publish failure.
-        let _ = std::fs::remove_file(&temporary);
+        remove_best_effort(&temporary);
         return Err(error.into());
     }
     Ok(report)

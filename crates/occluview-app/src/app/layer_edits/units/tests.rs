@@ -95,8 +95,18 @@ fn explicit_units_preserve_placement_and_restore_through_history() {
             .unsaved_edit_layer_ids
             .contains(&sibling_id)
     );
+    assert_unit_decision_undo_redo(&mut context, &scene, id, pose, original_pose);
+}
+
+fn assert_unit_decision_undo_redo(
+    context: &mut SceneContext<'_>,
+    scene: &Scene,
+    id: SceneMeshId,
+    pose: Affine3A,
+    original_pose: Affine3A,
+) {
     let StructuralHistoryStep::Restored(restored) =
-        context.document.edit_mode.undo_last_scene_edit(&scene, id)
+        context.document.edit_mode.undo_last_scene_edit(scene, id)
     else {
         panic!("unit decision must be undoable");
     };

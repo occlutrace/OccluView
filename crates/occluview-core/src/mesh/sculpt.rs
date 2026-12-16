@@ -1,3 +1,5 @@
+//! Sculpted mesh reconstruction keeping topology and textures while assigning fresh geometry ids.
+
 use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
@@ -43,7 +45,7 @@ impl Mesh {
             let mut refit = previous.clone();
             refit.refit(&vertices, &self.indices);
             // The OnceLock is fresh, so its first set cannot fail.
-            let _ = bvh.set(refit);
+            drop(bvh.set(refit));
         }
         Some(Self {
             name: self.name.clone(),

@@ -15,6 +15,29 @@ const HELP_ROW_HEIGHT: f32 = 22.0;
 
 const HELP_GESTURE_WIDTH: f32 = 172.0;
 
+/// Preferred help dialog width in points.
+const HELP_DIALOG_WIDTH: f32 = 620.0;
+/// Preferred help dialog height in points.
+const HELP_DIALOG_HEIGHT: f32 = 370.0;
+/// Vertical spacing between help dialog items in points.
+const HELP_ITEM_SPACING_Y: f32 = 3.0;
+/// Title font size in the help dialog in points.
+const HELP_TITLE_FONT_SIZE: f32 = 18.0;
+/// Vertical gap around the help dialog separator in points.
+const HELP_HEADER_SPACING: f32 = 6.0;
+/// Vertical space reserved for the help dialog header in points.
+const HELP_HEADER_HEIGHT_RESERVE: f32 = 110.0;
+/// Row gap subtracted from the available help dialog height in points.
+const HELP_ROW_GAP: f32 = 3.0;
+/// Minimum help row height in points.
+const HELP_ROW_MIN_HEIGHT: f32 = 18.0;
+/// Font size of help row labels in points.
+const HELP_LABEL_FONT_SIZE: f32 = 11.5;
+/// Horizontal gap between help row columns in points.
+const HELP_COLUMN_GAP: f32 = 10.0;
+/// Font size of help row actions in points.
+const HELP_ACTION_FONT_SIZE: f32 = 12.0;
+
 #[derive(Clone, Copy, Debug)]
 enum HelpAction {
     Gesture(&'static str),
@@ -110,17 +133,17 @@ impl SceneContext<'_> {
         let modal_response = show_information_modal(
             ctx,
             egui::Id::new("occluview-keyboard-mouse-dialog-v1"),
-            egui::vec2(620.0, 370.0),
+            egui::vec2(HELP_DIALOG_WIDTH, HELP_DIALOG_HEIGHT),
             &close_label,
             |ui| {
-                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.spacing_mut().item_spacing.y = HELP_ITEM_SPACING_Y;
                 ui.horizontal(|ui| {
                     ui.label(
                         egui::RichText::new(
                             self.ui.locale.tr(crate::i18n::message_id!("help-title")),
                         )
                         .strong()
-                        .size(18.0)
+                        .size(HELP_TITLE_FONT_SIZE)
                         .color(theme::ThemeTokens::from_context(ctx).text()),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -129,9 +152,9 @@ impl SceneContext<'_> {
                         }
                     });
                 });
-                ui.add_space(6.0);
+                ui.add_space(HELP_HEADER_SPACING);
                 ui.separator();
-                ui.add_space(6.0);
+                ui.add_space(HELP_HEADER_SPACING);
                 draw_help_rows(
                     ui,
                     &self.ui.locale,
@@ -178,10 +201,10 @@ fn draw_help_rows(
             .find(|row| row.gesture == gesture)
             .map(|row| locale.tr(row.action_key(scroll_behavior)))
     };
-    let row_height = ((ui.ctx().content_rect().height() - 110.0)
+    let row_height = ((ui.ctx().content_rect().height() - HELP_HEADER_HEIGHT_RESERVE)
         / f32::from(u16::try_from(HELP_ROWS.len()).unwrap_or(u16::MAX))
-        - 3.0)
-        .clamp(18.0, HELP_ROW_HEIGHT);
+        - HELP_ROW_GAP)
+        .clamp(HELP_ROW_MIN_HEIGHT, HELP_ROW_HEIGHT);
     for row in HELP_ROWS {
         let action = match row.action {
             HelpAction::Gesture(gesture) => catalogue(gesture).unwrap_or_default(),
@@ -200,16 +223,16 @@ fn draw_help_rows(
                     egui::Label::new(
                         egui::RichText::new(label)
                             .strong()
-                            .size(11.5)
+                            .size(HELP_LABEL_FONT_SIZE)
                             .color(theme::ThemeTokens::from_ui(ui).text()),
                     )
                     .truncate(),
                 );
-                ui.add_space(10.0);
+                ui.add_space(HELP_COLUMN_GAP);
                 ui.add(
                     egui::Label::new(
                         egui::RichText::new(action)
-                            .size(12.0)
+                            .size(HELP_ACTION_FONT_SIZE)
                             .color(theme::ThemeTokens::from_ui(ui).text_weak()),
                     )
                     .wrap(),

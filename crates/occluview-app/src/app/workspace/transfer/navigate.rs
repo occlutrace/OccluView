@@ -2,13 +2,14 @@
 
 use std::collections::BTreeSet;
 
+use super::error::TransferError;
 use crate::app::OccluViewApp;
 use crate::app::workspace::history::{
-    AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryStepKind, TransferRecord,
+    AutoCreatedDestination, HistoryDirection, HistoryStepKind, TransferRecord,
 };
 use crate::app::workspace::id::SceneKey;
 use crate::app::workspace::state::SceneSession;
-use crate::i18n::{LocaleManager, message_id};
+use crate::i18n::message_id;
 
 use super::record::MoveDirection;
 
@@ -31,9 +32,9 @@ impl OccluViewApp {
         &mut self,
         scene_key: SceneKey,
         direction: HistoryDirection,
-    ) -> Result<(), String> {
+    ) -> Result<(), TransferError> {
         if self.ui.command_dialog_open() {
-            return Err(self.ui.locale.tr(message_id!("workspace-close-dialog")));
+            return Err(TransferError::CloseDialog);
         }
         let step = self
             .workspace
@@ -52,7 +53,7 @@ impl OccluViewApp {
         if step.kind != HistoryStepKind::Transfer {
             let ctx = self.ui.repaint_ctx.clone();
             let Some(mut scene) = self.scene_context(scene_key) else {
-                return Err(self.ui.locale.tr(message_id!("workspace-stale-target")));
+                return Err(TransferError::StaleTarget);
             };
             if scene.tools.sculpt.is_busy()
                 || scene.document.edit_mode.is_busy()
@@ -60,7 +61,7 @@ impl OccluViewApp {
                 || scene.tools.align.drag.is_some()
                 || scene.document.unsaved_drag_pose
             {
-                return Err(self.ui.locale.tr(message_id!("workspace-wait-edit")));
+                return Err(TransferError::WaitEdit);
             }
             scene.apply_history_navigation_now(direction == HistoryDirection::Redo, &ctx);
             return Ok(());
@@ -73,7 +74,7 @@ impl OccluViewApp {
         &mut self,
         history_id: u64,
         direction: HistoryDirection,
-    ) -> Result<(), String> {
+    ) -> Result<(), TransferError> {
         let record = self.transfer_record_for_navigation(history_id, direction)?;
         let plan = self.plan_transfer_navigation(&record, history_id, direction)?;
 
@@ -88,7 +89,7 @@ impl OccluViewApp {
                 .scenes
                 .iter()
                 .find(|scene| scene.key == record.destination)
-                .ok_or_else(|| self.ui.locale.tr(message_id!("workspace-stale-target")))?;
+                .ok_or(TransferError::StaleTarget)?;
         }
 
         let mut applied_record = record.clone();
@@ -156,7 +157,7 @@ impl OccluViewApp {
         applied_record: &TransferRecord,
         plan: &TransferNavigationPlan,
         direction: HistoryDirection,
-    ) -> Result<(), String> {
+    ) -> Result<(), TransferError> {
         let auto = record.auto_created_destination.as_ref();
         if direction == HistoryDirection::Undo {
             if let Some(created) = auto
@@ -182,26 +183,26 @@ impl OccluViewApp {
         &self,
         history_id: u64,
         direction: HistoryDirection,
-    ) -> Result<TransferRecord, String> {
+    ) -> Result<TransferRecord, TransferError> {
         let record = self
             .workspace
             .history
             .borrow()
             .transfer_payload(history_id)
             .cloned()
-            .ok_or_else(|| self.ui.locale.tr(message_id!("workspace-stale-target")))?;
+            .ok_or(TransferError::StaleTarget)?;
         if self.workspace.input.capture().is_some() {
-            return Err(self.ui.locale.tr(message_id!("workspace-wait-gesture")));
+            return Err(TransferError::WaitGesture);
         }
         if self.loader.has_work_for(record.source) || self.loader.has_work_for(record.destination) {
-            return Err(self.ui.locale.tr(message_id!("workspace-wait-load")));
+            return Err(TransferError::WaitLoad);
         }
         self.ensure_transfer_ready(record.source)?;
         self.workspace
             .history
             .borrow()
             .validate_navigation(history_id, direction)
-            .map_err(|error| navigation_error_text(error, &self.ui.locale))?;
+            .map_err(TransferError::from)?;
         Ok(record)
     }
 
@@ -209,50 +210,43 @@ impl OccluViewApp {
         &mut self,
         record: &TransferRecord,
         history_id: u64,
-    ) -> Result<SceneSession, String> {
-        let auto = record.auto_created_destination.as_ref().ok_or_else(|| {
-            self.ui.locale.tr(message_id!(
-                "workspace-transfer-destination-metadata-missing"
-            ))
-        })?;
+    ) -> Result<SceneSession, TransferError> {
+        let auto = record
+            .auto_created_destination
+            .as_ref()
+            .ok_or(TransferError::DestinationMetadataMissing)?;
         self.workspace
             .history
             .borrow()
             .validate_destination_rekey_preconditions(history_id, record.destination)
-            .map_err(|error| navigation_error_text(error, &self.ui.locale))?;
+            .map_err(TransferError::from)?;
         let new_key = self
             .workspace
             .ids
             .allocate_scene_key(record.destination.id)
-            .map_err(|error| {
-                self.ui.locale.tr_with(
-                    message_id!("workspace-transfer-restore-failed"),
-                    &[("detail", &error.to_string())],
-                )
+            .map_err(|error| TransferError::RestoreFailed {
+                detail: error.to_string(),
             })?;
         let scene = self
             .make_scene_session(new_key, auto.pane_id, auto.name.clone())
-            .map_err(|error| {
-                self.ui.locale.tr_with(
-                    message_id!("workspace-transfer-restore-failed"),
-                    &[("detail", &error)],
-                )
+            .map_err(|error| TransferError::RestoreFailed {
+                detail: error.to_string(),
             })?;
         self.workspace
             .history
             .borrow()
             .validate_destination_rekey(history_id, record.destination, new_key)
-            .map_err(|error| navigation_error_text(error, &self.ui.locale))?;
+            .map_err(TransferError::from)?;
         Ok(scene)
     }
 
-    fn push_staged_destination(&mut self, scene: SceneSession) -> Result<(), String> {
-        self.workspace.scenes.try_reserve(1).map_err(|error| {
-            self.ui.locale.tr_with(
-                message_id!("workspace-transfer-restore-failed"),
-                &[("detail", &error.to_string())],
-            )
-        })?;
+    fn push_staged_destination(&mut self, scene: SceneSession) -> Result<(), TransferError> {
+        self.workspace
+            .scenes
+            .try_reserve(1)
+            .map_err(|error| TransferError::RestoreFailed {
+                detail: error.to_string(),
+            })?;
         self.workspace.scenes.push(scene);
         Ok(())
     }
@@ -263,7 +257,7 @@ impl OccluViewApp {
         record: &TransferRecord,
         applied_record: &TransferRecord,
         move_direction: MoveDirection,
-    ) -> Result<(), String> {
+    ) -> Result<(), TransferError> {
         let rekey_result = {
             self.workspace.history.borrow_mut().replace_destination_key(
                 history_id,
@@ -277,16 +271,10 @@ impl OccluViewApp {
             self.workspace
                 .scenes
                 .retain(|scene| scene.key != applied_record.destination);
-            let detail = navigation_error_text(error, &self.ui.locale);
-            let rollback = rollback.err().unwrap_or_else(|| {
-                self.ui
-                    .locale
-                    .tr(message_id!("workspace-transfer-rollback-complete"))
+            return Err(TransferError::RekeyFailed {
+                detail: Box::new(error.into()),
+                rollback: rollback.err().map(Box::new),
             });
-            return Err(self.ui.locale.tr_with(
-                message_id!("workspace-transfer-rekey-failed"),
-                &[("detail", &detail), ("rollback", &rollback)],
-            ));
         }
         Ok(())
     }
@@ -297,7 +285,7 @@ impl OccluViewApp {
         direction: HistoryDirection,
         record_with_flags: TransferRecord,
         rollback: HistoryNavigationRollback<'_>,
-    ) -> Result<(), String> {
+    ) -> Result<(), TransferError> {
         let history_updated = self
             .workspace
             .history
@@ -305,10 +293,7 @@ impl OccluViewApp {
             .update_transfer_record(history_id, |stored| *stored = record_with_flags);
         if !history_updated {
             self.rollback_history_navigation(rollback);
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-transfer-history-changed")));
+            return Err(TransferError::HistoryChanged);
         }
         let navigation_commit = self
             .workspace
@@ -317,7 +302,7 @@ impl OccluViewApp {
             .commit_navigation(history_id, direction);
         if let Err(error) = navigation_commit {
             self.rollback_history_navigation(rollback);
-            return Err(navigation_error_text(error, &self.ui.locale));
+            return Err(error.into());
         }
         Ok(())
     }
@@ -327,7 +312,7 @@ impl OccluViewApp {
         record: &TransferRecord,
         history_id: u64,
         direction: HistoryDirection,
-    ) -> Result<TransferNavigationPlan, String> {
+    ) -> Result<TransferNavigationPlan, TransferError> {
         let auto = record.auto_created_destination.as_ref();
         let has_other_destination_history = self
             .workspace
@@ -359,7 +344,7 @@ impl OccluViewApp {
                 .all(|scene| scene.key != record.destination);
 
         if recreate_destination && self.workspace.scenes.len() >= 2 {
-            return Err(self.ui.locale.tr(message_id!("workspace-two-scene-limit")));
+            return Err(TransferError::TwoSceneLimit);
         }
 
         if !recreate_destination {
@@ -374,14 +359,14 @@ impl OccluViewApp {
 
     fn rollback_history_navigation(&mut self, rollback: HistoryNavigationRollback<'_>) {
         // Rollback is best effort; the caller reports the original navigation error.
-        let _ = self.apply_transfer_transaction(rollback.working, rollback.applied.opposite());
+        drop(self.apply_transfer_transaction(rollback.working, rollback.applied.opposite()));
         if rollback.rekeyed {
             // A failed rollback rekey only leaves the old record unchanged.
-            let _ = self.workspace.history.borrow_mut().replace_destination_key(
+            drop(self.workspace.history.borrow_mut().replace_destination_key(
                 rollback.history_id,
                 rollback.working.destination,
                 rollback.before.destination,
-            );
+            ));
             self.workspace
                 .scenes
                 .retain(|scene| scene.key != rollback.working.destination);
@@ -443,18 +428,6 @@ fn auto_created_destination_was_touched(
             .keys()
             .any(|layer_id| !moved.contains(layer_id))
         || scene.document.current_paths != recorded_paths
-}
-
-fn navigation_error_text(error: HistoryNavigateError, locale: &LocaleManager) -> String {
-    match error {
-        HistoryNavigateError::EditSessionActive(_) => locale.tr(message_id!("workspace-wait-edit")),
-        HistoryNavigateError::SceneClosed(_) | HistoryNavigateError::UnknownCommand(_) => {
-            locale.tr(message_id!("workspace-stale-target"))
-        }
-        HistoryNavigateError::CommandNotAtHead(_) => {
-            locale.tr(message_id!("workspace-history-order"))
-        }
-    }
 }
 
 fn navigation_move_direction(direction: HistoryDirection) -> MoveDirection {

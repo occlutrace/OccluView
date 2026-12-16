@@ -1,3 +1,5 @@
+//! Thumbnail CLI command: validates size, renders a thumbnail or placeholder, and writes it.
+
 use std::ffi::OsString;
 use std::path::PathBuf;
 

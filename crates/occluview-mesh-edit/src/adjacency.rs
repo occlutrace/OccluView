@@ -1,3 +1,5 @@
+//! Shared helpers for canonical undirected triangle edges and checked vertex index widening.
+
 use super::MeshEditError;
 
 /// Three undirected edge keys of `triangle`. Panics if it has fewer than three items.

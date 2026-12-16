@@ -220,7 +220,7 @@ fn an_unchanged_path_serves_cached_pixels_without_reading_the_file() {
         ThumbnailAttempt::Bitmap(seeded),
         "an unchanged path must be answered from the path cache, not read and rendered again"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -250,8 +250,8 @@ fn an_identical_copy_serves_content_cached_pixels() {
         ThumbnailAttempt::Bitmap(seeded),
         "an identical copy must be answered from the content cache"
     );
-    let _ = fs::remove_file(source);
-    let _ = fs::remove_file(copy);
+    drop(fs::remove_file(source));
+    drop(fs::remove_file(copy));
 }
 
 #[test]
@@ -269,9 +269,9 @@ fn file_content_cache_key_reuses_identical_copies_and_changes_for_content() {
     assert_eq!(first_key, second_key);
     assert_ne!(first_key, changed_key);
 
-    let _ = fs::remove_file(first);
-    let _ = fs::remove_file(second);
-    let _ = fs::remove_file(changed);
+    drop(fs::remove_file(first));
+    drop(fs::remove_file(second));
+    drop(fs::remove_file(changed));
 }
 
 #[test]
@@ -318,8 +318,8 @@ fn owned_primary_bytes_drive_both_digest_and_parse_after_path_changes() {
     );
 
     drop(owned);
-    let _ = fs::remove_file(source_path);
-    let _ = fs::remove_file(replacement_path);
+    drop(fs::remove_file(source_path));
+    drop(fs::remove_file(replacement_path));
 }
 
 #[test]
@@ -404,7 +404,7 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
     );
     assert!(file_thumbnail_can_share_primary_bytes(FormatKind::Stl));
 
-    let _ = fs::remove_dir_all(root);
+    drop(fs::remove_dir_all(root));
 }
 
 #[test]
@@ -478,8 +478,8 @@ fn a_scan_that_differs_only_inside_gets_its_own_thumbnail() {
         first_pixels, second_pixels,
         "two different scans of the same length shared one picture"
     );
-    let _ = fs::remove_file(first_path);
-    let _ = fs::remove_file(second_path);
+    drop(fs::remove_file(first_path));
+    drop(fs::remove_file(second_path));
 }
 
 #[test]
@@ -508,8 +508,8 @@ fn large_content_keys_track_geometry_across_moments_and_copies() {
         copied, evening,
         "identical large copies must share one decode"
     );
-    let _ = fs::remove_file(copy_path);
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(copy_path));
+    drop(fs::remove_file(path));
 }
 
 #[test]

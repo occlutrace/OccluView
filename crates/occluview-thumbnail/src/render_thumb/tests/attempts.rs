@@ -91,7 +91,7 @@ fn expired_shell_request_never_starts_a_fresh_file_render_budget() {
     let attempt = try_render_thumbnail_file_with_request(&path, spec, request);
 
     assert_eq!(attempt, ThumbnailAttempt::TransientFailure);
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn expired_file_request_does_not_return_a_content_cache_hit() {
     let attempt = try_render_thumbnail_file_with_request(&path, spec, request);
 
     assert_eq!(attempt, ThumbnailAttempt::TransientFailure);
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -325,7 +325,7 @@ fn unsupported_extension_is_a_deterministic_placeholder_verdict() {
         ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec_64())),
         "an extension that was never registered reproduces on every retry; cache it"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -341,7 +341,7 @@ fn corrupt_recognized_file_is_a_deterministic_placeholder_verdict() {
             PlaceholderKind::Corrupt
         )),
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -447,8 +447,8 @@ fn contended_deadline_is_transient_for_the_shell_but_placeholder_for_the_cli() {
     let cli = render_thumbnail_file_or_placeholder_with_timeout(&cli_path, spec, Duration::ZERO);
     assert_eq!(cli, placeholder_thumbnail(spec));
 
-    let _ = fs::remove_file(shell_path);
-    let _ = fs::remove_file(cli_path);
+    drop(fs::remove_file(shell_path));
+    drop(fs::remove_file(cli_path));
 }
 
 #[test]
@@ -482,7 +482,7 @@ fn transient_failure_still_heals_from_the_background_render_on_retry() {
         placeholder_thumbnail(spec),
         "the healed bitmap must be the real render, not a placeholder"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -498,8 +498,8 @@ fn inflight_followers_inherit_the_leaders_transient_failure() {
     let leader_key = key.clone();
     let leader = thread::spawn(move || {
         render_coalesced_thumbnail(leader_key, Duration::from_millis(250), move || {
-            let _ = leader_entered_tx.send(());
-            let _ = release_leader_rx.recv();
+            let _ignored = leader_entered_tx.send(());
+            let _ignored = release_leader_rx.recv();
             ThumbnailAttempt::TransientFailure
         })
     });
@@ -514,14 +514,14 @@ fn inflight_followers_inherit_the_leaders_transient_failure() {
             Duration::from_millis(500),
             || ThumbnailAttempt::Bitmap(vec![7, 7, 7, 7]),
             move || {
-                let _ = follower_waiting_tx.send(());
+                let _ignored = follower_waiting_tx.send(());
             },
         )
     });
     follower_waiting_rx
         .recv_timeout(Duration::from_secs(5))
         .expect("follower should join the in-flight render");
-    let _ = release_leader_tx.send(());
+    let _ignored = release_leader_tx.send(());
 
     let follower = follower.join().expect("follower should complete");
     assert_eq!(

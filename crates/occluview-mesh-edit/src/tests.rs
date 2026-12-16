@@ -171,4 +171,8 @@ fn bowl_mesh() -> MeshEditBuffers {
 
 mod attributes;
 mod holes;
+mod holes_gating;
+mod holes_matrix;
+mod holes_socket;
+mod holes_soup;
 mod operations;

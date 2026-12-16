@@ -1,3 +1,6 @@
+//! Verifies update payloads against any parseable trusted minisign public key.
+//! Unparseable signatures and payloads no trusted key verifies fail as `BadSignature`.
+
 use minisign_verify::{PublicKey, Signature};
 
 use super::UpdateError;

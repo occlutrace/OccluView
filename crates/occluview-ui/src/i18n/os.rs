@@ -1,0 +1,141 @@
+//! OS locale source abstraction. Sources are injected so tests are hermetic.
+//! Linux reads `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`, then falls back to
+//! `sys-locale`; other platforms use `sys-locale`.
+
+/// A provider of the ordered OS preferred UI language list.
+pub trait OsLocaleSource {
+    /// Preferred languages, most-preferred first; any common tag shape is accepted.
+    fn preferred_languages(&self) -> Vec<String>;
+}
+
+/// Production source.
+pub struct SystemLocaleSource;
+
+impl OsLocaleSource for SystemLocaleSource {
+    fn preferred_languages(&self) -> Vec<String> {
+        #[cfg(target_os = "linux")]
+        {
+            preferred_from_env_or_system(
+                linux_preferred_from_env(
+                    std::env::var("LANGUAGE").ok(),
+                    std::env::var("LC_ALL").ok(),
+                    std::env::var("LC_MESSAGES").ok(),
+                    std::env::var("LANG").ok(),
+                ),
+                sys_locale::get_locales().collect(),
+            )
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            sys_locale::get_locales().collect()
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_preferred_from_env(
+    language: Option<String>,
+    lc_all: Option<String>,
+    lc_messages: Option<String>,
+    lang: Option<String>,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(list) = language {
+        out.extend(split_env_list(&list));
+    }
+    for single in [lc_all, lc_messages, lang].into_iter().flatten() {
+        let trimmed = single.trim();
+        if !trimmed.is_empty() {
+            out.push(trimmed.to_owned());
+        }
+    }
+    out
+}
+
+#[cfg(target_os = "linux")]
+fn split_env_list(value: &str) -> Vec<String> {
+    value
+        .split(':')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Gettext environment wins; `sys-locale` fills in when it is empty.
+#[cfg(target_os = "linux")]
+fn preferred_from_env_or_system(env: Vec<String>, system: Vec<String>) -> Vec<String> {
+    if env.is_empty() { system } else { env }
+}
+
+/// Resolve with any source: first known tag in the preferred languages, else `en`.
+pub(super) fn resolve_with(source: &dyn OsLocaleSource) -> &'static str {
+    let preferred = source.preferred_languages();
+    occluview_i18n::tags::resolve(&preferred)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n::tests::Fixed;
+
+    #[test]
+    fn injected_source_drives_resolution() {
+        let source = Fixed(vec!["pt-PT", "de-DE"]);
+        assert_eq!(resolve_with(&source), "de");
+        let empty = Fixed(vec![]);
+        assert_eq!(resolve_with(&empty), "en");
+    }
+
+    #[test]
+    fn linux_env_shapes_are_accepted() {
+        let source = Fixed(vec!["ru_RU.UTF-8", "de"]);
+        assert_eq!(resolve_with(&source), "ru");
+        let variant = Fixed(vec!["de_DE@euro"]);
+        assert_eq!(resolve_with(&variant), "de");
+    }
+
+    #[test]
+    fn colon_separated_language_lists_fall_through_in_order() {
+        let source = Fixed(vec!["pt_PT:de_DE"]);
+        assert_eq!(resolve_with(&source), "de");
+        let source = Fixed(vec!["xx:ru-RU"]);
+        assert_eq!(resolve_with(&source), "ru");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_precedence_is_language_then_lc_all_messages_lang() {
+        assert_eq!(
+            linux_preferred_from_env(
+                Some("de:fr".to_owned()),
+                Some("ru_RU.UTF-8".to_owned()),
+                Some("es_ES.UTF-8".to_owned()),
+                Some("it_IT.UTF-8".to_owned()),
+            ),
+            vec!["de", "fr", "ru_RU.UTF-8", "es_ES.UTF-8", "it_IT.UTF-8"]
+        );
+        assert_eq!(
+            linux_preferred_from_env(None, None, Some("ja_JP.UTF-8".to_owned()), None),
+            vec!["ja_JP.UTF-8"]
+        );
+        assert!(linux_preferred_from_env(None, None, None, None).is_empty());
+        assert!(
+            linux_preferred_from_env(Some(String::new()), Some("  ".to_owned()), None, None)
+                .is_empty()
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn empty_env_falls_back_to_system_locales() {
+        assert_eq!(
+            preferred_from_env_or_system(vec![], vec!["de-DE".to_owned()]),
+            vec!["de-DE".to_owned()]
+        );
+        assert_eq!(
+            preferred_from_env_or_system(vec!["fr".to_owned()], vec!["de-DE".to_owned()]),
+            vec!["fr".to_owned()]
+        );
+    }
+}

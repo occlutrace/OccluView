@@ -202,7 +202,7 @@ fn count_lit_shared_pixels(renderer: &Renderer, readback: &wgpu::Buffer) -> usiz
     let slice = readback.slice(..);
     let (map_tx, map_rx) = mpsc::sync_channel(1);
     slice.map_async(wgpu::MapMode::Read, move |result| {
-        let _ = map_tx.send(result);
+        drop(map_tx.send(result));
     });
     renderer
         .device()

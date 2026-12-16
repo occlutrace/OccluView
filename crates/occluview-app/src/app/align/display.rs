@@ -10,12 +10,16 @@ use super::super::state_document::DocumentState;
 use super::layer_of;
 
 use crate::align::state::AlignOverlay;
+use crate::ui::palette::RGBA_CHANNELS;
 
 const GHOST_OPACITY: f32 = 0.16;
 
 impl SceneContext<'_> {
     /// Attach the measured colors to the moving layer and fade the fixed one.
-    pub(in crate::app) fn apply_deviation_colors(&mut self, colors: Vec<[u8; 4]>) -> bool {
+    pub(in crate::app) fn apply_deviation_colors(
+        &mut self,
+        colors: Vec<[u8; RGBA_CHANNELS]>,
+    ) -> bool {
         let Some(layer) = self.tools.align.tool.moving_layer() else {
             return false;
         };
@@ -30,7 +34,7 @@ impl SceneContext<'_> {
     pub(in crate::app) fn attach_overlay_colors(
         &mut self,
         layer: SceneMeshId,
-        colors: Vec<[u8; 4]>,
+        colors: Vec<[u8; RGBA_CHANNELS]>,
         kind: AlignOverlay,
     ) -> bool {
         let shared = Arc::new(colors);
@@ -65,7 +69,7 @@ impl SceneContext<'_> {
         &mut self,
         layer: SceneMeshId,
         touched: &[u32],
-        patched: &[[u8; 4]],
+        patched: &[[u8; RGBA_CHANNELS]],
     ) -> bool {
         let (Some(scene), Some(live_viewport)) = (
             self.document.scene.clone(),
@@ -119,7 +123,7 @@ impl SceneContext<'_> {
         true
     }
 
-    fn store_overlay_colors(&mut self, layer: SceneMeshId, colors: Arc<Vec<[u8; 4]>>) {
+    fn store_overlay_colors(&mut self, layer: SceneMeshId, colors: Arc<Vec<[u8; RGBA_CHANNELS]>>) {
         match self
             .tools
             .align
@@ -298,10 +302,10 @@ fn sparse_overlay_indices_valid(touched: &[u32], patched_len: usize, vertex_coun
 fn write_overlay_colors(
     document: &mut DocumentState,
     layer: SceneMeshId,
-    colors: &mut Arc<Vec<[u8; 4]>>,
+    colors: &mut Arc<Vec<[u8; RGBA_CHANNELS]>>,
     touched: &[u32],
-    patched: &[[u8; 4]],
-) -> Arc<Vec<[u8; 4]>> {
+    patched: &[[u8; RGBA_CHANNELS]],
+) -> Arc<Vec<[u8; RGBA_CHANNELS]>> {
     let mut overlay_kind = None;
     if let Some(live) = document.live_scene_mut()
         && let Some(entry) = live
@@ -333,4 +337,4 @@ fn write_overlay_colors(
 }
 
 #[cfg(test)]
-mod display_tests;
+mod tests;

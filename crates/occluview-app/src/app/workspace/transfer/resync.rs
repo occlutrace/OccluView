@@ -1,3 +1,5 @@
+//! Cache and tool resync after a mesh transfer between scenes, keeping both sides consistent.
+
 use occluview_core::SceneMeshId;
 
 use crate::app::OccluViewApp;

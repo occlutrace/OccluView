@@ -167,16 +167,7 @@ impl Default for RampSettings {
 }
 
 #[cfg(test)]
-mod border_tests;
-
-#[cfg(test)]
-mod measure_tests;
-
-#[cfg(test)]
-mod ramp_tests;
-
-#[cfg(test)]
-mod stats_tests;
+mod tests;
 
 #[cfg(test)]
 mod test_support;

@@ -71,12 +71,17 @@ mod tests {
 
     use super::transformed_bbox;
 
+    /// Translation along x used by the empty-box test.
+    const TEST_TRANSLATION_X: f32 = 5.0;
+    /// Tolerance for comparing rotated box bounds.
+    const BOUNDS_TOLERANCE: f32 = 1e-6;
+
     #[test]
     fn an_empty_box_stays_empty() {
         assert_eq!(
             transformed_bbox(
                 Aabb::EMPTY,
-                Affine3A::from_translation(Vec3::new(5.0, -2.0, 0.5))
+                Affine3A::from_translation(Vec3::new(TEST_TRANSLATION_X, -2.0, 0.5))
             ),
             Aabb::EMPTY
         );
@@ -90,7 +95,7 @@ mod tests {
             transformed_bbox(unit, Affine3A::from_rotation_z(std::f32::consts::FRAC_PI_4));
 
         let reach = 2.0_f32.sqrt();
-        let tolerance = 1e-6;
+        let tolerance = BOUNDS_TOLERANCE;
         for (actual, expected) in [
             (rotated.min.x, -reach),
             (rotated.max.x, reach),

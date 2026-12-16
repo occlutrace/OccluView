@@ -1,3 +1,6 @@
+//! Surface queries and displacement clamping for knot sculpt dabs.
+//! Tangential travel is capped at half the shortest ring edge and weight is clamped to one.
+
 use glam::DVec3;
 
 /// Tangential travel as a share of the shortest ring edge.

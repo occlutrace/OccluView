@@ -15,6 +15,9 @@ use crate::ui::icons::AppIcon;
 use crate::ui::theme::{self, ThemeTokens, metrics};
 use crate::ui::toolbar_toggle::{ToolbarToggle, toolbar_toggle, toolbar_toggle_width};
 
+/// Horizontal inner margin of the toolbar frame in points.
+const TOOLBAR_HORIZONTAL_INSET: i8 = 8;
+
 #[derive(Default)]
 struct ToolbarActions {
     tools: ToolActions,
@@ -195,7 +198,7 @@ impl SceneContext<'_> {
                 egui::Frame::default()
                     .fill(tokens.toolbar_fill())
                     .stroke(egui::Stroke::new(1.0_f32, tokens.hairline()))
-                    .inner_margin(egui::Margin::symmetric(8, 0)),
+                    .inner_margin(egui::Margin::symmetric(TOOLBAR_HORIZONTAL_INSET, 0)),
             )
             .show(root_ui, |ui| {
                 if self.ui.command_dialog_open() {

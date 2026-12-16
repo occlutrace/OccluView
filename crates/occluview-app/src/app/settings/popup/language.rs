@@ -1,3 +1,5 @@
+//! Inline language selector that emits explicit-language or system-language settings actions.
+
 use eframe::egui;
 
 use super::SettingsAction;

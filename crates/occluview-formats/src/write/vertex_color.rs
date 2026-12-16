@@ -1,3 +1,6 @@
+//! Bakes per-vertex RGBA by bilinear atlas sampling when color and texture output are enabled.
+//! Returns None unless the mesh is a nonempty triangle mesh with UVs and a valid attached atlas.
+
 use occluview_core::{Mesh, MeshKind, MeshTexture};
 
 use super::{MeshWriteOptions, Rgba8};

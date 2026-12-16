@@ -16,6 +16,61 @@ pub(super) fn emit_primitive(
     bin_chunk: &[u8],
     builder: &mut MeshBuilder,
 ) -> Result<(), FormatError> {
+    validate_primitive_mode(prim)?;
+    let streams = read_primitive_streams(doc, prim, bin_chunk)?;
+    let vertex_count = streams.positions.len();
+    validate_stream_lengths(&streams, vertex_count)?;
+    // A declared TEXCOORD_0 counts even when every value is zero.
+    if prim.attributes.texcoord_0.is_some() {
+        builder.mark_texture_coordinates();
+    }
+    let base = push_vertices(
+        VertexStreams {
+            positions: &streams.positions,
+            normals: streams.normals.as_deref(),
+            colors: streams.colors.as_deref(),
+            uvs: streams.uvs.as_deref(),
+        },
+        transform,
+        builder,
+    )?;
+    // Positions are baked, so a reflection must reverse corners to keep front faces.
+    let mirrored = transform.as_dmat4().determinant() < 0.0;
+    let mut emitter = TriangleEmitter { builder, mirrored };
+
+    if let Some(idx_acc) = prim.indices {
+        let indices = read_indices(doc, idx_acc, bin_chunk)?;
+        if indices.len() % 3 != 0 {
+            return Err(malformed(
+                "indexed primitive with index count not divisible by 3",
+            ));
+        }
+        for chunk in indices.as_chunks::<3>().0 {
+            let (a, b, c) = (chunk[0], chunk[1], chunk[2]);
+            // `base + a` can wrap, so reject corners at or above the vertex count.
+            let limit = u32::try_from(vertex_count).unwrap_or(u32::MAX);
+            if a >= limit || b >= limit || c >= limit {
+                return Err(malformed("index out of range for this primitive"));
+            }
+            emitter.push(base + a, base + b, base + c);
+        }
+    } else if vertex_count % 3 == 0 {
+        for i in (0..vertex_count).step_by(3) {
+            emitter.push(
+                base + i as u32,
+                base + (i + 1) as u32,
+                base + (i + 2) as u32,
+            );
+        }
+    } else {
+        return Err(malformed(
+            "non-indexed primitive with vertex count not divisible by 3",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_primitive_mode(prim: &schema::Primitive) -> Result<(), FormatError> {
     if let Some(mode) = prim.mode
         && mode != 4
     {
@@ -23,7 +78,21 @@ pub(super) fn emit_primitive(
             "primitive mode {mode} not supported (only triangles=4)"
         )));
     }
+    Ok(())
+}
 
+struct PrimitiveStreams {
+    positions: Vec<[f32; 3]>,
+    normals: Option<Vec<[f32; 3]>>,
+    colors: Option<Vec<[u8; 4]>>,
+    uvs: Option<Vec<[f32; 2]>>,
+}
+
+fn read_primitive_streams(
+    doc: &schema::Document,
+    prim: &schema::Primitive,
+    bin_chunk: &[u8],
+) -> Result<PrimitiveStreams, FormatError> {
     let pos_acc_idx = prim
         .attributes
         .position
@@ -44,12 +113,22 @@ pub(super) fn emit_primitive(
         .texcoord_0
         .map(|i| read_texcoord(doc, i, bin_chunk))
         .transpose()?;
+    Ok(PrimitiveStreams {
+        positions,
+        normals,
+        colors,
+        uvs,
+    })
+}
 
-    let vertex_count = positions.len();
+fn validate_stream_lengths(
+    streams: &PrimitiveStreams,
+    vertex_count: usize,
+) -> Result<(), FormatError> {
     for (name, count) in [
-        ("NORMAL", normals.as_ref().map(Vec::len)),
-        ("COLOR_0", colors.as_ref().map(Vec::len)),
-        ("TEXCOORD_0", uvs.as_ref().map(Vec::len)),
+        ("NORMAL", streams.normals.as_ref().map(Vec::len)),
+        ("COLOR_0", streams.colors.as_ref().map(Vec::len)),
+        ("TEXCOORD_0", streams.uvs.as_ref().map(Vec::len)),
     ] {
         if count.is_some_and(|count| count != vertex_count) {
             return Err(malformed(&format!(
@@ -57,57 +136,19 @@ pub(super) fn emit_primitive(
             )));
         }
     }
-    // A declared TEXCOORD_0 counts even when every value is zero.
-    if prim.attributes.texcoord_0.is_some() {
-        builder.mark_texture_coordinates();
-    }
-    let base = push_vertices(
-        VertexStreams {
-            positions: &positions,
-            normals: normals.as_deref(),
-            colors: colors.as_deref(),
-            uvs: uvs.as_deref(),
-        },
-        transform,
-        builder,
-    )?;
-    // Positions are baked, so a reflection must reverse corners to keep front faces.
-    let mirrored = transform.as_dmat4().determinant() < 0.0;
-    let mut push_triangle = |a, b, c| {
-        let (b, c) = if mirrored { (c, b) } else { (b, c) };
-        builder.push_triangle(a, b, c);
-    };
-
-    if let Some(idx_acc) = prim.indices {
-        let indices = read_indices(doc, idx_acc, bin_chunk)?;
-        if indices.len() % 3 != 0 {
-            return Err(malformed(
-                "indexed primitive with index count not divisible by 3",
-            ));
-        }
-        for chunk in indices.as_chunks::<3>().0 {
-            let (a, b, c) = (chunk[0], chunk[1], chunk[2]);
-            // `base + a` can wrap, so reject corners at or above the vertex count.
-            let limit = u32::try_from(vertex_count).unwrap_or(u32::MAX);
-            if a >= limit || b >= limit || c >= limit {
-                return Err(malformed("index out of range for this primitive"));
-            }
-            push_triangle(base + a, base + b, base + c);
-        }
-    } else if vertex_count % 3 == 0 {
-        for i in (0..vertex_count).step_by(3) {
-            push_triangle(
-                base + i as u32,
-                base + (i + 1) as u32,
-                base + (i + 2) as u32,
-            );
-        }
-    } else {
-        return Err(malformed(
-            "non-indexed primitive with vertex count not divisible by 3",
-        ));
-    }
     Ok(())
+}
+
+struct TriangleEmitter<'a> {
+    builder: &'a mut MeshBuilder,
+    mirrored: bool,
+}
+
+impl TriangleEmitter<'_> {
+    fn push(&mut self, a: u32, b: u32, c: u32) {
+        let (b, c) = if self.mirrored { (c, b) } else { (b, c) };
+        self.builder.push_triangle(a, b, c);
+    }
 }
 
 struct VertexStreams<'a> {

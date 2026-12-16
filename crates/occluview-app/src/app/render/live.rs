@@ -1,3 +1,5 @@
+//! Pushes camera, prepared scene, selection overlay and deviation colors to the live viewport.
+
 use crate::app::SceneContext;
 use crate::app::selection_overlay::{SelectionOverlayScene, selection_overlay_for_scene};
 use crate::viewer::gpu_camera;

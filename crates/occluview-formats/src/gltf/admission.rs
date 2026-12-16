@@ -239,6 +239,43 @@ mod tests {
         );
     }
 
+    fn assert_position_and_normal_widths(
+        width: &impl Fn(DecodedChannel, &str, u32, Option<bool>) -> usize,
+    ) {
+        assert_eq!(width(DecodedChannel::Position, "VEC3", 5126, None), 12);
+        assert_eq!(width(DecodedChannel::Normal, "VEC3", 5126, None), 12);
+        assert_eq!(width(DecodedChannel::Position, "VEC3", 5123, None), 0);
+    }
+
+    fn assert_color_widths(width: &impl Fn(DecodedChannel, &str, u32, Option<bool>) -> usize) {
+        assert_eq!(width(DecodedChannel::Color, "VEC3", 5126, None), 12);
+        assert_eq!(width(DecodedChannel::Color, "VEC4", 5126, None), 16);
+        assert_eq!(width(DecodedChannel::Color, "VEC3", 5121, None), 3);
+        assert_eq!(width(DecodedChannel::Color, "VEC4", 5121, None), 4);
+        assert_eq!(width(DecodedChannel::Color, "VEC2", 5121, None), 0);
+        assert_eq!(width(DecodedChannel::Color, "VEC3", 5123, None), 0);
+    }
+
+    fn assert_texcoord_widths(width: &impl Fn(DecodedChannel, &str, u32, Option<bool>) -> usize) {
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5126, None), 8);
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5121, Some(true)), 2);
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5123, Some(true)), 4);
+        assert_eq!(
+            width(DecodedChannel::TexCoord, "VEC2", 5121, Some(false)),
+            0
+        );
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5123, None), 0);
+        assert_eq!(width(DecodedChannel::TexCoord, "VEC3", 5126, None), 0);
+    }
+
+    fn assert_index_widths(width: &impl Fn(DecodedChannel, &str, u32, Option<bool>) -> usize) {
+        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5125, None), 4);
+        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5123, None), 2);
+        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5121, None), 1);
+        assert_eq!(width(DecodedChannel::Index, "VEC2", 5125, None), 0);
+        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5126, None), 0);
+    }
+
     #[test]
     fn packed_element_widths_match_the_supported_accessor_layouts() {
         let accessor =
@@ -257,28 +294,9 @@ mod tests {
                      normalized: Option<bool>| {
             packed_element_bytes(channel, &accessor(element_type, component_type, normalized))
         };
-        assert_eq!(width(DecodedChannel::Position, "VEC3", 5126, None), 12);
-        assert_eq!(width(DecodedChannel::Normal, "VEC3", 5126, None), 12);
-        assert_eq!(width(DecodedChannel::Position, "VEC3", 5123, None), 0);
-        assert_eq!(width(DecodedChannel::Color, "VEC3", 5126, None), 12);
-        assert_eq!(width(DecodedChannel::Color, "VEC4", 5126, None), 16);
-        assert_eq!(width(DecodedChannel::Color, "VEC3", 5121, None), 3);
-        assert_eq!(width(DecodedChannel::Color, "VEC4", 5121, None), 4);
-        assert_eq!(width(DecodedChannel::Color, "VEC2", 5121, None), 0);
-        assert_eq!(width(DecodedChannel::Color, "VEC3", 5123, None), 0);
-        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5126, None), 8);
-        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5121, Some(true)), 2);
-        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5123, Some(true)), 4);
-        assert_eq!(
-            width(DecodedChannel::TexCoord, "VEC2", 5121, Some(false)),
-            0
-        );
-        assert_eq!(width(DecodedChannel::TexCoord, "VEC2", 5123, None), 0);
-        assert_eq!(width(DecodedChannel::TexCoord, "VEC3", 5126, None), 0);
-        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5125, None), 4);
-        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5123, None), 2);
-        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5121, None), 1);
-        assert_eq!(width(DecodedChannel::Index, "VEC2", 5125, None), 0);
-        assert_eq!(width(DecodedChannel::Index, "SCALAR", 5126, None), 0);
+        assert_position_and_normal_widths(&width);
+        assert_color_widths(&width);
+        assert_texcoord_widths(&width);
+        assert_index_widths(&width);
     }
 }

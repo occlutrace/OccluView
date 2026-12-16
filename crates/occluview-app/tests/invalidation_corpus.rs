@@ -22,66 +22,75 @@ fn live_session_keeps_each_consumer_exact() {
     let mut state = RenderInvalidation::new();
     let mut steps = 0;
 
+    live_geometry_and_redraw_steps(&mut state, &mut steps);
+    live_selection_and_sculpt_steps(&mut state, &mut steps);
+    live_suppressed_and_cleared_steps(&mut state, &mut steps);
+    assert_eq!(steps, 12, "the live session covers twelve cause steps");
+}
+
+fn live_geometry_and_redraw_steps(state: &mut RenderInvalidation, steps: &mut i32) {
     state.scene_geometry_changed();
-    steps += 1;
+    *steps += 1;
     assert!(state.redraw_pending());
     assert!(state.live_scene_stale() && state.offscreen_scene_stale());
     assert!(state.live_overlay_stale() && state.offscreen_overlay_stale());
     state.consume_redraw();
     state.consume_live_scene();
     state.consume_live_overlay();
-    steps += 1;
+    *steps += 1;
 
     state.request_redraw();
-    steps += 1;
+    *steps += 1;
     assert!(state.redraw_pending());
     assert!(!state.live_scene_stale());
     assert!(state.offscreen_scene_stale());
     assert!(state.offscreen_overlay_stale());
     state.consume_redraw();
-    steps += 1;
+    *steps += 1;
     assert!(!state.redraw_pending());
     assert!(!state.live_scene_stale() && !state.live_overlay_stale());
+}
 
+fn live_selection_and_sculpt_steps(state: &mut RenderInvalidation, steps: &mut i32) {
     state.selection_changed();
-    steps += 1;
+    *steps += 1;
     assert!(!state.live_scene_stale());
     assert!(state.live_overlay_stale());
     state.consume_redraw();
     state.consume_live_overlay();
-    steps += 1;
+    *steps += 1;
     assert!(!state.live_overlay_stale());
 
     state.sculpt_topology_changed();
-    steps += 1;
+    *steps += 1;
     assert!(state.live_scene_stale());
     assert!(!state.live_overlay_stale());
     state.consume_redraw();
     state.consume_live_scene();
-    steps += 1;
+    *steps += 1;
     assert!(!state.live_scene_stale());
+}
 
+fn live_suppressed_and_cleared_steps(state: &mut RenderInvalidation, steps: &mut i32) {
     state.scene_geometry_changed();
     state.suppress_redraw();
-    steps += 1;
+    *steps += 1;
     assert!(!state.redraw_pending());
     assert!(state.live_scene_stale());
     state.scene_geometry_changed();
-    steps += 1;
+    *steps += 1;
     assert!(state.redraw_pending());
     state.consume_redraw();
     state.consume_live_scene();
     state.consume_live_overlay();
-    steps += 1;
+    *steps += 1;
     assert!(!state.redraw_pending());
     assert!(!state.live_scene_stale() && !state.live_overlay_stale());
 
     state.scene_geometry_changed();
     state.reset();
-    steps += 1;
-    assert_all_clean(&state, "after clear");
-
-    assert_eq!(steps, 12, "the live session covers twelve cause steps");
+    *steps += 1;
+    assert_all_clean(state, "after clear");
 }
 
 #[test]

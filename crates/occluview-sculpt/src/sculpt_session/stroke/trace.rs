@@ -121,6 +121,14 @@ struct PathHit {
 }
 
 #[derive(Clone, Copy)]
+struct PathSampling {
+    last: PathPoint,
+    start_triangle: u32,
+    stretch: f64,
+    sample_step: f64,
+}
+
+#[derive(Clone, Copy)]
 struct PathJoin {
     from: PathPoint,
     to: PathHit,
@@ -509,12 +517,39 @@ impl SculptSession {
             start_triangle = triangle;
             stretch = span;
         }
+        self.trace_path_samples(
+            &context,
+            end,
+            cancel,
+            PathSampling {
+                last,
+                start_triangle,
+                stretch,
+                sample_step,
+            },
+        )
+    }
+
+    fn trace_path_samples<C: Cancellation>(
+        &mut self,
+        context: &PathTraceContext<'_>,
+        end: StepEndpoint,
+        cancel: &C,
+        sampling: PathSampling,
+    ) -> Result<PathTrace, C::Error> {
+        let PathSampling {
+            last,
+            start_triangle,
+            stretch,
+            sample_step,
+        } = sampling;
         self.dab_path.push(PathSample {
             point: last.hit,
             triangle: start_triangle,
         });
         let first = last.amount;
         let count = ((stretch / sample_step).ceil() as usize).max(1);
+        let mut last = last;
         for index in 1..=count {
             ensure_not_cancelled(cancel, CancelCheckpoint::Entry)?;
             let amount = first + (1.0 - first) * index as f64 / count as f64;
@@ -526,13 +561,13 @@ impl SculptSession {
                     triangle: end.triangle,
                 }
             } else {
-                let Some(hit) = self.path_ray_hit(&context, amount, cancel)? else {
+                let Some(hit) = self.path_ray_hit(context, amount, cancel)? else {
                     return Ok(PathTrace::Broken);
                 };
                 hit
             };
             if !self.join_path(
-                &context,
+                context,
                 PathJoin {
                     from: last,
                     to: next,

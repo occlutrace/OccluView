@@ -1,3 +1,5 @@
+//! Type-erased values stored in workspace history entries, with a memory-ledger contribution.
+
 use std::any::Any;
 
 use super::{MemoryContribution, TransferRecord};

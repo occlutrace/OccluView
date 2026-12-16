@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use eframe::egui;
-use occluview_core::{Mesh, SceneMeshId};
+use occluview_core::{Mesh, SceneMeshId, Vertex};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
 use crate::app::SceneContext;
@@ -11,7 +11,7 @@ use crate::app::state_document::scene_content_mut;
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::edit_mode::{BusyFinish, EditModeCommand};
 use crate::i18n::LocaleManager;
-use crate::sculpt::worker::{SculptCompletion, SculptFailure, SculptUpdate};
+use crate::sculpt::worker::{SculptCompletion, SculptFailure, SculptUpdate, SculptWorker};
 
 impl SceneContext<'_> {
     fn complete_pending_mesh_edit_session(&mut self, ctx: &egui::Context) {
@@ -174,16 +174,50 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
+    fn normalized_sculpt_touched(mut touched: Vec<usize>, full_sync: bool) -> Vec<usize> {
+        if !full_sync {
+            touched.sort_unstable();
+            touched.dedup();
+        }
+        touched
+    }
+
+    fn apply_sculpt_update_to_live_viewport(
+        &self,
+        worker: &SculptWorker,
+        geometry: Option<&(Vec<Vertex>, Vec<u32>)>,
+        shadow: Option<&std::sync::RwLockReadGuard<'_, Vec<Vertex>>>,
+        touched: &[usize],
+    ) -> Option<(bool, bool)> {
+        let Some(live_viewport) = self.render.live_viewport.as_ref() else {
+            return Some((false, false));
+        };
+        let Ok(mut viewport) = live_viewport.try_lock() else {
+            return None;
+        };
+        if !viewport.has_prepared_scene() {
+            return Some((false, false));
+        }
+        let applied = if let Some((vertices, indices)) = geometry {
+            viewport
+                .write_scene_sculpt_geometry(&worker.topology, vertices, indices)
+                .is_some()
+        } else {
+            viewport.write_scene_vertices_sparse(
+                &worker.topology,
+                shadow.map_or(&[][..], |shadow| shadow.as_slice()),
+                touched,
+            )
+        };
+        Some((true, !applied))
+    }
+
     fn flush_sculpt_update(&mut self, update: SculptUpdate) {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return;
         };
         let full_sync = update.full_sync;
-        let mut touched = update.touched;
-        if !full_sync {
-            touched.sort_unstable();
-            touched.dedup();
-        }
+        let touched = Self::normalized_sculpt_touched(update.touched, full_sync);
         let geometry = if full_sync {
             let Some(geometry) = worker.live_geometry() else {
                 worker.restore_update(SculptUpdate { touched, full_sync });
@@ -203,29 +237,15 @@ impl SceneContext<'_> {
             };
             Some(shadow)
         };
-        let mut has_target = false;
-        let mut rejected = false;
-        if let Some(live_viewport) = self.render.live_viewport.as_ref() {
-            let Ok(mut viewport) = live_viewport.try_lock() else {
-                worker.restore_update(SculptUpdate { touched, full_sync });
-                return;
-            };
-            if viewport.has_prepared_scene() {
-                has_target = true;
-                let applied = if let Some((vertices, indices)) = geometry.as_ref() {
-                    viewport
-                        .write_scene_sculpt_geometry(&worker.topology, vertices, indices)
-                        .is_some()
-                } else {
-                    viewport.write_scene_vertices_sparse(
-                        &worker.topology,
-                        shadow.as_ref().map_or(&[][..], |shadow| shadow.as_slice()),
-                        &touched,
-                    )
-                };
-                rejected |= !applied;
-            }
-        }
+        let Some((mut has_target, mut rejected)) = self.apply_sculpt_update_to_live_viewport(
+            worker,
+            geometry.as_ref(),
+            shadow.as_ref(),
+            &touched,
+        ) else {
+            worker.restore_update(SculptUpdate { touched, full_sync });
+            return;
+        };
         if let (Some(offscreen), Some(prepared)) = (
             self.render.offscreen.as_ref(),
             self.render.prepared_scene.as_mut(),
@@ -363,43 +383,79 @@ impl SceneContext<'_> {
         drop(scene);
         if self.apply_sculpt_mesh_to_scene(layer_id, sculpted, ctx) {
             // Advance only the topology fence: this commit succeeded for the same layer.
-            for pending in &mut self.tools.sculpt.pending_presses {
-                if pending.layer_id == layer_id
-                    && pending.topology_id == topology_id
-                    && pending.world_to_local == world_to_local
-                {
-                    pending.topology_id = committed_topology_id;
-                }
-            }
-            if let Some(worker) = self.tools.sculpt.worker.as_mut() {
-                worker.topology_id = committed_topology_id;
-                worker.topology = committed_topology;
-                worker.mark_geometry_committed(geometry_revision);
-            }
+            self.retarget_pending_sculpt_presses(
+                layer_id,
+                topology_id,
+                world_to_local,
+                committed_topology_id,
+            );
+            self.mark_sculpt_worker_committed(
+                committed_topology,
+                committed_topology_id,
+                geometry_revision,
+            );
             let finish = self.document.edit_mode.finish_layer_edit_success(token);
             if finish != BusyFinish::Applied {
                 tracing::warn!(?finish, "sculpt layer edit finish did not apply");
             }
             self.document.mark_mesh_edits_unsaved(layer_id);
-            self.scene_ui.status_message = Some(if self.document.edit_mode.last_edit_undoable() {
-                self.ui
-                    .locale
-                    .tr(crate::i18n::message_id!("sculpt-applied-undo"))
-            } else {
-                self.ui
-                    .locale
-                    .tr(crate::i18n::message_id!("sculpt-applied-locked"))
-            });
+            self.scene_ui.status_message = Some(self.sculpt_applied_status());
             true
         } else {
-            let finish = self
-                .document
-                .edit_mode
-                .finish_edit_error(token, "sculpt commit failed".to_string());
-            if finish != BusyFinish::Applied {
-                tracing::warn!(?finish, "sculpt error finish did not apply");
-            }
+            self.abandon_sculpt_commit(token);
             false
+        }
+    }
+
+    fn retarget_pending_sculpt_presses(
+        &mut self,
+        layer_id: SceneMeshId,
+        topology_id: u64,
+        world_to_local: glam::Affine3A,
+        committed_topology_id: u64,
+    ) {
+        for pending in &mut self.tools.sculpt.pending_presses {
+            if pending.layer_id == layer_id
+                && pending.topology_id == topology_id
+                && pending.world_to_local == world_to_local
+            {
+                pending.topology_id = committed_topology_id;
+            }
+        }
+    }
+
+    fn mark_sculpt_worker_committed(
+        &mut self,
+        committed_topology: PreparedSceneTopology,
+        committed_topology_id: u64,
+        geometry_revision: u64,
+    ) {
+        if let Some(worker) = self.tools.sculpt.worker.as_mut() {
+            worker.topology_id = committed_topology_id;
+            worker.topology = committed_topology;
+            worker.mark_geometry_committed(geometry_revision);
+        }
+    }
+
+    fn sculpt_applied_status(&self) -> String {
+        if self.document.edit_mode.last_edit_undoable() {
+            self.ui
+                .locale
+                .tr(crate::i18n::message_id!("sculpt-applied-undo"))
+        } else {
+            self.ui
+                .locale
+                .tr(crate::i18n::message_id!("sculpt-applied-locked"))
+        }
+    }
+
+    fn abandon_sculpt_commit(&mut self, token: crate::edit_mode::EditSessionToken) {
+        let finish = self
+            .document
+            .edit_mode
+            .finish_edit_error(token, "sculpt commit failed".to_string());
+        if finish != BusyFinish::Applied {
+            tracing::warn!(?finish, "sculpt error finish did not apply");
         }
     }
 

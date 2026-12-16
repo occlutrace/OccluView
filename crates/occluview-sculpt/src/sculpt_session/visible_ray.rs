@@ -1,3 +1,6 @@
+//! Visible sculpt hit bounds as ray parameter intervals plus mesh-local clip halfspaces.
+//! Interpolates clipped visible segments between constrained rays.
+
 use super::DVec3;
 
 pub(super) fn interpolate_visible_segment(

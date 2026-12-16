@@ -11,6 +11,9 @@ use crate::ui::theme;
 
 const READOUT_OFFSET: f32 = 14.0;
 
+/// Opacity of the hover readout background.
+const READOUT_BACKGROUND_OPACITY: f32 = 0.94;
+
 impl SceneContext<'_> {
     /// Paints the blended field value under the pointer, or nothing over UI or during a gesture.
     pub(in crate::app) fn show_contact_hover(
@@ -123,38 +126,44 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         format_contact_value_in(reading.magnitude_mm, unit)
     );
 
-    let font = egui::FontId::proportional(11.0);
+    let font = egui::FontId::proportional(theme::metrics::FONT_SMALL_PX);
     let galley = ui
         .painter()
         .layout_no_wrap(value, font, theme::ThemeTokens::from_ui(ui).text());
-    let padding = egui::vec2(8.0, 5.0);
-    let swatch_width = 3.0;
-    let swatch_gap = 6.0;
+    let padding = egui::vec2(theme::metrics::SPACE_M, theme::metrics::SPACE_COMPACT_PX);
+    let swatch_width = theme::metrics::SPACE_2XS;
+    let swatch_gap = theme::metrics::SPACE_MEDIUM_PX;
     let size = egui::vec2(
         galley.size().x + padding.x * 2.0 + swatch_width + swatch_gap,
         galley.size().y + padding.y * 2.0,
     );
     let mut origin = egui::pos2(pointer.x + READOUT_OFFSET, pointer.y - size.y / 2.0);
-    if origin.x + size.x > viewport.right() - 4.0 {
+    if origin.x + size.x > viewport.right() - theme::metrics::SPACE_S {
         origin.x = pointer.x - READOUT_OFFSET - size.x;
     }
-    let max_x = (viewport.right() - size.x - 4.0).max(viewport.left() + 4.0);
-    origin.x = origin.x.clamp(viewport.left() + 4.0, max_x);
-    let max_y = (viewport.bottom() - size.y - 4.0).max(viewport.top() + 4.0);
-    origin.y = origin.y.clamp(viewport.top() + 4.0, max_y);
+    let max_x = (viewport.right() - size.x - theme::metrics::SPACE_S)
+        .max(viewport.left() + theme::metrics::SPACE_S);
+    origin.x = origin
+        .x
+        .clamp(viewport.left() + theme::metrics::SPACE_S, max_x);
+    let max_y = (viewport.bottom() - size.y - theme::metrics::SPACE_S)
+        .max(viewport.top() + theme::metrics::SPACE_S);
+    origin.y = origin
+        .y
+        .clamp(viewport.top() + theme::metrics::SPACE_S, max_y);
     let chip = egui::Rect::from_min_size(origin, size);
 
     let painter = ui.painter();
     painter.rect_filled(
         chip,
-        4.0,
+        theme::metrics::RADIUS_CELL_PX,
         theme::ThemeTokens::from_ui(ui)
             .panel_fill()
-            .gamma_multiply(0.94),
+            .gamma_multiply(READOUT_BACKGROUND_OPACITY),
     );
     painter.rect_stroke(
         chip,
-        4.0,
+        theme::metrics::RADIUS_CELL_PX,
         egui::Stroke::new(1.0, theme::ThemeTokens::from_ui(ui).hairline()),
         egui::StrokeKind::Inside,
     );
@@ -164,7 +173,7 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
                 egui::pos2(chip.left() + padding.x, chip.top() + padding.y),
                 egui::vec2(swatch_width, galley.size().y),
             );
-            painter.rect_filled(swatch, 1.5, accent);
+            painter.rect_filled(swatch, theme::metrics::RADIUS_MARKER_PX, accent);
             chip.left() + padding.x + swatch_width + swatch_gap
         }
         None => chip.left() + padding.x,

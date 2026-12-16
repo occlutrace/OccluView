@@ -1,10 +1,13 @@
+//! Thumbnail concurrency layer: request coalescing, job permits and pooled offscreen renderers.
+//! Mutex locks recover poisoned guards instead of failing.
+
 mod inflight;
 mod job;
 mod job_gate;
 mod renderer_pool;
 
 #[cfg(test)]
-mod recovery_tests;
+mod tests;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

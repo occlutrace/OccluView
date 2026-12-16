@@ -110,7 +110,7 @@ fn corrupt_file_render_returns_the_badged_placeholder() {
         placeholder_thumbnail_kind(spec, PlaceholderKind::Plain),
         "the corrupt placeholder must be visually distinct from the plain one"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn unsupported_extension_returns_the_plain_placeholder() {
         placeholder_thumbnail_kind(spec, PlaceholderKind::Plain),
         "an unsupported extension should yield the quiet plain placeholder cube"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn over_budget_input_returns_the_plain_placeholder() {
         placeholder_thumbnail_kind(spec, PlaceholderKind::Plain),
         "over-budget files should get the plain placeholder, not the corrupt badge"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -161,5 +161,5 @@ fn healthy_mesh_renders_a_real_thumbnail_not_a_placeholder() {
         "a healthy mesh must render a real thumbnail, not the corrupt placeholder"
     );
     assert_transparent_thumbnail_with_mesh_pixels(&pixels, spec);
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }

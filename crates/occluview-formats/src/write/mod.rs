@@ -11,7 +11,7 @@ mod vertex_color;
 
 pub use file::{write_mesh_overwrite, write_mesh_to_new_file};
 pub use path::normalize_output_path;
-pub use publish::resolve_overwrite_destination;
+pub use publish::{remove_best_effort, resolve_overwrite_destination};
 
 use std::io::Write;
 

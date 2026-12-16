@@ -1,3 +1,6 @@
+//! Per-request thumbnail deadlines and adapter policy plus shared renderer prewarming.
+//! Deadlines are fixed at construction and cache warming gets at least the 6 second default.
+
 use std::time::{Duration, Instant};
 
 use occluview_render::{AdapterPolicy, RenderDeadline};
@@ -5,7 +8,7 @@ use occluview_render::{AdapterPolicy, RenderDeadline};
 use super::concurrency::ThumbnailRendererPool;
 
 /// Default response budget for one thumbnail render request; also the cache-warm floor.
-pub const DEFAULT_THUMBNAIL_TIMEOUT: Duration = Duration::from_millis(6_000);
+pub const DEFAULT_THUMBNAIL_TIMEOUT: Duration = Duration::from_secs(6);
 
 const THUMBNAIL_RENDERER_PREWARM_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -82,9 +85,9 @@ impl ThumbnailRenderRequest {
 /// the prewarm budget expires; call from a worker thread and ignore failures.
 pub fn prewarm_thumbnail_renderer() {
     // Prewarm is best-effort, renderer failures are reported on the first render.
-    let _ = ThumbnailRendererPool::shared().with_renderer(
+    drop(ThumbnailRendererPool::shared().with_renderer(
         RenderDeadline::after(THUMBNAIL_RENDERER_PREWARM_TIMEOUT),
         crate::offscreen_factory::default_thumbnail_adapter_policy(),
         |_| Ok(()),
-    );
+    ));
 }

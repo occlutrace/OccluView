@@ -16,4 +16,5 @@ workspace = true
 [dependencies]
 fluent-bundle = { workspace = true }
 sys-locale = { workspace = true }
+thiserror = { workspace = true }
 unic-langid = { workspace = true }

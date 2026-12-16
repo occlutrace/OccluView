@@ -10,6 +10,9 @@ use super::journal::{EditCheckpoint, SceneTimeline};
 use super::{HistoryCommandId, HistoryPayload, WorkspaceHistory};
 use crate::app::workspace::id::SceneKey;
 
+/// Number of color channels per vertex color byte record.
+const OVERLAY_COLOR_CHANNELS: usize = 4;
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum SharedAllocation {
     Mesh(usize),
@@ -142,8 +145,8 @@ fn scene_mesh_allocations(layer: &SceneMesh, memory: &mut MemoryContribution) {
     if let Some(colors) = layer.overlay_colors() {
         let color_bytes = colors
             .capacity()
-            .saturating_mul(size_of::<[u8; 4]>())
-            .saturating_add(size_of::<Vec<[u8; 4]>>())
+            .saturating_mul(size_of::<[u8; OVERLAY_COLOR_CHANNELS]>())
+            .saturating_add(size_of::<Vec<[u8; OVERLAY_COLOR_CHANNELS]>>())
             .saturating_add(size_of::<usize>().saturating_mul(2));
         memory.shared_allocations.push((
             SharedAllocation::Overlay(Arc::as_ptr(colors) as usize),

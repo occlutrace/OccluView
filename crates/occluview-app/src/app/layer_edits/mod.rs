@@ -294,6 +294,69 @@ struct LayerEditCommit<'a> {
     resolution: LayerEditResolution,
 }
 
+struct LayerEditFinish<'a> {
+    document: &'a mut DocumentState,
+    scene_ui: &'a mut SceneUiState,
+    locale: &'a LocaleManager,
+    app_error: &'a mut Option<AppErrorDialog>,
+}
+
+impl LayerEditFinish<'_> {
+    fn applied_changed(&mut self, token: EditSessionToken, layer_id: SceneMeshId, status: String) {
+        self.document.mark_mesh_edits_unsaved(layer_id);
+        let finish = self.document.edit_mode.finish_layer_edit_success(token);
+        if finish != BusyFinish::Applied {
+            tracing::warn!(?finish, "layer edit success finish did not apply");
+        }
+        self.scene_ui.status_message = Some(with_undoable_note(
+            &self.document.edit_mode,
+            self.locale,
+            status,
+        ));
+    }
+
+    fn applied_unchanged(&mut self, token: EditSessionToken, status: String) {
+        let finish = self.document.edit_mode.finish_edit_noop(token);
+        if finish != BusyFinish::Applied {
+            tracing::warn!(?finish, "layer edit noop finish did not apply");
+        }
+        self.scene_ui.status_message = Some(status);
+    }
+
+    fn failed(&mut self, token: EditSessionToken, error: CoreError, layer_label: String) {
+        let summary = self.locale.tr_with(
+            crate::i18n::message_id!("repair-edit-failed-summary"),
+            &[("detail", &error.to_string())],
+        );
+        let finish = self
+            .document
+            .edit_mode
+            .finish_edit_error(token, error.to_string());
+        if finish != BusyFinish::Applied {
+            tracing::warn!(?finish, "layer edit error finish did not apply");
+        }
+        self.scene_ui.status_message = Some(summary.clone());
+        let title = self
+            .locale
+            .tr(crate::i18n::message_id!("repair-edit-failed-title"));
+        *self.app_error = Some(AppErrorDialog {
+            title,
+            summary,
+            details: format!(
+                "{}\n\n{}\n{layer_label}\n\n{}\n{error:#}",
+                self.locale.tr(crate::i18n::message_id!(
+                    "repair-edit-failed-details-heading"
+                )),
+                self.locale
+                    .tr(crate::i18n::message_id!("detail-layer-label")),
+                self.locale
+                    .tr(crate::i18n::message_id!("detail-error-label")),
+            ),
+            action: AppErrorAction::None,
+        });
+    }
+}
+
 fn commit_layer_edit(commit: LayerEditCommit<'_>) {
     let LayerEditCommit {
         document,
@@ -304,54 +367,23 @@ fn commit_layer_edit(commit: LayerEditCommit<'_>) {
         layer_id,
         resolution,
     } = commit;
+    let mut finish = LayerEditFinish {
+        document,
+        scene_ui,
+        locale,
+        app_error,
+    };
     match resolution {
         LayerEditResolution::Applied {
             changed: true,
             status,
-        } => {
-            document.mark_mesh_edits_unsaved(layer_id);
-            let finish = document.edit_mode.finish_layer_edit_success(token);
-            if finish != BusyFinish::Applied {
-                tracing::warn!(?finish, "layer edit success finish did not apply");
-            }
-            scene_ui.status_message = Some(with_undoable_note(&document.edit_mode, locale, status));
-        }
+        } => finish.applied_changed(token, layer_id, status),
         LayerEditResolution::Applied {
             changed: false,
             status,
-        } => {
-            let finish = document.edit_mode.finish_edit_noop(token);
-            if finish != BusyFinish::Applied {
-                tracing::warn!(?finish, "layer edit noop finish did not apply");
-            }
-            scene_ui.status_message = Some(status);
-        }
+        } => finish.applied_unchanged(token, status),
         LayerEditResolution::Failed { error, layer_label } => {
-            let summary = locale.tr_with(
-                crate::i18n::message_id!("repair-edit-failed-summary"),
-                &[("detail", &error.to_string())],
-            );
-            let finish = document
-                .edit_mode
-                .finish_edit_error(token, error.to_string());
-            if finish != BusyFinish::Applied {
-                tracing::warn!(?finish, "layer edit error finish did not apply");
-            }
-            scene_ui.status_message = Some(summary.clone());
-            let title = locale.tr(crate::i18n::message_id!("repair-edit-failed-title"));
-            *app_error = Some(AppErrorDialog {
-                title,
-                summary,
-                details: format!(
-                    "{}\n\n{}\n{layer_label}\n\n{}\n{error:#}",
-                    locale.tr(crate::i18n::message_id!(
-                        "repair-edit-failed-details-heading"
-                    )),
-                    locale.tr(crate::i18n::message_id!("detail-layer-label")),
-                    locale.tr(crate::i18n::message_id!("detail-error-label")),
-                ),
-                action: AppErrorAction::None,
-            });
+            finish.failed(token, error, layer_label);
         }
     }
 }

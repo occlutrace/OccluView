@@ -1,3 +1,6 @@
+//! Area-weighted median of each face's second-longest edge, giving input spacing in millimeters.
+//! Triangle corners must be in range; returns NaN when no face has positive finite area.
+
 use glam::DVec3;
 
 /// Area-weighted median of each face's second-longest edge, in millimeters.

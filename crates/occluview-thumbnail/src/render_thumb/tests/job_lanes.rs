@@ -40,8 +40,8 @@ fn a_job_that_finishes_inside_its_budget_returns_its_value() {
         permit,
         Instant::now() + Duration::from_secs(5),
         move |progress| {
-            let _ = progress.send(ThumbnailJobProgress::Prepared);
-            let _ = progress.send(ThumbnailJobProgress::Finished(7_u8));
+            drop(progress.send(ThumbnailJobProgress::Prepared));
+            drop(progress.send(ThumbnailJobProgress::Finished(7_u8)));
         },
     );
     assert!(matches!(outcome, ThumbnailJobOutcome::Finished(7_u8)));
@@ -58,12 +58,12 @@ fn a_job_that_outruns_its_budget_after_preparing_is_a_render_timeout() {
         permit,
         Instant::now() + Duration::from_secs(2),
         move |progress| {
-            let _ = progress.send(ThumbnailJobProgress::Prepared);
-            let _ = wait_for_release.recv_timeout(TEST_WAIT);
-            let _ = progress.send(ThumbnailJobProgress::Finished(7_u8));
+            drop(progress.send(ThumbnailJobProgress::Prepared));
+            let _ignored = wait_for_release.recv_timeout(TEST_WAIT);
+            drop(progress.send(ThumbnailJobProgress::Finished(7_u8)));
         },
     );
-    let _ = release_worker.send(());
+    let _ignored = release_worker.send(());
     assert!(matches!(outcome, ThumbnailJobOutcome::RenderTimedOut));
 }
 
@@ -78,9 +78,9 @@ fn a_timed_out_worker_keeps_its_lane_until_it_really_finishes() {
         permit,
         Instant::now() + Duration::from_secs(1),
         move |progress| {
-            let _ = progress.send(ThumbnailJobProgress::Prepared);
-            let _ = wait_for_release.recv_timeout(Duration::from_secs(2));
-            let _ = progress.send(ThumbnailJobProgress::Finished(7_u8));
+            drop(progress.send(ThumbnailJobProgress::Prepared));
+            let _ignored = wait_for_release.recv_timeout(Duration::from_secs(2));
+            drop(progress.send(ThumbnailJobProgress::Finished(7_u8)));
         },
     );
     assert!(
@@ -92,7 +92,7 @@ fn a_timed_out_worker_keeps_its_lane_until_it_really_finishes() {
         "the lane is still the timed-out worker's"
     );
 
-    let _ = release_worker.send(());
+    let _ignored = release_worker.send(());
     let mut regained = None;
     for _ in 0..100 {
         if let Some(permit) = gate.acquire_timeout(Duration::from_millis(30)) {
@@ -118,7 +118,7 @@ fn file_preflight_returns_only_file_metadata_and_cache_identity() {
         ThumbnailFileCacheKey::new(&path, &expected_metadata),
         "preflight owns cache identity; the request object owns the deadline"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -200,8 +200,8 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
     let leader = thread::spawn(move || {
         render_coalesced_thumbnail(leader_key, TEST_WAIT, move || {
             leader_count.fetch_add(1, Ordering::SeqCst);
-            let _ = leader_in_render_tx.send(());
-            let _ = wait_for_release.recv_timeout(TEST_WAIT);
+            let _ignored = leader_in_render_tx.send(());
+            let _ignored = wait_for_release.recv_timeout(TEST_WAIT);
             ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4])
         })
     });
@@ -221,14 +221,14 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
                 ThumbnailAttempt::Bitmap(vec![5, 6, 7, 8])
             },
             move || {
-                let _ = follower_waiting_tx.send(());
+                let _ignored = follower_waiting_tx.send(());
             },
         )
     });
     follower_waiting_rx
         .recv_timeout(TEST_WAIT)
         .expect("duplicate request should join the in-flight render");
-    let _ = release_leader.send(());
+    let _ignored = release_leader.send(());
 
     let left = leader.join().expect("leader should complete");
     let right = follower.join().expect("follower should complete");
@@ -283,8 +283,8 @@ fn inflight_thumbnail_follower_timeout_reports_transient_failure_without_duplica
     let leader = thread::spawn(move || {
         render_coalesced_thumbnail(leader_key, TEST_WAIT, move || {
             leader_count.fetch_add(1, Ordering::SeqCst);
-            let _ = leader_in_render_tx.send(());
-            let _ = wait_for_release.recv_timeout(TEST_WAIT);
+            let _ignored = leader_in_render_tx.send(());
+            let _ignored = wait_for_release.recv_timeout(TEST_WAIT);
             ThumbnailAttempt::Bitmap(vec![9, 8, 7, 6])
         })
     });
@@ -301,7 +301,7 @@ fn inflight_thumbnail_follower_timeout_reports_transient_failure_without_duplica
         })
     });
     let follower = follower.join().expect("follower should complete");
-    let _ = release_leader.send(());
+    let _ignored = release_leader.send(());
     let leader = leader.join().expect("leader should complete");
 
     assert_eq!(leader, ThumbnailAttempt::Bitmap(vec![9, 8, 7, 6]));
@@ -350,5 +350,5 @@ fn opened_file_size_recheck_rejects_a_stale_under_cap_preflight() {
         Err(error) => panic!("unexpected source error: {error:?}"),
         Ok(_) => panic!("fresh opened length must not be hidden by old preflight bytes"),
     }
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }

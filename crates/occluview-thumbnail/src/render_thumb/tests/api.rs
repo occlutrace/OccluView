@@ -116,7 +116,7 @@ fn repeated_file_backed_thumbnail_requests_stay_real_across_shell_sizes() {
         assert_transparent_thumbnail_with_mesh_pixels(&pixels, spec);
     }
 
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn uppercase_file_extension_renders_a_real_thumbnail() {
 
     assert_ne!(pixels, placeholder_thumbnail(spec));
     assert_transparent_thumbnail_with_mesh_pixels(&pixels, spec);
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn noisy_obj_thumbnail_at_small_shell_size_stays_visible_not_edge_on() {
 
     assert_ne!(pixels, placeholder_thumbnail(spec));
     assert_transparent_thumbnail_with_mesh_pixels(&pixels, spec);
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn large_stl_file_and_ply_stream_render_through_the_public_thumbnail_entry_point
     );
     assert_ne!(stl_pixels, placeholder_thumbnail(spec));
     assert_transparent_thumbnail_with_mesh_pixels(&stl_pixels, spec);
-    let _ = fs::remove_file(stl_path);
+    drop(fs::remove_file(stl_path));
 
     let ply_bytes = fixtures::large_binary_ply_point_grid(33 * 1024 * 1024);
     let ply_pixels = render_thumbnail_or_placeholder_with_timeout(
@@ -214,7 +214,7 @@ fn a_thumbnail_of_no_pixels_is_answered_not_divided_by() {
         size_px: 64,
         ..Default::default()
     };
-    let _ = render_thumbnail_or_placeholder(Some("stl"), &bytes, usable);
+    drop(render_thumbnail_or_placeholder(Some("stl"), &bytes, usable));
 
     let empty = ThumbnailSpec {
         size_px: 0,

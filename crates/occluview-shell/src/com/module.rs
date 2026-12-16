@@ -1,3 +1,6 @@
+//! Resolves handles to the shell DLL itself from an address inside this module.
+//! Supports a permanently pinned handle and an unchanged-refcount lookup.
+
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::System::LibraryLoader::{
     GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_PIN,

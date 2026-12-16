@@ -1,3 +1,6 @@
+//! Adapter selection policy and classification for headless rendering.
+//! Integrated and discrete GPUs are hardware; CPU, virtual and other adapters are fallback.
+
 /// Adapter-selection policy for a headless offscreen renderer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdapterPolicy {

@@ -1,5 +1,10 @@
 //! Independent reference metrics and pose checks, after Gelfand et al. (2003).
 
+#![allow(
+    unreachable_pub,
+    reason = "integration test support modules are crate-local fixtures"
+)]
+
 use glam::{DMat3, DVec3};
 
 use occluview_align::{AlignmentSearchResult, Rigid};

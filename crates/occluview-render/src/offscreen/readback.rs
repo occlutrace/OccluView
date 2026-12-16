@@ -2,6 +2,8 @@
 
 use std::sync::mpsc;
 
+use thiserror::Error;
+
 use crate::error::RenderError;
 
 use super::{Offscreen, RenderDeadline};
@@ -66,8 +68,19 @@ fn readback_timeout(deadline: RenderDeadline) -> RenderError {
     deadline.timeout_error()
 }
 
+/// Why the GPU rejected mapping the offscreen readback buffer.
+#[derive(Clone, Debug, Error, PartialEq, Eq)]
+pub(super) enum ReadbackMapError {
+    /// The map callback reported a driver mapping error.
+    #[error("offscreen readback failed: {detail}")]
+    MapFailed {
+        /// Driver error text.
+        detail: String,
+    },
+}
+
 fn wait_for_map_callback(
-    map_rx: &mpsc::Receiver<Result<(), String>>,
+    map_rx: &mpsc::Receiver<Result<(), ReadbackMapError>>,
     deadline: RenderDeadline,
 ) -> Result<(), RenderError> {
     let mapped = match map_rx.try_recv() {
@@ -90,7 +103,7 @@ fn wait_for_map_callback(
         }
     };
 
-    mapped.map_err(|error| RenderError::Surface(format!("offscreen readback failed: {error}")))
+    mapped.map_err(|error| RenderError::Surface(error.to_string()))
 }
 
 impl Offscreen {
@@ -123,7 +136,11 @@ impl Offscreen {
         let (map_tx, map_rx) = mpsc::sync_channel(1);
         slice.map_async(wgpu::MapMode::Read, move |result| {
             // Receiver is gone after an early return, the send is best-effort.
-            let _ = map_tx.send(result.map_err(|error| error.to_string()));
+            drop(
+                map_tx.send(result.map_err(|error| ReadbackMapError::MapFailed {
+                    detail: error.to_string(),
+                })),
+            );
         });
         let poll_result = self.renderer.device().poll(wgpu::PollType::Wait {
             submission_index: None,
@@ -231,8 +248,15 @@ mod tests {
     #[test]
     fn failed_map_callback_reports_the_driver_error() {
         let (map_tx, map_rx) = mpsc::sync_channel(1);
+        let map_error = ReadbackMapError::MapFailed {
+            detail: "device lost".to_owned(),
+        };
+        assert_eq!(
+            map_error.to_string(),
+            "offscreen readback failed: device lost"
+        );
         assert!(
-            map_tx.send(Err("device lost".to_owned())).is_ok(),
+            map_tx.send(Err(map_error)).is_ok(),
             "test sender stays connected"
         );
 
@@ -244,7 +268,7 @@ mod tests {
 
     #[test]
     fn disconnected_map_callback_reports_a_surface_error() {
-        let (map_tx, map_rx) = mpsc::sync_channel::<Result<(), String>>(1);
+        let (map_tx, map_rx) = mpsc::sync_channel::<Result<(), ReadbackMapError>>(1);
         drop(map_tx);
 
         assert!(matches!(
@@ -277,7 +301,7 @@ mod tests {
         let slice = buffer.slice(..);
         let (map_tx, map_rx) = mpsc::sync_channel(1);
         slice.map_async(wgpu::MapMode::Read, move |result| {
-            let _ = map_tx.send(result);
+            drop(map_tx.send(result));
         });
         device
             .poll(wgpu::PollType::wait_indefinitely())

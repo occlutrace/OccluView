@@ -1,6 +1,5 @@
-//! Desktop viewer library behind the `occluview` binary; `main.rs` is the platform
-//! shim that calls [`main_entry`].
-
+//! Desktop viewer library behind the `occluview` binary; `main.rs` calls [`main_entry`].
+#![doc = include_str!("../README.md")]
 // Platform FFI code opts in with its own `allow(unsafe_code)` attribute.
 #![deny(unsafe_code)]
 #![cfg_attr(
@@ -23,25 +22,17 @@ mod settings;
 mod startup;
 
 // Interface surfaces and shared presentation.
+pub(crate) use app::ui;
 mod app;
-mod i18n;
-mod layers_overlay;
-mod ui;
-mod viewer;
+pub(crate) use occluview_tools::{
+    align, bridge_split, contact, cut, desktop, layers_overlay, measure, mesh_editor, sculpt,
+    viewer,
+};
+pub(crate) use occluview_ui::i18n;
 
 // Editing tools.
-mod align;
-mod bridge_split;
 mod bridge_split_overlay;
-mod contact;
-mod cut;
 mod edit_mode;
-mod measure;
-mod mesh_editor;
-mod sculpt;
-
-// Platform integration.
-mod desktop;
 
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -52,7 +43,7 @@ pub(crate) use startup::{StartupArgs, file_extensions, parse_args};
 
 /// Windows AppUserModelID for the process, jump list, and installer shortcut.
 #[cfg(windows)]
-const APP_USER_MODEL_ID: &str = "OccluTrace.OccluView";
+pub(crate) use occluview_tools::APP_USER_MODEL_ID;
 
 /// Linux desktop application id passed to the viewport builder.
 #[cfg(target_os = "linux")]
@@ -63,3 +54,6 @@ mod dev;
 
 #[cfg(test)]
 mod primary_ui_tests;
+
+#[cfg(test)]
+mod tool_cross_tests;

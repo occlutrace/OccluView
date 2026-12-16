@@ -22,7 +22,7 @@ fn write_layer_export_writes_requested_layer_without_mutating_scene() -> Result<
     assert_eq!(report.format, MeshWriteFormat::PlyBinaryLittleEndian);
     assert!(path.exists());
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
-    let _ = std::fs::remove_file(path);
+    drop(std::fs::remove_file(path));
     Ok(())
 }
 
@@ -118,7 +118,7 @@ fn write_layer_export_uses_current_edited_mesh_snapshot() -> Result<()> {
     };
     let triangle_count = u32::from_le_bytes(count_bytes);
     assert_eq!(triangle_count, 0);
-    let _ = std::fs::remove_file(path);
+    drop(std::fs::remove_file(path));
     Ok(())
 }
 
@@ -147,7 +147,7 @@ fn an_exported_layer_lands_on_disk_in_the_pose_the_operator_sees() -> Result<()>
 
         let read_back = occluview_formats::dispatch::read_file(&path)
             .map_err(|error| anyhow::anyhow!("reading back {extension}: {error}"))?;
-        let _ = std::fs::remove_file(&path);
+        drop(std::fs::remove_file(&path));
 
         assert_eq!(
             read_back.vertices().len(),

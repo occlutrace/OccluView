@@ -1,3 +1,5 @@
+//! Default tints for untextured and colored mesh layers.
+
 use crate::mesh::Mesh;
 
 /// Warm Type IV stone tone for a mesh without texture or vertex colors.

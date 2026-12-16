@@ -4,7 +4,7 @@
 use occluview_core::{CoreError, Mesh, Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::{FaceSelection, MeshEditReport, selected_connected_components_in_mesh};
 
-use crate::edit_mode::{EditModeCommand, EditModeController};
+use crate::edit_mode::{EditModeCommand, EditModeController, EditSessionToken};
 use crate::layer_actions::{
     LayerContextAction, LayerContextApply, clone_layer_with_mesh, next_layer_tint,
 };
@@ -235,6 +235,28 @@ fn plan_layer_edit(
     }))
 }
 
+fn refuse_history_budget(
+    edit_mode: &mut EditModeController,
+    token: EditSessionToken,
+) -> SelectionBatchRefusal {
+    let finish = edit_mode.finish_edit_noop(token);
+    if finish != crate::edit_mode::BusyFinish::Applied {
+        tracing::warn!(?finish, "selection batch budget noop finish did not apply");
+    }
+    SelectionBatchRefusal::HistoryBudget
+}
+
+fn refuse_stale_plan(
+    edit_mode: &mut EditModeController,
+    token: EditSessionToken,
+) -> SelectionBatchRefusal {
+    let finish = edit_mode.finish_edit_noop(token);
+    if finish != crate::edit_mode::BusyFinish::Applied {
+        tracing::warn!(?finish, "selection batch stale noop finish did not apply");
+    }
+    SelectionBatchRefusal::StaleSelection
+}
+
 fn commit_planned_edits(
     scene: &mut Scene,
     edit_mode: &mut EditModeController,
@@ -246,22 +268,14 @@ fn commit_planned_edits(
         return Err(SelectionBatchRefusal::Busy);
     };
     if !edit_mode.last_edit_undoable() || !edit_mode.pending_snapshot_fits_budget() {
-        let finish = edit_mode.finish_edit_noop(token);
-        if finish != crate::edit_mode::BusyFinish::Applied {
-            tracing::warn!(?finish, "selection batch budget noop finish did not apply");
-        }
-        return Err(SelectionBatchRefusal::HistoryBudget);
+        return Err(refuse_history_budget(edit_mode, token));
     }
 
     let mut draft = scene.clone();
     for edit in planned {
         if !apply_planned_edit(&mut draft, edit) {
             // Stale-plan mismatch; the caller's scene is untouched.
-            let finish = edit_mode.finish_edit_noop(token);
-            if finish != crate::edit_mode::BusyFinish::Applied {
-                tracing::warn!(?finish, "selection batch stale noop finish did not apply");
-            }
-            return Err(SelectionBatchRefusal::StaleSelection);
+            return Err(refuse_stale_plan(edit_mode, token));
         }
     }
 

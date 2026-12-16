@@ -23,6 +23,9 @@ pub(in crate::app) use self::naming::{
     default_layer_export_stem, normalize_layer_export_path, unique_layer_export_paths,
 };
 
+/// Number of vector coordinates.
+const VECTOR_COORDINATES: usize = 3;
+
 /// What Save should do with the edited layers.
 pub(in crate::app) enum PendingLayerExports {
     Ready {
@@ -77,66 +80,76 @@ impl SceneContext<'_> {
         let path = normalize_layer_export_path(selected_path, default_format);
 
         match write_layer_export_to_path(scene, request, &path, &self.ui.locale) {
-            Ok(report) => {
-                self.document.forget_unsaved_edits(&[request.layer_id]);
-                self.remember_export_directory(&path);
-                let warnings = mesh_export_warning_summary(&report.warnings, &self.ui.locale);
-                let name = self
-                    .layer_display_name(request.layer_id)
-                    .unwrap_or_else(|| {
-                        let position = scene
-                            .meshes()
-                            .iter()
-                            .position(|entry| entry.id() == request.layer_id)
-                            .map_or(1, |index| index + 1);
-                        self.ui.locale.tr_with(
-                            crate::i18n::message_id!("layer-unnamed"),
-                            &[("n", &position.to_string())],
-                        )
-                    });
-                let aligned = moved_from_source(scene, request);
-                let format_label = mesh_export_format_label(report.format).to_owned();
-                let path_text = path.display().to_string();
-                let status_key = match (aligned, warnings.is_some()) {
-                    (true, false) => crate::i18n::message_id!("mesh-exported-aligned"),
-                    (true, true) => crate::i18n::message_id!("mesh-exported-aligned-warnings"),
-                    (false, false) => crate::i18n::message_id!("mesh-exported-unmoved"),
-                    (false, true) => crate::i18n::message_id!("mesh-exported-unmoved-warnings"),
-                };
-                self.scene_ui.status_message = Some(self.ui.locale.tr_with(
-                    status_key,
-                    &[
-                        ("name", name.as_str()),
-                        ("format", format_label.as_str()),
-                        ("warnings", warnings.as_deref().unwrap_or("")),
-                        ("path", path_text.as_str()),
-                    ],
-                ));
-                true
-            }
-            Err(error) => {
-                let summary = self.ui.locale.tr_with(
-                    crate::i18n::message_id!("mesh-export-failed-summary"),
-                    &[("detail", &format!("{error:#}"))],
-                );
-                self.scene_ui.status_message = Some(summary.clone());
-                self.ui.app_error = Some(AppErrorDialog {
-                    title: self.ui.locale.tr(message_id!("mesh-export-failed-title")),
-                    summary,
-                    details: format!(
-                        "{}\n\n{}\n{}\n\n{}\n{error:#}",
-                        self.ui
-                            .locale
-                            .tr(message_id!("mesh-export-failed-details-heading")),
-                        self.ui.locale.tr(message_id!("detail-path-label")),
-                        path.display(),
-                        self.ui.locale.tr(message_id!("detail-error-label")),
-                    ),
-                    action: AppErrorAction::None,
-                });
-                false
-            }
+            Ok(report) => self.finish_layer_export_success(scene, request, &path, report),
+            Err(error) => self.report_layer_export_error(&path, error),
         }
+    }
+
+    fn finish_layer_export_success(
+        &mut self,
+        scene: &Scene,
+        request: LayerContextRequest,
+        path: &Path,
+        report: MeshWriteReport,
+    ) -> bool {
+        self.document.forget_unsaved_edits(&[request.layer_id]);
+        self.remember_export_directory(path);
+        let warnings = mesh_export_warning_summary(&report.warnings, &self.ui.locale);
+        let name = self
+            .layer_display_name(request.layer_id)
+            .unwrap_or_else(|| {
+                let position = scene
+                    .meshes()
+                    .iter()
+                    .position(|entry| entry.id() == request.layer_id)
+                    .map_or(1, |index| index + 1);
+                self.ui.locale.tr_with(
+                    crate::i18n::message_id!("layer-unnamed"),
+                    &[("n", &position.to_string())],
+                )
+            });
+        let aligned = moved_from_source(scene, request);
+        let format_label = mesh_export_format_label(report.format).to_owned();
+        let path_text = path.display().to_string();
+        let status_key = match (aligned, warnings.is_some()) {
+            (true, false) => crate::i18n::message_id!("mesh-exported-aligned"),
+            (true, true) => crate::i18n::message_id!("mesh-exported-aligned-warnings"),
+            (false, false) => crate::i18n::message_id!("mesh-exported-unmoved"),
+            (false, true) => crate::i18n::message_id!("mesh-exported-unmoved-warnings"),
+        };
+        self.scene_ui.status_message = Some(self.ui.locale.tr_with(
+            status_key,
+            &[
+                ("name", name.as_str()),
+                ("format", format_label.as_str()),
+                ("warnings", warnings.as_deref().unwrap_or("")),
+                ("path", path_text.as_str()),
+            ],
+        ));
+        true
+    }
+
+    fn report_layer_export_error(&mut self, path: &Path, error: anyhow::Error) -> bool {
+        let summary = self.ui.locale.tr_with(
+            crate::i18n::message_id!("mesh-export-failed-summary"),
+            &[("detail", &format!("{error:#}"))],
+        );
+        self.scene_ui.status_message = Some(summary.clone());
+        self.ui.app_error = Some(AppErrorDialog {
+            title: self.ui.locale.tr(message_id!("mesh-export-failed-title")),
+            summary,
+            details: format!(
+                "{}\n\n{}\n{}\n\n{}\n{error:#}",
+                self.ui
+                    .locale
+                    .tr(message_id!("mesh-export-failed-details-heading")),
+                self.ui.locale.tr(message_id!("detail-path-label")),
+                path.display(),
+                self.ui.locale.tr(message_id!("detail-error-label")),
+            ),
+            action: AppErrorAction::None,
+        });
+        false
     }
 
     /// Remember where an export landed for the next layer without a file of its own.
@@ -326,7 +339,7 @@ fn double_affine(transform: Affine3A) -> DAffine3 {
     )
 }
 
-fn double_vec(value: [f32; 3]) -> DVec3 {
+fn double_vec(value: [f32; VECTOR_COORDINATES]) -> DVec3 {
     DVec3::new(
         f64::from(value[0]),
         f64::from(value[1]),

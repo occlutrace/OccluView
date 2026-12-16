@@ -1,3 +1,5 @@
+//! Camera orientation helpers: yaw/pitch and quaternion conversion, view basis, and eye position.
+
 use glam::{Quat, Vec3};
 
 use super::Camera;

@@ -1,5 +1,10 @@
 //! Synthetic dental-arch test surfaces and meshes in millimeters; not anatomical.
 
+#![allow(
+    unreachable_pub,
+    reason = "integration test support modules are crate-local fixtures"
+)]
+
 mod mesh;
 mod surface;
 

@@ -40,6 +40,11 @@ mod tests {
 
     use super::*;
 
+    /// Opaque alpha value of vertex colors.
+    const OPAQUE_ALPHA: u8 = 255;
+    /// Number of vertex colors in the overlay fixture.
+    const OVERLAY_COLOR_COUNT: usize = 3;
+
     #[test]
     fn a_deviation_overlay_forces_unlit_vertex_colors() {
         let mesh = Mesh::new(
@@ -62,7 +67,7 @@ mod tests {
         assert_eq!(plain.overlay_paint, 0);
         assert_eq!(plain.show_vertex_colors, 0);
 
-        let colors = Arc::new(vec![[0u8, 0, 0, 255]; 3]);
+        let colors = Arc::new(vec![[0u8, 0, 0, OPAQUE_ALPHA]; OVERLAY_COLOR_COUNT]);
         let measured = entry
             .clone()
             .with_overlay(OverlayKind::Measured, Some(Arc::clone(&colors)));

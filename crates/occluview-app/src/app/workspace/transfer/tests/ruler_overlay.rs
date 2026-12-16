@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use glam::Vec3;
 
-use occluview_core::{Mesh, OverlayKind, Scene, SceneMesh};
+use occluview_core::{Mesh, OverlayKind, Scene, SceneMesh, SceneMeshId};
 
 use crate::app::workspace::commands::{LayerIds, TransferDestination};
 use crate::app::workspace::history::HistoryDirection;
@@ -70,16 +70,7 @@ fn transfer_drops_derived_layer_overlay_and_clears_only_removed_scene_rulers() {
     .unwrap();
     assert_eq!(app.workspace.scenes[0].tools.measure.ruler_count(), 0);
     assert_eq!(app.workspace.scenes[1].tools.measure.ruler_count(), 1);
-    let transferred = app.workspace.scenes[1]
-        .document
-        .scene
-        .as_ref()
-        .unwrap()
-        .meshes()
-        .iter()
-        .find(|layer| layer.id() == layer_id)
-        .unwrap();
-    assert_eq!(transferred.overlay_kind(), None);
+    assert_transferred_layer_has_no_overlay(&app, 1, layer_id);
 
     app.workspace.scenes[0]
         .tools
@@ -93,7 +84,15 @@ fn transfer_drops_derived_layer_overlay_and_clears_only_removed_scene_rulers() {
         .unwrap();
     assert_eq!(app.workspace.scenes[0].tools.measure.ruler_count(), 1);
     assert_eq!(app.workspace.scenes[1].tools.measure.ruler_count(), 0);
-    let transferred = app.workspace.scenes[0]
+    assert_transferred_layer_has_no_overlay(&app, 0, layer_id);
+}
+
+fn assert_transferred_layer_has_no_overlay(
+    app: &crate::app::OccluViewApp,
+    scene_index: usize,
+    layer_id: SceneMeshId,
+) {
+    let transferred = app.workspace.scenes[scene_index]
         .document
         .scene
         .as_ref()

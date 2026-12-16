@@ -1,0 +1,13 @@
+# Tokens for the update manifest JSON and minisign signature parsers.
+"{\"schema\":1,"
+"\"version\":\"1.3.0\","
+"\"platforms\":{"
+"\"windows-x86_64\":{"
+"\"linux-x86_64\":{"
+"\"macos-aarch64\":{"
+"\"url\":\""
+"\"signature\":\""
+"\"sha256\":\""
+"untrusted comment: "
+"RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq"
+"RW"

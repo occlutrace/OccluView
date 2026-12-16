@@ -65,39 +65,13 @@ impl SceneContext<'_> {
                 return;
             }
             Err(error) => {
-                let detail = self.ui.locale.tr(error.message_key());
-                let details = format!(
-                    "{}\n\n{}\n{detail}",
-                    self.ui
-                        .locale
-                        .tr(message_id!("export-scene-failed-details-heading")),
-                    self.ui.locale.tr(message_id!("detail-error-label")),
-                );
-                self.report_scene_export_failure(&detail, details);
+                self.report_scene_merge_error(error);
                 return;
             }
         };
         let dropped_texture = merge_drops_visible_texture(scene.as_ref());
 
-        let default_format = format_for_mesh_payload(&mesh);
-        let extension = mesh_write_extension(default_format);
-        let scene_name = self.ui.locale.tr(message_id!("workspace-scene-fallback"));
-        let mut dialog = layer_export_file_dialog(default_format, &self.ui.locale)
-            .set_file_name(format!("{scene_name}.{extension}"));
-        if let Some(directory) = default_layer_export_directory(
-            &self.document.current_paths,
-            0,
-            self.persistence.last_export_dir.as_deref(),
-        ) {
-            dialog = dialog.set_directory(directory);
-        }
-        let Some(selected) = dialog.save_file() else {
-            return;
-        };
-        let path = normalize_layer_export_path(selected, default_format);
-        let Ok(format) = mesh_export_format_from_path(&path, &self.ui.locale) else {
-            self.scene_ui.status_message =
-                Some(self.ui.locale.tr(message_id!("export-unsupported-format")));
+        let Some((path, format)) = self.choose_scene_export_target(&mesh) else {
             return;
         };
 
@@ -110,25 +84,7 @@ impl SceneContext<'_> {
             .collect();
         match write_mesh_overwrite(&path, &mesh, format, MeshWriteOptions::default()) {
             Ok(report) => {
-                let saved = if dropped_texture {
-                    self.ui.locale.tr_with(
-                        message_id!("export-scene-saved-unmerged"),
-                        &[("path", &path.display().to_string())],
-                    )
-                } else {
-                    self.ui.locale.tr_with(
-                        message_id!("export-scene-saved"),
-                        &[("path", &path.display().to_string())],
-                    )
-                };
-                let warnings = mesh_export_warning_summary(&report.warnings, &self.ui.locale);
-                self.document.forget_unsaved_edits(&written);
-                self.remember_export_directory(&path);
-                self.scene_ui.status_message = Some(append_mesh_export_warnings(
-                    saved,
-                    warnings.as_deref(),
-                    &self.ui.locale,
-                ));
+                self.finish_scene_export_success(&path, &report, &written, dropped_texture);
             }
             Err(error) => {
                 let detail = error.to_string();
@@ -144,6 +100,69 @@ impl SceneContext<'_> {
                 self.report_scene_export_failure(&detail, details);
             }
         }
+    }
+
+    fn report_scene_merge_error(&mut self, error: SceneMergeError) {
+        let detail = self.ui.locale.tr(error.message_key());
+        let details = format!(
+            "{}\n\n{}\n{detail}",
+            self.ui
+                .locale
+                .tr(message_id!("export-scene-failed-details-heading")),
+            self.ui.locale.tr(message_id!("detail-error-label")),
+        );
+        self.report_scene_export_failure(&detail, details);
+    }
+
+    fn choose_scene_export_target(&mut self, mesh: &Mesh) -> Option<(PathBuf, MeshWriteFormat)> {
+        let default_format = format_for_mesh_payload(mesh);
+        let extension = mesh_write_extension(default_format);
+        let scene_name = self.ui.locale.tr(message_id!("workspace-scene-fallback"));
+        let mut dialog = layer_export_file_dialog(default_format, &self.ui.locale)
+            .set_file_name(format!("{scene_name}.{extension}"));
+        if let Some(directory) = default_layer_export_directory(
+            &self.document.current_paths,
+            0,
+            self.persistence.last_export_dir.as_deref(),
+        ) {
+            dialog = dialog.set_directory(directory);
+        }
+        let selected = dialog.save_file()?;
+        let path = normalize_layer_export_path(selected, default_format);
+        let Ok(format) = mesh_export_format_from_path(&path, &self.ui.locale) else {
+            self.scene_ui.status_message =
+                Some(self.ui.locale.tr(message_id!("export-unsupported-format")));
+            return None;
+        };
+        Some((path, format))
+    }
+
+    fn finish_scene_export_success(
+        &mut self,
+        path: &Path,
+        report: &MeshWriteReport,
+        written: &[SceneMeshId],
+        dropped_texture: bool,
+    ) {
+        let saved = if dropped_texture {
+            self.ui.locale.tr_with(
+                message_id!("export-scene-saved-unmerged"),
+                &[("path", &path.display().to_string())],
+            )
+        } else {
+            self.ui.locale.tr_with(
+                message_id!("export-scene-saved"),
+                &[("path", &path.display().to_string())],
+            )
+        };
+        let warnings = mesh_export_warning_summary(&report.warnings, &self.ui.locale);
+        self.document.forget_unsaved_edits(written);
+        self.remember_export_directory(path);
+        self.scene_ui.status_message = Some(append_mesh_export_warnings(
+            saved,
+            warnings.as_deref(),
+            &self.ui.locale,
+        ));
     }
 
     fn report_scene_export_failure(&mut self, detail: &str, details: String) {
@@ -175,15 +194,7 @@ impl SceneContext<'_> {
                 Some(self.ui.locale.tr(message_id!("export-nothing-visible")));
             return;
         }
-        let mut dialog = rfd::FileDialog::new();
-        if let Some(start) = default_layer_export_directory(
-            &self.document.current_paths,
-            0,
-            self.persistence.last_export_dir.as_deref(),
-        ) {
-            dialog = dialog.set_directory(start);
-        }
-        let Some(directory) = dialog.pick_folder() else {
+        let Some(directory) = self.choose_layer_export_directory() else {
             return;
         };
 
@@ -229,13 +240,7 @@ impl SceneContext<'_> {
         }
         let failed = failures.len();
 
-        if written > 0 {
-            self.remember_export_folder(&directory);
-        }
-        if !successful_layers.is_empty() {
-            // Failed layers stay dirty; successful ones need no second export.
-            self.document.forget_unsaved_edits(&successful_layers);
-        }
+        self.remember_batch_export(&directory, written, &successful_layers);
         let dir_text = directory.display().to_string();
         let warning_text = (!warning_messages.is_empty()).then(|| warning_messages.join("; "));
         self.scene_ui.status_message = Some(append_mesh_export_warnings(
@@ -249,6 +254,33 @@ impl SceneContext<'_> {
                 failed,
                 &failures,
             ));
+        }
+    }
+
+    fn choose_layer_export_directory(&mut self) -> Option<PathBuf> {
+        let mut dialog = rfd::FileDialog::new();
+        if let Some(start) = default_layer_export_directory(
+            &self.document.current_paths,
+            0,
+            self.persistence.last_export_dir.as_deref(),
+        ) {
+            dialog = dialog.set_directory(start);
+        }
+        dialog.pick_folder()
+    }
+
+    fn remember_batch_export(
+        &mut self,
+        directory: &Path,
+        written: usize,
+        successful_layers: &[SceneMeshId],
+    ) {
+        if written > 0 {
+            self.remember_export_folder(directory);
+        }
+        if !successful_layers.is_empty() {
+            // Failed layers stay dirty; successful ones need no second export.
+            self.document.forget_unsaved_edits(successful_layers);
         }
     }
 }

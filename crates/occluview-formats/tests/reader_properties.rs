@@ -156,10 +156,10 @@ fn obj(vertices: &[f32], face_indices: &[u32]) -> String {
     use std::fmt::Write as _;
     let mut text = String::new();
     for position in vertices.as_chunks::<3>().0 {
-        let _ = writeln!(text, "v {} {} {}", position[0], position[1], position[2]);
+        let _ignored = writeln!(text, "v {} {} {}", position[0], position[1], position[2]);
     }
     for face in face_indices.as_chunks::<3>().0 {
-        let _ = writeln!(text, "f {} {} {}", face[0], face[1], face[2]);
+        let _ignored = writeln!(text, "f {} {} {}", face[0], face[1], face[2]);
     }
     text
 }
@@ -234,7 +234,7 @@ proptest! {
         bytes in proptest::collection::vec(any::<u8>(), 0..512),
     ) {
         let extension = ["stl", "ply", "obj", "glb", "off"][extension_choice];
-        let _ = dispatch_by_extension(extension, &bytes);
+        drop(dispatch_by_extension(extension, &bytes));
     }
 }
 
@@ -327,7 +327,7 @@ fn a_pathological_element_count_terminates_for_every_ply_variant() {
         ),
     ] {
         // Returning is the assertion; a spin shows up as a hang.
-        let _ = occluview_formats::ply::read(bytes.as_bytes());
+        drop(occluview_formats::ply::read(bytes.as_bytes()));
     }
 }
 

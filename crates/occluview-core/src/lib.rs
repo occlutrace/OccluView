@@ -1,6 +1,5 @@
 //! Units, math, mesh, scene and camera logic for OccluView.
-//! Lengths are in millimeters; +Y is up; production code performs no I/O or platform calls.
-
+#![doc = include_str!("../README.md")]
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![cfg_attr(not(any(test, feature = "test-support")), forbid(unsafe_code))]
 #![cfg_attr(any(test, feature = "test-support"), deny(unsafe_code))]

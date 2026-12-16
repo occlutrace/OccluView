@@ -1,3 +1,5 @@
+//! Selection gesture mode used by edit-mode pointer input.
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum SelectGesture {
     #[default]

@@ -1,3 +1,6 @@
+//! Compacts surviving vertices into dense storage and remaps triangle indices.
+//! Removes unreferenced vertices, failing on malformed indices or removed vertices.
+
 use super::adjacency::vertex_index;
 use super::{EditVertex, MeshEditBuffers, MeshEditError};
 

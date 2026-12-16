@@ -16,6 +16,9 @@ use super::{
     structural_apply,
 };
 
+/// Number of repair count rows shown in the status summary.
+const REPAIR_COUNT_ENTRIES: usize = 10;
+
 /// Outcome of running the repair pipeline on one requested layer.
 pub(super) enum LayerRepairOutcome {
     /// The request does not name a live layer.
@@ -154,7 +157,7 @@ pub(super) fn clean_mesh_status(
 /// One phrase per non-zero pass count. Debris triangles are counted with the
 /// debris components, so `removed_debris_triangles` has no separate phrase.
 fn repair_parts(report: &RepairReport, locale: &LocaleManager) -> Vec<String> {
-    let entries: [(usize, MessageId); 10] = [
+    let entries: [(usize, MessageId); REPAIR_COUNT_ENTRIES] = [
         (report.welded_vertices, message_id!("repair-toast-welded")),
         (
             report.removed_degenerate_triangles,

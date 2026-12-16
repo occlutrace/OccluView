@@ -47,4 +47,4 @@ pub(super) fn stage_layer_pose(
 }
 
 #[cfg(test)]
-mod pose_tests;
+mod tests;

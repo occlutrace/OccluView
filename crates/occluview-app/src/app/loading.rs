@@ -402,7 +402,7 @@ impl SceneContext<'_> {
             .spawn(move || {
                 let result = load_scene(&load_paths, retained_scene_bytes, &format_reader_failed);
                 // Receiver may be dropped when the load is superseded.
-                let _ = sender.send(result);
+                drop(sender.send(result));
                 repaint_ctx.request_repaint();
             });
         if let Err(error) = spawn_result {
@@ -521,67 +521,67 @@ impl SceneContext<'_> {
         }
     }
 
-    fn commit_loaded_scene(
-        &mut self,
-        pending: PendingSceneLoad,
-        scene: Scene,
-        ctx: &egui::Context,
-    ) {
-        let append = pending.mode == SceneLoadMode::Append;
+    fn loaded_scene_exceeds_memory(&mut self, pending: &PendingSceneLoad, scene: &Scene) -> bool {
         let replaced_scene_bytes = self
             .document
             .scene
             .as_deref()
             .map_or(0, Scene::estimated_memory_bytes);
         let retained_scene_bytes = u64::try_from(self.workspace_retained_bytes).unwrap_or(u64::MAX);
-        if let Some(memory_error) = workspace_memory_error(
+        let Some(memory_error) = workspace_memory_error(
             retained_scene_bytes,
             replaced_scene_bytes,
             scene.estimated_memory_bytes(),
             pending.mode,
-        ) {
-            let format_reader_failed = self
-                .ui
-                .locale
-                .tr(crate::i18n::message_id!("load-format-reader-failed"));
-            let error = match pending.paths.first() {
-                Some(path) => anyhow::Error::new(memory_error)
-                    .context(format!("{}: {format_reader_failed}", path.display())),
-                None => anyhow::Error::new(memory_error),
-            };
-            self.report_scene_load_failure(&pending, error);
-            return;
-        }
-        let next_epoch = if append {
-            None
-        } else {
-            match self.ids.allocate_scene_epoch() {
-                Ok(epoch) => Some(epoch),
-                Err(error) => {
-                    let detail = error.to_string();
-                    let heading = self
+        ) else {
+            return false;
+        };
+        let format_reader_failed = self
+            .ui
+            .locale
+            .tr(crate::i18n::message_id!("load-format-reader-failed"));
+        let error = match pending.paths.first() {
+            Some(path) => anyhow::Error::new(memory_error)
+                .context(format!("{}: {format_reader_failed}", path.display())),
+            None => anyhow::Error::new(memory_error),
+        };
+        self.report_scene_load_failure(pending, error);
+        true
+    }
+
+    fn allocate_scene_epoch_or_report(&mut self) -> Option<crate::app::workspace::id::SceneEpoch> {
+        match self.ids.allocate_scene_epoch() {
+            Ok(epoch) => Some(epoch),
+            Err(error) => {
+                let detail = error.to_string();
+                let heading = self
+                    .ui
+                    .locale
+                    .tr(crate::i18n::message_id!("load-scene-start-failed-heading"));
+                self.ui.app_error = Some(AppErrorDialog {
+                    title: self
                         .ui
                         .locale
-                        .tr(crate::i18n::message_id!("load-scene-start-failed-heading"));
-                    self.ui.app_error = Some(AppErrorDialog {
-                        title: self
-                            .ui
-                            .locale
-                            .tr(crate::i18n::message_id!("error-open-title")),
-                        summary: self.ui.locale.tr_with(
-                            crate::i18n::message_id!("load-action-failed-open"),
-                            &[("detail", &detail)],
-                        ),
-                        details: format!("{heading}\n\n{detail}"),
-                        action: AppErrorAction::None,
-                    });
-                    return;
-                }
+                        .tr(crate::i18n::message_id!("error-open-title")),
+                    summary: self.ui.locale.tr_with(
+                        crate::i18n::message_id!("load-action-failed-open"),
+                        &[("detail", &detail)],
+                    ),
+                    details: format!("{heading}\n\n{detail}"),
+                    action: AppErrorAction::None,
+                });
+                None
             }
-        };
-        let scene_ready_ms = pending.started_at.elapsed().as_millis();
-        let old_key = self.scene_key;
-        let (scene, current_paths) = if append {
+        }
+    }
+
+    fn resolve_loaded_scene(
+        &self,
+        pending: &PendingSceneLoad,
+        scene: Scene,
+        append: bool,
+    ) -> (Scene, Vec<PathBuf>) {
+        if append {
             combine_loaded_scene(
                 self.document.scene.as_deref(),
                 &self.document.current_paths,
@@ -590,7 +590,30 @@ impl SceneContext<'_> {
             )
         } else {
             (scene, pending.paths.clone())
+        }
+    }
+
+    fn commit_loaded_scene(
+        &mut self,
+        pending: PendingSceneLoad,
+        scene: Scene,
+        ctx: &egui::Context,
+    ) {
+        let append = pending.mode == SceneLoadMode::Append;
+        if self.loaded_scene_exceeds_memory(&pending, &scene) {
+            return;
+        }
+        let next_epoch = if append {
+            None
+        } else {
+            let Some(epoch) = self.allocate_scene_epoch_or_report() else {
+                return;
+            };
+            Some(epoch)
         };
+        let scene_ready_ms = pending.started_at.elapsed().as_millis();
+        let old_key = self.scene_key;
+        let (scene, current_paths) = self.resolve_loaded_scene(&pending, scene, append);
         let recent_paths = current_paths.clone();
         if !append {
             self.forget_replaced_scene_state();
@@ -807,11 +830,21 @@ mod tests {
 
     #[test]
     fn commit_budget_uses_current_workspace_bytes_and_respects_replace_semantics() {
+        /// Size of the scene being replaced in bytes.
+        const REPLACED_SCENE_BYTES: u64 = 96;
+        /// Size of the imported scene in bytes.
+        const IMPORTED_SCENE_BYTES: u64 = 160;
+        /// Bytes retained when the load started in the replace fixture.
+        const RETAINED_AT_LOAD_START_BYTES: u64 = 128;
+        /// Retained margin used for the over-budget replace fixture.
+        const OVER_BUDGET_RETAINED_MARGIN: u64 = 8;
+        /// Bytes over the limit produced by the over-budget replace fixture.
+        const OVER_BUDGET_EXCESS_BYTES: u64 = 56;
         let limit = occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
-        let replaced_scene = 96;
-        let imported_scene = 160;
+        let replaced_scene = REPLACED_SCENE_BYTES;
+        let imported_scene = IMPORTED_SCENE_BYTES;
 
-        let retained_when_load_started = limit - 128;
+        let retained_when_load_started = limit - RETAINED_AT_LOAD_START_BYTES;
         assert!(
             workspace_memory_error(
                 retained_when_load_started,
@@ -823,7 +856,7 @@ mod tests {
         );
         assert!(matches!(
             workspace_memory_error(
-                limit - 128,
+                limit - RETAINED_AT_LOAD_START_BYTES,
                 replaced_scene,
                 imported_scene,
                 SceneLoadMode::Append,
@@ -833,7 +866,7 @@ mod tests {
 
         assert!(matches!(
             workspace_memory_error(
-                limit - 8,
+                limit - OVER_BUDGET_RETAINED_MARGIN,
                 replaced_scene,
                 imported_scene,
                 SceneLoadMode::Replace,
@@ -841,7 +874,7 @@ mod tests {
             Some(occluview_formats::FormatError::MemoryBudgetExceeded {
                 estimated_bytes,
                 limit: error_limit,
-            }) if estimated_bytes == limit + 56 && error_limit == limit
+            }) if estimated_bytes == limit + OVER_BUDGET_EXCESS_BYTES && error_limit == limit
         ));
     }
 }

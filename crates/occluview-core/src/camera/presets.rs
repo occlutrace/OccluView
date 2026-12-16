@@ -129,8 +129,7 @@ fn frame_planar(bbox: Aabb, fovy: f32, yaw: f32, pitch: f32) -> Camera {
         || !bbox.min.is_finite()
         || !bbox.max.is_finite()
         || !fovy.is_finite()
-        || fovy < 0.0
-        || fovy >= core::f32::consts::PI
+        || !(0.0..core::f32::consts::PI).contains(&fovy)
     {
         return camera;
     }

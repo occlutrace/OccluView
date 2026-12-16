@@ -48,7 +48,7 @@ fn moderate_surface_files_match_full_fidelity_file_parse() {
             direct_pixels, full_pixels,
             "moderate .{extension} thumbnails should prefer the full-fidelity parser instead of a lossy fast-path surrogate"
         );
-        let _ = fs::remove_file(path);
+        drop(fs::remove_file(path));
     }
 }
 
@@ -65,7 +65,7 @@ fn valid_obj_file_inside_full_fidelity_budget_uses_canonical_mesh_not_sparse_sur
         full_mesh.triangle_count(),
         "valid OBJ thumbnails inside the fidelity budget should not use a lossy fast surrogate that makes the mesh look speckled"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn file_backed_obj_around_800kb_falls_back_to_fast_surrogate_after_parser_failur
     assert_ne!(pixels, placeholder_thumbnail(spec));
     assert_visible_thumbnail_pixels(&pixels, spec);
 
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -109,7 +109,7 @@ fn noisy_800kb_obj_stream_and_file_thumbnails_stay_real() {
     let bytes = fixtures::noisy_obj_with_early_faces(800 * 1024);
     let strict_path = fixtures::write_temp_fixture("obj", &bytes);
     assert!(read_file(&strict_path).is_err());
-    let _ = fs::remove_file(strict_path);
+    drop(fs::remove_file(strict_path));
     let spec = ThumbnailSpec {
         size_px: 256,
         ..Default::default()
@@ -124,7 +124,7 @@ fn noisy_800kb_obj_stream_and_file_thumbnails_stay_real() {
     assert_ne!(file_pixels, placeholder_thumbnail(spec));
     assert_visible_thumbnail_pixels(&file_pixels, spec);
 
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -192,7 +192,7 @@ fn dense_large_stl_files_still_prefer_full_fidelity_parse() {
         direct_pixels, full_pixels,
         "large STL thumbnails inside the STL-specific fidelity budget should stay on the canonical parser"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn stl_files_above_the_fidelity_cutoff_use_fast_surrogate_policy() {
         direct_pixels, fast_pixels,
         "file-backed large STL thumbnails should use the fast decimated surrogate once over the fidelity cutoff"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -354,7 +354,7 @@ fn stl_above_the_fidelity_gate_thumbnails_solid_through_the_public_entry_point()
         holes, 0,
         "an above-gate dense sphere left {holes} see-through holes at the public entry point"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -379,5 +379,5 @@ end_header\n\
     );
     assert!(mesh.indices().is_empty(), "a point cloud has no triangles");
     assert!(!mesh.vertices().is_empty(), "point cloud kept its points");
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }

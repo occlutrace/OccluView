@@ -21,8 +21,13 @@ rayon          = { workspace = true }
 glam           = { workspace = true }
 serde          = { workspace = true }
 serde_json     = { workspace = true }
+tracing        = { workspace = true }
 # PNG + JPEG decode for glTF texture images (GLB embeds them in bufferViews).
 image          = { workspace = true }
+
+[features]
+# Exposes untrusted-input companion and texture parsers to the fuzz crate.
+fuzz = []
 
 # `MoveFileExW` for overwrite export; create-new collisions keep
 # `ErrorKind::AlreadyExists`.

@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use eframe::egui;
 
-use occluview_core::UnitConfidence;
+use occluview_core::{CameraAxisView, UnitConfidence};
 
 use crate::align::overlay::{PairPaint, paint_pairs};
 use crate::app::SceneContext;
@@ -16,6 +16,13 @@ use crate::live_viewport;
 use crate::measure::overlay::{MeasurementOverlay, paint_measurements};
 use crate::ui::theme::viewport_ink;
 use crate::viewer::{AxisGizmoInput, paint_axis_gizmo};
+
+/// Horizontal offset of the unverified-units warning in points.
+const UNVERIFIED_UNITS_OFFSET_X: f32 = 16.0;
+/// Vertical offset of the unverified-units warning in points.
+const UNVERIFIED_UNITS_OFFSET_Y: f32 = -52.0;
+/// Font size of the unverified-units warning in points.
+const UNVERIFIED_UNITS_FONT_SIZE: f32 = 11.0;
 
 impl SceneContext<'_> {
     /// Draw one scene into its assigned canvas; the workspace root owns the `CentralPanel`.
@@ -89,13 +96,12 @@ impl SceneContext<'_> {
     }
 
     /// Draw this pane's overlays and arbitrate their input; the Layers panel is the root's.
-    fn show_viewport_overlays(
+    fn paint_pane_overlays(
         &mut self,
         ui: &mut egui::Ui,
         response: &egui::Response,
         ctx: &egui::Context,
-        input_allowed: bool,
-    ) {
+    ) -> Option<CameraAxisView> {
         set_drop_hover_cursor(ctx);
         if self
             .document
@@ -123,10 +129,11 @@ impl SceneContext<'_> {
                 })
             }) {
                 ui.painter().text(
-                    response.rect.left_bottom() + egui::vec2(16.0, -52.0),
+                    response.rect.left_bottom()
+                        + egui::vec2(UNVERIFIED_UNITS_OFFSET_X, UNVERIFIED_UNITS_OFFSET_Y),
                     egui::Align2::LEFT_BOTTOM,
                     self.ui.locale.tr(message_id!("measure-units-unverified")),
-                    egui::FontId::proportional(11.0),
+                    egui::FontId::proportional(UNVERIFIED_UNITS_FONT_SIZE),
                     viewport_ink(self.persistence.settings.viewport_background.is_dark()),
                 );
             }
@@ -142,6 +149,17 @@ impl SceneContext<'_> {
                 });
             }
         }
+        axis_snap
+    }
+
+    fn show_viewport_overlays(
+        &mut self,
+        ui: &mut egui::Ui,
+        response: &egui::Response,
+        ctx: &egui::Context,
+        input_allowed: bool,
+    ) {
+        let axis_snap = self.paint_pane_overlays(ui, response, ctx);
         if self.is_active {
             self.show_status_overlay(ui, response.rect);
         }
@@ -297,13 +315,4 @@ impl SceneContext<'_> {
 mod test_support;
 
 #[cfg(test)]
-mod input_tests;
-
-#[cfg(test)]
-mod input_diagnostics_tests;
-
-#[cfg(test)]
-mod pane_camera_tests;
-
-#[cfg(test)]
-mod pane_paint_tests;
+mod tests;

@@ -295,20 +295,48 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
          {mid:?}"
     );
 
+    let tightened_mid = apply_tightened_load_stop(&offscreen, &mut scene, topology, &field, mid);
+    assert_same_revision_field_is_not_reuploaded(&offscreen, &mut scene, topology, tightened_mid);
+    assert_new_revision_matches_bare(&offscreen, &mut scene, topology, &mesh);
+}
+
+fn update_contact_scene(
+    offscreen: &Offscreen,
+    scene: &mut PreparedScene,
+    topology: PreparedSceneTopology,
+    uniform: &GpuMeshUniform,
+    contact: ContactPaintSource,
+) -> bool {
+    scene.update(
+        offscreen.renderer(),
+        &[PreparedSceneUpdate {
+            topology,
+            uniform: *uniform,
+            visible: true,
+            wireframe: false,
+            contact: Some(contact),
+        }],
+    )
+}
+
+fn apply_tightened_load_stop(
+    offscreen: &Offscreen,
+    scene: &mut PreparedScene,
+    topology: PreparedSceneTopology,
+    field: &Arc<ContactFieldTexels>,
+    mid: [u8; 3],
+) -> [u8; 3] {
     assert!(
-        scene.update(
-            offscreen.renderer(),
-            &[PreparedSceneUpdate {
-                topology,
-                uniform: contact_uniform(&[TOUCH_STOP_OKLAB, TIGHTENED_LOAD_STOP_OKLAB]),
-                visible: true,
-                wireframe: false,
-                contact: Some(ContactPaintSource::new(Arc::clone(&field), 1)),
-            }],
+        update_contact_scene(
+            offscreen,
+            scene,
+            topology,
+            &contact_uniform(&[TOUCH_STOP_OKLAB, TIGHTENED_LOAD_STOP_OKLAB]),
+            ContactPaintSource::new(Arc::clone(field), 1),
         ),
         "a uniform-only update must reconcile onto the same topology"
     );
-    let tightened = render(&offscreen, &scene);
+    let tightened = render(offscreen, scene);
     let tightened_mid = pixel(&tightened, MID_RAMP_PX, SAMPLE_ROW);
     assert!(
         channel_gap(tightened_mid, mid) > 8,
@@ -319,49 +347,52 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
         LOAD_STOP_SRGB,
         "the tightened load stop clamps the mid-ramp depth",
     );
+    tightened_mid
+}
 
+fn assert_same_revision_field_is_not_reuploaded(
+    offscreen: &Offscreen,
+    scene: &mut PreparedScene,
+    topology: PreparedSceneTopology,
+    tightened_mid: [u8; 3],
+) {
     let cleared = packed_field(&[FIELD_FAR_SENTINEL_MM; 4]);
     assert!(
-        scene.update(
-            offscreen.renderer(),
-            &[PreparedSceneUpdate {
-                topology,
-                uniform: contact_uniform(&[TOUCH_STOP_OKLAB, TIGHTENED_LOAD_STOP_OKLAB]),
-                visible: true,
-                wireframe: false,
-                contact: Some(ContactPaintSource::new(cleared, 1)),
-            }],
+        update_contact_scene(
+            offscreen,
+            scene,
+            topology,
+            &contact_uniform(&[TOUCH_STOP_OKLAB, TIGHTENED_LOAD_STOP_OKLAB]),
+            ContactPaintSource::new(cleared, 1),
         ),
         "an update that changes nothing it promised to change still reconciles"
     );
-    let unchanged = render(&offscreen, &scene);
+    let unchanged = render(offscreen, scene);
     assert_eq!(
         pixel(&unchanged, MID_RAMP_PX, SAMPLE_ROW),
         tightened_mid,
         "a field published under the revision already bound must not be re-uploaded"
     );
+}
 
+fn assert_new_revision_matches_bare(
+    offscreen: &Offscreen,
+    scene: &mut PreparedScene,
+    topology: PreparedSceneTopology,
+    mesh: &Mesh,
+) {
     assert!(
-        scene.update(
-            offscreen.renderer(),
-            &[PreparedSceneUpdate {
-                topology,
-                uniform: contact_uniform(&[TOUCH_STOP_OKLAB, TIGHTENED_LOAD_STOP_OKLAB]),
-                visible: true,
-                wireframe: false,
-                contact: Some(ContactPaintSource::new(
-                    packed_field(&[FIELD_FAR_SENTINEL_MM; 4]),
-                    2
-                )),
-            }],
+        update_contact_scene(
+            offscreen,
+            scene,
+            topology,
+            &contact_uniform(&[TOUCH_STOP_OKLAB, TIGHTENED_LOAD_STOP_OKLAB]),
+            ContactPaintSource::new(packed_field(&[FIELD_FAR_SENTINEL_MM; 4]), 2),
         ),
         "a new field revision reconciles onto the same topology"
     );
-    let cleared_pixels = render(&offscreen, &scene);
-    let bare = render(
-        &offscreen,
-        &prepare(&offscreen, &mesh, &bare_uniform(), None),
-    );
+    let cleared_pixels = render(offscreen, scene);
+    let bare = render(offscreen, &prepare(offscreen, mesh, &bare_uniform(), None));
     assert_eq!(
         pixel(&cleared_pixels, MID_RAMP_PX, SAMPLE_ROW),
         pixel(&bare, MID_RAMP_PX, SAMPLE_ROW),

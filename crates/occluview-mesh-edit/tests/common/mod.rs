@@ -1,5 +1,10 @@
 //! Shared fixtures and helpers for mesh edit integration tests.
 
+#![allow(
+    unreachable_pub,
+    reason = "integration test support modules are crate-local fixtures"
+)]
+
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Vertex};
 use occluview_mesh_edit::CoreBridgeSplitResult;

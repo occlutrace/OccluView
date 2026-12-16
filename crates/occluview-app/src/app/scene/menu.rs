@@ -129,13 +129,23 @@ mod tests {
     use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
     use crate::edit_mode::EditModeController;
 
+    /// Horizontal offset of the upper test layer in scene units.
+    const UPPER_LAYER_X_OFFSET: f32 = 5.0;
+    /// X translation of the second moved layer in scene units.
+    const MOVED_LAYER_X: f32 = -3.0;
+    /// Undo entry limit used by edit mode tests.
+    const EDIT_UNDO_LIMIT: usize = 4;
+    /// Undo byte limit used by edit mode tests.
+    const EDIT_UNDO_BYTES: usize = 1_000_000;
+
     #[test]
     fn resetting_positions_is_one_undoable_step() {
         let mut app = test_app("reset-positions");
         let mut scene = named_scene("lower", 0.0);
-        push_named_layer(&mut scene, "upper", 5.0);
+        push_named_layer(&mut scene, "upper", UPPER_LAYER_X_OFFSET);
         scene.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::new(2.0, 1.0, 0.0));
-        scene.meshes_mut()[1].transform = Affine3A::from_translation(Vec3::new(-3.0, 0.5, 1.0));
+        scene.meshes_mut()[1].transform =
+            Affine3A::from_translation(Vec3::new(MOVED_LAYER_X, 0.5, 1.0));
         let moved = [scene.meshes()[0].transform, scene.meshes()[1].transform];
         assert_ne!(moved[0], Affine3A::IDENTITY, "fixture: layer 0 is moved");
         assert_ne!(moved[1], Affine3A::IDENTITY, "fixture: layer 1 is moved");
@@ -179,7 +189,7 @@ mod tests {
     fn resetting_positions_marks_only_layers_that_moved_as_unsaved() {
         let mut app = test_app("reset-positions-dirty");
         let mut scene = named_scene("lower", 0.0);
-        push_named_layer(&mut scene, "upper", 5.0);
+        push_named_layer(&mut scene, "upper", UPPER_LAYER_X_OFFSET);
         scene.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::new(2.0, 1.0, 0.0));
         let moved_id = scene.meshes()[0].id();
         let untouched_id = scene.meshes()[1].id();
@@ -270,7 +280,7 @@ mod tests {
         scene.meshes_mut()[0].transform = moved;
         let layer_id = scene.meshes()[0].id();
         app.workspace.scenes[0].document.scene = Some(Arc::new(scene.clone()));
-        let mut edit_mode = EditModeController::new(4, 1_000_000);
+        let mut edit_mode = EditModeController::new(EDIT_UNDO_LIMIT, EDIT_UNDO_BYTES);
         assert!(
             edit_mode
                 .begin_scene_edit(&scene, layer_id, EditModeCommand::MoveLayer)

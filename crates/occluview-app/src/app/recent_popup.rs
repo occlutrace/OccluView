@@ -1,3 +1,5 @@
+//! Recent-files dropdown menu that returns the open or clear action the operator picked.
+
 use std::path::PathBuf;
 
 use eframe::egui;
@@ -8,6 +10,9 @@ use crate::i18n::{LocaleManager, message_id};
 
 /// Popup id of the recent-files menu; the version suffix scopes its egui state.
 const RECENT_FILES_POPUP_ID: &str = "recent-files-dropdown-v1";
+
+/// Minimum width of the recent-files popup menu in points.
+const RECENT_FILES_POPUP_MIN_WIDTH: f32 = 220.0;
 
 /// Id shared by the recent-files popup and its toolbar toggle state.
 pub(super) fn recent_files_popup_id() -> egui::Id {
@@ -36,7 +41,7 @@ pub(super) fn show_recent_files_popup(
         .layout(egui::Layout::top_down_justified(egui::Align::Min))
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
-            ui.set_min_width(220.0);
+            ui.set_min_width(RECENT_FILES_POPUP_MIN_WIDTH);
             for entry in recent_files.entries() {
                 if ui
                     .button(recent_scene_label(entry))

@@ -89,9 +89,7 @@ impl StartupText {
     }
 }
 
-/// Ceiling for the 2D texture side requested from a device; also the layout
-/// fallback when no device handle is available.
-pub(crate) const MAX_RENDER_TEXTURE_DIMENSION: u32 = 8192;
+pub(crate) use occluview_tools::MAX_RENDER_TEXTURE_DIMENSION;
 
 /// Binary entry behind the library boundary: install the panic hook, then run
 /// startup. A startup failure writes a crash report, shows a fatal notice, and

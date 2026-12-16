@@ -1,3 +1,6 @@
+//! Union-find with path compression and union by rank for grouping mesh connectivity.
+//! Indices passed to root or union must be below the length supplied at construction.
+
 pub(super) struct DisjointSet {
     parent: Vec<usize>,
     rank: Vec<u8>,

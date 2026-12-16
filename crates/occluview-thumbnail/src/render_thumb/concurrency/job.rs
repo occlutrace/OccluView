@@ -83,7 +83,7 @@ where
         .spawn(move || {
             let _permit = permit;
             // Worker panic is caught, the dropped sender reports failure to the receiver.
-            let _ = panic::catch_unwind(AssertUnwindSafe(|| work(tx)));
+            drop(panic::catch_unwind(AssertUnwindSafe(|| work(tx))));
             if timed_out_worker.load(Ordering::Relaxed) {
                 tracing::debug!(
                     "thumbnail worker completed after caller timed out; releasing its burst slot"

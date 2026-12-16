@@ -51,14 +51,12 @@ impl SceneContext<'_> {
                 self.update_persisted_setting(|settings| settings.scroll_behavior = behavior);
             }
             SettingsAction::SetViewportBackground(background) => {
-                self.persistence.settings.viewport_background = background;
-                self.ui.render_preferences_changed = true;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_render_preference(|settings| {
+                    settings.viewport_background = background;
+                });
             }
             SettingsAction::SetShowCutGhost(enabled) => {
-                self.persistence.settings.show_cut_ghost = enabled;
-                self.ui.render_preferences_changed = true;
-                self.persistence.settings_persistence.mark_dirty();
+                self.update_render_preference(|settings| settings.show_cut_ghost = enabled);
             }
             SettingsAction::SetUnitDisplay(unit) => {
                 self.update_persisted_setting(|settings| settings.unit_display = unit);
@@ -81,27 +79,37 @@ impl SceneContext<'_> {
             SettingsAction::CheckForUpdates => {
                 self.persistence.update_notice.request_check(&trigger.ctx);
             }
-            SettingsAction::SetExplicitLanguage(tag) => {
-                self.ui
-                    .locale
-                    .set_preference(crate::i18n::preference::UiLanguagePreference::Explicit(tag));
-                self.mark_language_changed();
-            }
-            SettingsAction::UseSystemLanguage => {
-                self.ui
-                    .locale
-                    .use_system_language(&crate::i18n::os::SystemLocaleSource);
-                self.mark_language_changed();
-            }
+            SettingsAction::SetExplicitLanguage(tag) => self.set_explicit_language(tag),
+            SettingsAction::UseSystemLanguage => self.use_system_language(),
             SettingsAction::OpenAbout => {
-                egui::Popup::close_id(&trigger.ctx, settings_popup_id());
+                close_settings_popup(trigger);
                 self.ui.information_dialog = InformationDialog::About;
             }
             SettingsAction::OpenShortcuts => {
-                egui::Popup::close_id(&trigger.ctx, settings_popup_id());
+                close_settings_popup(trigger);
                 self.ui.information_dialog = InformationDialog::KeyboardMouse;
             }
         }
+    }
+
+    fn set_explicit_language(&mut self, tag: &'static str) {
+        self.ui
+            .locale
+            .set_preference(crate::i18n::preference::UiLanguagePreference::Explicit(tag));
+        self.mark_language_changed();
+    }
+
+    fn use_system_language(&mut self) {
+        self.ui
+            .locale
+            .use_system_language(&crate::i18n::os::SystemLocaleSource);
+        self.mark_language_changed();
+    }
+
+    fn update_render_preference(&mut self, update: impl FnOnce(&mut crate::settings::Settings)) {
+        update(&mut self.persistence.settings);
+        self.ui.render_preferences_changed = true;
+        self.persistence.settings_persistence.mark_dirty();
     }
 
     fn update_persisted_setting(&mut self, update: impl FnOnce(&mut crate::settings::Settings)) {
@@ -114,6 +122,10 @@ impl SceneContext<'_> {
         // Send the localized native title on the next frame.
         self.ui.native_title_sent = false;
     }
+}
+
+fn close_settings_popup(trigger: &egui::Response) {
+    egui::Popup::close_id(&trigger.ctx, settings_popup_id());
 }
 
 #[cfg(test)]

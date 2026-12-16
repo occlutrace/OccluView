@@ -2,6 +2,9 @@
 
 use eframe::egui;
 
+/// Minimum vertices required for a selection polygon.
+const MIN_POLYGON_VERTICES: usize = 3;
+
 /// 2D screen-space point in f64 for the intersection predicates.
 #[derive(Clone, Copy)]
 pub(super) struct ScreenPoint {
@@ -106,7 +109,7 @@ fn on_segment(a: ScreenPoint, b: ScreenPoint, point: ScreenPoint) -> bool {
 #[inline]
 fn polygon_contains(point: ScreenPoint, polygon: &[ScreenPoint]) -> bool {
     let vertex_count = polygon.len();
-    if vertex_count < 3 {
+    if vertex_count < MIN_POLYGON_VERTICES {
         return false;
     }
     let mut inside = false;

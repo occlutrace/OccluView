@@ -1,6 +1,6 @@
 //! Tests for geometry control, limits and cancellation.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use glam::{DAffine3, DVec3};
 
@@ -329,38 +329,6 @@ fn deadline_and_work_caps_are_honest_in_builds() {
     }
 }
 
-/// Attempts allowed for a cancellation to land at one operation boundary.
-const CANCEL_ATTEMPTS: usize = 16;
-
-/// Run `work` while a thread cancels it once `due` holds; returns the delay after cancel.
-fn run_then_cancel<R>(
-    control: &GeometryControl,
-    flag: CancelFlag,
-    due: impl Fn(&GeometryControl) -> bool + Send,
-    work: impl FnOnce() -> R,
-) -> (R, Duration) {
-    let (sent, received) = std::sync::mpsc::channel();
-    let (ready, ready_rx) = std::sync::mpsc::channel();
-    std::thread::scope(|scope| {
-        let echo = control.clone();
-        scope.spawn(move || {
-            ready.send(()).unwrap();
-            let started = Instant::now();
-            while !due(&echo) && started.elapsed() < Duration::from_secs(2) {
-                std::thread::yield_now();
-            }
-            let at = Instant::now();
-            flag.cancel();
-            sent.send(at).unwrap();
-        });
-        ready_rx.recv().unwrap();
-        let result = work();
-        let terminal = Instant::now();
-        let cancelled = received.recv().unwrap();
-        (result, terminal.saturating_duration_since(cancelled))
-    })
-}
-
 #[test]
 fn cancel_every_stage_of_surface_index() {
     let (positions, indices) = plane(90, 0.4);
@@ -375,46 +343,31 @@ fn cancel_every_stage_of_surface_index() {
         panic!("baseline index");
     };
     drop(index);
-    let operations = baseline.counters().operations;
+    let checkpoints = baseline.test_checkpoint_count();
+    assert!(checkpoints > 10, "baseline build must visit checkpoints");
     for numerator in [1, 3, 6, 8, 9] {
-        let boundary = operations * numerator / 10;
-        let stopped = (0..CANCEL_ATTEMPTS).any(|_| {
-            let flag = CancelFlag::new();
-            let control = GeometryControl::new(
-                flag.clone(),
-                Duration::from_secs(10),
-                GeometryLimits::default(),
-            );
-            let (result, lag) = run_then_cancel(
-                &control,
-                flag,
-                |echo| echo.counters().operations >= boundary,
-                || {
-                    SurfaceIndex::build_controlled(
-                        soup(&positions, &indices),
-                        DAffine3::IDENTITY,
-                        &control,
-                    )
-                },
-            );
-            assert!(lag < Duration::from_millis(100));
-            let stopped = matches!(
+        let target = checkpoints * numerator / 10;
+        let control = GeometryControl::new(
+            CancelFlag::new(),
+            Duration::from_secs(10),
+            GeometryLimits::default(),
+        );
+        control.test_cancel_at_checkpoint(target);
+        let result = SurfaceIndex::build_controlled(
+            soup(&positions, &indices),
+            DAffine3::IDENTITY,
+            &control,
+        );
+        assert!(
+            matches!(
                 result,
                 BuildOutcome::Partial {
                     reason: GeometryStop::Cancelled
                 }
-            );
-            assert!(
-                stopped || matches!(result, BuildOutcome::Complete(_)),
-                "a cancel either stops the build or arrives after it"
-            );
-            drop(result);
-            if stopped {
-                assert_eq!(control.counters().memory_bytes, 0);
-            }
-            stopped
-        });
-        assert!(stopped, "no cancel landed at {numerator}/10 of the build");
+            ),
+            "cancel checkpoint {numerator}/10 must stop the build"
+        );
+        assert_eq!(control.counters().memory_bytes, 0);
     }
     assert_inner_query_cancelled();
 }
@@ -423,35 +376,39 @@ fn assert_inner_query_cancelled() {
     let positions = [0., 0., 0., 10., 0., 0., 0., 10., 0.];
     let indices: Vec<u32> = (0..40_000).flat_map(|_| [0, 1, 2]).collect();
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
-    let stopped = (0..CANCEL_ATTEMPTS).any(|_| {
-        let flag = CancelFlag::new();
+    let baseline = GeometryControl::new(
+        CancelFlag::new(),
+        Duration::from_secs(10),
+        GeometryLimits {
+            single_query_tests: u64::MAX,
+            ..Default::default()
+        },
+    );
+    let outcome = index.nearest_controlled(DVec3::new(2., 2., 1.), 2., &baseline);
+    assert!(matches!(outcome, QueryOutcome::Complete(Some(_))));
+    let checkpoints = baseline.test_checkpoint_count();
+    assert!(checkpoints > 2, "baseline query must visit checkpoints");
+    for numerator in [2, 5, 8] {
+        let target = checkpoints * numerator / 10;
         let control = GeometryControl::new(
-            flag.clone(),
+            CancelFlag::new(),
             Duration::from_secs(10),
             GeometryLimits {
                 single_query_tests: u64::MAX,
                 ..Default::default()
             },
         );
-        let (result, lag) = run_then_cancel(
-            &control,
-            flag,
-            |echo| echo.counters().triangle_tests >= 128,
-            || index.nearest_controlled(DVec3::new(2., 2., 1.), 2., &control),
-        );
-        assert!(lag < Duration::from_millis(100));
-        let stopped = matches!(
-            result,
-            QueryOutcome::Interrupted {
-                reason: GeometryStop::Cancelled,
-                ..
-            }
-        );
+        control.test_cancel_at_checkpoint(target);
+        let result = index.nearest_controlled(DVec3::new(2., 2., 1.), 2., &control);
         assert!(
-            stopped || matches!(result, QueryOutcome::Complete(_)),
-            "a cancel either stops the query or arrives after it"
+            matches!(
+                result,
+                QueryOutcome::Interrupted {
+                    reason: GeometryStop::Cancelled,
+                    ..
+                }
+            ),
+            "cancel checkpoint {numerator}/10 must stop the query"
         );
-        stopped
-    });
-    assert!(stopped, "no cancel landed inside the query");
+    }
 }

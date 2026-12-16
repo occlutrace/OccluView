@@ -227,6 +227,3 @@ pub fn sculpt_surface_light_intensity(strength: f32) -> f32 {
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-mod gpu_tests;

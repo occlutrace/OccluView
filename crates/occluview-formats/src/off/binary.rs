@@ -8,6 +8,59 @@ use crate::error::FormatError;
 
 /// Read admitted `OFF BINARY` bytes with any BOM already stripped; the prefix is already verified.
 pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
+    let (v_count, f_count, mut cur) = parse_binary_header(bytes)?;
+
+    let mut builder = MeshBuilder::new()
+        .with_name("OFF")
+        .from_input_of(bytes.len());
+    for _ in 0..v_count {
+        let x = read_f32_be(bytes, &mut cur)?;
+        let y = read_f32_be(bytes, &mut cur)?;
+        let z = read_f32_be(bytes, &mut cur)?;
+        builder.push_vertex(Vertex::at(Vec3::new(x, y, z)));
+    }
+
+    for _ in 0..f_count {
+        let n = read_count(bytes, &mut cur)?;
+        if n < 3 {
+            for k in 0..n {
+                read_face_vertex(bytes, &mut cur, k, v_count)?;
+            }
+            let color_components = read_count(bytes, &mut cur)?;
+            for _ in 0..color_components {
+                // Color component value is unused, read errors still propagate.
+                let _ = read_f32_be(bytes, &mut cur)?;
+            }
+            continue;
+        }
+        let mut idxs: Vec<u32> =
+            Vec::with_capacity(bounded_capacity::<u32>(n, bytes.len().saturating_sub(cur)));
+        for k in 0..n {
+            let idx = read_face_vertex(bytes, &mut cur, k, v_count)?;
+            idxs.push(idx);
+        }
+        let color_components = read_count(bytes, &mut cur)?;
+        for _ in 0..color_components {
+            // Color component value is unused, read errors still propagate.
+            let _ = read_f32_be(bytes, &mut cur)?;
+        }
+        let f0 = idxs[0];
+        for w in idxs[1..].windows(2) {
+            builder.push_triangle(f0, w[0], w[1]);
+        }
+    }
+
+    if cur != bytes.len() {
+        return Err(FormatError::Malformed {
+            format: "OFF (binary)",
+            offset: cur,
+            reason: "data remains after the declared elements".to_string(),
+        });
+    }
+    builder.build().map_err(FormatError::Core)
+}
+
+fn parse_binary_header(bytes: &[u8]) -> Result<(usize, usize, usize), FormatError> {
     // The header line starts with "OFF BINARY" and may carry a comment before
     // the newline; the counts begin after it.
     let prefix = b"OFF BINARY";
@@ -41,15 +94,8 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
         });
     }
     let mut cur = cursor_start;
-    let read_count = |off: &mut usize| -> Result<usize, FormatError> {
-        usize::try_from(read_i32_be(bytes, off)?).map_err(|_| FormatError::Malformed {
-            format: "OFF (binary)",
-            offset: *off - 4,
-            reason: "structural counts must be nonnegative integers".to_string(),
-        })
-    };
-    let v_count = read_count(&mut cur)?;
-    let f_count = read_count(&mut cur)?;
+    let v_count = read_count(bytes, &mut cur)?;
+    let f_count = read_count(bytes, &mut cur)?;
     let edge_count = read_i32_be(bytes, &mut cur)?;
     if edge_count > 0 {
         return Err(FormatError::Malformed {
@@ -58,55 +104,15 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
             reason: "edge records are not supported; expected an edge count of 0".to_string(),
         });
     }
+    Ok((v_count, f_count, cur))
+}
 
-    let mut builder = MeshBuilder::new()
-        .with_name("OFF")
-        .from_input_of(bytes.len());
-    for _ in 0..v_count {
-        let x = read_f32_be(bytes, &mut cur)?;
-        let y = read_f32_be(bytes, &mut cur)?;
-        let z = read_f32_be(bytes, &mut cur)?;
-        builder.push_vertex(Vertex::at(Vec3::new(x, y, z)));
-    }
-
-    for _ in 0..f_count {
-        let n = read_count(&mut cur)?;
-        if n < 3 {
-            for k in 0..n {
-                read_face_vertex(bytes, &mut cur, k, v_count)?;
-            }
-            let color_components = read_count(&mut cur)?;
-            for _ in 0..color_components {
-                // Color component value is unused, read errors still propagate.
-                let _ = read_f32_be(bytes, &mut cur)?;
-            }
-            continue;
-        }
-        let mut idxs: Vec<u32> =
-            Vec::with_capacity(bounded_capacity::<u32>(n, bytes.len().saturating_sub(cur)));
-        for k in 0..n {
-            let idx = read_face_vertex(bytes, &mut cur, k, v_count)?;
-            idxs.push(idx);
-        }
-        let color_components = read_count(&mut cur)?;
-        for _ in 0..color_components {
-            // Color component value is unused, read errors still propagate.
-            let _ = read_f32_be(bytes, &mut cur)?;
-        }
-        let f0 = idxs[0];
-        for w in idxs[1..].windows(2) {
-            builder.push_triangle(f0, w[0], w[1]);
-        }
-    }
-
-    if cur != bytes.len() {
-        return Err(FormatError::Malformed {
-            format: "OFF (binary)",
-            offset: cur,
-            reason: "data remains after the declared elements".to_string(),
-        });
-    }
-    builder.build().map_err(FormatError::Core)
+fn read_count(bytes: &[u8], off: &mut usize) -> Result<usize, FormatError> {
+    usize::try_from(read_i32_be(bytes, off)?).map_err(|_| FormatError::Malformed {
+        format: "OFF (binary)",
+        offset: *off - 4,
+        reason: "structural counts must be nonnegative integers".to_string(),
+    })
 }
 
 fn read_i32_be(bytes: &[u8], off: &mut usize) -> Result<i32, FormatError> {

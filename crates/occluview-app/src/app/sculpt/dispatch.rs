@@ -15,6 +15,9 @@ use super::input::{
     collect_sculpt_pointer_events, pointer_changed,
 };
 
+/// Maximum accumulated hold time before a held dab is admitted in seconds.
+const SCULPT_HOLD_DAB_MAX_SEC: f32 = 0.12;
+
 impl SceneContext<'_> {
     /// Returns `true` when the sculpt brush owns this frame's viewport input.
     pub(in crate::app) fn handle_sculpt_drag(
@@ -177,7 +180,7 @@ impl SceneContext<'_> {
         let hold_seconds = if is_moving {
             0.0
         } else {
-            (previous_hold_seconds + frame.dt.max(0.0)).min(0.12)
+            (previous_hold_seconds + frame.dt.max(0.0)).min(SCULPT_HOLD_DAB_MAX_SEC)
         };
         if !is_moving && hold_seconds < HOLD_DAB_INTERVAL_SEC {
             if let Some(stroke) = self.tools.sculpt.stroke.as_mut() {

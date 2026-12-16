@@ -287,4 +287,4 @@ impl SceneContext<'_> {
 }
 
 #[cfg(test)]
-mod panel_tests;
+mod tests;

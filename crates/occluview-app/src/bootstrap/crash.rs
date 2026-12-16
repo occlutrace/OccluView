@@ -8,6 +8,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use crate::desktop::app_paths;
+use crate::ui::format::push_text;
 
 pub(super) const CRASH_LOG_CAPACITY: usize = 50;
 
@@ -44,11 +45,10 @@ pub(super) fn write_report(kind: &str, details: &str) -> Option<PathBuf> {
             };
             if file.write_all(report.as_bytes()).is_ok() {
                 // Best effort; the report bytes already reached the file.
-                let _ = file.sync_all();
+                drop(file.sync_all());
                 return Some(path);
             }
-            // Best-effort cleanup of the partially written report file.
-            let _ = std::fs::remove_file(path);
+            occluview_formats::remove_best_effort(&path);
             break;
         }
     }
@@ -157,7 +157,7 @@ fn trim_startup_journal(path: &Path) {
         format!("{kept}\n")
     };
     // Best-effort trim; a later append retries the journal trim.
-    let _ = std::fs::write(path, kept);
+    drop(std::fs::write(path, kept));
 }
 
 fn recent_startup_stages() -> String {
@@ -290,12 +290,10 @@ fn is_path_field_name(name: &str) -> bool {
 
 impl tracing::field::Visit for CrashLogVisitor {
     fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
-        use std::fmt::Write as _;
         if field.name() == "message" {
             let rendered = format!("{value:?}");
             self.message = Some(rendered.trim_matches('"').to_owned());
-            // String formatting cannot fail.
-            let _ = write!(self.text, " {rendered}");
+            push_text(&mut self.text, format_args!(" {rendered}"));
             return;
         }
         let rendered = format!("{value:?}");
@@ -303,11 +301,9 @@ impl tracing::field::Visit for CrashLogVisitor {
             self.path_count = Some(rendered.clone());
         }
         if is_path_field_name(field.name()) || is_path_shaped(&rendered) {
-            // String formatting cannot fail.
-            let _ = write!(self.text, " {}=<redacted>", field.name());
+            push_text(&mut self.text, format_args!(" {}=<redacted>", field.name()));
         } else {
-            // String formatting cannot fail.
-            let _ = write!(self.text, " {}={rendered}", field.name());
+            push_text(&mut self.text, format_args!(" {}={rendered}", field.name()));
         }
     }
 }
@@ -360,7 +356,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for SceneLoadLogLayer 
             meta.target()
         );
         // Best-effort scene-load log write; tracing must not fail on disk errors.
-        let _ = writeln!(&mut *guard, "{line}");
+        drop(writeln!(&mut *guard, "{line}"));
     }
 }
 

@@ -236,7 +236,7 @@ fn a_file_of_face_corners_cannot_outgrow_itself_without_limit() {
     use std::fmt::Write as _;
     let mut obj = String::new();
     for index in 0..100 {
-        let _ = writeln!(obj, "v {}.0 {}.0 {}.0", index % 7, index % 5, index % 3);
+        let _ignored = writeln!(obj, "v {}.0 {}.0 {}.0", index % 7, index % 5, index % 3);
     }
     for _ in 0..40_000 {
         obj.push_str("f 1 2 3\n");

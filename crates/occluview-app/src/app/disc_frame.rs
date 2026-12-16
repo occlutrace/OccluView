@@ -15,6 +15,15 @@ use crate::viewer::{project_world_to_viewport, viewport_ray};
 /// Wheel travel in screen pixels per disc-radius notch in Cut View and Bridge Split.
 const DISC_WHEEL_PX_PER_NOTCH: f32 = 50.0;
 
+/// Default contour tint for layers without a stored tint.
+const DEFAULT_CONTOUR_TINT: [f32; 4] = [0.55, 0.6, 0.68, 1.0];
+
+/// Number of vertex indices that make up one mesh triangle.
+const VERTICES_PER_TRIANGLE: usize = 3;
+
+/// Smallest camera orthographic height used as a divisor in points.
+const MIN_ORTHOGRAPHIC_HEIGHT: f32 = 1.0e-3;
+
 /// A per-layer contour tint keyed by layer id, shared by the viewport and slice.
 pub(super) fn contour_tint(scene: &Scene) -> impl Fn(SceneMeshId) -> egui::Color32 + '_ {
     move |id| {
@@ -22,7 +31,7 @@ pub(super) fn contour_tint(scene: &Scene) -> impl Fn(SceneMeshId) -> egui::Color
             .meshes()
             .iter()
             .find(|entry| entry.id() == id)
-            .map_or([0.55, 0.6, 0.68, 1.0], |entry| entry.tint);
+            .map_or(DEFAULT_CONTOUR_TINT, |entry| entry.tint);
         cut_overlay::contour_color(tint)
     }
 }
@@ -31,8 +40,8 @@ pub(super) fn contour_tint(scene: &Scene) -> impl Fn(SceneMeshId) -> egui::Color
 /// vertex normals, normalized, `+Y` when that sum is zero-length or
 /// non-finite. `None` when the index or a vertex is out of range.
 pub(super) fn triangle_world_normal(entry: &SceneMesh, triangle_index: usize) -> Option<Vec3> {
-    let base = triangle_index.checked_mul(3)?;
-    let end = base.checked_add(3)?;
+    let base = triangle_index.checked_mul(VERTICES_PER_TRIANGLE)?;
+    let end = base.checked_add(VERTICES_PER_TRIANGLE)?;
     let tri = entry.mesh.indices().get(base..end)?;
     let vertices = entry.mesh.vertices();
     let mut sum = Vec3::ZERO;
@@ -130,7 +139,8 @@ pub(super) fn disc_screen_placement(
         project_world_to_viewport(camera, viewport_rect, disc.center).map(|(screen, _)| screen)
     });
     let radius = pose.map_or(0.0, |disc| {
-        disc.radius_mm * viewport_rect.height().max(1.0) / camera.orthographic_height.max(1.0e-3)
+        disc.radius_mm * viewport_rect.height().max(1.0)
+            / camera.orthographic_height.max(MIN_ORTHOGRAPHIC_HEIGHT)
     });
     (center, radius)
 }
@@ -210,7 +220,7 @@ mod tests {
     fn triangle_world_normal_rejects_the_largest_triangle_index_without_overflowing() {
         let entry = SceneMesh::new(Mesh::empty());
 
-        assert!(triangle_world_normal(&entry, usize::MAX / 3).is_none());
-        assert!(triangle_world_normal(&entry, usize::MAX / 3 + 1).is_none());
+        assert!(triangle_world_normal(&entry, usize::MAX / VERTICES_PER_TRIANGLE).is_none());
+        assert!(triangle_world_normal(&entry, usize::MAX / VERTICES_PER_TRIANGLE + 1).is_none());
     }
 }

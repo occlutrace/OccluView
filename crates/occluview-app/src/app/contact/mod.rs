@@ -7,9 +7,6 @@ mod details;
 mod hover;
 
 #[cfg(test)]
-mod layout_tests;
-
-#[cfg(test)]
 mod tests;
 
 pub(in crate::app) use bar::occupied_contact_bar_rect;

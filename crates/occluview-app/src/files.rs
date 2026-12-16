@@ -60,27 +60,40 @@ fn recent_files_path() -> Option<PathBuf> {
     crate::desktop::app_paths::app_state_dir().map(|base| base.join(RECENT_FILES_FILE))
 }
 
-pub(crate) fn save_recent_files(recent_files: &RecentFiles, may_write_recent: bool) {
-    if !may_write_recent {
-        return;
-    }
-    let stored = match recent_files.serialize() {
-        Ok(stored) => stored,
+fn serialize_recent_files(recent_files: &RecentFiles) -> Option<String> {
+    match recent_files.serialize() {
+        Ok(stored) => Some(stored),
         Err(error) => {
             tracing::warn!(
                 kind = ?error.classify(),
                 "recent files serialization failed"
             );
-            return;
+            None
         }
-    };
-    let Some(path) = recent_files_path() else {
-        return;
-    };
+    }
+}
+
+fn ensure_recent_files_directory(path: &std::path::Path) -> bool {
     if let Some(parent) = path.parent()
         && let Err(e) = std::fs::create_dir_all(parent)
     {
         tracing::warn!(error = ?e, "recent files directory create failed");
+        return false;
+    }
+    true
+}
+
+pub(crate) fn save_recent_files(recent_files: &RecentFiles, may_write_recent: bool) {
+    if !may_write_recent {
+        return;
+    }
+    let Some(stored) = serialize_recent_files(recent_files) else {
+        return;
+    };
+    let Some(path) = recent_files_path() else {
+        return;
+    };
+    if !ensure_recent_files_directory(&path) {
         return;
     }
     if let Err(e) = std::fs::write(path, stored) {

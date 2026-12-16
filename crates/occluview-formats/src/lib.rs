@@ -1,10 +1,5 @@
 //! 3D file format readers and writers for OccluView meshes.
-//!
-//! Readers cover STL, PLY, OBJ, OFF and GLB; `.gltf` and 3MF are deferred with
-//! [`FormatError::Deferred`]. Writers produce binary STL, binary little-endian PLY, OBJ
-//! and textured GLB. Units are reported, not applied. STL, PLY and OBJ apply
-//! [`MeshShading`] to triangle meshes; GLB and OFF always reconstruct.
-
+#![doc = include_str!("../README.md")]
 #![deny(unsafe_code)]
 #![cfg_attr(
     test,
@@ -27,7 +22,7 @@ pub mod error;
 pub mod glb_writer;
 pub mod gltf;
 #[cfg(test)]
-mod load_perf_tests;
+mod load_perf;
 mod memory;
 pub mod obj;
 pub mod off;
@@ -72,9 +67,33 @@ pub use glb_writer::write_textured_glb;
 pub use memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
 pub use probe::{FormatKind, probe};
 pub use write::{
-    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning,
+    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, remove_best_effort,
     resolve_overwrite_destination, write_mesh, write_mesh_overwrite, write_mesh_to_new_file,
 };
+
+/// Untrusted-input entry points used by the standalone fuzz crate.
+#[cfg(feature = "fuzz")]
+pub mod fuzz {
+    /// Exercise OBJ companion directives and material property validation in memory.
+    pub fn companions(obj: &[u8], material: &[u8]) {
+        drop(super::companions::used_face_material(obj));
+        let _ignored = super::companions::directive_values(obj, "mtllib")
+            .take(super::companions::MAX_MATERIAL_LIBRARIES)
+            .count();
+        if let Ok(text) = std::str::from_utf8(material) {
+            let lines: Vec<&str> = text.lines().collect();
+            drop(super::companions::validate_material_properties(&lines));
+            for line in &lines {
+                drop(super::companions::directives(line.as_bytes(), "map_Kd"));
+            }
+        }
+    }
+
+    /// Decode untrusted PNG or JPEG texture bytes through the bounded decoder.
+    pub fn texture(bytes: &[u8]) {
+        drop(super::texture_decode::decode_embedded_raster(bytes, "fuzz"));
+    }
+}
 
 /// Return `value`, or [`FormatError::Malformed`] if not finite.
 pub(crate) fn finite_coordinate(

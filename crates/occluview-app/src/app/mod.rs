@@ -5,6 +5,9 @@
 
 use std::time::Duration;
 
+#[path = "../ui/mod.rs"]
+pub(crate) mod ui;
+
 #[cfg(test)]
 use std::sync::Arc;
 #[cfg(test)]
@@ -33,6 +36,7 @@ const FOREGROUND_PULSE_DURATION: Duration = Duration::from_millis(250);
 const NON_WINDOWS_OPEN_REQUEST_REPAINT_INTERVAL: Duration = Duration::from_millis(50);
 
 #[cfg(test)]
+#[path = "tests/accessibility.rs"]
 mod accessibility_tests;
 
 mod align;
@@ -42,6 +46,7 @@ pub(crate) mod layer_edits;
 mod measure;
 
 #[cfg(test)]
+#[path = "tests/app_provenance.rs"]
 mod app_provenance_tests;
 
 mod recent_popup;
@@ -56,16 +61,19 @@ mod app_test_support;
 mod third_party;
 
 #[cfg(test)]
+#[path = "tests/app_toolbar.rs"]
 mod app_toolbar_tests;
 
 mod viewport;
 
 #[cfg(test)]
+#[path = "tests/app_wheel_routing.rs"]
 mod app_wheel_routing_tests;
 
 mod workspace_commands;
 
 #[cfg(test)]
+#[path = "tests/app_workspace_ui.rs"]
 mod app_workspace_ui_tests;
 
 mod bridge_split;
@@ -96,6 +104,7 @@ mod load_errors;
 mod loading;
 
 #[cfg(test)]
+#[path = "tests/loading.rs"]
 mod loading_tests;
 
 mod mesh_edit;

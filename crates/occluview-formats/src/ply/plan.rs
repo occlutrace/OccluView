@@ -1,3 +1,6 @@
+//! Maps PLY vertex properties to position, normal, color and UV fields, skipping unknown names.
+//! A nonempty vertex element with only list properties is refused.
+
 use super::header::{Element, Property, ScalarType};
 use crate::error::FormatError;
 

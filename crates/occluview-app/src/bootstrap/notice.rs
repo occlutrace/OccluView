@@ -14,6 +14,9 @@ use std::time::Instant;
 
 use super::StartupText;
 
+/// Poll interval while waiting for the fatal notice to close, in milliseconds.
+const NOTICE_POLL_INTERVAL_MS: u64 = 50;
+
 pub(super) fn show_fatal_notice(report_path: Option<&Path>, details: &str, text: &StartupText) {
     #[cfg(windows)]
     {
@@ -103,22 +106,40 @@ fn fatal_report_body(text: &StartupText, report_path: Option<&Path>) -> String {
 }
 
 #[cfg(all(not(windows), not(target_os = "macos")))]
+fn try_notification_channel(channel: &str, title: &str, body: &str, urgency: &str) -> bool {
+    let Some((program, args)) = notification_command(channel, title, body, urgency) else {
+        return false;
+    };
+    match run_notification(&program, &args) {
+        Ok(true) => notice_delivered(channel),
+        Ok(false) => notice_not_accepted(channel),
+        Err(error) => notice_run_failed(channel, &error),
+    }
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn notice_delivered(channel: &str) -> bool {
+    tracing::info!(channel, "startup notice shown to the operator");
+    true
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn notice_not_accepted(channel: &str) -> bool {
+    tracing::warn!(channel, "the desktop did not accept the notice");
+    false
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn notice_run_failed(channel: &str, error: &std::io::Error) -> bool {
+    tracing::warn!(channel, %error, "the notice program could not be run");
+    false
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
 fn notify_desktop(title: &str, body: &str, urgency: &str) -> &'static str {
     for channel in NOTIFICATION_CHANNELS {
-        let Some((program, args)) = notification_command(channel, title, body, urgency) else {
-            continue;
-        };
-        match run_notification(&program, &args) {
-            Ok(true) => {
-                tracing::info!(channel, "startup notice shown to the operator");
-                return channel;
-            }
-            Ok(false) => {
-                tracing::warn!(channel, "the desktop did not accept the notice");
-            }
-            Err(error) => {
-                tracing::warn!(channel, %error, "the notice program could not be run");
-            }
+        if try_notification_channel(channel, title, body, urgency) {
+            return channel;
         }
     }
     tracing::error!(
@@ -174,7 +195,7 @@ pub(super) fn run_notification(program: &str, args: &[String]) -> std::io::Resul
                 );
                 return Ok(true);
             }
-            None => std::thread::sleep(std::time::Duration::from_millis(50)),
+            None => std::thread::sleep(std::time::Duration::from_millis(NOTICE_POLL_INTERVAL_MS)),
         }
     }
 }

@@ -2,7 +2,9 @@
 
 use std::num::NonZeroU64;
 
-macro_rules! define_id {
+pub(crate) use occluview_tools::ids::{SceneEpoch, SceneId, SceneKey};
+
+macro_rules! define_pane_id {
     ($name:ident, $doc:literal) => {
         #[doc = $doc]
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -27,46 +29,10 @@ macro_rules! define_id {
     };
 }
 
-define_id!(
-    SceneId,
-    "Identity of a workspace scene; never derived from its name or position."
-);
-
-define_id!(
+define_pane_id!(
     PaneId,
     "Identity of one workspace view; never derived from its screen position."
 );
-
-define_id!(
-    SceneEpoch,
-    "Monotonic lifetime token that distinguishes reuse after undo or replacement."
-);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct SceneKey {
-    pub(crate) id: SceneId,
-    pub(crate) epoch: SceneEpoch,
-}
-
-impl SceneKey {
-    pub(crate) const INITIAL: Self = Self::new(SceneId::INITIAL, SceneEpoch::INITIAL);
-
-    #[must_use]
-    pub(crate) const fn new(id: SceneId, epoch: SceneEpoch) -> Self {
-        Self { id, epoch }
-    }
-
-    #[cfg(test)]
-    pub(crate) const fn from_raw_for_test(id: u64, epoch: u64) -> Option<Self> {
-        let Some(id) = SceneId::from_raw_for_test(id) else {
-            return None;
-        };
-        let Some(epoch) = SceneEpoch::from_raw_for_test(epoch) else {
-            return None;
-        };
-        Some(Self::new(id, epoch))
-    }
-}
 
 /// Checked identity source that never reuses or wraps a value.
 #[derive(Clone, Debug)]

@@ -12,6 +12,9 @@ use crate::{
     BridgeSplitError, EditVertex, MeshEditBuffers, MeshTopology, validate_bridge_split_part,
 };
 
+const ALIAS_COLOR: [u8; 4] = [19, 81, 207, 255];
+const TANGENT_COLOR: [u8; 4] = [27, 91, 203, 255];
+
 #[test]
 fn thin_but_nonzero_cut_cap_remains_manufacturable() {
     let mesh = MeshEditBuffers {
@@ -83,9 +86,7 @@ fn surface_cap_keeps_valid_loops_when_another_loop_is_unusable() {
     );
 }
 
-#[test]
-fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
-    const ALIAS_COLOR: [u8; 4] = [19, 81, 207, 255];
+fn invalid_nested_rim_mesh() -> (MeshEditBuffers, Vec<[u32; 2]>, u32) {
     let rings = [
         vec![
             [0.0, 0.0, 0.0],
@@ -134,7 +135,14 @@ fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
     }
     mesh.indices
         .extend_from_slice(&[alias, alias + 1, alias + 2]);
+    (mesh, cut_edges, alias)
+}
 
+fn invalid_nested_rim_provenance(
+    mesh: &MeshEditBuffers,
+    cut_edges: &[[u32; 2]],
+    alias: u32,
+) -> ClipProvenance {
     let lineage = |vertex| VertexLineage {
         key: LineageKey::SourceCorner { vertex, fan: 0 },
         ambiguous: false,
@@ -148,14 +156,17 @@ fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
         .iter()
         .map(|&[first, second]| [lineage(first), lineage(second)])
         .collect();
-    let provenance = ClipProvenance {
+    ClipProvenance {
         corner_lineages,
         cut_edge_lineages,
-    };
-    let source_faces = mesh.triangle_count();
-    let (result, capped) =
-        cap_surface_part_best_effort_with_provenance(mesh, &cut_edges, &provenance, DVec3::Z)
-            .expect("the independent valid region remains usable");
+    }
+}
+
+fn assert_invalid_nested_rim_region_caps_alias(
+    result: &MeshEditBuffers,
+    source_faces: usize,
+    capped: usize,
+) {
     assert_eq!(
         capped, 1,
         "an invalid inner contour cannot disappear into an outer lid"
@@ -182,8 +193,17 @@ fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
 }
 
 #[test]
-fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
-    const TANGENT_COLOR: [u8; 4] = [27, 91, 203, 255];
+fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
+    let (mesh, cut_edges, alias) = invalid_nested_rim_mesh();
+    let provenance = invalid_nested_rim_provenance(&mesh, &cut_edges, alias);
+    let source_faces = mesh.triangle_count();
+    let (result, capped) =
+        cap_surface_part_best_effort_with_provenance(mesh, &cut_edges, &provenance, DVec3::Z)
+            .expect("the independent valid region remains usable");
+    assert_invalid_nested_rim_region_caps_alias(&result, source_faces, capped);
+}
+
+fn ambiguous_nested_rim_mesh() -> (MeshEditBuffers, Vec<[u32; 2]>) {
     let rings = [
         [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]],
         [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0], [1.0, 3.0]],
@@ -221,30 +241,31 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
         indices,
         topology: MeshTopology::TriangleMesh,
     };
+    (mesh, cut_edges)
+}
 
+fn ambiguous_nested_rim_provenance(
+    mesh: &MeshEditBuffers,
+    cut_edges: &[[u32; 2]],
+) -> ClipProvenance {
     let lineage = |vertex| VertexLineage {
         key: LineageKey::SourceCorner { vertex, fan: 0 },
         ambiguous: false,
     };
-    let provenance = ClipProvenance {
+    ClipProvenance {
         corner_lineages: mesh.indices.iter().map(|&vertex| lineage(vertex)).collect(),
         cut_edge_lineages: cut_edges
             .iter()
             .map(|&[first, second]| [lineage(first), lineage(second)])
             .collect(),
-    };
-    let source_faces = mesh.triangle_count();
-    // A tangent face repeats an inner-rim segment at distinct payload vertices;
-    // the conflicting endpoint lineage marks that source edge ambiguous.
-    assert!(matches!(
-        cap_open_part_with_provenance(mesh.clone(), &cut_edges, &provenance, DVec3::Z,),
-        Err(BridgeSplitError::DamagedCutRim { .. })
-    ));
-    // Best-effort mode leaves the ambiguous component uncapped. Only the distant region is capped.
-    let (result, capped) =
-        cap_surface_part_best_effort_with_provenance(mesh, &cut_edges, &provenance, DVec3::Z)
-            .expect("the distant independent region remains cap-able");
+    }
+}
 
+fn assert_ambiguous_rim_caps_distant_region_and_keeps_tangent_face(
+    result: &MeshEditBuffers,
+    capped: usize,
+    source_faces: usize,
+) {
     assert_eq!(capped, 1);
     assert_eq!(result.triangle_count(), source_faces + 2);
     let new_cap_faces = &result.indices.as_chunks::<3>().0[source_faces..];
@@ -286,4 +307,22 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
             .expect("the inner shell keeps its separate rim endpoint");
         assert_ne!(tangent_index, shell_index);
     }
+}
+
+#[test]
+fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
+    let (mesh, cut_edges) = ambiguous_nested_rim_mesh();
+    let provenance = ambiguous_nested_rim_provenance(&mesh, &cut_edges);
+    let source_faces = mesh.triangle_count();
+    // A tangent face repeats an inner-rim segment at distinct payload vertices;
+    // the conflicting endpoint lineage marks that source edge ambiguous.
+    assert!(matches!(
+        cap_open_part_with_provenance(mesh.clone(), &cut_edges, &provenance, DVec3::Z,),
+        Err(BridgeSplitError::DamagedCutRim { .. })
+    ));
+    // Best-effort mode leaves the ambiguous component uncapped. Only the distant region is capped.
+    let (result, capped) =
+        cap_surface_part_best_effort_with_provenance(mesh, &cut_edges, &provenance, DVec3::Z)
+            .expect("the distant independent region remains cap-able");
+    assert_ambiguous_rim_caps_distant_region_and_keeps_tangent_face(&result, capped, source_faces);
 }

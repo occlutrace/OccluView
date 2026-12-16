@@ -90,12 +90,18 @@ fn bench_reads(c: &mut Criterion) {
     let ply = binary_ply(&triangles);
     c.bench_function("stl_binary_read_32k_triangles", |b| {
         b.iter(|| {
-            let _ = black_box(dispatch_by_kind(FormatKind::Stl, black_box(&stl)));
+            drop(black_box(dispatch_by_kind(
+                FormatKind::Stl,
+                black_box(&stl),
+            )));
         });
     });
     c.bench_function("ply_binary_read_32k_triangles", |b| {
         b.iter(|| {
-            let _ = black_box(dispatch_by_kind(FormatKind::Ply, black_box(&ply)));
+            drop(black_box(dispatch_by_kind(
+                FormatKind::Ply,
+                black_box(&ply),
+            )));
         });
     });
 }

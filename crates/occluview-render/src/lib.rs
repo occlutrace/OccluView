@@ -1,7 +1,5 @@
-//! `occluview-render`: the wgpu renderer behind the live GUI viewport, the shell
-//! preview pane and the headless thumbnail worker. WGSL sources live in `shaders/`;
-//! the crate forbids `unsafe`.
-
+//! The wgpu renderer behind the live GUI viewport, shell preview, and thumbnail worker.
+#![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 #![allow(
     clippy::cast_possible_truncation,

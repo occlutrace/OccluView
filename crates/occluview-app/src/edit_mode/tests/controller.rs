@@ -1,0 +1,569 @@
+//! Controller state-machine, selection, and undo tests.
+
+use glam::Vec3;
+
+use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
+use occluview_core::{Mesh, Scene, SceneMesh, ScenePickHit, Vertex};
+
+use super::super::test_fixtures::pick_hit;
+use super::super::*;
+
+/// Two disconnected quads in one soup mesh, for testing whole-object picking.
+pub(super) fn two_object_soup_mesh(name: &str) -> Option<Mesh> {
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    for base_x in [0.0_f32, 10.0] {
+        let quad = [
+            Vec3::new(base_x, 0.0, 0.0),
+            Vec3::new(base_x + 1.0, 0.0, 0.0),
+            Vec3::new(base_x + 1.0, 1.0, 0.0),
+            Vec3::new(base_x, 1.0, 0.0),
+        ];
+        for corner in [quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]] {
+            indices.push(u32::try_from(vertices.len()).unwrap_or(0));
+            vertices.push(Vertex::at(corner));
+        }
+    }
+    Mesh::new(Some(name.to_string()), vertices, indices).ok()
+}
+
+#[test]
+fn bulk_selection_commands_preserve_marks_while_an_edit_is_busy() {
+    for command in [
+        EditModeController::select_all_visible_selections,
+        EditModeController::invert_visible_selections,
+        EditModeController::clear_visible_selections,
+    ] {
+        let mut scene = Scene::new();
+        scene.add(SceneMesh::new(
+            two_triangle_mesh(Some("busy")).expect("valid mesh"),
+        ));
+        let layer = &scene.meshes()[0];
+        let mut controller = EditModeController::new(4, 1_000_000);
+        assert!(controller.begin_face_selection(layer, &scene));
+        assert!(controller.select_face_hit(&scene, pick_hit(0, layer.id(), 0)));
+        let marks_before = controller.selected_faces_for_layer(layer.id());
+        let token = controller
+            .begin_layer_edit(layer, EditModeCommand::DeleteSelectedFaces)
+            .expect("edit starts");
+
+        assert!(!command(&mut controller, &scene));
+        assert_eq!(
+            controller.selected_faces_for_layer(layer.id()),
+            marks_before
+        );
+        assert!(controller.is_busy());
+
+        assert_eq!(controller.finish_edit_noop(token), BusyFinish::Applied);
+        assert!(command(&mut controller, &scene));
+    }
+}
+
+#[test]
+fn controller_records_layer_edit_undo_and_dirty_state() {
+    let layer = SceneMesh::new(Mesh::empty());
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let token = controller.begin_layer_edit(&layer, EditModeCommand::InvertNormals);
+    assert!(token.is_some());
+    assert_eq!(
+        controller.active_layer(),
+        Some(LayerKey::from_scene_mesh_id(layer.id()))
+    );
+    assert_eq!(
+        controller.undo_len(),
+        0,
+        "uncommitted work is not an undo step"
+    );
+
+    let token = token.expect("required test setup or expected result was missing");
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    assert!(controller.is_dirty());
+    assert_eq!(
+        controller.undo_len(),
+        1,
+        "successful work publishes its snapshot"
+    );
+}
+
+#[test]
+fn controller_undo_restores_last_snapshot_for_matching_layer() {
+    let before_mesh = simple_triangle_mesh(Some("before"))
+        .expect("required test setup or expected result was missing");
+    let after_mesh = simple_triangle_mesh(Some("after"))
+        .expect("required test setup or expected result was missing");
+    let layer = SceneMesh::new(before_mesh);
+    let mut current = layer.clone();
+    current.mesh = std::sync::Arc::new(after_mesh);
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let token = controller
+        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    assert_eq!(controller.undo_layer_id(), Some(layer.id()));
+
+    let restored = controller.undo_last_layer_edit(&current);
+    assert!(restored.is_some());
+    let restored = restored.expect("required test setup or expected result was missing");
+
+    assert_eq!(restored.id(), layer.id());
+    assert_eq!(restored.mesh.name(), Some("before"));
+    assert_eq!(restored.mesh.indices(), layer.mesh.indices());
+    assert_eq!(controller.undo_layer_id(), None);
+}
+
+#[test]
+fn controller_undo_rejects_stale_layer_without_popping_history() {
+    let before_mesh = simple_triangle_mesh(Some("before"))
+        .expect("required test setup or expected result was missing");
+    let other_mesh = simple_triangle_mesh(Some("other"))
+        .expect("required test setup or expected result was missing");
+    let layer = SceneMesh::new(before_mesh);
+    let other_layer = SceneMesh::new(other_mesh);
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let token = controller
+        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+
+    assert!(controller.undo_last_layer_edit(&other_layer).is_none());
+    assert_eq!(controller.undo_layer_id(), Some(layer.id()));
+}
+
+#[test]
+fn controller_undo_is_lifo_across_layer_edits() {
+    let first_mesh = simple_triangle_mesh(Some("first"))
+        .expect("required test setup or expected result was missing");
+    let second_mesh = simple_triangle_mesh(Some("second"))
+        .expect("required test setup or expected result was missing");
+    let first = SceneMesh::new(first_mesh);
+    let second = SceneMesh::new(second_mesh);
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let first_token = controller
+        .begin_layer_edit(&first, EditModeCommand::InvertNormals)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(
+        controller.finish_layer_edit_success(first_token),
+        BusyFinish::Applied
+    );
+
+    let second_token = controller
+        .begin_layer_edit(&second, EditModeCommand::InvertNormals)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(
+        controller.finish_layer_edit_success(second_token),
+        BusyFinish::Applied
+    );
+
+    assert_eq!(controller.undo_layer_id(), Some(second.id()));
+    assert_eq!(
+        controller
+            .undo_last_layer_edit(&second)
+            .map(|layer| layer.id()),
+        Some(second.id())
+    );
+    assert_eq!(controller.undo_layer_id(), Some(first.id()));
+    assert_eq!(
+        controller
+            .undo_last_layer_edit(&first)
+            .map(|layer| layer.id()),
+        Some(first.id())
+    );
+}
+
+#[test]
+fn controller_restores_scene_snapshot_when_layer_set_is_unchanged() {
+    let first_mesh = simple_triangle_mesh(Some("first"))
+        .expect("required test setup or expected result was missing");
+    let second_mesh = simple_triangle_mesh(Some("second"))
+        .expect("required test setup or expected result was missing");
+    let mut scene = Scene::new();
+    let first_index = scene.add(SceneMesh::new(first_mesh));
+    scene.add(SceneMesh::new(second_mesh));
+    let layer_id = scene.meshes()[first_index].id();
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let token = controller
+        .begin_scene_edit(&scene, layer_id, EditModeCommand::CutSelectionToNewLayer)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(
+        controller.finish_scene_edit_success(token, &scene),
+        BusyFinish::Applied
+    );
+
+    let mut mutated = scene.clone();
+    mutated.meshes_mut()[0].visible = false;
+
+    let step = controller.undo_last_scene_edit(&mutated, layer_id);
+    assert!(
+        matches!(step, StructuralHistoryStep::Restored(_)),
+        "an unchanged layer set should restore the scene snapshot"
+    );
+    let StructuralHistoryStep::Restored(restored) = step else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert_eq!(restored.meshes().len(), 2);
+    assert!(restored.meshes()[0].visible);
+    assert_eq!(restored.meshes()[0].id(), layer_id);
+}
+
+#[test]
+fn controller_refuses_scene_snapshot_when_layer_was_removed_since() {
+    let first_mesh = simple_triangle_mesh(Some("first"))
+        .expect("required test setup or expected result was missing");
+    let second_mesh = simple_triangle_mesh(Some("second"))
+        .expect("required test setup or expected result was missing");
+    let mut scene = Scene::new();
+    let first_index = scene.add(SceneMesh::new(first_mesh));
+    scene.add(SceneMesh::new(second_mesh));
+    let layer_id = scene.meshes()[first_index].id();
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let token = controller
+        .begin_scene_edit(&scene, layer_id, EditModeCommand::CutSelectionToNewLayer)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(
+        controller.finish_scene_edit_success(token, &scene),
+        BusyFinish::Applied
+    );
+
+    let mut mutated = scene.clone();
+    mutated.remove(1);
+
+    assert!(
+        matches!(
+            controller.undo_last_scene_edit(&mutated, layer_id),
+            StructuralHistoryStep::SceneChanged
+        ),
+        "removing a layer since the snapshot must block the whole-scene restore"
+    );
+    // The snapshot stays intact for the caller to report.
+    assert_eq!(controller.undo_layer_id(), Some(layer_id));
+}
+
+#[test]
+fn controller_refuses_scene_snapshot_when_layer_was_appended_since() {
+    let mesh = simple_triangle_mesh(Some("source"))
+        .expect("required test setup or expected result was missing");
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[index].id();
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let token = controller
+        .begin_scene_edit(&scene, layer_id, EditModeCommand::CutSelectionToNewLayer)
+        .expect("required test setup or expected result was missing");
+    let product = simple_triangle_mesh(Some("product"))
+        .expect("required test setup or expected result was missing");
+    scene.add(SceneMesh::new(product));
+    assert_eq!(
+        controller.finish_scene_edit_success(token, &scene),
+        BusyFinish::Applied
+    );
+
+    let appended = simple_triangle_mesh(Some("appended"))
+        .expect("required test setup or expected result was missing");
+    scene.add(SceneMesh::new(appended));
+
+    assert!(
+        matches!(
+            controller.undo_last_scene_edit(&scene, layer_id),
+            StructuralHistoryStep::SceneChanged
+        ),
+        "an appended layer must block the whole-scene restore that would drop it"
+    );
+    assert_eq!(controller.undo_layer_id(), Some(layer_id));
+}
+
+#[test]
+fn controller_records_failed_layer_edit_as_recoverable_error() {
+    let layer = SceneMesh::new(Mesh::empty());
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let token = controller
+        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
+        .expect("required test setup or expected result was missing");
+
+    assert_eq!(
+        controller.finish_edit_error(token, "failed".to_string()),
+        BusyFinish::Applied
+    );
+    assert!(matches!(
+        controller.state(),
+        EditModeState::Error {
+            layer: active,
+            recoverable: true,
+            ..
+        } if *active == LayerKey::from_scene_mesh_id(layer.id())
+    ));
+}
+
+#[test]
+fn controller_records_face_selection_from_scene_pick_hit() {
+    let mesh = two_triangle_mesh(Some("selectable"))
+        .expect("required test setup or expected result was missing");
+    let mut scene = Scene::new();
+    let layer_index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[layer_index].id();
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let selected = controller.select_face_hit(
+        &scene,
+        ScenePickHit {
+            layer_index,
+            layer_id,
+            triangle_index: 1,
+            point: Vec3::new(2.25, 0.25, 0.0),
+            distance: 10.0,
+        },
+    );
+
+    assert!(selected);
+    assert_eq!(controller.selected_layer_id(), Some(layer_id));
+    assert_eq!(controller.selected_face_count(), 1);
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[false, true]);
+}
+
+#[test]
+fn controller_rejects_stale_face_selection_hit_without_clearing_current_selection() {
+    let mesh = two_triangle_mesh(Some("selectable"))
+        .expect("required test setup or expected result was missing");
+    let mut scene = Scene::new();
+    let layer_index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[layer_index].id();
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    assert!(controller.select_face_hit(
+        &scene,
+        ScenePickHit {
+            layer_index,
+            layer_id,
+            triangle_index: 0,
+            point: Vec3::new(0.25, 0.25, 0.0),
+            distance: 10.0,
+        },
+    ));
+
+    let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
+    let stale_selected = controller.select_face_hit(
+        &scene,
+        ScenePickHit {
+            layer_index,
+            layer_id: stale_layer_id,
+            triangle_index: 1,
+            point: Vec3::new(2.25, 0.25, 0.0),
+            distance: 10.0,
+        },
+    );
+
+    assert!(!stale_selected);
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[true, false]);
+}
+
+#[test]
+fn controller_can_accumulate_invert_and_clear_selection_without_leaving_edit_mode() {
+    let mesh = two_triangle_mesh(Some("selectable"))
+        .expect("required test setup or expected result was missing");
+    let mut scene = Scene::new();
+    let layer_index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[layer_index].id();
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    assert!(controller.begin_face_selection(&scene.meshes()[layer_index], &scene));
+    assert_eq!(controller.selected_layer_id(), Some(layer_id));
+    assert_eq!(controller.selected_face_count(), 0);
+
+    assert!(controller.select_face_hit_with_mode(
+        &scene,
+        ScenePickHit {
+            layer_index,
+            layer_id,
+            triangle_index: 0,
+            point: Vec3::new(0.25, 0.25, 0.0),
+            distance: 10.0,
+        },
+        false,
+    ));
+    assert!(controller.select_face_hit_with_mode(
+        &scene,
+        ScenePickHit {
+            layer_index,
+            layer_id,
+            triangle_index: 1,
+            point: Vec3::new(2.25, 0.25, 0.0),
+            distance: 10.0,
+        },
+        false,
+    ));
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[true, true]);
+
+    assert!(controller.select_face_hit_with_mode(
+        &scene,
+        ScenePickHit {
+            layer_index,
+            layer_id,
+            triangle_index: 0,
+            point: Vec3::new(0.25, 0.25, 0.0),
+            distance: 10.0,
+        },
+        true,
+    ));
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[false, true]);
+
+    assert!(controller.clear_face_selection());
+    assert_eq!(controller.selected_layer_id(), Some(layer_id));
+    assert_eq!(controller.selected_face_count(), 0);
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[false, false]);
+
+    assert!(controller.invert_face_selection());
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[true, true]);
+
+    assert!(controller.clear_face_selection());
+    assert!(controller.select_all_faces());
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[true, true]);
+}
+
+#[test]
+fn controller_clear_resets_state_and_history() {
+    let layer = SceneMesh::new(Mesh::empty());
+    let mut controller = EditModeController::new(4, 1_000_000);
+    let first = controller
+        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(
+        controller.finish_layer_edit_success(first),
+        BusyFinish::Applied
+    );
+    assert_eq!(controller.undo_len(), 1);
+    let token = controller.begin_layer_edit(&layer, EditModeCommand::InvertNormals);
+    assert!(token.is_some());
+    assert!(controller.pending_history_command.is_some());
+
+    controller.clear();
+
+    assert!(matches!(controller.state(), EditModeState::Inactive));
+    assert_eq!(controller.undo_len(), 0);
+    assert_eq!(controller.selected_layer_id(), None);
+    assert!(controller.pending_history_command.is_none());
+    assert!(!controller.is_dirty());
+}
+
+#[test]
+fn object_mode_defaults_off_and_is_mutually_exclusive_with_lasso() {
+    let mut controller = EditModeController::new(4, 1_000_000);
+    assert!(!controller.object_mode());
+    assert!(!controller.lasso_armed());
+
+    assert!(controller.set_object_mode(true));
+    assert!(controller.object_mode());
+    assert!(!controller.lasso_armed());
+
+    assert!(controller.set_lasso_armed(true));
+    assert!(controller.lasso_armed());
+    assert!(!controller.object_mode());
+
+    assert!(controller.set_object_mode(true));
+    assert!(controller.object_mode());
+    assert!(!controller.lasso_armed());
+
+    assert!(controller.set_object_mode(false));
+    assert!(!controller.object_mode());
+    assert!(!controller.lasso_armed());
+    assert!(!controller.set_object_mode(false));
+}
+
+#[test]
+fn object_click_selects_whole_component_accumulating_with_shift_unmark() {
+    let mesh = two_object_soup_mesh("multi-object")
+        .expect("required test setup or expected result was missing");
+    let mut scene = Scene::new();
+    let layer_index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[layer_index].id();
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    assert!(controller.begin_face_selection(&scene.meshes()[layer_index], &scene));
+    assert!(controller.set_object_mode(true));
+
+    assert!(controller.select_component_hit(&scene, pick_hit(layer_index, layer_id, 0), false));
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[true, true, false, false]);
+
+    assert!(controller.select_component_hit(&scene, pick_hit(layer_index, layer_id, 3), false));
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[true, true, true, true]);
+
+    assert!(controller.select_component_hit(&scene, pick_hit(layer_index, layer_id, 1), true));
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[false, false, true, true]);
+
+    assert!(controller.select_component_hit(&scene, pick_hit(layer_index, layer_id, 0), false));
+    assert!(controller.select_component_hit(&scene, pick_hit(layer_index, layer_id, 0), false));
+    let selection = controller
+        .selected_faces_for_layer(layer_id)
+        .expect("required test setup or expected result was missing");
+    assert_eq!(selection.as_slice(), &[true, true, true, true]);
+}
+
+#[test]
+fn object_click_on_a_different_layer_is_a_noop() {
+    let mesh = two_object_soup_mesh("multi-object")
+        .expect("required test setup or expected result was missing");
+    let mut scene = Scene::new();
+    let layer_index = scene.add(SceneMesh::new(mesh));
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    assert!(controller.begin_face_selection(&scene.meshes()[layer_index], &scene));
+    assert!(controller.set_object_mode(true));
+
+    let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
+    assert!(!controller.select_component_hit(
+        &scene,
+        pick_hit(layer_index, stale_layer_id, 0),
+        false,
+    ));
+    assert_eq!(controller.selected_face_count(), 0);
+    assert_eq!(
+        controller.selected_layer_id(),
+        Some(scene.meshes()[layer_index].id()),
+        "a stale layer hit must not change the active layer"
+    );
+}

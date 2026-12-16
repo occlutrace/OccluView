@@ -1,5 +1,5 @@
 //! Mesh editing for `occluview-core` meshes: pure geometry edits and the core adapter.
-
+#![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![cfg_attr(
@@ -60,18 +60,6 @@ pub mod robust;
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-mod holes_matrix_tests;
-
-#[cfg(test)]
-mod holes_socket_tests;
-
-#[cfg(test)]
-mod holes_soup_tests;
-
-#[cfg(test)]
-mod holes_tests;
 
 pub use attributes::{copy_surviving_vertices, remap_triangle_indices};
 

@@ -170,6 +170,14 @@ fn try_render_thumbnail_shared_impl(
     thumbnail_attempt_for_worker_outcome(outcome, worker_request, "stream")
 }
 
+fn send_stream_finished(
+    progress: &std::sync::mpsc::SyncSender<ThumbnailJobProgress<ThumbnailAttempt>>,
+    attempt: ThumbnailAttempt,
+) {
+    // Receiver gone after a timeout, the finish notification is best-effort.
+    drop(progress.send(ThumbnailJobProgress::Finished(attempt)));
+}
+
 /// Worker body for one stream thumbnail; sends `Finished` progress on every return path.
 pub(super) fn render_stream_thumbnail_worker<F>(
     job: StreamThumbnailJob,
@@ -189,19 +197,16 @@ pub(super) fn render_stream_thumbnail_worker<F>(
     } = job;
     let preflight = prepare(extension.as_deref(), bytes.as_ref());
     if Instant::now() >= request.response_deadline() {
-        // Receiver gone after a timeout, the finish notification is best-effort.
-        let _ = progress.send(ThumbnailJobProgress::Finished(
-            ThumbnailAttempt::TransientFailure,
-        ));
+        send_stream_finished(&progress, ThumbnailAttempt::TransientFailure);
         return;
     }
     let plan = match preflight {
         Ok(plan) => plan,
         Err(StreamThumbnailPreflightError::Oversize { byte_len }) => {
-            // Receiver gone after a timeout, the finish notification is best-effort.
-            let _ = progress.send(ThumbnailJobProgress::Finished(ThumbnailAttempt::Bitmap(
-                placeholder_for_oversize_input(spec, byte_len),
-            )));
+            send_stream_finished(
+                &progress,
+                ThumbnailAttempt::Bitmap(placeholder_for_oversize_input(spec, byte_len)),
+            );
             return;
         }
         Err(StreamThumbnailPreflightError::Format(error)) => {
@@ -210,10 +215,10 @@ pub(super) fn render_stream_thumbnail_worker<F>(
                 ?error,
                 "thumbnail stream format inference failed; returning placeholder"
             );
-            // Receiver gone after a timeout, the finish notification is best-effort.
-            let _ = progress.send(ThumbnailJobProgress::Finished(ThumbnailAttempt::Bitmap(
-                placeholder_thumbnail(spec),
-            )));
+            send_stream_finished(
+                &progress,
+                ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec)),
+            );
             return;
         }
     };
@@ -226,10 +231,7 @@ pub(super) fn render_stream_thumbnail_worker<F>(
         )
     });
     if let Some(pixels) = cached {
-        // Receiver gone after a timeout, the finish notification is best-effort.
-        let _ = progress.send(ThumbnailJobProgress::Finished(ThumbnailAttempt::Bitmap(
-            pixels,
-        )));
+        send_stream_finished(&progress, ThumbnailAttempt::Bitmap(pixels));
         return;
     }
 
@@ -246,7 +248,7 @@ pub(super) fn render_stream_thumbnail_worker<F>(
             let result = (|| -> Result<Vec<u8>, ThumbnailError> {
                 let mesh = load_thumbnail_mesh_from_bytes_kind(kind, bytes.as_ref())?;
                 // Receiver gone after a timeout, the prepared notification is best-effort.
-                let _ = progress_for_render.send(ThumbnailJobProgress::Prepared);
+                drop(progress_for_render.send(ThumbnailJobProgress::Prepared));
                 rendering::render_mesh_thumbnail_with_adapter_policy(
                     mesh,
                     spec,
@@ -267,5 +269,5 @@ pub(super) fn render_stream_thumbnail_worker<F>(
             thumbnail_attempt_for_job_result(result, spec, "stream")
         });
     // Receiver gone after a timeout, the finish notification is best-effort.
-    let _ = progress.send(ThumbnailJobProgress::Finished(attempt));
+    drop(progress.send(ThumbnailJobProgress::Finished(attempt)));
 }

@@ -1,3 +1,5 @@
+//! Viewport UI test verifying that Rust source collection skips generated target directories.
+
 use std::path::PathBuf;
 
 use super::*;
@@ -16,7 +18,7 @@ fn source_collector_ignores_generated_target_directories() {
         collect_rust_source_files(&root, &mut files)?;
         Ok(files)
     })();
-    let _ = std::fs::remove_dir_all(&root);
+    drop(std::fs::remove_dir_all(&root));
 
     assert!(collected.is_ok(), "source collection failed: {collected:?}");
     let Ok(files) = collected else {

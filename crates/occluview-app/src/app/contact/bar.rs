@@ -44,6 +44,36 @@ const BAR_SIDE_MIN_WIDTH: f32 = 520.0;
 
 const BAR_EDGE_INSET: f32 = 16.0;
 
+/// Width reserved for the refused status chip, in points.
+const REFUSED_STATUS_WIDTH: f32 = 78.0;
+
+/// Width reserved for the busy spinner in the action row, in points.
+const BUSY_SPINNER_ACTIONS_WIDTH: f32 = 22.0;
+
+/// Size of the busy spinner, in points.
+const BUSY_SPINNER_SIZE_PX: f32 = 14.0;
+
+/// Minimum width of the load slider, in points.
+const LOAD_SLIDER_MIN_WIDTH: f32 = 120.0;
+
+/// Width of the retry chip, in points.
+const RETRY_CHIP_WIDTH: f32 = 78.0;
+
+/// Size of the identity glyph, in points.
+const IDENTITY_ICON_PX: f32 = 16.0;
+
+/// Minimum load control width that shows its numeric value, in points.
+const LOAD_VALUE_MIN_WIDTH: f32 = 170.0;
+
+/// Height of the load slider and value editor, in points.
+const LOAD_CONTROL_HEIGHT_PX: f32 = 18.0;
+
+/// Drag speed of the load value editor, in millimeters per point.
+const LOAD_DRAG_SPEED: f64 = 0.01;
+
+/// Font size of the legend end labels, in points.
+const LEGEND_FONT_PX: f32 = 9.0;
+
 const BAR_LAYERS_GAP: f32 = 12.0;
 
 const CLOSE_BUTTON_WIDTH: f32 = 26.0;
@@ -227,17 +257,21 @@ fn paint_strip(
         paint_identity(ui, view.title);
         ui.add_space(2.0);
         paint_mode_pair(ui, locale, view.mode, request);
-        theme::vertical_divider(ui, CHIP_HEIGHT - 8.0);
+        theme::vertical_divider(ui, CHIP_HEIGHT - theme::metrics::SPACE_M);
 
         let actions_width = DETAILS_BUTTON_WIDTH
             + CLOSE_BUTTON_WIDTH
             + ui.spacing().item_spacing.x * 2.0
             + if view.refused {
-                78.0 + ui.spacing().item_spacing.x
+                REFUSED_STATUS_WIDTH + ui.spacing().item_spacing.x
             } else {
                 0.0
             }
-            + if view.busy { 22.0 } else { 0.0 };
+            + if view.busy {
+                BUSY_SPINNER_ACTIONS_WIDTH
+            } else {
+                0.0
+            };
         let bar_width = rect.width() - FRAME_PADDING_X * 2.0;
         let legend_left = ui.cursor().min.x - (rect.left() + FRAME_PADDING_X);
         let legend_width = contact_bar_legend_width(bar_width, legend_left, actions_width);
@@ -248,10 +282,11 @@ fn paint_strip(
 
         let used = (ui.min_rect().right() - rect.left() - FRAME_PADDING_X).max(0.0)
             + ui.spacing().item_spacing.x;
-        let load_width = (bar_width - used - actions_width).clamp(120.0, SLIDER_WIDTH);
+        let load_width =
+            (bar_width - used - actions_width).clamp(LOAD_SLIDER_MIN_WIDTH, SLIDER_WIDTH);
         paint_load(ui, locale, view.load_mm, request, load_width);
         if view.busy {
-            ui.add(egui::Spinner::new().size(14.0));
+            ui.add(egui::Spinner::new().size(BUSY_SPINNER_SIZE_PX));
         }
         if let Some(status) = view.status.filter(|status| {
             !matches!(
@@ -261,7 +296,7 @@ fn paint_strip(
         }) {
             ui.label(
                 egui::RichText::new(locale.tr(status.key()))
-                    .size(11.0)
+                    .size(theme::metrics::FONT_SMALL_PX)
                     .color(theme::ThemeTokens::from_ui(ui).text_weak()),
             )
             .on_hover_text(locale.tr(status_hint_key(status)));
@@ -304,7 +339,7 @@ fn paint_close_control(
     );
     crate::ui::icons::paint(
         ui.painter(),
-        close_rect.shrink(5.0),
+        close_rect.shrink(theme::metrics::SPACE_COMPACT_PX),
         AppIcon::Close,
         if close_response.hovered() {
             theme::ThemeTokens::from_ui(ui).accent()
@@ -323,7 +358,7 @@ fn paint_close_control(
 fn paint_retry_chip(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager, enabled: bool) -> bool {
     crate::ui::chip::chip(
         ui,
-        78.0,
+        RETRY_CHIP_WIDTH,
         None,
         &locale.tr(crate::i18n::message_id!("contact-retry")),
         crate::ui::chip::ChipState::new(enabled, false),
@@ -363,7 +398,7 @@ fn contact_bar_rect_avoiding_layers(
         (
             viewport_rect.left() + BAR_EDGE_INSET,
             layers.map_or(viewport_rect.top() + BAR_TOP_INSET, |rect| {
-                rect.bottom() + 8.0
+                rect.bottom() + theme::metrics::SPACE_M
             }),
         )
     };
@@ -372,7 +407,10 @@ fn contact_bar_rect_avoiding_layers(
 }
 
 fn paint_identity(ui: &mut egui::Ui, title: &str) {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(IDENTITY_ICON_PX, IDENTITY_ICON_PX),
+        egui::Sense::hover(),
+    );
     crate::ui::icons::paint(
         ui.painter(),
         rect,
@@ -411,7 +449,7 @@ fn paint_load(
     request: &mut ContactBarRequest,
     width: f32,
 ) {
-    let show_value = width >= 170.0;
+    let show_value = width >= LOAD_VALUE_MIN_WIDTH;
     ui.allocate_ui_with_layout(
         egui::vec2(width, CHIP_HEIGHT),
         egui::Layout::left_to_right(egui::Align::Center),
@@ -419,7 +457,7 @@ fn paint_load(
             let label = locale.tr(crate::i18n::message_id!("contact-load-label"));
             let label_response = ui.label(
                 egui::RichText::new(label.clone())
-                    .size(10.5)
+                    .size(theme::metrics::FONT_CAPTION_PX)
                     .color(theme::ThemeTokens::from_ui(ui).text_weak()),
             );
             let item_spacing = ui.spacing().item_spacing.x;
@@ -428,11 +466,11 @@ fn paint_load(
                 - label_response.rect.width()
                 - item_spacing * if show_value { 2.0 } else { 1.0 }
                 - value_width)
-                .max(24.0);
+                .max(theme::metrics::SPACE_2XL);
             ui.spacing_mut().slider_width = slider_width;
             let slider = ui
                 .add_sized(
-                    egui::vec2(slider_width, 18.0),
+                    egui::vec2(slider_width, LOAD_CONTROL_HEIGHT_PX),
                     egui::Slider::new(load_mm, LOAD_MIN_MM..=LOAD_MAX_MM).show_value(false),
                 )
                 .labelled_by(label_response.id)
@@ -441,9 +479,9 @@ fn paint_load(
             let value_changed = if show_value {
                 let value = ui
                     .add_sized(
-                        egui::vec2(LOAD_VALUE_WIDTH, 18.0),
+                        egui::vec2(LOAD_VALUE_WIDTH, LOAD_CONTROL_HEIGHT_PX),
                         egui::DragValue::new(load_mm)
-                            .speed(0.01)
+                            .speed(LOAD_DRAG_SPEED)
                             .range(LOAD_MIN_MM..=LOAD_MAX_MM)
                             .fixed_decimals(2)
                             .suffix(format!(
@@ -472,7 +510,7 @@ fn paint_details_toggle(
 ) {
     if crate::ui::chip::chip(
         ui,
-        92.0,
+        DETAILS_BUTTON_WIDTH,
         None,
         &locale.tr(crate::i18n::message_id!("contact-details")),
         crate::ui::chip::ChipState::new(true, open),
@@ -550,14 +588,14 @@ fn paint_legend(
         egui::pos2(ramp.left(), label_y),
         egui::Align2::LEFT_TOP,
         gap_label,
-        egui::FontId::proportional(9.0),
+        egui::FontId::proportional(LEGEND_FONT_PX),
         theme::ThemeTokens::from_ui(ui).text_muted(),
     );
     painter.text(
         egui::pos2(ramp.right(), label_y),
         egui::Align2::RIGHT_TOP,
         penetration_label,
-        egui::FontId::proportional(9.0),
+        egui::FontId::proportional(LEGEND_FONT_PX),
         theme::ThemeTokens::from_ui(ui).text_muted(),
     );
 }

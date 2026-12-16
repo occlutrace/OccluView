@@ -7,6 +7,9 @@ use super::id::{PaneId, SceneKey};
 use super::input::PaneTarget;
 use super::layout::WorkspaceLayout;
 
+/// Number of RGBA channels in a layer tint.
+const LAYER_TINT_CHANNELS: usize = 4;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum SplitSide {
     Left,
@@ -50,7 +53,7 @@ pub(in crate::app) struct LayerDragPayload {
     pub(in crate::app) source: SceneKey,
     pub(in crate::app) layer: SceneMeshId,
     pub(in crate::app) label: String,
-    pub(in crate::app) tint: [f32; 4],
+    pub(in crate::app) tint: [f32; LAYER_TINT_CHANNELS],
 }
 
 /// Where a live layer drag would land; `rect` is the area to highlight.

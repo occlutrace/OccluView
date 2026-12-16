@@ -110,6 +110,10 @@ struct ControlState {
     peak: AtomicU64,
     clock_ticks: AtomicU64,
     stopped: AtomicU8,
+    #[cfg(test)]
+    checkpoints: AtomicU64,
+    #[cfg(test)]
+    cancel_at_checkpoint: AtomicU64,
 }
 
 /// Cloneable admission handle: clones share counters, the recorded stop reason,
@@ -162,6 +166,10 @@ impl GeometryControl {
                 peak: AtomicU64::new(0),
                 clock_ticks: AtomicU64::new(0),
                 stopped: AtomicU8::new(0),
+                #[cfg(test)]
+                checkpoints: AtomicU64::new(0),
+                #[cfg(test)]
+                cancel_at_checkpoint: AtomicU64::new(0),
             }),
             None,
             None,
@@ -204,6 +212,8 @@ impl GeometryControl {
     /// Return the first applicable stop: cancellation, deadline, a recorded stop,
     /// or a spent local allowance.
     pub fn checkpoint(&self) -> Option<GeometryStop> {
+        #[cfg(test)]
+        self.note_checkpoint();
         if self.0.cancel.is_cancelled() {
             return Some(GeometryStop::Cancelled);
         }
@@ -370,6 +380,8 @@ impl GeometryControl {
             allowance,
             ignore_point_spent,
         } = request;
+        #[cfg(test)]
+        self.note_checkpoint();
         if self.0.cancel.is_cancelled() {
             return Err(GeometryStop::Cancelled);
         }
@@ -419,11 +431,41 @@ impl GeometryControl {
     fn record_stop(&self, reason: GeometryStop) -> GeometryStop {
         let encoded = reason.to_code();
         // First recorded reason wins; later attempts leave it unchanged.
-        let _ = self
+        match self
             .0
             .stopped
-            .compare_exchange(0, encoded, Ordering::Relaxed, Ordering::Relaxed);
+            .compare_exchange(0, encoded, Ordering::Relaxed, Ordering::Relaxed)
+        {
+            Ok(_) | Err(_) => {}
+        }
         self.recorded_stop().unwrap_or(reason)
+    }
+
+    /// Count a control checkpoint and apply a test cancellation target when it is reached.
+    #[cfg(test)]
+    fn note_checkpoint(&self) {
+        let visit = self
+            .0
+            .checkpoints
+            .fetch_add(1, Ordering::Relaxed)
+            .saturating_add(1);
+        let target = self.0.cancel_at_checkpoint.load(Ordering::Relaxed);
+        if target != 0 && visit >= target {
+            self.0.cancel.cancel();
+        }
+    }
+
+    /// Cancel this control at the `target`-th checkpoint for deterministic tests.
+    #[cfg(test)]
+    pub(crate) fn test_cancel_at_checkpoint(&self, target: u64) {
+        assert!(target > 0, "checkpoint target must be positive");
+        self.0.cancel_at_checkpoint.store(target, Ordering::Relaxed);
+    }
+
+    /// Number of checkpoints visited by this control in test builds.
+    #[cfg(test)]
+    pub(crate) fn test_checkpoint_count(&self) -> u64 {
+        self.0.checkpoints.load(Ordering::Relaxed)
     }
 
     fn recorded_stop(&self) -> Option<GeometryStop> {
@@ -659,7 +701,7 @@ mod tests {
                 for _ in 0..8 {
                     scope.spawn(|| {
                         barrier.wait();
-                        let _ = local.clone().charge_operations(10_000);
+                        let _ignored = local.clone().charge_operations(10_000);
                     });
                 }
             });

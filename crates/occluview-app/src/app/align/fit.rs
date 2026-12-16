@@ -1,3 +1,6 @@
+//! Applies a pending align fit as one undo step, refusing stale or non-rigid corrections,
+//! and reports whether the landed fit still matches the scene.
+
 use occluview_align::Rigid;
 
 use crate::align::state::FitKey;

@@ -9,6 +9,13 @@ use crate::sculpt::kernel::BrushRayStep;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 use crate::viewer::viewport_ray;
 
+/// Number of homogeneous components in a clip plane.
+const CLIP_PLANE_COEFFICIENTS: usize = 4;
+/// Tolerance for comparing ray distance to the clip interval in millimeters.
+const CLIP_DISTANCE_EPSILON: f32 = 1e-5;
+/// Tolerance for comparing signed distances to the clip plane.
+const CLIP_VISIBLE_SIDE_EPSILON: f64 = 1e-5;
+
 pub(super) struct LocalBrushRayInput<'a> {
     pub(super) camera: &'a Camera,
     pub(super) viewport_rect: egui::Rect,
@@ -113,7 +120,7 @@ pub(super) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<Brus
 pub(super) fn local_clip_plane(
     world_to_local: Affine3A,
     clip_plane: ClipPlane,
-) -> Option<[f64; 4]> {
+) -> Option<[f64; CLIP_PLANE_COEFFICIENTS]> {
     (clip_plane.enabled != 0).then(|| {
         let normal = Vec3::from_array(clip_plane.normal);
         let local_to_world = world_to_local.inverse();
@@ -139,17 +146,17 @@ pub(super) fn local_ray_hit_is_visible(
     origin: Vec3,
     direction: Vec3,
     far_mm: f32,
-    clip_plane: Option<[f64; 4]>,
+    clip_plane: Option<[f64; CLIP_PLANE_COEFFICIENTS]>,
 ) -> bool {
     let distance = (point - origin).dot(direction);
     point.is_finite()
         && distance.is_finite()
-        && distance >= -1e-5
-        && distance <= far_mm + 1e-5
+        && distance >= -CLIP_DISTANCE_EPSILON
+        && distance <= far_mm + CLIP_DISTANCE_EPSILON
         && clip_plane.is_none_or(|[x, y, z, w]| {
             let visible_side =
                 x * f64::from(point.x) + y * f64::from(point.y) + z * f64::from(point.z) + w;
-            visible_side.is_finite() && visible_side >= -1e-5
+            visible_side.is_finite() && visible_side >= -CLIP_VISIBLE_SIDE_EPSILON
         })
 }
 

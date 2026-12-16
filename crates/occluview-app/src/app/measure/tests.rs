@@ -32,7 +32,6 @@ fn camera() -> Camera {
 
 #[test]
 fn dragged_line_end_uses_the_configured_line_angle() {
-    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
     for (setting, modifiers, expected_end, tolerance) in [
         (
             RulerLineAngle::Perpendicular,
@@ -53,85 +52,106 @@ fn dragged_line_end_uses_the_configured_line_angle() {
             1.0e-4,
         ),
     ] {
-        let mut app = test_app("dragged-line-end-angle");
-        app.workspace.scenes[0].document.scene = Some(Arc::new(named_scene("jaw", 0.0)));
-        let camera = camera();
-        app.workspace.scenes[0].render.camera = Some(camera);
-        app.persistence.settings.ruler_line_angle = setting;
-        let press_at = project_world_to_viewport(&camera, viewport, Vec3::new(3.0, 0.0, 0.0))
-            .expect("ruler end projects")
-            .0;
-        let target = project_world_to_viewport(&camera, viewport, Vec3::new(7.0, 0.0, 0.0))
-            .expect("target projects")
-            .0;
-        let ctx = egui::Context::default();
-        let mut scene = app.active_context().expect("scene");
-        scene.tools.measure.arm(MeasureMode::Ruler);
-        scene.tools.measure.place_ruler_point(Vec3::ZERO);
-        scene
-            .tools
-            .measure
-            .place_ruler_point(Vec3::new(10.0, 0.0, 0.0));
-        scene
-            .tools
-            .measure
-            .place_ruler_point(Vec3::new(3.0, 4.0, 0.0));
-        scene
-            .tools
-            .measure
-            .place_on_line(0, LinePlacement::Perpendicular)
-            .expect("second ruler ends on the base line");
-        assert!(scene.tools.measure.begin_ruler_drag(RulerAnchorRef {
-            ruler_index: 1,
-            endpoint: RulerEndpoint::B,
-        }));
-        ctx.run_ui(
-            egui::RawInput {
-                screen_rect: Some(viewport),
-                events: vec![
-                    egui::Event::ModifiersChanged(modifiers),
-                    egui::Event::PointerMoved(press_at),
-                    egui::Event::PointerButton {
-                        pos: press_at,
-                        button: egui::PointerButton::Primary,
-                        pressed: true,
-                        modifiers,
-                    },
-                ],
-                ..Default::default()
-            },
-            |ui| {
-                let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-                scene.continue_ruler_drag(&response, press_at, ui.ctx());
-            },
-        )
-        .drop_without_applying_deltas();
-        ctx.run_ui(
-            egui::RawInput {
-                screen_rect: Some(viewport),
-                events: vec![
-                    egui::Event::ModifiersChanged(modifiers),
-                    egui::Event::PointerMoved(target),
-                ],
-                ..Default::default()
-            },
-            |ui| {
-                let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-                scene.continue_ruler_drag(&response, target, ui.ctx());
-            },
-        )
-        .drop_without_applying_deltas();
-        let end = scene
-            .tools
-            .measure
-            .ruler_segment(1)
-            .expect("second ruler")
-            .b;
-        assert!(
-            (end - expected_end).length() < tolerance,
-            "{setting:?} with {modifiers:?}: end {end:?}"
-        );
+        assert_dragged_line_end_angle(setting, modifiers, expected_end, tolerance);
     }
+}
+
+fn assert_dragged_line_end_angle(
+    setting: RulerLineAngle,
+    modifiers: egui::Modifiers,
+    expected_end: Vec3,
+    tolerance: f32,
+) {
+    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
+    let mut app = test_app("dragged-line-end-angle");
+    app.workspace.scenes[0].document.scene = Some(Arc::new(named_scene("jaw", 0.0)));
+    let camera = camera();
+    app.workspace.scenes[0].render.camera = Some(camera);
+    app.persistence.settings.ruler_line_angle = setting;
+    let press_at = project_world_to_viewport(&camera, viewport, Vec3::new(3.0, 0.0, 0.0))
+        .expect("ruler end projects")
+        .0;
+    let target = project_world_to_viewport(&camera, viewport, Vec3::new(7.0, 0.0, 0.0))
+        .expect("target projects")
+        .0;
+    let ctx = egui::Context::default();
+    let mut scene = app.active_context().expect("scene");
+    scene.tools.measure.arm(MeasureMode::Ruler);
+    scene.tools.measure.place_ruler_point(Vec3::ZERO);
+    scene
+        .tools
+        .measure
+        .place_ruler_point(Vec3::new(10.0, 0.0, 0.0));
+    scene
+        .tools
+        .measure
+        .place_ruler_point(Vec3::new(3.0, 4.0, 0.0));
+    scene
+        .tools
+        .measure
+        .place_on_line(0, LinePlacement::Perpendicular)
+        .expect("second ruler ends on the base line");
+    assert!(scene.tools.measure.begin_ruler_drag(RulerAnchorRef {
+        ruler_index: 1,
+        endpoint: RulerEndpoint::B,
+    }));
+    run_ruler_drag_frame(
+        &ctx,
+        viewport,
+        vec![
+            egui::Event::ModifiersChanged(modifiers),
+            egui::Event::PointerMoved(press_at),
+            egui::Event::PointerButton {
+                pos: press_at,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers,
+            },
+        ],
+        press_at,
+        &mut scene,
+    );
+    run_ruler_drag_frame(
+        &ctx,
+        viewport,
+        vec![
+            egui::Event::ModifiersChanged(modifiers),
+            egui::Event::PointerMoved(target),
+        ],
+        target,
+        &mut scene,
+    );
+    let end = scene
+        .tools
+        .measure
+        .ruler_segment(1)
+        .expect("second ruler")
+        .b;
+    assert!(
+        (end - expected_end).length() < tolerance,
+        "{setting:?} with {modifiers:?}: end {end:?}"
+    );
+}
+
+fn run_ruler_drag_frame(
+    ctx: &egui::Context,
+    viewport: egui::Rect,
+    events: Vec<egui::Event>,
+    pointer: egui::Pos2,
+    scene: &mut SceneContext<'_>,
+) {
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(viewport),
+            events,
+            ..Default::default()
+        },
+        |ui| {
+            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
+            scene.continue_ruler_drag(&response, pointer, ui.ctx());
+        },
+    )
+    .drop_without_applying_deltas();
 }
 
 #[test]

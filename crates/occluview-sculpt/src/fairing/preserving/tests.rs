@@ -31,6 +31,67 @@ impl FairingSurface for Cusp {
     }
 }
 
+struct GridSurface {
+    positions: Vec<DVec3>,
+    neighbors: Vec<Vec<u32>>,
+}
+
+impl FairingSurface for GridSurface {
+    fn vertex_count(&self) -> usize {
+        self.positions.len()
+    }
+
+    fn position(&self, vertex: u32) -> DVec3 {
+        self.positions[vertex as usize]
+    }
+
+    fn vertex_area(&self, _vertex: u32) -> f64 {
+        1.0
+    }
+
+    fn neighbors(&self, vertex: u32) -> &[u32] {
+        &self.neighbors[vertex as usize]
+    }
+}
+
+fn build_grid_surface(side: usize, previous: bool) -> GridSurface {
+    let mut positions = Vec::with_capacity(side * side);
+    let mut neighbors = Vec::with_capacity(side * side);
+    for y in 0..side {
+        for x in 0..side {
+            let x_f = x as f64;
+            let y_f = y as f64;
+            let z = if previous {
+                f64::from(((x * 17 + y * 31) % 23) as u32) / 3.0
+            } else {
+                2.0 * (x_f * 0.17).sin() * (y_f * 0.13).cos()
+                    + 0.25 * (x_f * 0.73 + y_f * 0.41).sin()
+            };
+            positions.push(DVec3::new(x_f, y_f, z));
+
+            let id = (y * side + x) as u32;
+            let mut row = Vec::with_capacity(4);
+            if y > 0 {
+                row.push(id - side as u32);
+            }
+            if x > 0 {
+                row.push(id - 1);
+            }
+            if x + 1 < side {
+                row.push(id + 1);
+            }
+            if y + 1 < side {
+                row.push(id + side as u32);
+            }
+            neighbors.push(row);
+        }
+    }
+    GridSurface {
+        positions,
+        neighbors,
+    }
+}
+
 #[test]
 fn preserving_fairing_refuses_invalid_weights_like_general_fairing() {
     let surface = Cusp;
@@ -131,65 +192,8 @@ fn shape_preserving_fairing_retains_a_broad_round_form() {
 
 #[test]
 fn brush_preserving_fairing_starts_cold_after_a_general_solve_on_other_geometry() {
-    struct GridSurface {
-        positions: Vec<DVec3>,
-        neighbors: Vec<Vec<u32>>,
-    }
-    impl FairingSurface for GridSurface {
-        fn vertex_count(&self) -> usize {
-            self.positions.len()
-        }
-        fn position(&self, vertex: u32) -> DVec3 {
-            self.positions[vertex as usize]
-        }
-        fn vertex_area(&self, _vertex: u32) -> f64 {
-            1.0
-        }
-        fn neighbors(&self, vertex: u32) -> &[u32] {
-            &self.neighbors[vertex as usize]
-        }
-    }
-
-    fn surface(side: usize, previous: bool) -> GridSurface {
-        let mut positions = Vec::with_capacity(side * side);
-        let mut neighbors = Vec::with_capacity(side * side);
-        for y in 0..side {
-            for x in 0..side {
-                let x_f = x as f64;
-                let y_f = y as f64;
-                let z = if previous {
-                    f64::from(((x * 17 + y * 31) % 23) as u32) / 3.0
-                } else {
-                    2.0 * (x_f * 0.17).sin() * (y_f * 0.13).cos()
-                        + 0.25 * (x_f * 0.73 + y_f * 0.41).sin()
-                };
-                positions.push(DVec3::new(x_f, y_f, z));
-
-                let id = (y * side + x) as u32;
-                let mut row = Vec::with_capacity(4);
-                if y > 0 {
-                    row.push(id - side as u32);
-                }
-                if x > 0 {
-                    row.push(id - 1);
-                }
-                if x + 1 < side {
-                    row.push(id + 1);
-                }
-                if y + 1 < side {
-                    row.push(id + side as u32);
-                }
-                neighbors.push(row);
-            }
-        }
-        GridSurface {
-            positions,
-            neighbors,
-        }
-    }
-
-    let previous = surface(23, true);
-    let current = surface(23, false);
+    let previous = build_grid_surface(23, true);
+    let current = build_grid_surface(23, false);
     let selection: Vec<(u32, f64)> = (0..current.vertex_count() as u32)
         .map(|vertex| (vertex, 1.0))
         .collect();

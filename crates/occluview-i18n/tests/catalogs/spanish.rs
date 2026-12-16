@@ -33,9 +33,7 @@ fn spanish_names_the_wireframe_consistently() {
     }
 }
 
-#[test]
-fn spanish_imperative_copy_uses_tu() {
-    let catalog = Catalog::build("es").expect("es catalog builds");
+fn assert_edit_and_contact_imperatives_use_tu(catalog: &Catalog) {
     for (id, tu, usted) in [
         (
             "cut-blocked-by-edit",
@@ -83,6 +81,15 @@ fn spanish_imperative_copy_uses_tu() {
             "mueve «rojo en»",
             "mueva «rojo en»",
         ),
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains(tu), "{id}: {text}");
+        assert!(!text.contains(usted), "{id}: {text}");
+    }
+}
+
+fn assert_workspace_and_load_imperatives_use_tu(catalog: &Catalog) {
+    for (id, tu, usted) in [
         (
             "layer-menu-contacts-unavailable",
             "muestra o abre antes",
@@ -130,6 +137,13 @@ fn spanish_imperative_copy_uses_tu() {
         assert!(text.contains(tu), "{id}: {text}");
         assert!(!text.contains(usted), "{id}: {text}");
     }
+}
+
+#[test]
+fn spanish_imperative_copy_uses_tu() {
+    let catalog = Catalog::build("es").expect("es catalog builds");
+    assert_edit_and_contact_imperatives_use_tu(&catalog);
+    assert_workspace_and_load_imperatives_use_tu(&catalog);
 }
 
 #[test]

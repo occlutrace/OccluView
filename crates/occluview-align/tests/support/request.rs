@@ -1,3 +1,10 @@
+//! Request fixtures shared by align integration tests.
+
+#![allow(
+    unreachable_pub,
+    reason = "integration test support modules are crate-local fixtures"
+)]
+
 use std::time::Duration;
 
 use glam::DAffine3;

@@ -15,6 +15,9 @@ use super::selection_ops::run_face_edit;
 /// refused.
 pub(super) const MAX_SEPARATE_COMPONENTS: usize = 256;
 
+/// Number of vertex indices that make up one triangle.
+const VERTICES_PER_TRIANGLE: usize = 3;
+
 pub(super) struct SeparatedMeshes {
     pub(super) remainder: Mesh,
     pub(super) components: Vec<Mesh>,
@@ -53,7 +56,10 @@ pub(super) fn split_selection_into_meshes(
 
     for (triangle, &bucket) in bucket_of_triangle.iter().enumerate() {
         let corners = source_indices
-            .get(triangle * 3..triangle * 3 + 3)
+            .get(
+                triangle * VERTICES_PER_TRIANGLE
+                    ..triangle * VERTICES_PER_TRIANGLE + VERTICES_PER_TRIANGLE,
+            )
             .ok_or_else(|| CoreError::Geometry(format!("triangle {triangle} is out of range")))?;
         for &raw in corners {
             let old = raw as usize;

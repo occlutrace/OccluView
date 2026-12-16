@@ -1,3 +1,5 @@
+//! Deviation statistics in millimeters; the summary is `None` below the minimum measured count.
+
 use super::{DeviationMap, DeviationStats, DeviationSummary, MIN_MEASURED, Unmeasured, Validity};
 
 /// Statistics over one map in millimeters; `within_tolerance` counts `|value| <= tolerance_mm`
@@ -12,9 +14,27 @@ pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats 
         .map(|(value, _)| f64::from(*value))
         .collect();
     let measured = u32::try_from(values.len()).unwrap_or(u32::MAX);
-    let unmeasured = map.validity.iter().enumerate().fold(
-        Unmeasured::default(),
-        |mut count, (vertex, state)| {
+    let unmeasured = count_unmeasured(map);
+    if measured < MIN_MEASURED {
+        return DeviationStats {
+            measured,
+            unmeasured,
+            summary: None,
+        };
+    }
+    let summary = summarize_measured(&mut values, tolerance_mm);
+    DeviationStats {
+        measured,
+        unmeasured,
+        summary: Some(summary),
+    }
+}
+
+fn count_unmeasured(map: &DeviationMap) -> Unmeasured {
+    map.validity
+        .iter()
+        .enumerate()
+        .fold(Unmeasured::default(), |mut count, (vertex, state)| {
             match state {
                 Validity::Measured => {
                     if !map
@@ -34,16 +54,10 @@ pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats 
                 }
             }
             count
-        },
-    );
-    if measured < MIN_MEASURED {
-        return DeviationStats {
-            measured,
-            unmeasured,
-            summary: None,
-        };
-    }
+        })
+}
 
+fn summarize_measured(values: &mut [f64], tolerance_mm: f64) -> DeviationSummary {
     #[allow(
         clippy::cast_precision_loss,
         reason = "measured count fits f64 exactly"
@@ -73,23 +87,19 @@ pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats 
     )]
     let p95_index = (count * 0.95).ceil() as usize;
 
-    DeviationStats {
-        measured,
-        unmeasured,
-        summary: Some(DeviationSummary {
-            #[allow(
-                clippy::cast_precision_loss,
-                reason = "measured count fits f64 exactly"
-            )]
-            within_tolerance: inside as f64 / count,
-            mean_abs,
-            rms,
-            median,
-            p95: magnitudes
-                .get(p95_index.clamp(1, magnitudes.len()) - 1)
-                .copied()
-                .unwrap_or(0.0),
-            max_abs: magnitudes.last().copied().unwrap_or(0.0),
-        }),
+    DeviationSummary {
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "measured count fits f64 exactly"
+        )]
+        within_tolerance: inside as f64 / count,
+        mean_abs,
+        rms,
+        median,
+        p95: magnitudes
+            .get(p95_index.clamp(1, magnitudes.len()) - 1)
+            .copied()
+            .unwrap_or(0.0),
+        max_abs: magnitudes.last().copied().unwrap_or(0.0),
     }
 }

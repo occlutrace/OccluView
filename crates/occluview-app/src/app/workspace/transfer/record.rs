@@ -7,13 +7,13 @@ use std::sync::Arc;
 
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
+use super::error::TransferError;
 use crate::app::OccluViewApp;
 use crate::app::scene::reconcile_scene_paths;
 use crate::app::state_document::DocumentState;
 use crate::app::workspace::commands::LayerIds;
 use crate::app::workspace::history::{AutoCreatedDestination, TransferRecord, TransferredLayer};
 use crate::app::workspace::id::SceneKey;
-use crate::i18n::message_id;
 
 /// Direction a transfer record is replayed in; `Apply` and `Redo` both move layers forward.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,7 +116,7 @@ impl OccluViewApp {
     pub(super) fn make_transfer_record(
         &self,
         intent: TransferIntent<'_>,
-    ) -> Result<TransferRecord, String> {
+    ) -> Result<TransferRecord, TransferError> {
         let TransferIntent {
             source,
             destination,
@@ -133,10 +133,7 @@ impl OccluViewApp {
                 .iter()
                 .any(|existing| *existing == layer.id())
             {
-                return Err(self
-                    .ui
-                    .locale
-                    .tr(message_id!("workspace-transfer-destination-contains-layer")));
+                return Err(TransferError::DestinationContainsLayer);
             }
             let source_hidden_stack_position = snapshot
                 .source_hidden_stack
@@ -188,34 +185,26 @@ impl OccluViewApp {
         source: SceneKey,
         destination: SceneKey,
         requested: &LayerIds,
-    ) -> Result<TransferSourceSnapshot, String> {
+    ) -> Result<TransferSourceSnapshot, TransferError> {
         let source_index = self
             .workspace
             .scenes
             .iter()
             .position(|scene| scene.key == source)
-            .ok_or_else(|| {
-                self.ui
-                    .locale
-                    .tr(message_id!("workspace-transfer-source-closed"))
-            })?;
+            .ok_or(TransferError::SourceClosed)?;
         let destination_index = self
             .workspace
             .scenes
             .iter()
             .position(|scene| scene.key == destination)
-            .ok_or_else(|| {
-                self.ui
-                    .locale
-                    .tr(message_id!("workspace-transfer-destination-closed"))
-            })?;
+            .ok_or(TransferError::DestinationClosed)?;
         let source_session = &self.workspace.scenes[source_index];
         let destination_session = &self.workspace.scenes[destination_index];
-        let source_scene = source_session.document.scene.as_deref().ok_or_else(|| {
-            self.ui
-                .locale
-                .tr(message_id!("workspace-transfer-source-empty"))
-        })?;
+        let source_scene = source_session
+            .document
+            .scene
+            .as_deref()
+            .ok_or(TransferError::SourceEmpty)?;
         let source_paths = reconcile_scene_paths(
             source_scene,
             &source_session.document.current_paths,
@@ -230,10 +219,7 @@ impl OccluViewApp {
             });
         let requested_ids: BTreeSet<_> = requested.as_slice().iter().copied().collect();
         if requested_ids.len() != requested.as_slice().len() {
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-transfer-duplicate-layer")));
+            return Err(TransferError::DuplicateLayer);
         }
         let source_rows = source_scene
             .meshes()
@@ -243,10 +229,7 @@ impl OccluViewApp {
             .map(|(index, layer)| (index, layer.clone()))
             .collect::<Vec<_>>();
         if source_rows.len() != requested_ids.len() {
-            return Err(self
-                .ui
-                .locale
-                .tr(message_id!("workspace-transfer-layer-missing")));
+            return Err(TransferError::LayerMissing);
         }
 
         Ok(TransferSourceSnapshot {

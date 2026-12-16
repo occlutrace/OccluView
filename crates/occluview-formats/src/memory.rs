@@ -90,65 +90,9 @@ fn contains_json_key(bytes: &[u8], keys: &[&[u8]]) -> bool {
             continue;
         }
         index += 1;
-        let mut decoded = [0_u8; 16];
-        let mut length = 0usize;
-        let mut too_long = false;
-        let mut closed = false;
-        while index < bytes.len() {
-            let byte = bytes[index];
-            index += 1;
-            if byte == b'"' {
-                closed = true;
-                break;
-            }
-            let value = if byte == b'\\' {
-                let Some(&escape) = bytes.get(index) else {
-                    return false;
-                };
-                index += 1;
-                match escape {
-                    b'"' | b'\\' | b'/' => escape,
-                    b'b' => 0x08,
-                    b'f' => 0x0c,
-                    b'n' => b'\n',
-                    b'r' => b'\r',
-                    b't' => b'\t',
-                    b'u' => {
-                        let Some(end) = index.checked_add(4) else {
-                            return false;
-                        };
-                        let Some(hex) = bytes.get(index..end) else {
-                            return false;
-                        };
-                        index = end;
-                        let mut code = 0_u32;
-                        for &digit in hex {
-                            let Some(nibble) = hex_nibble(digit) else {
-                                return false;
-                            };
-                            code = (code << 4) | u32::from(nibble);
-                        }
-                        if code <= 0x7f {
-                            u8::try_from(code).unwrap_or(0xff)
-                        } else {
-                            0xff
-                        }
-                    }
-                    _ => return false,
-                }
-            } else {
-                byte
-            };
-            if length < decoded.len() {
-                decoded[length] = value;
-                length += 1;
-            } else {
-                too_long = true;
-            }
-        }
-        if !closed {
+        let Some((decoded, length, too_long)) = decode_json_string(bytes, &mut index) else {
             return false;
-        }
+        };
         let matches = !too_long
             && keys
                 .iter()
@@ -164,6 +108,66 @@ fn contains_json_key(bytes: &[u8], keys: &[&[u8]]) -> bool {
         }
     }
     false
+}
+
+fn decode_json_string(bytes: &[u8], index: &mut usize) -> Option<([u8; 16], usize, bool)> {
+    let mut decoded = [0_u8; 16];
+    let mut length = 0usize;
+    let mut too_long = false;
+    let mut closed = false;
+    while *index < bytes.len() {
+        let byte = bytes[*index];
+        *index += 1;
+        if byte == b'"' {
+            closed = true;
+            break;
+        }
+        let value = if byte == b'\\' {
+            decode_json_escape(bytes, index)?
+        } else {
+            byte
+        };
+        if length < decoded.len() {
+            decoded[length] = value;
+            length += 1;
+        } else {
+            too_long = true;
+        }
+    }
+    if !closed {
+        return None;
+    }
+    Some((decoded, length, too_long))
+}
+
+fn decode_json_escape(bytes: &[u8], index: &mut usize) -> Option<u8> {
+    let &escape = bytes.get(*index)?;
+    *index += 1;
+    let value = match escape {
+        b'"' | b'\\' | b'/' => escape,
+        b'b' => 0x08,
+        b'f' => 0x0c,
+        b'n' => b'\n',
+        b'r' => b'\r',
+        b't' => b'\t',
+        b'u' => {
+            let end = (*index).checked_add(4)?;
+            let hex = bytes.get(*index..end)?;
+            *index = end;
+            let mut code = 0_u32;
+            for &digit in hex {
+                let nibble = hex_nibble(digit)?;
+                code = (code << 4) | u32::from(nibble);
+            }
+            if code <= 0x7f {
+                u8::try_from(code).unwrap_or(0xff)
+            } else {
+                0xff
+            }
+        }
+        _ => return None,
+    };
+    Some(value)
 }
 
 fn hex_nibble(byte: u8) -> Option<u8> {

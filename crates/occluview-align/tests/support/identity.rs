@@ -1,5 +1,10 @@
 //! Content identity of a solver request, used by the large-scan benchmark.
 
+#![allow(
+    unreachable_pub,
+    reason = "integration test support modules are crate-local fixtures"
+)]
+
 use sha2::{Digest, Sha256};
 
 use occluview_align::{AlignmentInput, MeshInput};

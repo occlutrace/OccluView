@@ -1,3 +1,6 @@
+//! Converts validated indexed triangle meshes to manifold CSG inputs and extracts finite outputs.
+//! Closed shells with largest extent below 1.0e-6 mm are normalized and transformed back.
+
 use glam::DVec3;
 use manifold_csg::Manifold;
 

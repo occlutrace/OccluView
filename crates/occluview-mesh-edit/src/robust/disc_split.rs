@@ -103,7 +103,13 @@ pub fn split_prepared_with_separator_disc(
             components: positive.len() + negative.len(),
         });
     }
+    assemble_split(positive, negative)
+}
 
+fn assemble_split(
+    mut positive: Vec<PhysicalComponent>,
+    mut negative: Vec<PhysicalComponent>,
+) -> Result<RobustSplit, RobustCsgError> {
     positive.sort_by(physical_ordering);
     negative.sort_by(physical_ordering);
     let report = RobustSplitReport {

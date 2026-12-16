@@ -5,6 +5,16 @@
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct OpenDialogs(u8);
 
+/// Number of terms reported by the test accessor.
+#[cfg(test)]
+const DIALOG_TERM_COUNT: usize = 6;
+/// Test term index of the popup flag.
+#[cfg(test)]
+const ANY_POPUP_TERM_INDEX: usize = 3;
+/// Test term index of the information dialog flag.
+#[cfg(test)]
+const INFORMATION_DIALOG_TERM_INDEX: usize = 4;
+
 impl OpenDialogs {
     const CLOSE_GUARD: u8 = 1 << 0;
     const PENDING_REPLACE: u8 = 1 << 1;
@@ -66,7 +76,7 @@ impl OpenDialogs {
     }
 
     #[cfg(test)]
-    fn terms(self) -> [(&'static str, bool); 6] {
+    fn terms(self) -> [(&'static str, bool); DIALOG_TERM_COUNT] {
         [
             ("close_guard", self.has(Self::CLOSE_GUARD)),
             ("pending_replace", self.has(Self::PENDING_REPLACE)),
@@ -88,8 +98,8 @@ impl OpenDialogs {
             0 => Self::default().close_guard(true),
             1 => Self::default().pending_replace(true),
             2 => Self::default().error(true),
-            3 => Self::default().any_popup(true),
-            4 => Self::default().information_dialog(true),
+            ANY_POPUP_TERM_INDEX => Self::default().any_popup(true),
+            INFORMATION_DIALOG_TERM_INDEX => Self::default().information_dialog(true),
             _ => Self::default().scene_report(true),
         }
     }

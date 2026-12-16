@@ -154,6 +154,36 @@ fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
     });
     app.workspace.scenes[0].document.unsaved_sculpt_stroke = true;
 
+    let owned = run_outside_viewport_drag(&mut app, &ctx, screen);
+
+    assert_eq!(
+        owned,
+        Some(true),
+        "the held gesture still belongs to the tool while the pointer is out"
+    );
+    assert!(
+        app.workspace.scenes[0].tools.sculpt.stroke.is_some(),
+        "leaving the viewport must pause the drag, not end it"
+    );
+    let worker_pending = app.workspace.scenes[0]
+        .tools
+        .sculpt
+        .worker
+        .as_ref()
+        .is_some_and(|worker| {
+            worker.has_pending_vertex_update() || worker.has_pending_topology_delta()
+        });
+    assert!(
+        !worker_pending,
+        "no dab may be committed while the pointer is outside the viewport"
+    );
+}
+
+fn run_outside_viewport_drag(
+    app: &mut crate::app::OccluViewApp,
+    ctx: &egui::Context,
+    screen: egui::Rect,
+) -> Option<bool> {
     let outside = egui::RawInput {
         screen_rect: Some(screen),
         events: vec![egui::Event::PointerMoved(egui::pos2(900.0, 900.0))],
@@ -179,28 +209,7 @@ fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
         );
     })
     .drop_without_applying_deltas();
-
-    assert_eq!(
-        owned,
-        Some(true),
-        "the held gesture still belongs to the tool while the pointer is out"
-    );
-    assert!(
-        app.workspace.scenes[0].tools.sculpt.stroke.is_some(),
-        "leaving the viewport must pause the drag, not end it"
-    );
-    let worker_pending = app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .worker
-        .as_ref()
-        .is_some_and(|worker| {
-            worker.has_pending_vertex_update() || worker.has_pending_topology_delta()
-        });
-    assert!(
-        !worker_pending,
-        "no dab may be committed while the pointer is outside the viewport"
-    );
+    owned
 }
 
 #[test]
@@ -303,30 +312,21 @@ fn a_pending_drag_marks_overlay_gap_before_its_latest_ray() {
     let press = egui::pos2(150.0, 150.0);
     let reentry = egui::pos2(165.0, 160.0);
 
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            events: vec![
-                egui::Event::PointerMoved(press),
-                egui::Event::PointerButton {
-                    pos: press,
-                    button: egui::PointerButton::Primary,
-                    pressed: true,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-            assert!(
-                app.active_context()
-                    .expect("live test scene")
-                    .handle_sculpt_drag(ui.ctx(), &response, false)
-            );
-        },
-    )
-    .drop_without_applying_deltas();
+    drive_queued_sculpt_drag(
+        &mut app,
+        &ctx,
+        viewport,
+        vec![
+            egui::Event::PointerMoved(press),
+            egui::Event::PointerButton {
+                pos: press,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+        false,
+    );
 
     let start_ray = app.workspace.scenes[0]
         .tools
@@ -337,43 +337,21 @@ fn a_pending_drag_marks_overlay_gap_before_its_latest_ray() {
         .start_step
         .clone();
 
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            events: vec![egui::Event::PointerMoved(egui::pos2(600.0, 600.0))],
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-            assert!(
-                ui.ctx()
-                    .input(|input| input.pointer.button_down(egui::PointerButton::Primary))
-            );
-            assert!(
-                app.active_context()
-                    .expect("live test scene")
-                    .handle_sculpt_drag(ui.ctx(), &response, false)
-            );
-        },
-    )
-    .drop_without_applying_deltas();
+    drive_queued_sculpt_drag(
+        &mut app,
+        &ctx,
+        viewport,
+        vec![egui::Event::PointerMoved(egui::pos2(600.0, 600.0))],
+        true,
+    );
 
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            events: vec![egui::Event::PointerMoved(reentry)],
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-            assert!(
-                app.active_context()
-                    .expect("live test scene")
-                    .handle_sculpt_drag(ui.ctx(), &response, false)
-            );
-        },
-    )
-    .drop_without_applying_deltas();
+    drive_queued_sculpt_drag(
+        &mut app,
+        &ctx,
+        viewport,
+        vec![egui::Event::PointerMoved(reentry)],
+        false,
+    );
 
     let pending = app.workspace.scenes[0]
         .tools
@@ -386,6 +364,37 @@ fn a_pending_drag_marks_overlay_gap_before_its_latest_ray() {
     assert_eq!(pending.press_pointer, [press.x, press.y]);
     assert_eq!(pending.latest_pointer, [reentry.x, reentry.y]);
     assert_eq!(pending.start_step, start_ray, "the first ray stays frozen");
+}
+
+fn drive_queued_sculpt_drag(
+    app: &mut crate::app::OccluViewApp,
+    ctx: &egui::Context,
+    viewport: egui::Rect,
+    events: Vec<egui::Event>,
+    require_button_down: bool,
+) {
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(viewport),
+            events,
+            ..Default::default()
+        },
+        |ui| {
+            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
+            if require_button_down {
+                assert!(
+                    ui.ctx()
+                        .input(|input| input.pointer.button_down(egui::PointerButton::Primary))
+                );
+            }
+            assert!(
+                app.active_context()
+                    .expect("live test scene")
+                    .handle_sculpt_drag(ui.ctx(), &response, false)
+            );
+        },
+    )
+    .drop_without_applying_deltas();
 }
 
 #[test]

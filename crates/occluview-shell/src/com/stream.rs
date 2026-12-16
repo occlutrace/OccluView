@@ -1,3 +1,6 @@
+//! Rewinds and reads Windows COM IStream data for thumbnails under a 192 MiB cap.
+//! Setup errors propagate; read failures, cap crossings and deadline expiry map to StreamRead.
+
 use std::time::Instant;
 
 use windows::Win32::System::Com::{IStream, STATFLAG, STATSTG, STREAM_SEEK_SET};

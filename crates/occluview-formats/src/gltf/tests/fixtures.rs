@@ -154,7 +154,7 @@ pub(super) fn chain_glb(depth: usize) -> Vec<u8> {
             nodes.push(',');
         }
         if index + 1 < depth {
-            let _ = write!(nodes, "{{\"children\":[{}]}}", index + 1);
+            let _ignored = write!(nodes, "{{\"children\":[{}]}}", index + 1);
         } else {
             nodes.push_str("{}");
         }

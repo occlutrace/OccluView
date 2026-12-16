@@ -314,6 +314,16 @@ impl SculptSession {
         site: &CollapseSite,
         edge: &CollapseEdge,
     ) -> Option<Vec<(u32, [u32; 3], [u32; 3])>> {
+        let rewires = self.collect_collapse_rewires(site, edge)?;
+        self.collapse_rewires_are_unique(&rewires, site, edge)?;
+        Some(rewires)
+    }
+
+    fn collect_collapse_rewires(
+        &self,
+        site: &CollapseSite,
+        edge: &CollapseEdge,
+    ) -> Option<Vec<(u32, [u32; 3], [u32; 3])>> {
         let a = site.a;
         let b = site.b;
         let survivor = site.survivor;
@@ -322,8 +332,6 @@ impl SculptSession {
         let survivor_target = site.survivor_target;
         let t0 = edge.t0;
         let t1 = edge.t1;
-        let c = edge.c;
-        let d = edge.d;
         let sheet = edge.sheet;
         let mut rewires: Vec<(u32, [u32; 3], [u32; 3])> = Vec::new();
         let mut seen_faces: Vec<u32> = vec![t0, t1];
@@ -375,6 +383,20 @@ impl SculptSession {
                 rewires.push((face, raw, after));
             }
         }
+        Some(rewires)
+    }
+
+    fn collapse_rewires_are_unique(
+        &self,
+        rewires: &[(u32, [u32; 3], [u32; 3])],
+        site: &CollapseSite,
+        edge: &CollapseEdge,
+    ) -> Option<()> {
+        let c = edge.c;
+        let d = edge.d;
+        let survivor = site.survivor;
+        let t0 = edge.t0;
+        let t1 = edge.t1;
         let rewired_ids: Vec<u32> = rewires.iter().map(|(face, _, _)| *face).collect();
         let mut live_sets: Vec<[u32; 3]> = Vec::new();
         for &group in &[survivor, c, d] {
@@ -389,7 +411,7 @@ impl SculptSession {
                 }
             }
         }
-        for (_, _, after) in &rewires {
+        for (_, _, after) in rewires {
             let mut sorted = [
                 self.topology.group_of(after[0]),
                 self.topology.group_of(after[1]),
@@ -401,7 +423,7 @@ impl SculptSession {
             }
             live_sets.push(sorted);
         }
-        Some(rewires)
+        Some(())
     }
 
     /// Capture the two swap deletions across the edge; an earlier removal can rewrite a later slot.

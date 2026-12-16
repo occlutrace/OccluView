@@ -55,6 +55,25 @@ pub(super) struct TrimmedRims {
     pub(super) dropped_parents: Vec<Option<usize>>,
 }
 
+fn detect_rim_teeth(
+    rim: &[usize],
+    rim_len: usize,
+    owner_by_edge: &DirectedEdgeOwners,
+) -> Vec<Option<usize>> {
+    let owner = |index: usize| owner_by_edge.owner(rim[index], rim[(index + 1) % rim_len]);
+    // A tooth is one face owning two consecutive rim edges, with an owner across the chord.
+    (0..rim_len)
+        .map(|index| {
+            let face = owner(index).filter(|&face| owner((index + 1) % rim_len) == Some(face))?;
+            let (root_from, root_to) = (rim[index], rim[(index + 2) % rim_len]);
+            owner_by_edge
+                .owner(root_from, root_to)
+                .is_some()
+                .then_some(face)
+        })
+        .collect()
+}
+
 pub(super) fn trim_rim_teeth(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
@@ -78,19 +97,7 @@ pub(super) fn trim_rim_teeth(
         }
         surviving.push(slot);
         let rim_len = rim.len();
-        let owner = |index: usize| owner_by_edge.owner(rim[index], rim[(index + 1) % rim_len]);
-        // A tooth is one face owning two consecutive rim edges, with an owner across the chord.
-        let tooth_of: Vec<Option<usize>> = (0..rim_len)
-            .map(|index| {
-                let face =
-                    owner(index).filter(|&face| owner((index + 1) % rim_len) == Some(face))?;
-                let (root_from, root_to) = (rim[index], rim[(index + 2) % rim_len]);
-                owner_by_edge
-                    .owner(root_from, root_to)
-                    .is_some()
-                    .then_some(face)
-            })
-            .collect();
+        let tooth_of = detect_rim_teeth(rim, rim_len, owner_by_edge);
         let tooth_count = tooth_of.iter().flatten().count();
         let mut pieces = debris
             .as_ref()

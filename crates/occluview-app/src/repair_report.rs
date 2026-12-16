@@ -4,9 +4,16 @@ use eframe::egui;
 use occluview_mesh_edit::RepairReport;
 
 use crate::i18n::LocaleManager;
+use crate::ui::format::push_line;
 use crate::ui::icons::AppIcon;
 use crate::ui::modal_surface::show_information_modal;
 use crate::ui::theme::{ThemeTokens, metrics};
+
+/// Number of repair passes listed in the report.
+const REPAIR_PASS_COUNT: usize = 10;
+
+/// Number of detail rows copied for the repair report.
+const REPAIR_COPY_ROW_COUNT: usize = 13;
 
 /// Gutter glyph for a report line: removal, closed rim, or neutral fix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,7 +33,7 @@ struct ReportLine {
 #[must_use]
 fn report_lines(report: &RepairReport, locale: &LocaleManager) -> Vec<ReportLine> {
     let number_format = locale.number_format();
-    let passes: [(LineIcon, usize, crate::i18n::MessageId); 10] = [
+    let passes: [(LineIcon, usize, crate::i18n::MessageId); REPAIR_PASS_COUNT] = [
         (
             LineIcon::Fixed,
             report.welded_vertices,
@@ -119,45 +126,10 @@ fn skipped_rims_line(report: &RepairReport, locale: &LocaleManager) -> Option<St
 }
 
 #[must_use]
-fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager) -> String {
-    use std::fmt::Write as _;
-
-    let number_format = locale.number_format();
-    let mut out = String::new();
-    let _ = writeln!(
-        out,
-        "{}",
-        locale.tr_with(
-            crate::i18n::message_id!("repair-copy-title"),
-            &[("layer", layer_label)],
-        )
-    );
-    let _ = writeln!(out);
-    let _ = writeln!(
-        out,
-        "{}",
-        locale.tr_with(
-            crate::i18n::message_id!("repair-copy-before"),
-            &[
-                ("vertices", &number_format.grouped(report.input_vertices)),
-                ("triangles", &number_format.grouped(report.input_triangles)),
-            ],
-        )
-    );
-    let _ = writeln!(
-        out,
-        "{}",
-        locale.tr_with(
-            crate::i18n::message_id!("repair-copy-after"),
-            &[
-                ("vertices", &number_format.grouped(report.output_vertices)),
-                ("triangles", &number_format.grouped(report.output_triangles)),
-            ],
-        )
-    );
-    let _ = writeln!(out);
-
-    let rows: [(crate::i18n::MessageId, usize); 13] = [
+fn copy_detail_rows(
+    report: &RepairReport,
+) -> [(crate::i18n::MessageId, usize); REPAIR_COPY_ROW_COUNT] {
+    [
         (
             crate::i18n::message_id!("repair-copy-welded"),
             report.welded_vertices,
@@ -210,7 +182,62 @@ fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager
             crate::i18n::message_id!("repair-copy-skipped-rims"),
             report.warnings.len(),
         ),
-    ];
+    ]
+}
+
+fn push_copy_header(
+    out: &mut String,
+    layer_label: &str,
+    report: &RepairReport,
+    locale: &LocaleManager,
+) {
+    let number_format = locale.number_format();
+    push_line(
+        out,
+        format_args!(
+            "{}",
+            locale.tr_with(
+                crate::i18n::message_id!("repair-copy-title"),
+                &[("layer", layer_label)],
+            )
+        ),
+    );
+    out.push('\n');
+    push_line(
+        out,
+        format_args!(
+            "{}",
+            locale.tr_with(
+                crate::i18n::message_id!("repair-copy-before"),
+                &[
+                    ("vertices", &number_format.grouped(report.input_vertices)),
+                    ("triangles", &number_format.grouped(report.input_triangles)),
+                ],
+            )
+        ),
+    );
+    push_line(
+        out,
+        format_args!(
+            "{}",
+            locale.tr_with(
+                crate::i18n::message_id!("repair-copy-after"),
+                &[
+                    ("vertices", &number_format.grouped(report.output_vertices)),
+                    ("triangles", &number_format.grouped(report.output_triangles)),
+                ],
+            )
+        ),
+    );
+    out.push('\n');
+}
+
+#[must_use]
+fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager) -> String {
+    let number_format = locale.number_format();
+    let mut out = String::new();
+    push_copy_header(&mut out, layer_label, report, locale);
+    let rows = copy_detail_rows(report);
     let labels: Vec<String> = rows.iter().map(|(key, _)| locale.tr(*key)).collect();
     // Pad by characters, not bytes: the labels are translated.
     let width = labels
@@ -219,7 +246,10 @@ fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager
         .max()
         .unwrap_or(0);
     for (label, (_, count)) in labels.iter().zip(rows) {
-        let _ = writeln!(out, "{label:<width$}  {}", number_format.grouped(count));
+        push_line(
+            &mut out,
+            format_args!("{label:<width$}  {}", number_format.grouped(count)),
+        );
     }
     out
 }
@@ -303,7 +333,11 @@ fn repair_body_height(
 ) -> f32 {
     let main_rows = if changed { report_line_count } else { 1 };
     let info_rows = usize::from(has_open_rim) + usize::from(has_skipped_rim);
-    let info_gap = if info_rows > 0 { 6.0 } else { 0.0 };
+    let info_gap = if info_rows > 0 {
+        metrics::SPACE_MEDIUM_PX
+    } else {
+        0.0
+    };
     let row_height =
         (0..main_rows + info_rows).fold(0.0, |height, _| height + REPAIR_MODAL_BODY_ROW_HEIGHT);
     (row_height + info_gap).clamp(REPAIR_MODAL_BODY_MIN_HEIGHT, REPAIR_MODAL_BODY_MAX_HEIGHT)

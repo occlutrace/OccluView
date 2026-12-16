@@ -1,3 +1,5 @@
+//! GPU vertex layout in millimeters with normal, color, and UV channels.
+
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 

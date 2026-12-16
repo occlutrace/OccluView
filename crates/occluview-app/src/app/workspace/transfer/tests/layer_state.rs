@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use eframe::egui;
 
-use occluview_core::{Mesh, Scene, SceneMesh};
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 
 use crate::app::OccluViewApp;
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
@@ -19,10 +19,6 @@ use crate::app::workspace::history::HistoryDirection;
 use super::{app_with_layer, reserved_destination};
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one transfer and its undo and redo share a fixture"
-)]
 fn save_after_transfer_keeps_layer_state_through_undo_redo() {
     let (mut app, source, layer_id, mesh) = app_with_layer();
     let (reserved_key, pane) = reserved_destination(&mut app);
@@ -49,6 +45,54 @@ fn save_after_transfer_keeps_layer_state_through_undo_redo() {
 
     assert_eq!(app.workspace.scenes.len(), 2);
     assert_eq!(app.workspace.scenes[1].key, reserved_key);
+    assert_moved_layer_state(&app, layer_id, &mesh);
+
+    let moved_document = &mut app.workspace.scenes[1].document;
+    moved_document.unsaved_edit_layer_ids.remove(&layer_id);
+    moved_document.hidden_layer_stack.clear();
+    moved_document
+        .translucent_layer_restore
+        .insert(layer_id, 0.8);
+    let moved_layer = moved_document
+        .live_scene_mut()
+        .unwrap()
+        .meshes_mut()
+        .first_mut()
+        .unwrap();
+    moved_layer.visible = false;
+    moved_layer.opacity = 0.45;
+
+    app.navigate_workspace_history(reserved_key, HistoryDirection::Undo)
+        .unwrap();
+    assert_eq!(app.workspace.scenes.len(), 1);
+    assert_restored_layer_state(&app, layer_id, &mesh);
+
+    let restored_document = &mut app.workspace.scenes[0].document;
+    restored_document.current_paths = vec![PathBuf::from("changed-after-undo.stl")];
+    restored_document.unsaved_edit_layer_ids.remove(&layer_id);
+    restored_document.hidden_layer_stack.clear();
+    restored_document
+        .translucent_layer_restore
+        .insert(layer_id, 0.9);
+    let restored_layer = restored_document
+        .live_scene_mut()
+        .unwrap()
+        .meshes_mut()
+        .first_mut()
+        .unwrap();
+    restored_layer.visible = true;
+    restored_layer.opacity = 0.65;
+
+    app.navigate_workspace_history(source, HistoryDirection::Redo)
+        .unwrap();
+    assert_eq!(app.workspace.scenes.len(), 2);
+    let recreated = app.workspace.scenes[1].key;
+    assert_eq!(recreated.id, reserved_key.id);
+    assert_ne!(recreated.epoch, reserved_key.epoch);
+    assert_redone_layer_state(&app, layer_id, &mesh);
+}
+
+fn assert_moved_layer_state(app: &OccluViewApp, layer_id: SceneMeshId, mesh: &Arc<Mesh>) {
     let moved = app.workspace.scenes[1]
         .document
         .scene
@@ -57,7 +101,7 @@ fn save_after_transfer_keeps_layer_state_through_undo_redo() {
         .meshes()[0]
         .clone();
     assert_eq!(moved.id(), layer_id);
-    assert!(Arc::ptr_eq(&moved.mesh, &mesh));
+    assert!(Arc::ptr_eq(&moved.mesh, mesh));
     assert_eq!(
         app.workspace.scenes[1].document.current_paths,
         [PathBuf::from("source-scan.stl")]
@@ -79,25 +123,9 @@ fn save_after_transfer_keeps_layer_state_through_undo_redo() {
             .get(&layer_id),
         Some(&0.35)
     );
+}
 
-    let moved_document = &mut app.workspace.scenes[1].document;
-    moved_document.unsaved_edit_layer_ids.remove(&layer_id);
-    moved_document.hidden_layer_stack.clear();
-    moved_document
-        .translucent_layer_restore
-        .insert(layer_id, 0.8);
-    let moved_layer = moved_document
-        .live_scene_mut()
-        .unwrap()
-        .meshes_mut()
-        .first_mut()
-        .unwrap();
-    moved_layer.visible = false;
-    moved_layer.opacity = 0.45;
-
-    app.navigate_workspace_history(reserved_key, HistoryDirection::Undo)
-        .unwrap();
-    assert_eq!(app.workspace.scenes.len(), 1);
+fn assert_restored_layer_state(app: &OccluViewApp, layer_id: SceneMeshId, mesh: &Arc<Mesh>) {
     let restored = app.workspace.scenes[0]
         .document
         .scene
@@ -106,7 +134,7 @@ fn save_after_transfer_keeps_layer_state_through_undo_redo() {
         .meshes()[0]
         .clone();
     assert_eq!(restored.id(), layer_id);
-    assert!(Arc::ptr_eq(&restored.mesh, &mesh));
+    assert!(Arc::ptr_eq(&restored.mesh, mesh));
     assert_eq!(
         app.workspace.scenes[0].document.current_paths,
         [PathBuf::from("source-scan.stl")]
@@ -132,29 +160,9 @@ fn save_after_transfer_keeps_layer_state_through_undo_redo() {
     );
     assert!(!restored.visible);
     assert_eq!(restored.opacity, 0.45);
+}
 
-    let restored_document = &mut app.workspace.scenes[0].document;
-    restored_document.current_paths = vec![PathBuf::from("changed-after-undo.stl")];
-    restored_document.unsaved_edit_layer_ids.remove(&layer_id);
-    restored_document.hidden_layer_stack.clear();
-    restored_document
-        .translucent_layer_restore
-        .insert(layer_id, 0.9);
-    let restored_layer = restored_document
-        .live_scene_mut()
-        .unwrap()
-        .meshes_mut()
-        .first_mut()
-        .unwrap();
-    restored_layer.visible = true;
-    restored_layer.opacity = 0.65;
-
-    app.navigate_workspace_history(source, HistoryDirection::Redo)
-        .unwrap();
-    assert_eq!(app.workspace.scenes.len(), 2);
-    let recreated = app.workspace.scenes[1].key;
-    assert_eq!(recreated.id, reserved_key.id);
-    assert_ne!(recreated.epoch, reserved_key.epoch);
+fn assert_redone_layer_state(app: &OccluViewApp, layer_id: SceneMeshId, mesh: &Arc<Mesh>) {
     let redone = app.workspace.scenes[1]
         .document
         .scene
@@ -163,7 +171,7 @@ fn save_after_transfer_keeps_layer_state_through_undo_redo() {
         .meshes()[0]
         .clone();
     assert_eq!(redone.id(), layer_id);
-    assert!(Arc::ptr_eq(&redone.mesh, &mesh));
+    assert!(Arc::ptr_eq(&redone.mesh, mesh));
     assert_eq!(
         app.workspace.scenes[1].document.current_paths,
         [PathBuf::from("changed-after-undo.stl")]

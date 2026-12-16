@@ -57,18 +57,20 @@ impl CoverTable {
     }
 }
 
-/// Minimum-weight triangulation of rim `points` avoiding `taken`, as `[i, j, k]`
-/// with `i < k < j`. Returns `None` outside `3..=MIN_WEIGHT_MAX_RIM`.
-pub(super) fn min_weight_triangulation(
-    points: &[Vec3],
+struct CoverState {
+    in_taken: Vec<bool>,
+    by_row: CoverTable,
+    by_column: CoverTable,
+    split: Vec<usize>,
+    closing: Vec4,
+}
+
+fn build_cover_state(
+    n: usize,
     rim_index: &[usize],
     taken: &TakenTriangles,
     edges: &[Vec3],
-) -> Option<Vec<[usize; 3]>> {
-    let n = points.len();
-    if !(3..=MIN_WEIGHT_MAX_RIM).contains(&n) {
-        return None;
-    }
+) -> CoverState {
     let edge = |from: usize| -> Vec4 { edges.get(from).map_or(Vec4::W, |&edge| fold_frame(edge)) };
     let in_taken: Vec<bool> = {
         let corners: HashSet<usize> = taken.iter().flatten().copied().collect();
@@ -86,23 +88,45 @@ pub(super) fn min_weight_triangulation(
     for i in 0..(n - 1) {
         by_column.across[(i + 1) * n + i] = by_row.across[i * n + i + 1];
     }
-    let mut split = vec![0_usize; n * n];
+    let split = vec![0_usize; n * n];
     let closing = edge(n - 1);
+    CoverState {
+        in_taken,
+        by_row,
+        by_column,
+        split,
+        closing,
+    }
+}
+
+/// Minimum-weight triangulation of rim `points` avoiding `taken`, as `[i, j, k]`
+/// with `i < k < j`. Returns `None` outside `3..=MIN_WEIGHT_MAX_RIM`.
+pub(super) fn min_weight_triangulation(
+    points: &[Vec3],
+    rim_index: &[usize],
+    taken: &TakenTriangles,
+    edges: &[Vec3],
+) -> Option<Vec<[usize; 3]>> {
+    let n = points.len();
+    if !(3..=MIN_WEIGHT_MAX_RIM).contains(&n) {
+        return None;
+    }
+    let mut state = build_cover_state(n, rim_index, taken, edges);
     for gap in 2..n {
         for i in 0..(n - gap) {
             let j = i + gap;
             let chord = points[j] - points[i];
-            let on_taken = in_taken[i] && in_taken[j];
+            let on_taken = state.in_taken[i] && state.in_taken[j];
             let (row, column) = (i * n, j * n);
             let mut best = CoverWeight::IMPOSSIBLE;
             let mut best_doubled = Vec3::ZERO;
             let mut best_k = 0;
             for k in (i + 1)..j {
-                let (left, right) = (by_row.area[row + k], by_column.area[column + k]);
+                let (left, right) = (state.by_row.area[row + k], state.by_column.area[column + k]);
                 if !(left.is_finite() && right.is_finite()) {
                     continue;
                 }
-                if on_taken && in_taken[k] {
+                if on_taken && state.in_taken[k] {
                     let mut triple = [rim_index[i], rim_index[k], rim_index[j]];
                     triple.sort_unstable();
                     if taken.contains(&triple) {
@@ -113,12 +137,13 @@ pub(super) fn min_weight_triangulation(
                 let length = doubled.length();
                 let facing = doubled.extend(length);
                 let mut fold = facing
-                    .dot(by_row.across[row + k])
-                    .min(facing.dot(by_column.across[column + k]));
+                    .dot(state.by_row.across[row + k])
+                    .min(facing.dot(state.by_column.across[column + k]));
                 if gap == n - 1 {
-                    fold = fold.min(facing.dot(closing));
+                    fold = fold.min(facing.dot(state.closing));
                 }
-                let below = by_row.straightness[row + k].min(by_column.straightness[column + k]);
+                let below = state.by_row.straightness[row + k]
+                    .min(state.by_column.straightness[column + k]);
                 let candidate = CoverWeight {
                     straightness: if fold >= below * length {
                         below
@@ -134,16 +159,19 @@ pub(super) fn min_weight_triangulation(
                 }
             }
             let across = fold_frame(best_doubled.normalize_or_zero());
-            by_row.set(row + j, best, across);
-            by_column.set(column + i, best, across);
-            split[row + j] = best_k;
+            state.by_row.set(row + j, best, across);
+            state.by_column.set(column + i, best, across);
+            state.split[row + j] = best_k;
         }
     }
-    let whole = by_row.area[n - 1];
+    let whole = state.by_row.area[n - 1];
     if !whole.is_finite() || whole <= 0.0 {
         return None;
     }
+    reconstruct_triangulation(&state.split, n)
+}
 
+fn reconstruct_triangulation(split: &[usize], n: usize) -> Option<Vec<[usize; 3]>> {
     // Explicit stack avoids recursion on large rims.
     let mut triangles = Vec::with_capacity(n - 2);
     let mut stack = vec![(0_usize, n - 1)];

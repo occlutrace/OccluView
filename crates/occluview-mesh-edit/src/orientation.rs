@@ -1,3 +1,6 @@
+//! Inverts selected or all triangle winding and recomputes vertex normals.
+//! Rejects point clouds, mismatched selections and inconsistent buffers without partial output.
+
 use super::{
     FaceSelection, MeshEditBuffers, MeshEditError, MeshEditReport, MeshEditResult,
     recompute_all_normals, validate_face_edit_buffers, validate_selection_against_triangle_count,

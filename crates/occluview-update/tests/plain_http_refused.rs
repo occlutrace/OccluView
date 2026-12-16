@@ -19,9 +19,9 @@ fn observing_listener() -> (String, mpsc::Receiver<()>) {
 
     std::thread::spawn(move || {
         if let Ok((mut stream, _)) = listener.accept() {
-            let _ = connected_tx.send(());
+            let _ignored = connected_tx.send(());
             let mut sink = Vec::new();
-            let _ = stream.read_to_end(&mut sink);
+            drop(stream.read_to_end(&mut sink));
         }
     });
 

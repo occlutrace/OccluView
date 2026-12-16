@@ -153,12 +153,18 @@ struct FillRun {
     healed_rims: usize,
 }
 
-fn cap_rims(
+struct PreparedRims {
+    welded: Option<MeshEditBuffers>,
+    healed: Option<MeshEditBuffers>,
+    healed_rims: usize,
+    kept: Option<Vec<bool>>,
+}
+
+fn prepare_rim_mesh(
     mesh: &MeshEditBuffers,
-    mut mark: Option<MarkedFaces>,
+    mark: &mut Option<MarkedFaces>,
     options: MeshEditOptions,
-) -> Result<FillRun, MeshEditError> {
-    let triangles = mesh.triangle_count();
+) -> Result<PreparedRims, MeshEditError> {
     // Weld first: healing a soup whose corners differ in payload would delete it.
     let welded = welded_soup(mesh, options.heal_boundary_rims)?;
     let mesh: &MeshEditBuffers = welded.as_ref().unwrap_or(mesh);
@@ -177,10 +183,30 @@ fn cap_rims(
         Some(outcome) => (Some(outcome.mesh), outcome.healed, Some(outcome.keep)),
         None => (None, 0, None),
     };
-    let mesh: &MeshEditBuffers = healed.as_ref().unwrap_or(mesh);
     if let (Some(mark), Some(kept)) = (mark.as_mut(), kept.as_ref()) {
         mark.retain_faces(kept);
     }
+    Ok(PreparedRims {
+        welded,
+        healed,
+        healed_rims,
+        kept,
+    })
+}
+
+fn cap_rims(
+    mesh: &MeshEditBuffers,
+    mut mark: Option<MarkedFaces>,
+    options: MeshEditOptions,
+) -> Result<FillRun, MeshEditError> {
+    let triangles = mesh.triangle_count();
+    let PreparedRims {
+        welded,
+        healed,
+        healed_rims,
+        kept,
+    } = prepare_rim_mesh(mesh, &mut mark, options)?;
+    let mesh: &MeshEditBuffers = healed.as_ref().or(welded.as_ref()).unwrap_or(mesh);
     let (mut kept, mut healed_rims) = (kept, healed_rims);
 
     let mut walked = walk_rims(mesh, mark.as_ref(), options)?;

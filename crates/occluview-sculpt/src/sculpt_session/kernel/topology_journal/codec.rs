@@ -455,7 +455,7 @@ fn decode_added_verts(
             area: field(13),
             component: {
                 let c = field(14);
-                if !c.is_finite() || c < 0.0 || c >= 16_777_216.0 || c.fract() != 0.0 {
+                if !c.is_finite() || !(0.0..16_777_216.0).contains(&c) || c.fract() != 0.0 {
                     return None;
                 }
                 c as u32

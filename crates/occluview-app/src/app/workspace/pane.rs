@@ -15,6 +15,39 @@ use crate::ui::accessibility;
 use crate::ui::icons::{AppIcon, paint};
 use crate::ui::theme::ThemeTokens;
 
+/// Horizontal inset of pane header content in points.
+const PANE_HEADER_CONTENT_INSET_X: f32 = 10.0;
+/// Width reserved for the pane header action control in points.
+const PANE_HEADER_ACTION_WIDTH: f32 = 40.0;
+/// Height of the pane header title hit area in points.
+const PANE_HEADER_TITLE_HEIGHT: f32 = 26.0;
+/// Corner radius of the pane header title hover fill in points.
+const PANE_HEADER_TITLE_RADIUS: f32 = 4.0;
+/// Left inset of the pane header icon in points.
+const PANE_HEADER_ICON_LEFT: f32 = 12.0;
+/// Size of the pane header icon in points.
+const PANE_HEADER_ICON_SIZE: f32 = 16.0;
+/// Font size of the pane header title in points.
+const PANE_HEADER_TITLE_FONT_SIZE: f32 = 13.0;
+/// Width reserved for the pane header icon and gaps in points.
+const PANE_HEADER_TITLE_TEXT_INSET: f32 = 32.0;
+/// Left inset of the pane header title text in points.
+const PANE_HEADER_TITLE_TEXT_LEFT: f32 = 26.0;
+/// Corner radius of the pane header focus ring in points.
+const PANE_HEADER_FOCUS_RADIUS: f32 = 3.0;
+/// Width of a pane header action control in points.
+const PANE_ACTION_WIDTH: f32 = 28.0;
+/// Height of a pane header action control in points.
+const PANE_ACTION_HEIGHT: f32 = 26.0;
+/// Keyboard step for resizing a pane divider.
+const PANE_DIVIDER_KEY_STEP: f32 = 0.05;
+/// Opacity of the active pane divider highlight.
+const PANE_DIVIDER_HIGHLIGHT_OPACITY: f32 = 0.16;
+/// Corner radius of a pane header action control in points.
+const PANE_ACTION_RADIUS: f32 = 3.0;
+/// Inset of the pane header action icon in points.
+const PANE_ACTION_ICON_INSET: f32 = 5.0;
+
 struct PaneHeaderView {
     is_active: bool,
     is_split: bool,
@@ -42,7 +75,7 @@ impl OccluViewApp {
         ui.scope_builder(
             egui::UiBuilder::new()
                 .id_salt(("pane-header", pane.pane))
-                .max_rect(rect.shrink2(vec2(10.0, 2.0))),
+                .max_rect(rect.shrink2(vec2(PANE_HEADER_CONTENT_INSET_X, 2.0))),
             |ui| {
                 ui.horizontal_centered(|ui| {
                     self.show_pane_title(ui, pane, &view, tokens);
@@ -64,17 +97,30 @@ impl OccluViewApp {
         tokens: ThemeTokens,
     ) {
         let has_action = view.is_split || self.workspace.scenes.len() > 1;
-        let available_title_width =
-            (ui.available_width() - if has_action { 40.0 } else { 0.0 }).max(0.0);
-        let (title_rect, title) =
-            ui.allocate_exact_size(vec2(available_title_width, 26.0), egui::Sense::click());
+        let available_title_width = (ui.available_width()
+            - if has_action {
+                PANE_HEADER_ACTION_WIDTH
+            } else {
+                0.0
+            })
+        .max(0.0);
+        let (title_rect, title) = ui.allocate_exact_size(
+            vec2(available_title_width, PANE_HEADER_TITLE_HEIGHT),
+            egui::Sense::click(),
+        );
         if !view.modal_open && title.hovered() {
-            ui.painter()
-                .rect_filled(title_rect, 4.0, tokens.row_hover_fill());
+            ui.painter().rect_filled(
+                title_rect,
+                PANE_HEADER_TITLE_RADIUS,
+                tokens.row_hover_fill(),
+            );
         }
         let icon_rect = Rect::from_center_size(
-            pos2(title_rect.left() + 12.0, title_rect.center().y),
-            vec2(16.0, 16.0),
+            pos2(
+                title_rect.left() + PANE_HEADER_ICON_LEFT,
+                title_rect.center().y,
+            ),
+            vec2(PANE_HEADER_ICON_SIZE, PANE_HEADER_ICON_SIZE),
         );
         let ink = if view.is_active {
             tokens.text()
@@ -84,17 +130,17 @@ impl OccluViewApp {
         paint(ui.painter(), icon_rect, AppIcon::Object, ink);
         let text = egui::RichText::new(&pane.name)
             .strong()
-            .size(13.0)
+            .size(PANE_HEADER_TITLE_FONT_SIZE)
             .color(ink);
         let galley = egui::WidgetText::from(text).into_galley(
             ui,
             Some(egui::TextWrapMode::Truncate),
-            (available_title_width - 32.0).max(0.0),
+            (available_title_width - PANE_HEADER_TITLE_TEXT_INSET).max(0.0),
             egui::TextStyle::Button,
         );
         ui.painter().with_clip_rect(title_rect).galley(
             pos2(
-                title_rect.left() + 26.0,
+                title_rect.left() + PANE_HEADER_TITLE_TEXT_LEFT,
                 title_rect.center().y - galley.size().y * 0.5,
             ),
             galley,
@@ -107,20 +153,29 @@ impl OccluViewApp {
                 .locale
                 .tr(message_id!("workspace-middle-close-hint"))
         ));
-        accessibility::button(
-            &title_response,
-            &pane.name,
-            !view.modal_open,
-            Some(view.is_active),
-        );
         if title_response.has_focus() && !view.modal_open {
             ui.painter().rect_stroke(
                 title_response.rect,
-                3.0,
+                PANE_HEADER_FOCUS_RADIUS,
                 egui::Stroke::new(1.0, tokens.accent()),
                 egui::StrokeKind::Inside,
             );
         }
+        self.apply_pane_title_commands(&title_response, pane, view);
+    }
+
+    fn apply_pane_title_commands(
+        &mut self,
+        title_response: &egui::Response,
+        pane: &VisiblePane,
+        view: &PaneHeaderView,
+    ) {
+        accessibility::button(
+            title_response,
+            &pane.name,
+            !view.modal_open,
+            Some(view.is_active),
+        );
         if title_response.clicked_by(egui::PointerButton::Middle) && !view.modal_open {
             self.workspace
                 .commands
@@ -144,7 +199,10 @@ impl OccluViewApp {
         tokens: ThemeTokens,
     ) {
         let label = self.ui.locale.tr(message_id!("workspace-fullscreen"));
-        let (_, response) = ui.allocate_exact_size(vec2(28.0, 26.0), egui::Sense::click());
+        let (_, response) = ui.allocate_exact_size(
+            vec2(PANE_ACTION_WIDTH, PANE_ACTION_HEIGHT),
+            egui::Sense::click(),
+        );
         paint_pane_action(
             ui,
             &response,
@@ -180,7 +238,10 @@ impl OccluViewApp {
         tokens: ThemeTokens,
     ) {
         let label = self.ui.locale.tr(message_id!("workspace-two-views"));
-        let (_, response) = ui.allocate_exact_size(vec2(28.0, 26.0), egui::Sense::click());
+        let (_, response) = ui.allocate_exact_size(
+            vec2(PANE_ACTION_WIDTH, PANE_ACTION_HEIGHT),
+            egui::Sense::click(),
+        );
         paint_pane_action(
             ui,
             &response,
@@ -250,7 +311,7 @@ impl OccluViewApp {
                     .clamp(MIN_RATIO, MAX_RATIO);
             }
         } else if response.has_focus() {
-            let step = 0.05;
+            let step = PANE_DIVIDER_KEY_STEP;
             if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowLeft))
             {
                 ratio -= step;
@@ -274,7 +335,9 @@ impl OccluViewApp {
             ui.painter().rect_filled(
                 divider.shrink(2.0),
                 2.0,
-                tokens.accent().gamma_multiply(0.16),
+                tokens
+                    .accent()
+                    .gamma_multiply(PANE_DIVIDER_HIGHLIGHT_OPACITY),
             );
             ui.painter().rect_stroke(
                 divider.shrink(1.0),
@@ -317,15 +380,16 @@ fn paint_pane_action(
     let rect = response.rect;
     let tokens = ThemeTokens::from_ui(ui);
     if enabled && (response.hovered() || response.has_focus()) {
-        ui.painter().rect_filled(rect, 3.0, tokens.row_hover_fill());
+        ui.painter()
+            .rect_filled(rect, PANE_ACTION_RADIUS, tokens.row_hover_fill());
         if response.has_focus() {
             ui.painter().rect_stroke(
                 rect,
-                3.0,
+                PANE_ACTION_RADIUS,
                 egui::Stroke::new(1.0, tokens.accent()),
                 egui::StrokeKind::Inside,
             );
         }
     }
-    paint(ui.painter(), rect.shrink(5.0), icon, ink);
+    paint(ui.painter(), rect.shrink(PANE_ACTION_ICON_INSET), icon, ink);
 }

@@ -86,6 +86,7 @@ impl Offscreen {
     /// # Errors
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
+        unknown_lints,
         clippy::unused_async,
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -136,6 +137,7 @@ impl Offscreen {
     /// # Errors
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
+        unknown_lints,
         clippy::unused_async,
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -228,6 +230,7 @@ impl Offscreen {
     /// # Errors
     /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
+        unknown_lints,
         clippy::unused_async,
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"

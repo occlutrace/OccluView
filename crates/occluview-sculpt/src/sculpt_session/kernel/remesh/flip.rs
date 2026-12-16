@@ -1,5 +1,7 @@
 //! Edge flip planning and manifold checks for topology remeshing.
 
+use glam::DVec3;
+
 use super::super::topology_journal;
 use super::super::{FlipFootprintLimits, FlipLimits};
 use super::{LocalSurface, link_edges_are_one_fan, replacement_preserves_boundary};
@@ -33,6 +35,16 @@ struct FlipPlan {
     after1: [u32; 3],
     groups0: [u32; 3],
     groups1: [u32; 3],
+}
+
+#[derive(Clone, Copy)]
+struct FlipCandidateGate {
+    old_quality: f64,
+    valence_before: f64,
+    valence_after: f64,
+    sheet: DVec3,
+    area_floor: f64,
+    old_pair: [[u32; 3]; 2],
 }
 
 impl SculptSession {
@@ -247,58 +259,79 @@ impl SculptSession {
             double_area * guards::MIN_SESSION_AREA_RATIO
         };
         let old_pair = faces;
+        let gate = FlipCandidateGate {
+            old_quality,
+            valence_before,
+            valence_after,
+            sheet,
+            area_floor,
+            old_pair,
+        };
         for candidate in [([c, d, b], [c, a, d]), ([c, b, d], [c, d, a])] {
             let (groups0, groups1) = candidate;
-            if !replacement_preserves_boundary(&old_pair, &[groups0, groups1]) {
-                continue;
+            if self.flip_candidate_passes(&gate, groups0, groups1) {
+                accepted = Some((groups0, groups1));
+                break;
             }
-            let q0 = tri_quality(
-                self.group_v(groups0[0]),
-                self.group_v(groups0[1]),
-                self.group_v(groups0[2]),
-            );
-            let q1 = tri_quality(
+        }
+        accepted
+    }
+
+    fn flip_candidate_passes(
+        &self,
+        gate: &FlipCandidateGate,
+        groups0: [u32; 3],
+        groups1: [u32; 3],
+    ) -> bool {
+        if !replacement_preserves_boundary(&gate.old_pair, &[groups0, groups1]) {
+            return false;
+        }
+        let q0 = tri_quality(
+            self.group_v(groups0[0]),
+            self.group_v(groups0[1]),
+            self.group_v(groups0[2]),
+        );
+        let q1 = tri_quality(
+            self.group_v(groups1[0]),
+            self.group_v(groups1[1]),
+            self.group_v(groups1[2]),
+        );
+        // Valence can accept unless shape falls past the epsilon; shape can
+        // also accept outright.
+        let valence_improves = gate.valence_after + FLIP_GATE_EPSILON < gate.valence_before;
+        let quality_holds = q0.min(q1) + FLIP_GATE_EPSILON >= gate.old_quality;
+        let quality_improves = q0.min(q1) > gate.old_quality + FLIP_GATE_EPSILON;
+        if !((valence_improves && quality_holds) || quality_improves) {
+            return false;
+        }
+        let face_normal = |tri: [u32; 3]| {
+            (self.group_v(tri[1]) - self.group_v(tri[0]))
+                .cross(self.group_v(tri[2]) - self.group_v(tri[0]))
+                .normalize_or_zero()
+        };
+        if face_normal(groups0).dot(gate.sheet) <= 1e-9
+            || face_normal(groups1).dot(gate.sheet) <= 1e-9
+        {
+            return false;
+        }
+        let smallest = triangle_cross([
+            self.group_v(groups0[0]),
+            self.group_v(groups0[1]),
+            self.group_v(groups0[2]),
+        ])
+        .length()
+        .min(
+            triangle_cross([
                 self.group_v(groups1[0]),
                 self.group_v(groups1[1]),
                 self.group_v(groups1[2]),
-            );
-            // Valence can accept unless shape falls past the epsilon; shape can
-            // also accept outright.
-            let valence_improves = valence_after + FLIP_GATE_EPSILON < valence_before;
-            let quality_holds = q0.min(q1) + FLIP_GATE_EPSILON >= old_quality;
-            let quality_improves = q0.min(q1) > old_quality + FLIP_GATE_EPSILON;
-            if !((valence_improves && quality_holds) || quality_improves) {
-                continue;
-            }
-            let face_normal = |tri: [u32; 3]| {
-                (self.group_v(tri[1]) - self.group_v(tri[0]))
-                    .cross(self.group_v(tri[2]) - self.group_v(tri[0]))
-                    .normalize_or_zero()
-            };
-            if face_normal(groups0).dot(sheet) <= 1e-9 || face_normal(groups1).dot(sheet) <= 1e-9 {
-                continue;
-            }
-            let smallest = triangle_cross([
-                self.group_v(groups0[0]),
-                self.group_v(groups0[1]),
-                self.group_v(groups0[2]),
             ])
-            .length()
-            .min(
-                triangle_cross([
-                    self.group_v(groups1[0]),
-                    self.group_v(groups1[1]),
-                    self.group_v(groups1[2]),
-                ])
-                .length(),
-            );
-            if smallest < area_floor {
-                continue;
-            }
-            accepted = Some((groups0, groups1));
-            break;
+            .length(),
+        );
+        if smallest < gate.area_floor {
+            return false;
         }
-        accepted
+        true
     }
 
     fn commit_flip_edge(&mut self, plan: FlipPlan, journal: &mut TopoJournal) -> bool {

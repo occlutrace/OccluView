@@ -276,7 +276,7 @@ fn map_read_pixels(
     let slice = buffer.slice(..);
     let (map_tx, map_rx) = mpsc::sync_channel(1);
     slice.map_async(wgpu::MapMode::Read, move |result| {
-        let _ = map_tx.send(result);
+        drop(map_tx.send(result));
     });
     device
         .poll(wgpu::PollType::wait_indefinitely())

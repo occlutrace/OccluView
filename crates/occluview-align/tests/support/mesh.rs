@@ -1,5 +1,10 @@
 //! Synthetic mesh storage shared by the registration fixtures.
 
+#![allow(
+    unreachable_pub,
+    reason = "integration test support modules are crate-local fixtures"
+)]
+
 use glam::DVec3;
 
 use occluview_align::Soup;

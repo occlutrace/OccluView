@@ -15,6 +15,33 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
         reason: "file is not valid UTF-8".to_string(),
     })?;
     let mut lines = text.lines();
+    let (v_count, f_count) = read_ascii_counts(bytes.len(), &mut lines)?;
+
+    let mut builder = MeshBuilder::new()
+        .with_name("OFF")
+        .from_input_of(bytes.len());
+    let mut lexer = Lexer::new(lines, bytes.len());
+
+    for _ in 0..v_count {
+        let x = lexer.next_f32()?;
+        let y = lexer.next_f32()?;
+        let z = lexer.next_f32()?;
+        builder.push_vertex(Vertex::at(Vec3::new(x, y, z)));
+    }
+    read_ascii_faces(&mut lexer, f_count, v_count, bytes.len(), &mut builder)?;
+
+    match lexer.next_token() {
+        Ok(_) => return Err(malformed_ascii("data remains after the declared elements")),
+        Err(FormatError::Truncated { .. }) => {}
+        Err(error) => return Err(error),
+    }
+    builder.build().map_err(FormatError::Core)
+}
+
+fn read_ascii_counts(
+    byte_len: usize,
+    lines: &mut std::str::Lines<'_>,
+) -> Result<(usize, usize), FormatError> {
     let first = lines.next().unwrap_or_default();
     let keyword_tail = first
         .trim_start()
@@ -28,8 +55,8 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             .find(|l| !l.trim_start().starts_with('#') && !l.trim().is_empty())
             .ok_or(FormatError::Truncated {
                 format: "OFF (ascii)",
-                expected: bytes.len() + 1,
-                got: bytes.len(),
+                expected: byte_len + 1,
+                got: byte_len,
             })?
             .to_string(),
     };
@@ -61,19 +88,16 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             ));
         }
     }
+    Ok((v_count, f_count))
+}
 
-    let mut builder = MeshBuilder::new()
-        .with_name("OFF")
-        .from_input_of(bytes.len());
-    let mut lexer = Lexer::new(lines, bytes.len());
-
-    for _ in 0..v_count {
-        let x = lexer.next_f32()?;
-        let y = lexer.next_f32()?;
-        let z = lexer.next_f32()?;
-        builder.push_vertex(Vertex::at(Vec3::new(x, y, z)));
-    }
-
+fn read_ascii_faces(
+    lexer: &mut Lexer<'_>,
+    f_count: usize,
+    v_count: usize,
+    data_len: usize,
+    builder: &mut MeshBuilder,
+) -> Result<(), FormatError> {
     for _ in 0..f_count {
         let n = lexer.next_u32()? as usize;
         if n < 3 {
@@ -83,7 +107,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             }
             continue;
         }
-        let mut idxs: Vec<u32> = Vec::with_capacity(bounded_capacity::<u32>(n, bytes.len()));
+        let mut idxs: Vec<u32> = Vec::with_capacity(bounded_capacity::<u32>(n, data_len));
         for k in 0..n {
             let idx = lexer.next_u32()?;
             super::validate_face_index(idx, k, v_count)?;
@@ -94,13 +118,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             builder.push_triangle(f0, w[0], w[1]);
         }
     }
-
-    match lexer.next_token() {
-        Ok(_) => return Err(malformed_ascii("data remains after the declared elements")),
-        Err(FormatError::Truncated { .. }) => {}
-        Err(error) => return Err(error),
-    }
-    builder.build().map_err(FormatError::Core)
+    Ok(())
 }
 
 struct Lexer<'a> {

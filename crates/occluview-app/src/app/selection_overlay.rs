@@ -13,6 +13,9 @@ const SELECTION_OVERLAY_OPACITY: f32 = 0.34;
 
 const SELECTION_OVERLAY_VERTEX_COLOR: [u8; 4] = [255, 182, 48, 255];
 
+/// Number of vertex indices per triangle.
+const VERTICES_PER_TRIANGLE: usize = 3;
+
 struct SelectionOverlaySource {
     mesh: Mesh,
     uniform: GpuMeshUniform,
@@ -92,9 +95,16 @@ fn selection_overlay_for_layer(
         return None;
     }
 
-    let mut vertices = Vec::with_capacity(selection.selected_count() * 3);
-    let mut indices = Vec::with_capacity(selection.selected_count() * 3);
-    for (triangle_index, triangle) in entry.mesh.indices().as_chunks::<3>().0.iter().enumerate() {
+    let mut vertices = Vec::with_capacity(selection.selected_count() * VERTICES_PER_TRIANGLE);
+    let mut indices = Vec::with_capacity(selection.selected_count() * VERTICES_PER_TRIANGLE);
+    for (triangle_index, triangle) in entry
+        .mesh
+        .indices()
+        .as_chunks::<VERTICES_PER_TRIANGLE>()
+        .0
+        .iter()
+        .enumerate()
+    {
         if !selection.as_slice()[triangle_index] {
             continue;
         }

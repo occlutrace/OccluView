@@ -1,3 +1,6 @@
+//! Shared Windows shell registration contract for supported extensions and handler categories.
+//! An extension is owned when supported and not offered-only.
+
 /// Executable beside the shell DLL for Open with.
 pub const APP_EXE_NAME: &str = "occluview.exe";
 

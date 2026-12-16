@@ -198,38 +198,15 @@ impl SceneContext<'_> {
                 None
             }
             MeshEditorAction::SelectAll => {
-                if self.document.scene.as_ref().is_some_and(|scene| {
-                    self.document.edit_mode.select_all_visible_selections(scene)
-                }) {
-                    self.note_visible_selection_changed();
-                    ctx.request_repaint();
-                }
+                self.select_all_visible(ctx);
                 None
             }
             MeshEditorAction::InvertSelection => {
-                if self
-                    .document
-                    .scene
-                    .as_ref()
-                    .is_some_and(|scene| self.document.edit_mode.invert_visible_selections(scene))
-                {
-                    self.note_visible_selection_changed();
-                    ctx.request_repaint();
-                }
+                self.invert_visible_selection(ctx);
                 None
             }
             MeshEditorAction::ClearSelection => {
-                if self
-                    .document
-                    .scene
-                    .as_ref()
-                    .is_some_and(|scene| self.document.edit_mode.clear_visible_selections(scene))
-                {
-                    self.render.invalidation.selection_changed();
-                    self.scene_ui.status_message =
-                        Some(self.ui.locale.tr(message_id!("sculpt-selection-cleared")));
-                    ctx.request_repaint();
-                }
+                self.clear_visible_selection(ctx);
                 None
             }
             MeshEditorAction::ToggleLasso => {
@@ -245,20 +222,7 @@ impl SceneContext<'_> {
                 None
             }
             MeshEditorAction::ToggleThroughMesh => {
-                if self
-                    .document
-                    .edit_mode
-                    .set_through_mesh(!self.document.edit_mode.through_mesh())
-                {
-                    self.render.invalidation.overlay_tools_changed();
-                    self.scene_ui.status_message =
-                        Some(if self.document.edit_mode.through_mesh() {
-                            self.ui.locale.tr(message_id!("sculpt-through-on"))
-                        } else {
-                            self.ui.locale.tr(message_id!("sculpt-through-off"))
-                        });
-                    ctx.request_repaint();
-                }
+                self.toggle_through_mesh(ctx);
                 None
             }
             MeshEditorAction::Undo => {
@@ -282,6 +246,60 @@ impl SceneContext<'_> {
             MeshEditorAction::Cut => Some(LayerContextAction::CutSelectionToNewLayer),
             MeshEditorAction::Separate => Some(LayerContextAction::SeparateSelectedComponents),
             MeshEditorAction::CloseHoles => Some(LayerContextAction::CloseHoles),
+        }
+    }
+
+    fn select_all_visible(&mut self, ctx: &egui::Context) {
+        if self
+            .document
+            .scene
+            .as_ref()
+            .is_some_and(|scene| self.document.edit_mode.select_all_visible_selections(scene))
+        {
+            self.note_visible_selection_changed();
+            ctx.request_repaint();
+        }
+    }
+
+    fn invert_visible_selection(&mut self, ctx: &egui::Context) {
+        if self
+            .document
+            .scene
+            .as_ref()
+            .is_some_and(|scene| self.document.edit_mode.invert_visible_selections(scene))
+        {
+            self.note_visible_selection_changed();
+            ctx.request_repaint();
+        }
+    }
+
+    fn clear_visible_selection(&mut self, ctx: &egui::Context) {
+        if self
+            .document
+            .scene
+            .as_ref()
+            .is_some_and(|scene| self.document.edit_mode.clear_visible_selections(scene))
+        {
+            self.render.invalidation.selection_changed();
+            self.scene_ui.status_message =
+                Some(self.ui.locale.tr(message_id!("sculpt-selection-cleared")));
+            ctx.request_repaint();
+        }
+    }
+
+    fn toggle_through_mesh(&mut self, ctx: &egui::Context) {
+        if self
+            .document
+            .edit_mode
+            .set_through_mesh(!self.document.edit_mode.through_mesh())
+        {
+            self.render.invalidation.overlay_tools_changed();
+            self.scene_ui.status_message = Some(if self.document.edit_mode.through_mesh() {
+                self.ui.locale.tr(message_id!("sculpt-through-on"))
+            } else {
+                self.ui.locale.tr(message_id!("sculpt-through-off"))
+            });
+            ctx.request_repaint();
         }
     }
 

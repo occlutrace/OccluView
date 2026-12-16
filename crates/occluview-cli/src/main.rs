@@ -1,5 +1,5 @@
 //! Headless OccluView CLI: thumbnails, conversion, hole closing, and mesh statistics.
-
+#![doc = include_str!("../README.md")]
 #![allow(
     clippy::print_stdout,
     clippy::print_stderr,
@@ -33,12 +33,14 @@ fn install_tracing() {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn"));
     // Best-effort logging setup, an existing global subscriber is left in place.
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_target(false)
-        .with_writer(std::io::stderr)
-        .compact()
-        .try_init();
+    drop(
+        tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_target(false)
+            .with_writer(std::io::stderr)
+            .compact()
+            .try_init(),
+    );
 }
 
 fn run() -> Result<()> {

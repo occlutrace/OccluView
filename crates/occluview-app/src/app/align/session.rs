@@ -131,4 +131,4 @@ impl SceneContext<'_> {
 }
 
 #[cfg(test)]
-mod session_tests;
+mod tests;

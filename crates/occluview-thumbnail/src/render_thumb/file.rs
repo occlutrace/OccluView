@@ -108,7 +108,7 @@ fn finish(
     attempt: ThumbnailAttempt,
 ) {
     // Receiver gone after a timeout, the finish notification is best-effort.
-    let _ = progress.send(ThumbnailJobProgress::Finished(attempt));
+    drop(progress.send(ThumbnailJobProgress::Finished(attempt)));
 }
 
 fn preflight_failure_attempt(
@@ -388,15 +388,10 @@ fn render_file_thumbnail_mesh_job(
         metadata,
     } = file;
     let may_warm_cache = cache_keys.path.is_some() || cache_keys.content.is_some();
-    if !may_warm_cache && Instant::now() >= request.response_deadline() {
-        return ThumbnailAttempt::TransientFailure;
-    }
-    if !thumbnail_file_source_matches(&path, &source, &metadata) {
-        tracing::warn!(
-            extension = ?path.extension(),
-            "thumbnail source changed before parsing; reporting transient failure"
-        );
-        return ThumbnailAttempt::TransientFailure;
+    if let Some(attempt) =
+        mesh_job_pre_parse_failure(&path, &source, &metadata, may_warm_cache, request)
+    {
+        return attempt;
     }
     let mesh = match load_thumbnail_mesh_from_opened_file(&path, &source, kind) {
         Ok(mesh) => mesh,
@@ -407,19 +402,14 @@ fn render_file_thumbnail_mesh_job(
             return thumbnail_attempt_for_job_result(Err(error), spec, "file");
         }
     };
-    if !thumbnail_file_source_matches(&path, &source, &metadata) {
-        tracing::warn!(
-            extension = ?path.extension(),
-            "thumbnail source changed during parsing; reporting transient failure"
-        );
-        return ThumbnailAttempt::TransientFailure;
-    }
-    if !may_warm_cache && Instant::now() >= request.response_deadline() {
-        return ThumbnailAttempt::TransientFailure;
+    if let Some(attempt) =
+        mesh_job_post_parse_failure(&path, &source, &metadata, may_warm_cache, request)
+    {
+        return attempt;
     }
     if let Some(progress) = &progress {
         // Receiver may be gone, the prepared notification is best-effort.
-        let _ = progress.send(ThumbnailJobProgress::Prepared);
+        drop(progress.send(ThumbnailJobProgress::Prepared));
     }
     drop(source);
     let result = rendering::render_mesh_thumbnail_with_adapter_policy(
@@ -432,7 +422,57 @@ fn render_file_thumbnail_mesh_job(
         }),
         request.adapter_policy(),
     );
-    if cache::thumbnail_file_changed_since(&path, &metadata) {
+    finish_mesh_job(&path, &metadata, cache_keys, spec, result)
+}
+
+fn mesh_job_pre_parse_failure(
+    path: &Path,
+    source: &OpenedFileBytes,
+    metadata: &ThumbnailFileMetadata,
+    may_warm_cache: bool,
+    request: ThumbnailRenderRequest,
+) -> Option<ThumbnailAttempt> {
+    if !may_warm_cache && Instant::now() >= request.response_deadline() {
+        return Some(ThumbnailAttempt::TransientFailure);
+    }
+    if !thumbnail_file_source_matches(path, source, metadata) {
+        tracing::warn!(
+            extension = ?path.extension(),
+            "thumbnail source changed before parsing; reporting transient failure"
+        );
+        return Some(ThumbnailAttempt::TransientFailure);
+    }
+    None
+}
+
+fn mesh_job_post_parse_failure(
+    path: &Path,
+    source: &OpenedFileBytes,
+    metadata: &ThumbnailFileMetadata,
+    may_warm_cache: bool,
+    request: ThumbnailRenderRequest,
+) -> Option<ThumbnailAttempt> {
+    if !thumbnail_file_source_matches(path, source, metadata) {
+        tracing::warn!(
+            extension = ?path.extension(),
+            "thumbnail source changed during parsing; reporting transient failure"
+        );
+        return Some(ThumbnailAttempt::TransientFailure);
+    }
+    if !may_warm_cache && Instant::now() >= request.response_deadline() {
+        return Some(ThumbnailAttempt::TransientFailure);
+    }
+    None
+}
+
+fn finish_mesh_job(
+    path: &Path,
+    metadata: &ThumbnailFileMetadata,
+    cache_keys: FileThumbnailCacheKeys,
+    spec: ThumbnailSpec,
+    result: Result<Vec<u8>, ThumbnailError>,
+) -> ThumbnailAttempt {
+    if cache::thumbnail_file_changed_since(path, metadata) {
         tracing::warn!(
             extension = ?path.extension(),
             "thumbnail source changed during rendering; reporting transient failure"

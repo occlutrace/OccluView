@@ -1,0 +1,334 @@
+//! Sculpt worker stroke ordering, topology deltas and cancellation tests.
+
+use super::*;
+
+#[test]
+fn worker_accepts_two_ordered_strokes_without_repreparing() {
+    let worker = test_worker();
+    let stroke = dab();
+    assert!(worker.try_apply(stroke, BrushMode::Add));
+    assert!(worker.finish_stroke());
+    assert!(worker.try_apply(stroke, BrushMode::Add));
+    assert!(worker.finish_stroke());
+    assert_eq!(wait_for_completions(&worker, 2), 2);
+}
+
+#[test]
+fn rapid_strokes_keep_a_dab_after_each_finish_barrier() {
+    let worker = test_worker();
+    let stroke = dab();
+    for _ in 0..4 {
+        for _ in 0..32 {
+            let _ = worker.try_apply(stroke, BrushMode::Add);
+        }
+        assert!(worker.finish_stroke());
+    }
+    assert_eq!(wait_for_completions(&worker, 4), 4);
+}
+
+#[test]
+fn consuming_each_completion_does_not_disable_the_next_stroke() {
+    let worker = test_worker();
+    let stroke = dab();
+    let mut committed = 0;
+    for _ in 0..4 {
+        for _ in 0..16 {
+            let _ = worker.try_apply(stroke, BrushMode::Add);
+        }
+        assert!(worker.finish_stroke());
+        let completion = wait_for_completion(&worker);
+        assert!(
+            completion.mesh.vertices().len() >= 4,
+            "every stroke must commit a layer"
+        );
+        committed += 1;
+    }
+    assert_eq!(
+        committed, 4,
+        "consuming one completion must not disable the next stroke"
+    );
+}
+
+#[test]
+fn a_densifying_stroke_publishes_local_rows_and_keeps_a_coarse_undo_baseline() {
+    let mesh = coarse_ridge_mesh().expect("ridge mesh");
+    let original_vertices = mesh.vertices().len();
+    let original_triangles = mesh.triangle_count();
+    let original_topology_id = mesh.topology_id();
+    let worker = worker_for(&mesh);
+    let stroke = ridge_stroke();
+    assert!(worker.try_apply(stroke, BrushMode::Smooth));
+    let delta = wait_for_topology_delta(&worker);
+    let (live_vertices, live_indices) = worker.live_geometry().expect("live geometry");
+    assert!(live_vertices.len() > original_vertices);
+    assert!(live_indices.len() > mesh.indices().len());
+    assert_eq!(delta.base_vertex_count, original_vertices);
+    assert_eq!(delta.base_index_count, mesh.indices().len());
+    assert!(!delta.appended_vertices.is_empty());
+    assert!(!delta.face_updates.is_empty());
+    assert!(worker.finish_stroke());
+    let completion = wait_for_completion(&worker);
+
+    assert!(completion.mesh.vertices().len() > original_vertices);
+    assert!(completion.mesh.triangle_count() > original_triangles);
+    assert_ne!(
+        completion.mesh.topology_id(),
+        original_topology_id,
+        "a changed mesh must receive a new topology identity"
+    );
+
+    assert_eq!(completion.before.vertices().len(), original_vertices);
+    assert_eq!(completion.before.triangle_count(), original_triangles);
+    assert_eq!(completion.before.topology_id(), original_topology_id);
+}
+
+#[test]
+fn second_ray_stroke_undo_baseline_matches_the_previous_add_commit() {
+    let mesh = coarse_ridge_mesh().expect("ridge mesh");
+    let worker = worker_for(&mesh);
+    let mut add = ray_step(0.0, BrushMode::Add, 3.5, DabDose::FULL_DOSE);
+    add.strength = 1.0;
+
+    assert!(worker.try_apply_ray_step(add));
+    let delta = wait_for_topology_delta(&worker);
+    assert!(
+        !delta.appended_vertices.is_empty(),
+        "the first Add must exercise a topology-changing ray commit"
+    );
+    assert!(worker.finish_stroke());
+    let first = wait_for_completion(&worker);
+    assert!(first.mesh.vertices().len() > mesh.vertices().len());
+
+    let mut next_add = ray_step(0.0, BrushMode::Add, 3.5, DabDose::FULL_DOSE);
+    next_add.strength = 1.0;
+    assert!(worker.try_apply_ray_step(next_add));
+    assert!(worker.finish_stroke());
+    let second = wait_for_completion(&worker);
+
+    assert_eq!(
+        second.before.vertices(),
+        first.mesh.vertices(),
+        "a later stroke's undo snapshot must preserve every committed vertex attribute"
+    );
+    assert_eq!(second.before.indices(), first.mesh.indices());
+    assert_eq!(second.before.topology_id(), first.mesh.topology_id());
+}
+
+#[test]
+fn a_densified_layer_is_still_pickable_so_the_next_stroke_can_land() {
+    let mesh = coarse_ridge_mesh().expect("ridge mesh");
+    let worker = worker_for(&mesh);
+    let stroke = ridge_stroke();
+    assert!(worker.try_apply(stroke, BrushMode::Smooth));
+    let delta = wait_for_topology_delta(&worker);
+    assert!(!delta.dirty_triangles.is_empty());
+    assert!(
+        worker
+            .pick_local_surface(Vec3::new(0.0, 0.0, 20.0), -Vec3::Z, |_| true)
+            .expect("live publication available")
+            .is_some(),
+        "the live remeshed sheet stays pickable"
+    );
+
+    assert!(worker.finish_stroke());
+    let completion = wait_for_completion(&worker);
+    assert!(completion.mesh.bvh_is_ready());
+}
+
+#[test]
+fn a_topology_changing_dab_publishes_a_local_delta() {
+    let worker = test_worker();
+    assert!(worker.try_apply(dab(), BrushMode::Add));
+    let delta = wait_for_topology_delta(&worker);
+    assert!(
+        !delta.appended_vertices.is_empty(),
+        "the live remesh must append vertices in a facet coarser than the brush target"
+    );
+    assert!(!delta.face_updates.is_empty());
+    assert!(worker.live_geometry().is_some());
+    assert!(worker.finish_stroke());
+    let completion = wait_for_completion(&worker);
+    assert_ne!(
+        completion.mesh.topology_id(),
+        completion.before.topology_id(),
+        "a topology change mints a new GPU buffer token"
+    );
+}
+
+#[test]
+fn a_pending_topology_delta_leaves_the_worker_token_frozen() {
+    let worker = test_worker();
+    let frozen = worker.topology_id;
+    assert!(worker.try_apply(dab(), BrushMode::Add));
+    let delta = wait_for_topology_delta(&worker);
+    assert_eq!(
+        worker.topology_id, frozen,
+        "the UI owns the committed topology token"
+    );
+    assert_eq!(delta.base_vertex_count, 4);
+    assert!(worker.live_geometry().expect("live geometry").0.len() > 4);
+}
+
+#[test]
+fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
+    let mut session = session_for(&quad_mesh(Some("worker-test")).expect("test mesh"));
+    session.dirty_stroke = true;
+    session.stroke_start_mesh = None;
+    let worker = SculptWorker::spawn(session);
+    open_queued_stroke(&worker);
+    assert!(worker.finish_stroke(), "the finish marker is accepted");
+    assert_eq!(
+        wait_for_error(&worker),
+        Some(SculptFailure::MissingUndoBaseline),
+        "a stroke with no undo boundary must be reported, not committed"
+    );
+    assert_no_further_output(&worker);
+
+    let mesh = quad_mesh(Some("worker-test")).expect("test mesh");
+    let mut session = session_for(&mesh);
+    session.dirty_stroke = true;
+    session.stroke_start_mesh = Some(Arc::new(mesh.clone()));
+    session.shadow = Arc::new(RwLock::new(vec![mesh.vertices()[0]]));
+    let worker = SculptWorker::spawn(session);
+    open_queued_stroke(&worker);
+    assert!(worker.finish_stroke());
+    assert_eq!(
+        wait_for_error(&worker),
+        Some(SculptFailure::VertexCountChanged),
+        "a shadow with the wrong shape must be reported, not committed"
+    );
+    assert_no_further_output(&worker);
+}
+
+#[test]
+fn finish_with_a_poisoned_pick_lock_publishes_no_completion_and_stops_the_worker() {
+    let mesh = quad_mesh(Some("worker-test")).expect("test mesh");
+    let mut session = session_for(&mesh);
+    session.dirty_stroke = true;
+    session.stroke_start_mesh = Some(Arc::new(mesh));
+    let worker = SculptWorker::spawn(session);
+    let pick = Arc::clone(&worker.state.pick);
+    let poison = thread::spawn(move || {
+        let _guard = pick.write().expect("pick lock");
+        panic!("test poison");
+    });
+    assert!(poison.join().is_err());
+    open_queued_stroke(&worker);
+    assert!(worker.finish_stroke());
+    assert_eq!(
+        wait_for_error(&worker),
+        Some(SculptFailure::WorkerStatePoisoned)
+    );
+    assert!(
+        worker.take_completion().is_none(),
+        "a poisoned pick state must not publish a completion"
+    );
+    assert_no_further_output(&worker);
+}
+
+#[test]
+fn worker_passes_its_cancellation_token_into_the_kernel() {
+    let mut worker = test_worker();
+    let shadow = worker.shadow();
+    let before = shadow.read().expect("the display shadow").clone();
+
+    // Hold the shadow so the dab parks before the kernel.
+    let held = shadow
+        .write()
+        .expect("the test holds the shadow write lock");
+    assert!(worker.try_apply(dab(), BrushMode::Add));
+    assert!(
+        worker.wait_until_active(Duration::from_secs(2)),
+        "the worker has to pick the dab up"
+    );
+    // Let the worker park on the held shadow.
+    thread::sleep(Duration::from_millis(200));
+    worker.state.stopping.store(true, Ordering::Release);
+    drop(held);
+
+    wait_for_worker_stop(&worker);
+    drop(worker.worker_thread.take().expect("worker thread").join());
+
+    let after = shadow.read().expect("the display shadow").clone();
+    assert_eq!(after.len(), before.len());
+    assert!(
+        after
+            .iter()
+            .zip(&before)
+            .all(|(now, then)| now.position == then.position),
+        "a dab cancelled inside the kernel must not patch the display shadow"
+    );
+    assert!(
+        worker.take_update().is_none(),
+        "and must publish no sparse update"
+    );
+    assert!(worker.take_completion().is_none());
+}
+
+#[test]
+fn stopping_before_a_queued_dab_discards_the_command() {
+    let worker = test_worker();
+    let shadow = worker.shadow();
+    let before = shadow.read().expect("the display shadow").clone();
+    worker.state.stopping.store(true, Ordering::Release);
+    assert!(worker.try_apply(dab(), BrushMode::Add));
+    assert!(worker.wait_until_idle(Duration::from_secs(2)));
+    wait_for_worker_stop(&worker);
+    assert!(worker.take_error().is_none());
+    assert!(worker.take_update().is_none());
+    assert!(worker.take_completion().is_none());
+    let after = shadow.read().expect("the display shadow").clone();
+    assert_eq!(after.len(), before.len());
+    assert!(
+        after
+            .iter()
+            .zip(&before)
+            .all(|(now, then)| now.position == then.position),
+        "a command popped after the stop flag must not touch the display shadow"
+    );
+}
+
+#[test]
+fn a_poisoned_pick_lock_leaves_geometry_revision_even() {
+    let worker = test_worker();
+    assert!(worker.try_apply(dab(), BrushMode::Add));
+    assert!(worker.wait_until_idle(Duration::from_secs(2)));
+    let pick = Arc::clone(&worker.state.pick);
+    let poison = thread::spawn(move || {
+        let _guard = pick.write().expect("pick lock");
+        panic!("test poison");
+    });
+    assert!(poison.join().is_err());
+    assert!(worker.finish_stroke());
+    assert!(worker.wait_until_idle(Duration::from_secs(2)));
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::WorkerStatePoisoned)
+    );
+    assert!(
+        worker
+            .state
+            .geometry_revision
+            .load(Ordering::Acquire)
+            .is_multiple_of(2)
+    );
+}
+
+#[test]
+fn a_poisoned_queue_lock_is_not_reported_as_idle() {
+    let worker = test_worker();
+    let queue = Arc::clone(&worker.queue);
+    let poison = thread::spawn(move || {
+        let _guard = queue.state.lock().expect("queue lock");
+        panic!("test poison");
+    });
+    assert!(poison.join().is_err());
+    assert!(
+        !worker.queue.is_idle(),
+        "an unreadable queue must never report itself idle"
+    );
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::WorkerStatePoisoned)
+    );
+}

@@ -1,3 +1,6 @@
+//! Falloff weights for the shape-preserve skirt outside a sculpt brush selection.
+//! Alpha is zero at the rim and reaches one smoothly at the falloff ring count.
+
 /// Falloff rings in the shape-preserve skirt outside a brush selection.
 pub const DEFAULT_PRESERVE_RINGS: usize = 3;
 

@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use glam::{DVec3, Mat4, Quat, Vec3};
-use occluview_core::{SceneMeshId, ScenePickHit};
+use occluview_core::{Scene, SceneMesh, SceneMeshId, ScenePickHit};
 use occluview_render::{PreparedSceneTopology, SculptToolShape, SculptToolUniform};
 
 use super::super::{SceneContext, live_viewport, overlay};
@@ -90,21 +90,7 @@ impl SceneContext<'_> {
                 (hit, normal)
             }
             Err(SculptSurfaceQueryError::Busy) => {
-                let cached = ui
-                    .ctx()
-                    .data(|data| data.get_temp::<CursorSurface>(pose_id));
-                let cached = cached.filter(|pose| {
-                    self.sculpt_target_layer_id(scene) == Some(pose.hit.layer_id)
-                        && scene
-                            .meshes()
-                            .get(pose.hit.layer_index)
-                            .is_some_and(|entry| {
-                                entry.visible
-                                    && entry.id() == pose.hit.layer_id
-                                    && entry.mesh.topology_id() == pose.topology
-                            })
-                });
-                let Some(pose) = cached else {
+                let Some(pose) = self.cached_cursor_surface(ui, scene, pose_id) else {
                     self.publish_sculpt_cursor(None);
                     ui.ctx().request_repaint();
                     return;
@@ -119,6 +105,28 @@ impl SceneContext<'_> {
             }
         };
         self.publish_cursor_tool(ui, kind, hit, normal);
+    }
+
+    fn cached_cursor_surface(
+        &self,
+        ui: &egui::Ui,
+        scene: &Scene,
+        pose_id: egui::Id,
+    ) -> Option<CursorSurface> {
+        let cached = ui
+            .ctx()
+            .data(|data| data.get_temp::<CursorSurface>(pose_id));
+        cached.filter(|pose| {
+            self.sculpt_target_layer_id(scene) == Some(pose.hit.layer_id)
+                && scene
+                    .meshes()
+                    .get(pose.hit.layer_index)
+                    .is_some_and(|entry| {
+                        entry.visible
+                            && entry.id() == pose.hit.layer_id
+                            && entry.mesh.topology_id() == pose.topology
+                    })
+        })
     }
 
     fn publish_cursor_tool(
@@ -151,18 +159,7 @@ impl SceneContext<'_> {
         let mode = kind.brush_mode(shift, command);
         let color = animate_color(ui.ctx(), self.scene_key, sculpt_cursor_color(mode));
         let strength = kind.dab_strength(strength_setting, shift);
-        if mode == BrushMode::Remove
-            && self.tools.sculpt.stroke.is_none()
-            && let Some(worker) = self.tools.sculpt.worker.as_ref().filter(|worker| {
-                worker.layer_id == hit.layer_id && worker.topology_id == entry.mesh.topology_id()
-            })
-        {
-            let local = worker.world_to_local.transform_point3(hit.point);
-            let center = DVec3::new(f64::from(local.x), f64::from(local.y), f64::from(local.z));
-            let radius_mm = f64::from(radius_world * worker.local_per_world);
-            // Hover wall priming is best effort; refusal is harmless.
-            let _ = worker.try_prime_wall_region(center, radius_mm, HOVER_WALL_PRIME_BUDGET);
-        }
+        self.prime_hover_wall(mode, hit, entry, radius_world);
         let action = animate_action(ui.ctx(), self.scene_key, mode);
         let shape = match tip {
             SculptTip::Ball => SculptToolShape::Cone,
@@ -218,6 +215,27 @@ impl SceneContext<'_> {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     }
 
+    fn prime_hover_wall(
+        &self,
+        mode: BrushMode,
+        hit: ScenePickHit,
+        entry: &SceneMesh,
+        radius_world: f32,
+    ) {
+        if mode == BrushMode::Remove
+            && self.tools.sculpt.stroke.is_none()
+            && let Some(worker) = self.tools.sculpt.worker.as_ref().filter(|worker| {
+                worker.layer_id == hit.layer_id && worker.topology_id == entry.mesh.topology_id()
+            })
+        {
+            let local = worker.world_to_local.transform_point3(hit.point);
+            let center = DVec3::new(f64::from(local.x), f64::from(local.y), f64::from(local.z));
+            let radius_mm = f64::from(radius_world * worker.local_per_world);
+            // Hover wall priming is best effort; refusal is harmless.
+            let _ = worker.try_prime_wall_region(center, radius_mm, HOVER_WALL_PRIME_BUDGET);
+        }
+    }
+
     /// Publish `cursor`; `None` hides the tool and clears the cached pose and axis.
     pub(in crate::app) fn publish_sculpt_cursor(
         &self,
@@ -246,6 +264,19 @@ const HOVER_WALL_PRIME_BUDGET: usize = 128;
 
 const SCULPT_TOOL_LIFT_MM: f32 = 0.02;
 
+/// Number of RGBA channels in a cursor color.
+const RGBA_CHANNELS: usize = 4;
+/// Maximum turn in degrees that still follows the previous cursor axis.
+const SCULPT_AXIS_SNAP_DEGREES: f32 = 50.0;
+/// Maximum frame interval in seconds used for cursor axis easing.
+const SCULPT_AXIS_MAX_FRAME_SEC: f64 = 0.064;
+/// Easing time constant of the cursor axis in seconds.
+const SCULPT_AXIS_EASE_TAU_SEC: f32 = 0.04;
+/// Cosine threshold below which the cursor axis requests another frame.
+const SCULPT_AXIS_ALIGNED_COSINE: f32 = 0.99995;
+/// Repaint delay while the cursor axis is still easing in milliseconds.
+const SCULPT_AXIS_REPAINT_MS: u64 = 16;
+
 fn surface_pose_id(scene_key: SceneKey) -> egui::Id {
     egui::Id::new(("sculpt-cursor-surface", scene_key))
 }
@@ -254,7 +285,7 @@ fn axis_pose_id(scene_key: SceneKey) -> egui::Id {
     egui::Id::new(("sculpt-cursor-axis", scene_key))
 }
 
-fn body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
+fn body_rgba(color: egui::Color32, strength: f32) -> [f32; RGBA_CHANNELS] {
     let low = sculpt_cursor_linear_rgba(color);
     let high = egui::Rgba::from(color).to_array();
     let saturation = strength.clamp(0.0, 1.0).sqrt();
@@ -278,20 +309,21 @@ fn animate_axis(
     let previous = context.data(|data| data.get_temp::<CursorAxis>(id));
     let direction = previous
         .filter(|pose| {
-            pose.layer == layer && pose.direction.dot(target) >= 50.0_f32.to_radians().cos()
+            pose.layer == layer
+                && pose.direction.dot(target) >= SCULPT_AXIS_SNAP_DEGREES.to_radians().cos()
         })
         .map_or(target, |pose| {
             #[expect(
                 clippy::cast_possible_truncation,
                 reason = "elapsed time is clamped to 0.064 s before conversion to f32"
             )]
-            let dt = (now - pose.at).clamp(0.0, 0.064) as f32;
+            let dt = (now - pose.at).clamp(0.0, SCULPT_AXIS_MAX_FRAME_SEC) as f32;
             pose.direction
-                .lerp(target, 1.0 - (-dt / 0.04).exp())
+                .lerp(target, 1.0 - (-dt / SCULPT_AXIS_EASE_TAU_SEC).exp())
                 .normalize_or_zero()
         });
-    if direction.dot(target) < 0.99995 {
-        context.request_repaint_after(std::time::Duration::from_millis(16));
+    if direction.dot(target) < SCULPT_AXIS_ALIGNED_COSINE {
+        context.request_repaint_after(std::time::Duration::from_millis(SCULPT_AXIS_REPAINT_MS));
     }
     context.data_mut(|data| {
         data.insert_temp(

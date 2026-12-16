@@ -1,3 +1,6 @@
+//! Deterministic Fx-style hashing and map or set aliases for sculpt-internal tables.
+//! Hash output is stable across 32- and 64-bit targets and across runs.
+
 use std::hash::{BuildHasherDefault, Hasher};
 
 const SEED: u64 = 0x51_7c_c1_b7_27_22_0a_95;

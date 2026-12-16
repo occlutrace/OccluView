@@ -1,5 +1,5 @@
-//! Scan-to-scan registration and deviation metrology for dental meshes; geometry is borrowed
-//! and only the exclusion mask is written.
+//! Scan-to-scan registration and deviation metrology for dental meshes.
+#![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 #![cfg_attr(
     test,

@@ -19,11 +19,12 @@ use glam::Affine3A;
 use occluview_core::{Mesh, SceneMesh, Vertex};
 use occluview_mesh_edit::{SculptSessionBuffers, mesh_edit_buffers_from_mesh};
 use occluview_render::{
-    GpuMeshUniform, Offscreen, PreparedSceneSource, PreparedSceneTopology, SculptTopologyDelta,
+    GpuMeshUniform, Offscreen, PreparedScene, PreparedSceneSource, PreparedSceneTopology,
+    SculptBufferUpdateStats, SculptTopologyDelta,
 };
 
 use crate::sculpt::kernel::{BrushMode, BrushSession, BrushStroke};
-use crate::sculpt::tool::{SculptSession, mean_uniform_scale};
+use crate::sculpt::tool::{DabOutcome, SculptSession, mean_uniform_scale};
 
 /// Panic when a case takes 10 s or more.
 fn assert_perf_ceiling(elapsed: std::time::Duration, case: &str) {
@@ -206,27 +207,13 @@ fn perf_sculpt_private_scan_remesh() {
         if index > 0 && outcome.topology_delta.is_some() {
             steady_remesh_dabs.push(kernel_cpu_delta);
         }
-        let mut stats = None;
         let update_started = Instant::now();
-        if let Some(delta) = outcome.topology_delta.as_ref() {
-            topology_changes += 1;
-            stats = Some(
-                prepared
-                    .write_entry_sculpt_delta(offscreen.renderer(), &session.topology, delta)
-                    .expect("the prepared entry accepts the local topology delta"),
-            );
-        } else {
-            let shadow = session.shadow.read().expect("shadow lock");
-            if !outcome.touched.is_empty() {
-                assert!(prepared.write_entry_vertices_sparse(
-                    offscreen.renderer(),
-                    &session.topology,
-                    &shadow,
-                    &outcome.touched,
-                ));
-            }
-        }
+        let (had_delta, stats) =
+            apply_scan_dab_gpu_update(&session, &mut prepared, &offscreen, &outcome);
         let buffer_update = update_started.elapsed();
+        if had_delta {
+            topology_changes += 1;
+        }
         let completion_started = Instant::now();
         offscreen
             .renderer()
@@ -261,6 +248,38 @@ fn perf_sculpt_private_scan_remesh() {
         );
     }
     assert!(topology_changes > 0, "the scan stroke must remesh");
+    assert_private_scan_remesh_timings(steady_remesh_dabs, steady_full_dabs);
+}
+
+fn apply_scan_dab_gpu_update(
+    session: &SculptSession,
+    prepared: &mut PreparedScene,
+    offscreen: &Offscreen,
+    outcome: &DabOutcome,
+) -> (bool, Option<SculptBufferUpdateStats>) {
+    if let Some(delta) = outcome.topology_delta.as_ref() {
+        let stats = prepared
+            .write_entry_sculpt_delta(offscreen.renderer(), &session.topology, delta)
+            .expect("the prepared entry accepts the local topology delta");
+        (true, Some(stats))
+    } else {
+        let shadow = session.shadow.read().expect("shadow lock");
+        if !outcome.touched.is_empty() {
+            assert!(prepared.write_entry_vertices_sparse(
+                offscreen.renderer(),
+                &session.topology,
+                &shadow,
+                &outcome.touched,
+            ));
+        }
+        (false, None)
+    }
+}
+
+fn assert_private_scan_remesh_timings(
+    mut steady_remesh_dabs: Vec<std::time::Duration>,
+    mut steady_full_dabs: Vec<std::time::Duration>,
+) {
     assert!(
         !steady_remesh_dabs.is_empty(),
         "the scan stroke must contain a warmed remeshing dab"
@@ -386,7 +405,7 @@ fn private_scan_mesh() -> Mesh {
 fn assert_local_delta_budget(
     full_layer_bytes: u64,
     delta: &SculptTopologyDelta,
-    stats: occluview_render::SculptBufferUpdateStats,
+    stats: SculptBufferUpdateStats,
     budget_percent: u64,
 ) {
     let local_bytes = stats.bytes_written.saturating_add(stats.bytes_copied);

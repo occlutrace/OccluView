@@ -1,5 +1,10 @@
 //! Seeded `SplitMix64` state and noise specification for registration tests.
 
+#![allow(
+    unreachable_pub,
+    reason = "integration test support modules are crate-local fixtures"
+)]
+
 /// Gaussian vertex displacement: standard deviation, seed, optional correlation length.
 #[derive(Clone, Copy, Debug)]
 pub struct NoiseSpec {

@@ -1,3 +1,5 @@
+//! Edit-mode hotkeys (select all, delete, undo/redo) that run without the outer shortcut guards.
+
 use eframe::egui;
 
 use crate::app::SceneContext;

@@ -42,7 +42,7 @@ fn non_renderable_file_errors_name_the_detected_format() {
     );
     let metadata = cache::thumbnail_file_metadata(&path).expect("metadata");
     let error = load_thumbnail_mesh_from_file(&path, metadata).expect_err("zero extent");
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
     assert!(
         matches!(
             error,
@@ -224,9 +224,9 @@ fn a_named_pipe_is_refused_rather_than_opened() {
         std::process::id(),
         std::thread::current().id()
     ));
-    let _ = fs::create_dir_all(&dir);
+    drop(fs::create_dir_all(&dir));
     let path = dir.join("pipe.stl");
-    let _ = fs::remove_file(&path);
+    drop(fs::remove_file(&path));
     let made = std::process::Command::new("mkfifo")
         .arg(&path)
         .status()
@@ -255,8 +255,8 @@ fn a_named_pipe_is_refused_rather_than_opened() {
         ThumbnailAttempt::Bitmap(placeholder_thumbnail_kind(spec, PlaceholderKind::Plain)),
         "a pipe is not a scan and never will be, so the verdict is cacheable"
     );
-    let _ = fs::remove_file(&path);
-    let _ = fs::remove_dir(&dir);
+    drop(fs::remove_file(&path));
+    drop(fs::remove_dir(&dir));
 }
 
 #[cfg(unix)]
@@ -267,9 +267,9 @@ fn blocking_file_render_refuses_a_named_pipe_instead_of_hanging() {
         std::process::id(),
         std::thread::current().id()
     ));
-    let _ = fs::create_dir_all(&dir);
+    drop(fs::create_dir_all(&dir));
     let path = dir.join("pipe.stl");
-    let _ = fs::remove_file(&path);
+    drop(fs::remove_file(&path));
     let made = std::process::Command::new("mkfifo")
         .arg(&path)
         .status()
@@ -283,15 +283,15 @@ fn blocking_file_render_refuses_a_named_pipe_instead_of_hanging() {
     let render_path = path.clone();
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let _ = done_tx.send(render_thumbnail_file(&render_path, spec));
+        drop(done_tx.send(render_thumbnail_file(&render_path, spec)));
     });
     assert!(matches!(
         done_rx.recv_timeout(Duration::from_secs(10)),
         Ok(Err(ThumbnailError::Format(FormatError::Io(error))))
             if error.kind() == std::io::ErrorKind::InvalidInput
     ));
-    let _ = fs::remove_file(&path);
-    let _ = fs::remove_dir(&dir);
+    drop(fs::remove_file(&path));
+    drop(fs::remove_dir(&dir));
 }
 
 #[test]
@@ -336,7 +336,7 @@ fn a_file_that_changed_since_it_was_measured_is_transient_not_corrupt() {
         matches!(moving, ThumbnailAttempt::TransientFailure),
         "a file that changed while it was read must be asked about again"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -368,5 +368,5 @@ fn a_same_size_timestamp_change_is_transient_not_corrupt() {
         matches!(moving, ThumbnailAttempt::TransientFailure),
         "a file whose timestamp changed while it was read must be asked about again"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }

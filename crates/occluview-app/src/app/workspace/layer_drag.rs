@@ -19,6 +19,57 @@ const EDGE_DROP_ZONE_RELEASE_MARGIN: f32 = 40.0;
 
 const MAX_DRAG_LABEL_CHARS: usize = 64;
 
+/// Fade duration for the layer drop highlight in seconds.
+const DROP_HIGHLIGHT_FADE_SEC: f32 = 0.14;
+/// Alpha threshold below which the drop highlight is treated as invisible.
+const DROP_HIGHLIGHT_ALPHA_EPSILON: f32 = 0.002;
+/// Fill opacity share for non-pane layer drop targets.
+const DROP_TARGET_FILL_SHARE: f32 = 0.12;
+/// Corner radius of the layer drop target highlight in points.
+const DROP_TARGET_RADIUS: f32 = 3.0;
+/// Font size of the drag ghost label in points.
+const DRAG_GHOST_FONT_SIZE: f32 = 13.0;
+/// Horizontal offset of the drag ghost from the pointer in points.
+const DRAG_GHOST_OFFSET_X: f32 = 16.0;
+/// Vertical offset of the drag ghost from the pointer in points.
+const DRAG_GHOST_OFFSET_Y: f32 = 18.0;
+/// Horizontal gap between the ghost badge and label in points.
+const DRAG_GHOST_LABEL_GAP: f32 = 10.0;
+/// Corner radius of the drag ghost chip in points.
+const DRAG_GHOST_RADIUS: f32 = 8.0;
+/// Corner radius of the drag ghost badge in points.
+const DRAG_GHOST_BADGE_RADIUS: f32 = 7.0;
+/// Inset of the icon inside the drag ghost badge in points.
+const DRAG_GHOST_ICON_INSET: f32 = 7.0;
+/// Opacity of the drag ghost badge when the drop is accepted.
+const DRAG_GHOST_ACCEPTED_OPACITY: f32 = 0.9;
+/// Opacity of the drag ghost badge when the drop is refused.
+const DRAG_GHOST_REFUSED_OPACITY: f32 = 0.35;
+/// Minimum target height that can show the drop label pill in points.
+const DROP_LABEL_MIN_TARGET_HEIGHT: f32 = 60.0;
+/// Font size of the drop label pill text in points.
+const DROP_LABEL_FONT_SIZE: f32 = 14.0;
+/// Horizontal padding of the drop label pill in points.
+const DROP_LABEL_PADDING_X: f32 = 24.0;
+/// Vertical padding of the drop label pill in points.
+const DROP_LABEL_PADDING_Y: f32 = 16.0;
+/// Corner radius of the drop label pill in points.
+const DROP_LABEL_RADIUS: f32 = 6.0;
+/// Horizontal offset of drop label text inside the pill in points.
+const DROP_LABEL_TEXT_OFFSET_X: f32 = 12.0;
+/// Vertical offset of drop label text inside the pill in points.
+const DROP_LABEL_TEXT_OFFSET_Y: f32 = 8.0;
+/// Red weight in the ghost icon luma calculation.
+const GHOST_ICON_LUMA_RED: f32 = 0.299;
+/// Green weight in the ghost icon luma calculation.
+const GHOST_ICON_LUMA_GREEN: f32 = 0.587;
+/// Blue weight in the ghost icon luma calculation.
+const GHOST_ICON_LUMA_BLUE: f32 = 0.114;
+/// Luma threshold above which the ghost icon uses dark ink.
+const GHOST_ICON_LUMA_THRESHOLD: f32 = 140.0;
+/// Dark ghost icon ink color.
+const DARK_GHOST_ICON_INK: egui::Color32 = egui::Color32::from_rgb(20, 24, 30);
+
 impl OccluViewApp {
     /// Resolve where a live layer drag would land; preview and release share it.
     /// Precedence: another scene's tab, new-scene control, chrome or Layers panel (cancel),
@@ -183,34 +234,38 @@ impl OccluViewApp {
         let alpha = ctx.animate_bool_with_time(
             egui::Id::new("layer-drop-highlight"),
             target.is_some(),
-            0.14,
+            DROP_HIGHLIGHT_FADE_SEC,
         );
-        if target.is_some() || alpha > 0.002 {
+        if target.is_some() || alpha > DROP_HIGHLIGHT_ALPHA_EPSILON {
             ctx.request_repaint();
         }
         let painted = target.or(self.workspace.layer_drop_target);
-        self.workspace.layer_drop_target = if target.is_none() && alpha <= 0.002 {
-            None
-        } else {
-            painted
-        };
+        self.workspace.layer_drop_target =
+            if target.is_none() && alpha <= DROP_HIGHLIGHT_ALPHA_EPSILON {
+                None
+            } else {
+                painted
+            };
         if let Some(painted) = painted
-            && alpha > 0.002
+            && alpha > DROP_HIGHLIGHT_ALPHA_EPSILON
         {
             let accent = ThemeTokens::from_ui(ui).accent();
             // Fill other targets; stroke a whole pane's border only.
             let (fill_share, stroke_width) = match painted {
                 LayerDropTarget::Pane { .. } => (0.0, 2.0),
-                _ => (0.12, 1.0),
+                _ => (DROP_TARGET_FILL_SHARE, 1.0),
             };
             let rect = painted.rect();
             if fill_share > 0.0 {
-                ui.painter()
-                    .rect_filled(rect, 3.0, accent.gamma_multiply(fill_share * alpha));
+                ui.painter().rect_filled(
+                    rect,
+                    DROP_TARGET_RADIUS,
+                    accent.gamma_multiply(fill_share * alpha),
+                );
             }
             ui.painter().rect_stroke(
                 rect,
-                3.0,
+                DROP_TARGET_RADIUS,
                 egui::Stroke::new(stroke_width, accent.gamma_multiply(alpha)),
                 egui::StrokeKind::Inside,
             );
@@ -242,13 +297,13 @@ impl OccluViewApp {
         let tint = color32_from_tint(payload.tint);
         let galley = painter.layout_no_wrap(
             drag_label_text(&payload.label),
-            egui::FontId::proportional(13.0),
+            egui::FontId::proportional(DRAG_GHOST_FONT_SIZE),
             tokens.text(),
         );
         let chip = Rect::from_min_size(
-            at + vec2(16.0, 18.0),
+            at + vec2(DRAG_GHOST_OFFSET_X, DRAG_GHOST_OFFSET_Y),
             vec2(
-                PAD + BADGE + 10.0 + galley.size().x + PAD,
+                PAD + BADGE + DRAG_GHOST_LABEL_GAP + galley.size().x + PAD,
                 BADGE + PAD * 2.0,
             ),
         );
@@ -257,28 +312,32 @@ impl OccluViewApp {
         } else {
             tokens.hairline()
         };
-        painter.rect_filled(chip, 8.0, tokens.panel_fill());
+        painter.rect_filled(chip, DRAG_GHOST_RADIUS, tokens.panel_fill());
         painter.rect_stroke(
             chip,
-            8.0,
+            DRAG_GHOST_RADIUS,
             egui::Stroke::new(1.0, stroke),
             egui::StrokeKind::Inside,
         );
         let badge = Rect::from_min_size(chip.min + vec2(PAD, PAD), egui::Vec2::splat(BADGE));
         painter.rect_filled(
             badge,
-            7.0,
-            tint.gamma_multiply(if accepted { 0.9 } else { 0.35 }),
+            DRAG_GHOST_BADGE_RADIUS,
+            tint.gamma_multiply(if accepted {
+                DRAG_GHOST_ACCEPTED_OPACITY
+            } else {
+                DRAG_GHOST_REFUSED_OPACITY
+            }),
         );
         paint(
             painter,
-            badge.shrink(7.0),
+            badge.shrink(DRAG_GHOST_ICON_INSET),
             AppIcon::SurfaceMode,
             ghost_icon_ink(tint),
         );
         painter.galley(
             pos2(
-                badge.right() + 10.0,
+                badge.right() + DRAG_GHOST_LABEL_GAP,
                 chip.center().y - galley.size().y * 0.5,
             ),
             galley,
@@ -295,7 +354,7 @@ impl OccluViewApp {
         let tokens = ThemeTokens::from_painter(painter);
         let rect = target.rect();
         // Short targets (tab or create control) cannot hold the pill.
-        if rect.height() <= 60.0 {
+        if rect.height() <= DROP_LABEL_MIN_TARGET_HEIGHT {
             return;
         }
         let Some(label) = self.layer_drop_label(target) else {
@@ -303,11 +362,14 @@ impl OccluViewApp {
         };
         let galley = painter.layout_no_wrap(
             drag_label_text(&label),
-            egui::FontId::proportional(14.0),
+            egui::FontId::proportional(DROP_LABEL_FONT_SIZE),
             tokens.text(),
         );
         // Shift the pill back inside the workspace so the panel cannot clip it.
-        let wanted = Rect::from_center_size(rect.center(), galley.size() + vec2(24.0, 16.0));
+        let wanted = Rect::from_center_size(
+            rect.center(),
+            galley.size() + vec2(DROP_LABEL_PADDING_X, DROP_LABEL_PADDING_Y),
+        );
         let shift = vec2(
             (workspace_rect.left() - wanted.left()).max(0.0)
                 - (wanted.right() - workspace_rect.right()).max(0.0),
@@ -315,8 +377,12 @@ impl OccluViewApp {
                 - (wanted.bottom() - workspace_rect.bottom()).max(0.0),
         );
         let label_rect = wanted.translate(shift);
-        painter.rect_filled(label_rect, 6.0, tokens.panel_fill());
-        painter.galley(label_rect.min + vec2(12.0, 8.0), galley, tokens.text());
+        painter.rect_filled(label_rect, DROP_LABEL_RADIUS, tokens.panel_fill());
+        painter.galley(
+            label_rect.min + vec2(DROP_LABEL_TEXT_OFFSET_X, DROP_LABEL_TEXT_OFFSET_Y),
+            galley,
+            tokens.text(),
+        );
     }
 
     /// Name of the scene a drop would land in.
@@ -342,10 +408,11 @@ impl OccluViewApp {
 
 /// Ink for the badge glyph: near-black on a light tint, white on a dark one.
 fn ghost_icon_ink(tint: egui::Color32) -> egui::Color32 {
-    let luma =
-        0.299 * f32::from(tint.r()) + 0.587 * f32::from(tint.g()) + 0.114 * f32::from(tint.b());
-    if luma > 140.0 {
-        egui::Color32::from_rgb(20, 24, 30)
+    let luma = GHOST_ICON_LUMA_RED * f32::from(tint.r())
+        + GHOST_ICON_LUMA_GREEN * f32::from(tint.g())
+        + GHOST_ICON_LUMA_BLUE * f32::from(tint.b());
+    if luma > GHOST_ICON_LUMA_THRESHOLD {
+        DARK_GHOST_ICON_INK
     } else {
         egui::Color32::WHITE
     }

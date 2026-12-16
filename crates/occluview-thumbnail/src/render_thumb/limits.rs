@@ -1,3 +1,6 @@
+//! Size caps for thumbnail input and source files with `TooLarge` error constructors.
+//! In-memory input is capped at 192 MiB and on-disk source files at 512 MiB.
+
 use occluview_formats::FormatError;
 
 use crate::ThumbnailError;

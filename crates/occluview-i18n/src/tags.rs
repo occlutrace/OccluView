@@ -257,8 +257,7 @@ mod tests {
         assert_eq!(validate_explicit(""), None);
     }
 
-    #[test]
-    fn canonicalize_normalizes_suffixes_and_rejects_malformed_tags() {
+    fn assert_canonicalize_normalizes_suffixes() {
         assert_eq!(canonicalize("ru_RU.UTF-8"), Some("ru-RU".to_owned()));
         assert_eq!(canonicalize("de_DE@euro"), Some("de-DE".to_owned()));
         assert_eq!(canonicalize("zh-hans-cn"), Some("zh-Hans-CN".to_owned()));
@@ -268,6 +267,9 @@ mod tests {
             Some("en-US".to_owned())
         );
         assert_eq!(canonicalize("en-x-private"), Some("en".to_owned()));
+    }
+
+    fn assert_canonicalize_rejects_invalid_extension_suffixes() {
         assert_eq!(canonicalize("en-US-u-!!!"), None);
         assert_eq!(canonicalize("en-US-u-va-123456789"), None);
         assert_eq!(canonicalize("en-US-!-va"), None);
@@ -278,6 +280,9 @@ mod tests {
         assert_eq!(canonicalize(""), None);
         assert_eq!(canonicalize("-de"), None);
         assert_eq!(canonicalize("de-"), None);
+    }
+
+    fn assert_canonicalize_rejects_invalid_tags() {
         assert_eq!(canonicalize("de--DE"), None);
         assert_eq!(canonicalize("C"), None);
         assert_eq!(canonicalize("POSIX"), None);
@@ -286,5 +291,12 @@ mod tests {
         let long = format!("de{}", "-DE-1901".repeat(5));
         assert_eq!(canonicalize(&long), None);
         assert_eq!(canonicalize("dé"), None);
+    }
+
+    #[test]
+    fn canonicalize_normalizes_suffixes_and_rejects_malformed_tags() {
+        assert_canonicalize_normalizes_suffixes();
+        assert_canonicalize_rejects_invalid_extension_suffixes();
+        assert_canonicalize_rejects_invalid_tags();
     }
 }

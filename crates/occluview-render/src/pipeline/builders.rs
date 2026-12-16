@@ -299,88 +299,108 @@ pub(super) struct LivePipelines {
 
 pub(super) fn build_live_pipelines(context: &PipelineContext<'_>) -> LivePipelines {
     LivePipelines {
-        triangle: build_pipeline(
-            context,
-            PipelineSpec {
-                label: "occluview mesh pipeline",
-                vertex_entry: "vs_main",
-                vertex_layout: VertexLayoutKind::Mesh,
-                fragment_entry: "fs_main",
-                blend: wgpu::BlendState::REPLACE,
-                write_mask: wgpu::ColorWrites::ALL,
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                depth_write: true,
-                depth_compare: wgpu::CompareFunction::Less,
-                stencil: wgpu::StencilState::default(),
-            },
-        ),
-        point: build_pipeline(
-            context,
-            PipelineSpec {
-                label: "occluview point splat pipeline",
-                vertex_entry: "vs_point_splat",
-                vertex_layout: VertexLayoutKind::PointSplat,
-                fragment_entry: "fs_main",
-                // Point shader emits coverage alpha; REPLACE leaves a hard edge.
-                blend: wgpu::BlendState::ALPHA_BLENDING,
-                write_mask: wgpu::ColorWrites::ALL,
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                depth_write: true,
-                depth_compare: wgpu::CompareFunction::Less,
-                stencil: wgpu::StencilState::default(),
-            },
-        ),
-        transparent_triangle: build_pipeline(
-            context,
-            PipelineSpec {
-                label: "occluview transparent mesh pipeline",
-                vertex_entry: "vs_main",
-                vertex_layout: VertexLayoutKind::Mesh,
-                fragment_entry: "fs_main",
-                blend: wgpu::BlendState::ALPHA_BLENDING,
-                write_mask: wgpu::ColorWrites::ALL,
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                depth_write: false,
-                depth_compare: wgpu::CompareFunction::LessEqual,
-                stencil: wgpu::StencilState::default(),
-            },
-        ),
-        transparent_point: build_pipeline(
-            context,
-            PipelineSpec {
-                label: "occluview transparent point splat pipeline",
-                vertex_entry: "vs_point_splat",
-                vertex_layout: VertexLayoutKind::PointSplat,
-                fragment_entry: "fs_main",
-                blend: wgpu::BlendState::ALPHA_BLENDING,
-                write_mask: wgpu::ColorWrites::ALL,
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                depth_write: false,
-                depth_compare: wgpu::CompareFunction::LessEqual,
-                stencil: wgpu::StencilState::default(),
-            },
-        ),
-        wireframe: build_pipeline(
-            context,
-            PipelineSpec {
-                label: "occluview wireframe pipeline",
-                vertex_entry: "vs_main",
-                vertex_layout: VertexLayoutKind::Mesh,
-                fragment_entry: "fs_wireframe",
-                blend: wgpu::BlendState::ALPHA_BLENDING,
-                write_mask: wgpu::ColorWrites::ALL,
-                topology: wgpu::PrimitiveTopology::LineList,
-                cull_mode: None,
-                depth_write: false,
-                depth_compare: wgpu::CompareFunction::LessEqual,
-                stencil: wgpu::StencilState::default(),
-            },
-        ),
+        triangle: build_triangle_pipeline(context),
+        point: build_point_pipeline(context),
+        transparent_triangle: build_transparent_triangle_pipeline(context),
+        transparent_point: build_transparent_point_pipeline(context),
+        wireframe: build_wireframe_pipeline(context),
     }
+}
+
+fn build_triangle_pipeline(context: &PipelineContext<'_>) -> wgpu::RenderPipeline {
+    build_pipeline(
+        context,
+        PipelineSpec {
+            label: "occluview mesh pipeline",
+            vertex_entry: "vs_main",
+            vertex_layout: VertexLayoutKind::Mesh,
+            fragment_entry: "fs_main",
+            blend: wgpu::BlendState::REPLACE,
+            write_mask: wgpu::ColorWrites::ALL,
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            depth_write: true,
+            depth_compare: wgpu::CompareFunction::Less,
+            stencil: wgpu::StencilState::default(),
+        },
+    )
+}
+
+fn build_point_pipeline(context: &PipelineContext<'_>) -> wgpu::RenderPipeline {
+    build_pipeline(
+        context,
+        PipelineSpec {
+            label: "occluview point splat pipeline",
+            vertex_entry: "vs_point_splat",
+            vertex_layout: VertexLayoutKind::PointSplat,
+            fragment_entry: "fs_main",
+            // Point shader emits coverage alpha; REPLACE leaves a hard edge.
+            blend: wgpu::BlendState::ALPHA_BLENDING,
+            write_mask: wgpu::ColorWrites::ALL,
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            depth_write: true,
+            depth_compare: wgpu::CompareFunction::Less,
+            stencil: wgpu::StencilState::default(),
+        },
+    )
+}
+
+fn build_transparent_triangle_pipeline(context: &PipelineContext<'_>) -> wgpu::RenderPipeline {
+    build_pipeline(
+        context,
+        PipelineSpec {
+            label: "occluview transparent mesh pipeline",
+            vertex_entry: "vs_main",
+            vertex_layout: VertexLayoutKind::Mesh,
+            fragment_entry: "fs_main",
+            blend: wgpu::BlendState::ALPHA_BLENDING,
+            write_mask: wgpu::ColorWrites::ALL,
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            depth_write: false,
+            depth_compare: wgpu::CompareFunction::LessEqual,
+            stencil: wgpu::StencilState::default(),
+        },
+    )
+}
+
+fn build_transparent_point_pipeline(context: &PipelineContext<'_>) -> wgpu::RenderPipeline {
+    build_pipeline(
+        context,
+        PipelineSpec {
+            label: "occluview transparent point splat pipeline",
+            vertex_entry: "vs_point_splat",
+            vertex_layout: VertexLayoutKind::PointSplat,
+            fragment_entry: "fs_main",
+            blend: wgpu::BlendState::ALPHA_BLENDING,
+            write_mask: wgpu::ColorWrites::ALL,
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            depth_write: false,
+            depth_compare: wgpu::CompareFunction::LessEqual,
+            stencil: wgpu::StencilState::default(),
+        },
+    )
+}
+
+fn build_wireframe_pipeline(context: &PipelineContext<'_>) -> wgpu::RenderPipeline {
+    build_pipeline(
+        context,
+        PipelineSpec {
+            label: "occluview wireframe pipeline",
+            vertex_entry: "vs_main",
+            vertex_layout: VertexLayoutKind::Mesh,
+            fragment_entry: "fs_wireframe",
+            blend: wgpu::BlendState::ALPHA_BLENDING,
+            write_mask: wgpu::ColorWrites::ALL,
+            topology: wgpu::PrimitiveTopology::LineList,
+            cull_mode: None,
+            depth_write: false,
+            depth_compare: wgpu::CompareFunction::LessEqual,
+            stencil: wgpu::StencilState::default(),
+        },
+    )
 }
 
 /// Build the ghost pipeline; it shares `layout` and `shader` with the mesh pipeline.

@@ -1,13 +1,14 @@
 //! The transfer command: preflight, record, and apply.
 
+use super::error::TransferError;
 use super::record::{MoveDirection, TransferIntent, transfer_payload_bytes};
 use crate::app::OccluViewApp;
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
-use crate::app::workspace::history::{AutoCreatedDestination, HistoryRecordError, TransferRecord};
+use crate::app::workspace::history::{AutoCreatedDestination, TransferRecord};
 use crate::app::workspace::id::SceneKey;
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::workspace::state::SceneSession;
-use crate::i18n::{LocaleManager, message_id};
+use crate::i18n::message_id;
 
 struct TransferPreparation<'a> {
     source: SceneKey,
@@ -25,7 +26,7 @@ impl OccluViewApp {
         source: SceneKey,
         destination: TransferDestination,
         layers: LayerIds,
-    ) -> Result<(), String> {
+    ) -> Result<(), TransferError> {
         let active_before = self.workspace.input.active().scene;
         let source_index = self.preflight_transfer(source, active_before)?;
         let (destination_key, auto_created) =
@@ -46,17 +47,14 @@ impl OccluViewApp {
         source: SceneKey,
         source_index: usize,
         destination: TransferDestination,
-    ) -> Result<(SceneKey, Option<AutoCreatedDestination>), String> {
+    ) -> Result<(SceneKey, Option<AutoCreatedDestination>), TransferError> {
         let result = match destination {
             TransferDestination::Existing(key) => {
                 if key == source {
-                    return Err(self
-                        .ui
-                        .locale
-                        .tr(message_id!("workspace-transfer-same-scene")));
+                    return Err(TransferError::SameScene);
                 }
                 if !self.workspace.scenes.iter().any(|scene| scene.key == key) {
-                    return Err(self.ui.locale.tr(message_id!("workspace-stale-target")));
+                    return Err(TransferError::StaleTarget);
                 }
                 (key, None)
             }
@@ -66,13 +64,10 @@ impl OccluViewApp {
                 side,
             } => {
                 if self.workspace.scenes.len() >= 2 {
-                    return Err(self.ui.locale.tr(message_id!("workspace-two-scene-limit")));
+                    return Err(TransferError::TwoSceneLimit);
                 }
                 if self.workspace.scenes.iter().any(|scene| scene.pane == pane) {
-                    return Err(self
-                        .ui
-                        .locale
-                        .tr(message_id!("workspace-transfer-viewport-in-use")));
+                    return Err(TransferError::ViewportInUse);
                 }
                 if self
                     .workspace
@@ -80,10 +75,7 @@ impl OccluViewApp {
                     .iter()
                     .any(|scene| scene.key.id == destination.id)
                 {
-                    return Err(self
-                        .ui
-                        .locale
-                        .tr(message_id!("workspace-transfer-scene-id-in-use")));
+                    return Err(TransferError::SceneIdInUse);
                 }
                 let name = self.ui.locale.tr_with(
                     message_id!("workspace-scene-name"),
@@ -91,17 +83,13 @@ impl OccluViewApp {
                 );
                 let session = self
                     .make_scene_session(destination, pane, name.clone())
-                    .map_err(|error| {
-                        self.ui.locale.tr_with(
-                            message_id!("workspace-scene-create-failed"),
-                            &[("detail", &error)],
-                        )
+                    .map_err(|error| TransferError::SceneCreateFailed {
+                        detail: error.to_string(),
                     })?;
                 self.workspace.scenes.try_reserve(1).map_err(|error| {
-                    self.ui.locale.tr_with(
-                        message_id!("workspace-scene-create-failed"),
-                        &[("detail", &error.to_string())],
-                    )
+                    TransferError::SceneCreateFailed {
+                        detail: error.to_string(),
+                    }
                 })?;
                 self.workspace.scenes.push(session);
                 let anchor_pane = self.workspace.scenes[source_index].pane;
@@ -134,7 +122,7 @@ impl OccluViewApp {
     fn prepare_transfer_history(
         &mut self,
         preparation: TransferPreparation<'_>,
-    ) -> Result<(TransferRecord, u64), String> {
+    ) -> Result<(TransferRecord, u64), TransferError> {
         let TransferPreparation {
             source,
             destination_key,
@@ -144,7 +132,7 @@ impl OccluViewApp {
         } = preparation;
         if self.loader.has_work_for(destination_key) {
             self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
-            return Err(self.ui.locale.tr(message_id!("workspace-wait-load")));
+            return Err(TransferError::WaitLoad);
         }
         if !self
             .workspace
@@ -153,7 +141,7 @@ impl OccluViewApp {
             .any(|scene| scene.key == destination_key)
         {
             self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
-            return Err(self.ui.locale.tr(message_id!("workspace-stale-target")));
+            return Err(TransferError::StaleTarget);
         }
         if let Err(error) = self.ensure_transfer_ready(destination_key) {
             self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
@@ -183,7 +171,7 @@ impl OccluViewApp {
             Ok(history_id) => Ok((record, history_id)),
             Err(error) => {
                 self.remove_auto_created_destination(auto_created.as_ref(), destination_key);
-                Err(history_error_text(error, &self.ui.locale))
+                Err(error.into())
             }
         }
     }
@@ -192,7 +180,7 @@ impl OccluViewApp {
         &mut self,
         record: &TransferRecord,
         history_id: u64,
-    ) -> Result<(), String> {
+    ) -> Result<(), TransferError> {
         let result = self.apply_transfer_transaction(record, MoveDirection::Apply);
         if let Err(error) = result {
             self.workspace
@@ -227,17 +215,11 @@ impl OccluViewApp {
                 self.remove_auto_created_destination(Some(auto), record.destination);
             }
             // Rollback activation is best effort; the commit error is returned below.
-            let _ = self.activate_scene(record.active_scene_before);
-            let rollback = rollback.err().unwrap_or_else(|| {
-                self.ui
-                    .locale
-                    .tr(message_id!("workspace-transfer-rollback-complete"))
+            drop(self.activate_scene(record.active_scene_before));
+            return Err(TransferError::CommitFailed {
+                detail: Box::new(error.into()),
+                rollback: rollback.err().map(Box::new),
             });
-            let detail = history_error_text(error, &self.ui.locale);
-            return Err(self.ui.locale.tr_with(
-                message_id!("workspace-transfer-commit-failed"),
-                &[("detail", &detail), ("rollback", &rollback)],
-            ));
         }
         Ok(())
     }
@@ -247,7 +229,7 @@ impl OccluViewApp {
         source: SceneKey,
         destination_key: SceneKey,
         layers: &LayerIds,
-    ) -> Result<(), String> {
+    ) -> Result<(), TransferError> {
         // The destination was validated before the commit, so activation holds.
         self.activate_scene(destination_key)?;
         self.resync_scenes_after_transfer(source, destination_key, source, layers.as_slice());
@@ -268,12 +250,12 @@ impl OccluViewApp {
         &self,
         source: SceneKey,
         active_before: SceneKey,
-    ) -> Result<usize, String> {
+    ) -> Result<usize, TransferError> {
         if self.ui.command_dialog_open() {
-            return Err(self.ui.locale.tr(message_id!("workspace-close-dialog")));
+            return Err(TransferError::CloseDialog);
         }
         if self.workspace.input.capture().is_some() {
-            return Err(self.ui.locale.tr(message_id!("workspace-wait-gesture")));
+            return Err(TransferError::WaitGesture);
         }
 
         let source_index = self
@@ -281,9 +263,9 @@ impl OccluViewApp {
             .scenes
             .iter()
             .position(|scene| scene.key == source)
-            .ok_or_else(|| self.ui.locale.tr(message_id!("workspace-stale-target")))?;
+            .ok_or(TransferError::StaleTarget)?;
         if self.loader.has_work_for(source) {
-            return Err(self.ui.locale.tr(message_id!("workspace-wait-load")));
+            return Err(TransferError::WaitLoad);
         }
         self.ensure_transfer_ready(source)?;
         if !self
@@ -292,7 +274,7 @@ impl OccluViewApp {
             .iter()
             .any(|scene| scene.key == active_before)
         {
-            return Err(self.ui.locale.tr(message_id!("workspace-stale-target")));
+            return Err(TransferError::StaleTarget);
         }
 
         Ok(source_index)
@@ -300,13 +282,13 @@ impl OccluViewApp {
 
     /// Rejects a missing `key` or a scene with edit, drag, align, sculpt, or bridge-split
     /// work in progress.
-    pub(super) fn ensure_transfer_ready(&self, key: SceneKey) -> Result<(), String> {
+    pub(super) fn ensure_transfer_ready(&self, key: SceneKey) -> Result<(), TransferError> {
         let scene = self
             .workspace
             .scenes
             .iter()
             .find(|scene| scene.key == key)
-            .ok_or_else(|| self.ui.locale.tr(message_id!("workspace-stale-target")))?;
+            .ok_or(TransferError::StaleTarget)?;
         if scene.document.edit_mode.has_active_session()
             || scene.document.edit_mode.is_busy()
             || self
@@ -315,7 +297,7 @@ impl OccluViewApp {
                 .borrow()
                 .has_active_edit_checkpoint(key)
         {
-            return Err(self.ui.locale.tr(message_id!("workspace-wait-edit")));
+            return Err(TransferError::WaitEdit);
         }
         if scene.document.unsaved_drag_pose
             || scene.tools.align.drag.is_some()
@@ -329,20 +311,20 @@ impl OccluViewApp {
             || scene.tools.sculpt.is_busy()
             || scene.tools.bridge_split_active()
         {
-            return Err(self.ui.locale.tr(message_id!("workspace-wait-edit")));
+            return Err(TransferError::WaitEdit);
         }
         Ok(())
     }
 
     /// Requests input activation of the scene `key`; fails when no open scene has it.
-    pub(super) fn activate_scene(&mut self, key: SceneKey) -> Result<(), String> {
+    pub(super) fn activate_scene(&mut self, key: SceneKey) -> Result<(), TransferError> {
         let target = self
             .workspace
             .scenes
             .iter()
             .find(|scene| scene.key == key)
             .map(SceneSession::target)
-            .ok_or_else(|| self.ui.locale.tr(message_id!("workspace-stale-target")))?;
+            .ok_or(TransferError::StaleTarget)?;
         // The target was validated; activation may defer until input is idle.
         let _ = self.workspace.input.request_activation(target);
         Ok(())
@@ -370,17 +352,5 @@ impl OccluViewApp {
         self.workspace.layout = auto.previous_layout;
         self.workspace.saved_split = auto.previous_saved_split;
         self.workspace.scene_tab_rects.clear();
-    }
-}
-
-fn history_error_text(error: HistoryRecordError, locale: &LocaleManager) -> String {
-    match error {
-        HistoryRecordError::EditSessionActive(_) => locale.tr(message_id!("workspace-wait-edit")),
-        HistoryRecordError::BudgetExceeded => locale.tr(message_id!("workspace-history-budget")),
-        HistoryRecordError::EmptyTransfer => locale.tr(message_id!("workspace-transfer-empty")),
-        HistoryRecordError::SameSceneTransfer => {
-            locale.tr(message_id!("workspace-transfer-same-scene"))
-        }
-        HistoryRecordError::UnknownCommand(_) => locale.tr(message_id!("workspace-stale-target")),
     }
 }

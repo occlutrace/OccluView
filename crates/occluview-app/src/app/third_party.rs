@@ -16,6 +16,19 @@ const THIRD_PARTY_NOTICES: &str = include_str!("../../../../docs/legal/THIRD-PAR
 
 const NATIVE_NOTICES: &str = include_str!("../../../../docs/legal/THIRD-PARTY-NOTICES-NATIVE.md");
 
+/// Width of the third-party notices dialog in points.
+const THIRD_PARTY_DIALOG_WIDTH: f32 = 560.0;
+/// Height of the third-party notices dialog in points.
+const THIRD_PARTY_DIALOG_HEIGHT: f32 = 420.0;
+/// Font size of the third-party notices rows in points.
+const THIRD_PARTY_ROW_FONT_SIZE: f32 = 11.0;
+/// Vertical space reserved for the third-party notices header in points.
+const THIRD_PARTY_HEIGHT_RESERVE: f32 = 180.0;
+/// Minimum height of the third-party notices scroll area in points.
+const THIRD_PARTY_MIN_HEIGHT: f32 = 48.0;
+/// Maximum height of the third-party notices scroll area in points.
+const THIRD_PARTY_MAX_HEIGHT: f32 = 320.0;
+
 fn notice_lines() -> &'static [&'static str] {
     static LINES: OnceLock<Vec<&'static str>> = OnceLock::new();
     LINES.get_or_init(|| {
@@ -38,7 +51,7 @@ impl SceneContext<'_> {
         let modal_response = show_information_modal(
             ctx,
             egui::Id::new("occluview-third-party-notices-v2"),
-            egui::vec2(560.0, 420.0),
+            egui::vec2(THIRD_PARTY_DIALOG_WIDTH, THIRD_PARTY_DIALOG_HEIGHT),
             &close_label,
             |ui| {
                 theme::dialog_header(
@@ -53,10 +66,14 @@ impl SceneContext<'_> {
                 });
                 let lines = notice_lines();
                 // Row height must match the 11 pt rows, or scrolling misaligns.
-                let row_height =
-                    ui.fonts_mut(|fonts| fonts.row_height(&egui::FontId::monospace(11.0)));
+                let row_height = ui.fonts_mut(|fonts| {
+                    fonts.row_height(&egui::FontId::monospace(THIRD_PARTY_ROW_FONT_SIZE))
+                });
                 egui::ScrollArea::both()
-                    .max_height((ui.ctx().content_rect().height() - 180.0).clamp(48.0, 320.0))
+                    .max_height(
+                        (ui.ctx().content_rect().height() - THIRD_PARTY_HEIGHT_RESERVE)
+                            .clamp(THIRD_PARTY_MIN_HEIGHT, THIRD_PARTY_MAX_HEIGHT),
+                    )
                     .auto_shrink([false, false])
                     .show_rows(ui, row_height, lines.len(), |ui, rows| {
                         // License text is preformatted; do not wrap it.
@@ -65,7 +82,7 @@ impl SceneContext<'_> {
                             ui.label(
                                 egui::RichText::new(*line)
                                     .monospace()
-                                    .size(11.0)
+                                    .size(THIRD_PARTY_ROW_FONT_SIZE)
                                     .color(theme::ThemeTokens::from_context(ctx).text_weak()),
                             );
                         }

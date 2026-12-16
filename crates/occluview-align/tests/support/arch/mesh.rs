@@ -1,5 +1,10 @@
 //! Assembled test meshes and primitive negative controls.
 
+#![allow(
+    unreachable_pub,
+    reason = "integration test support modules are crate-local fixtures"
+)]
+
 use std::collections::BTreeMap;
 
 use glam::DVec3;

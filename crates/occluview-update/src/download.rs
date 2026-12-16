@@ -120,10 +120,15 @@ pub fn download_with(
     {
         Ok(()) => Ok(final_path),
         Err(error) => {
-            // Best-effort cleanup of the temporary download after the failure.
-            let _ = std::fs::remove_file(&temp_path);
+            remove_best_effort(&temp_path);
             Err(error)
         }
+    }
+}
+
+fn remove_best_effort(path: &Path) {
+    if let Err(error) = std::fs::remove_file(path) {
+        tracing::debug!(%error, path = %path.display(), "best-effort download cleanup failed");
     }
 }
 
@@ -323,8 +328,9 @@ fn lower_hex(bytes: &[u8]) -> String {
 
     let mut text = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
-        // Writing to a String cannot fail.
-        let _ = write!(text, "{byte:02x}");
+        if write!(text, "{byte:02x}").is_err() {
+            return text;
+        }
     }
     text
 }

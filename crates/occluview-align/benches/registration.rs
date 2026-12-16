@@ -101,11 +101,11 @@ fn bench_registration(c: &mut Criterion) {
     group.bench_function("local_registration_80x32_surface", |b| {
         b.iter(|| {
             let control = SearchControl::new(CancelFlag::new(), Duration::from_secs(5));
-            let _ = black_box(search_alignment(
+            drop(black_box(search_alignment(
                 black_box(&input),
                 black_box(&settings),
                 &control,
-            ));
+            )));
         });
     });
     group.finish();

@@ -14,7 +14,18 @@ use crate::align::markings::{
 use crate::align::state::AlignOverlay;
 use crate::app::SceneContext;
 use crate::i18n::message_id;
+use crate::ui::palette::{self, RGBA_ALPHA_INDEX, RGBA_CHANNELS};
+use crate::ui::theme::metrics;
 use crate::viewer::pick_layer_hit;
+
+/// Opacity of the exclusion brush footprint fill.
+const BRUSH_FILL_OPACITY: f32 = 0.10;
+
+/// Opacity of the exclusion brush centre dot.
+const BRUSH_CENTER_OPACITY: f32 = 0.7;
+
+/// Radius of the exclusion brush centre dot, in points.
+const BRUSH_CENTER_DOT_PX: f32 = 1.5;
 
 fn resize_align_brush_from_wheel(brush: &mut AlignBrush, ctx: &egui::Context) -> bool {
     // Shifted wheels arrive as horizontal scroll on some platforms.
@@ -236,14 +247,22 @@ impl SceneContext<'_> {
         }
         let shift = ctx.input(|input| input.modifiers.shift);
         let ink = if self.tools.align.brush.erases(shift) {
-            egui::Color32::from_rgb(196, 82, 72)
+            palette::ALIGN_BRUSH_ERASE
         } else {
-            egui::Color32::from_rgb(72, 158, 108)
+            palette::ALIGN_BRUSH_ADD
         };
         let canvas = ui.painter();
-        canvas.circle_filled(pointer, radius_px, ink.gamma_multiply(0.10));
-        canvas.circle_stroke(pointer, radius_px, egui::Stroke::new(1.2_f32, ink));
-        canvas.circle_filled(pointer, 1.5, ink.gamma_multiply(0.7));
+        canvas.circle_filled(pointer, radius_px, ink.gamma_multiply(BRUSH_FILL_OPACITY));
+        canvas.circle_stroke(
+            pointer,
+            radius_px,
+            egui::Stroke::new(metrics::FOCUS_STROKE_PX, ink),
+        );
+        canvas.circle_filled(
+            pointer,
+            BRUSH_CENTER_DOT_PX,
+            ink.gamma_multiply(BRUSH_CENTER_OPACITY),
+        );
     }
 
     /// Apply one whole-mesh command to every side the target covers, repainting the mark overlay.
@@ -437,7 +456,7 @@ impl SceneContext<'_> {
         layer: SceneMeshId,
         side: AlignSide,
         touched: &[u32],
-    ) -> Option<Vec<[u8; 4]>> {
+    ) -> Option<Vec<[u8; RGBA_CHANNELS]>> {
         let scene = self.document.scene.clone()?;
         let entry = layer_of(&scene, layer)?;
         let mask = self
@@ -454,7 +473,11 @@ impl SceneContext<'_> {
         )
     }
 
-    fn colors_for_layer(&self, layer: SceneMeshId, side: AlignSide) -> Option<Vec<[u8; 4]>> {
+    fn colors_for_layer(
+        &self,
+        layer: SceneMeshId,
+        side: AlignSide,
+    ) -> Option<Vec<[u8; RGBA_CHANNELS]>> {
         let scene = self.document.scene.as_ref()?;
         let entry = layer_of(scene, layer)?;
         let vertices = entry.mesh.vertices();
@@ -473,16 +496,16 @@ impl SceneContext<'_> {
     }
 }
 
-fn region_color(vertices: &[Vertex], mask: Option<&[u8]>, vertex: usize) -> [u8; 4] {
+fn region_color(vertices: &[Vertex], mask: Option<&[u8]>, vertex: usize) -> [u8; RGBA_CHANNELS] {
     if mask.and_then(|mask| mask.get(vertex).copied()) == Some(EXCLUDED) {
         return MARKED_OUT_COLOR;
     }
     let mut color = vertices
         .get(vertex)
-        .map_or([255, 255, 255, 255], |vertex| vertex.color);
-    color[3] = 0;
+        .map_or(palette::WHITE_RGBA, |vertex| vertex.color);
+    color[RGBA_ALPHA_INDEX] = 0;
     color
 }
 
 #[cfg(test)]
-mod brush_tests;
+mod tests;

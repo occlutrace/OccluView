@@ -1,3 +1,5 @@
+//! CPU and GPU memory estimates for a mesh, including the picking tree and wireframe buffers.
+
 use super::bvh::TriangleBvh;
 use super::{Mesh, MeshKind, Vertex};
 

@@ -6,107 +6,44 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result};
-use eframe::egui;
 use serde::{Deserialize, Serialize};
+
+pub(crate) use occluview_ui::settings::{
+    RulerLineAngle, ScrollBehavior, ThemePreference, UnitDisplay, ViewportBackground,
+};
 
 const SETTINGS_FILE: &str = "settings.json";
 
 const SETTINGS_RETRY_DELAY: Duration = Duration::from_secs(5);
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum ViewportBackground {
-    #[default]
-    Gray,
-    White,
-    Dark,
-}
-
-impl ViewportBackground {
-    pub(crate) const OPTIONS: [Self; 3] = [Self::Gray, Self::White, Self::Dark];
-
-    pub(crate) const fn is_dark(self) -> bool {
-        matches!(self, Self::Dark)
-    }
-
-    pub(crate) const fn srgb(self) -> egui::Color32 {
-        match self {
-            Self::Gray => egui::Color32::from_rgb(226, 230, 234),
-            Self::White => egui::Color32::from_rgb(247, 247, 247),
-            Self::Dark => egui::Color32::from_rgb(32, 35, 40),
-        }
-    }
-
-    pub(crate) fn linear(self) -> [f64; 4] {
-        let color = self.srgb();
-        [
-            srgb_to_linear_channel(color.r()),
-            srgb_to_linear_channel(color.g()),
-            srgb_to_linear_channel(color.b()),
-            1.0,
-        ]
-    }
-}
-
-fn srgb_to_linear_channel(value: u8) -> f64 {
-    let c = f64::from(value) / 255.0;
-    if c <= 0.040_45 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum UnitDisplay {
-    #[default]
-    Millimeters,
-    Inches,
-}
-
-impl UnitDisplay {
-    pub(crate) const OPTIONS: [Self; 2] = [Self::Millimeters, Self::Inches];
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum RulerLineAngle {
-    #[default]
-    Free,
-    Perpendicular,
-}
-
-impl RulerLineAngle {
-    pub(crate) const OPTIONS: [Self; 2] = [Self::Free, Self::Perpendicular];
-
-    pub(crate) const fn other(self) -> Self {
-        match self {
-            Self::Free => Self::Perpendicular,
-            Self::Perpendicular => Self::Free,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum ThemePreference {
-    #[default]
-    Light,
-    Dark,
-}
-
-impl ThemePreference {
-    pub(crate) const OPTIONS: [Self; 2] = [Self::Light, Self::Dark];
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum ScrollBehavior {
-    #[default]
-    Pan,
-    Zoom,
-}
-
-impl ScrollBehavior {
-    #[cfg(target_os = "macos")]
-    pub(crate) const OPTIONS: [Self; 2] = [Self::Pan, Self::Zoom];
-}
+/// Number of sculpt radius slots.
+const SCULPT_RADII_COUNT: usize = 3;
+/// Default sculpt radii in millimeters.
+const DEFAULT_SCULPT_RADII_MM: [f32; SCULPT_RADII_COUNT] = [0.75, 0.5, 0.5];
+/// Default sculpt strengths.
+const DEFAULT_SCULPT_STRENGTHS: [f32; 2] = [0.35, 0.15];
+/// Smallest clamped sculpt sensitivity.
+const SCULPT_SENSITIVITY_MIN: f32 = 0.25;
+/// Largest clamped sculpt sensitivity.
+const SCULPT_SENSITIVITY_MAX: f32 = 4.0;
+/// Smallest clamped UI scale.
+const UI_SCALE_MIN: f32 = 0.85;
+/// Largest clamped UI scale.
+const UI_SCALE_MAX: f32 = 1.5;
+/// Legacy sculpt size span used for radius migration.
+const LEGACY_SCULPT_SIZE_SPAN: f32 = 99.0;
+/// Minimum legacy sculpt radius in millimeters.
+const LEGACY_SCULPT_RADIUS_MIN_MM: f32 = 0.4;
+/// Maximum legacy sculpt radius in millimeters.
+const LEGACY_SCULPT_RADIUS_MAX_MM: f32 = 12.0;
+/// Maximum secondary sculpt radius in millimeters.
+const SCULPT_SECONDARY_RADIUS_MAX_MM: f32 = 2.5;
+/// Legacy sculpt intensity span used for strength migration.
+const LEGACY_SCULPT_INTENSITY_SPAN: f32 = 100.0;
+/// Minimum clamped primary sculpt strength.
+const SCULPT_STRENGTH_MIN: f32 = 0.05;
+/// Minimum clamped secondary sculpt strength.
+const SCULPT_SECONDARY_STRENGTH_MIN: f32 = 0.01;
 
 pub(crate) const RECENT_FILES_LIMIT: usize = 8;
 
@@ -184,7 +121,7 @@ pub(crate) struct Settings {
     #[serde(deserialize_with = "deserialize_last_sculpt_tip")]
     pub(crate) last_sculpt_tip: crate::sculpt::tool::SculptTip,
     #[serde(default = "default_sculpt_radii_mm")]
-    pub(crate) sculpt_radii_mm: [f32; 3],
+    pub(crate) sculpt_radii_mm: [f32; SCULPT_RADII_COUNT],
     #[serde(deserialize_with = "deserialize_sculpt_radius_share")]
     pub(crate) sculpt_radius_share: Option<f32>,
     #[serde(default = "default_sculpt_strengths")]
@@ -209,12 +146,12 @@ impl DerefMut for Settings {
     }
 }
 
-const fn default_sculpt_radii_mm() -> [f32; 3] {
-    [0.75, 0.5, 0.5]
+const fn default_sculpt_radii_mm() -> [f32; SCULPT_RADII_COUNT] {
+    DEFAULT_SCULPT_RADII_MM
 }
 
 const fn default_sculpt_strengths() -> [f32; 2] {
-    [0.35, 0.15]
+    DEFAULT_SCULPT_STRENGTHS
 }
 
 fn deserialize_last_sculpt_tool<'de, D>(
@@ -292,15 +229,17 @@ impl Default for Settings {
 
 impl Settings {
     pub(crate) fn orbit_sensitivity(&self) -> f32 {
-        self.orbit_sensitivity.clamp(0.25, 4.0)
+        self.orbit_sensitivity
+            .clamp(SCULPT_SENSITIVITY_MIN, SCULPT_SENSITIVITY_MAX)
     }
 
     pub(crate) fn zoom_sensitivity(&self) -> f32 {
-        self.zoom_sensitivity.clamp(0.25, 4.0)
+        self.zoom_sensitivity
+            .clamp(SCULPT_SENSITIVITY_MIN, SCULPT_SENSITIVITY_MAX)
     }
 
     pub(crate) fn ui_scale(&self) -> f32 {
-        self.ui_scale.clamp(0.85, 1.5)
+        self.ui_scale.clamp(UI_SCALE_MIN, UI_SCALE_MAX)
     }
 
     #[allow(
@@ -318,12 +257,13 @@ impl Settings {
             if size == LEGACY_SCULPT_SIZE_DEFAULT {
                 self.sculpt_radii_mm = default_sculpt_radii_mm();
             } else {
-                let fraction = ((size - 1.0) / 99.0).clamp(0.0, 1.0);
-                let radius = 0.4 + fraction * (12.0 - 0.4);
+                let fraction = ((size - 1.0) / LEGACY_SCULPT_SIZE_SPAN).clamp(0.0, 1.0);
+                let radius = LEGACY_SCULPT_RADIUS_MIN_MM
+                    + fraction * (LEGACY_SCULPT_RADIUS_MAX_MM - LEGACY_SCULPT_RADIUS_MIN_MM);
                 self.sculpt_radii_mm = [
-                    radius.clamp(0.25, 4.0),
-                    radius.clamp(0.25, 2.5),
-                    radius.clamp(0.25, 2.0),
+                    radius.clamp(SCULPT_SENSITIVITY_MIN, SCULPT_SENSITIVITY_MAX),
+                    radius.clamp(SCULPT_SENSITIVITY_MIN, SCULPT_SECONDARY_RADIUS_MAX_MM),
+                    radius.clamp(SCULPT_SENSITIVITY_MIN, 2.0),
                 ];
             }
         }
@@ -333,8 +273,11 @@ impl Settings {
             if intensity == LEGACY_SCULPT_INTENSITY_DEFAULT {
                 self.sculpt_strengths = default_sculpt_strengths();
             } else {
-                let strength = (intensity / 100.0).clamp(0.0, 1.0);
-                self.sculpt_strengths = [strength.clamp(0.05, 1.0), strength.clamp(0.01, 1.0)];
+                let strength = (intensity / LEGACY_SCULPT_INTENSITY_SPAN).clamp(0.0, 1.0);
+                self.sculpt_strengths = [
+                    strength.clamp(SCULPT_STRENGTH_MIN, 1.0),
+                    strength.clamp(SCULPT_SECONDARY_STRENGTH_MIN, 1.0),
+                ];
             }
         }
     }
@@ -357,23 +300,27 @@ impl Settings {
             return Self::default();
         };
         match std::fs::read(&path) {
-            Ok(bytes) => match Self::from_json_slice(&bytes) {
-                Ok(settings) => settings,
-                Err(error) => {
-                    tracing::warn!(%error, "settings.json is invalid; using defaults");
-                    let backup = path.with_extension("json.bak");
-                    if let Err(backup_error) = std::fs::rename(&path, &backup) {
-                        tracing::warn!(
-                            %backup_error,
-                            "could not preserve the invalid settings file"
-                        );
-                    }
-                    Self::default()
-                }
-            },
+            Ok(bytes) => Self::load_from_bytes(&path, &bytes),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Self::default(),
             Err(error) => {
                 tracing::warn!(%error, "settings.json could not be read; using defaults");
+                Self::default()
+            }
+        }
+    }
+
+    fn load_from_bytes(path: &Path, bytes: &[u8]) -> Self {
+        match Self::from_json_slice(bytes) {
+            Ok(settings) => settings,
+            Err(error) => {
+                tracing::warn!(%error, "settings.json is invalid; using defaults");
+                let backup = path.with_extension("json.bak");
+                if let Err(backup_error) = std::fs::rename(path, &backup) {
+                    tracing::warn!(
+                        %backup_error,
+                        "could not preserve the invalid settings file"
+                    );
+                }
                 Self::default()
             }
         }
@@ -402,14 +349,12 @@ impl Settings {
         let bytes = serde_json::to_vec_pretty(self).context("could not serialize settings")?;
         let temporary = path.with_extension("json.tmp");
         if let Err(error) = write_temporary_settings(&temporary, &bytes) {
-            // Best-effort cleanup after the temporary settings write failed.
-            let _ = std::fs::remove_file(&temporary);
+            occluview_formats::remove_best_effort(&temporary);
             return Err(error);
         }
 
         if let Err(error) = std::fs::rename(&temporary, path) {
-            // Best-effort cleanup after replacing the settings file failed.
-            let _ = std::fs::remove_file(&temporary);
+            occluview_formats::remove_best_effort(&temporary);
             return Err(error).context("could not replace settings file");
         }
         Ok(())

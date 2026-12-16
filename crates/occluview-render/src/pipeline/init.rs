@@ -90,98 +90,81 @@ impl Renderer {
         let pipelines =
             create_pipelines(&device, &layouts, target_format, depth_format, multisample);
         ensure_no_gpu_fault(&gpu_error, &gpu_faulted)?;
-
-        let camera_buffer = camera_uniform_buffer(&device, "occluview camera uniform")?;
-
-        let (disabled_clip_buffer, disabled_clip_bind_group) = uniform_binding(UniformBinding {
-            device: &device,
-            queue: &queue,
-            layout: &layouts.clip_layout,
-            buffer_label: "occluview clip plane (disabled)",
-            bind_group_label: "occluview clip bind group (disabled)",
-            value: &ClipPlane::disabled(),
-        });
-        let sculpt = sculpt_uniforms(
-            &device,
-            &queue,
-            &layouts.sculpt_brush_layout,
-            &layouts.sculpt_tool_layout,
-            "",
-        );
-        let tools = sculpt_tool_buffers(&device, &queue);
-        let PipelineResources {
-            camera_layout,
-            mesh_layout,
-            texture_layout,
-            clip_layout,
-            sculpt_brush_layout,
-            sculpt_tool_layout,
-            cap_uniform_layout,
-            ..
-        } = layouts;
-        let RendererPipelines {
-            triangle_pipeline,
-            point_pipeline,
-            transparent_pipeline,
-            transparent_point_pipeline,
-            wireframe_pipeline,
-            ghost_pipeline,
-            sculpt_feedback_pipeline,
-            sculpt_tool_pipeline,
-            stencil_back_faces_pipeline,
-            stencil_front_faces_pipeline,
-            cap_pipeline,
-        } = pipelines;
-
-        Ok(Self {
+        let bindings = create_renderer_bindings(&device, &queue, &layouts)?;
+        Ok(Self::from_init_parts(RendererInitParts {
             device,
             queue,
-            triangle_pipeline,
-            point_pipeline,
-            transparent_pipeline,
-            transparent_point_pipeline,
-            wireframe_pipeline,
-            ghost_pipeline,
-            sculpt_feedback_pipeline,
-            sculpt_tool_pipeline,
-            camera_layout,
-            camera_buffer,
-            mesh_layout,
-            texture_layout,
-            clip_layout,
-            sculpt_brush_layout,
-            sculpt_tool_layout,
-            sculpt_brush_buffer: sculpt.brush_buffer,
-            sculpt_brush_bind_group: sculpt.brush_bind_group,
-            sculpt_tool_buffer: sculpt.tool_buffer,
-            sculpt_tool_bind_group: sculpt.tool_bind_group,
+            depth_format,
+            sample_count,
+            gpu_error,
+            gpu_faulted,
+            layouts,
+            pipelines,
+            bindings,
+        }))
+    }
+
+    fn from_init_parts(parts: RendererInitParts) -> Self {
+        let RendererInitParts {
+            device,
+            queue,
+            depth_format,
+            sample_count,
+            gpu_error,
+            gpu_faulted,
+            layouts,
+            pipelines,
+            bindings,
+        } = parts;
+        Self {
+            device,
+            queue,
+            triangle_pipeline: pipelines.triangle_pipeline,
+            point_pipeline: pipelines.point_pipeline,
+            transparent_pipeline: pipelines.transparent_pipeline,
+            transparent_point_pipeline: pipelines.transparent_point_pipeline,
+            wireframe_pipeline: pipelines.wireframe_pipeline,
+            ghost_pipeline: pipelines.ghost_pipeline,
+            sculpt_feedback_pipeline: pipelines.sculpt_feedback_pipeline,
+            sculpt_tool_pipeline: pipelines.sculpt_tool_pipeline,
+            camera_layout: layouts.camera_layout,
+            camera_buffer: bindings.camera_buffer,
+            mesh_layout: layouts.mesh_layout,
+            texture_layout: layouts.texture_layout,
+            clip_layout: layouts.clip_layout,
+            sculpt_brush_layout: layouts.sculpt_brush_layout,
+            sculpt_tool_layout: layouts.sculpt_tool_layout,
+            sculpt_brush_buffer: bindings.sculpt.brush_buffer,
+            sculpt_brush_bind_group: bindings.sculpt.brush_bind_group,
+            sculpt_tool_buffer: bindings.sculpt.tool_buffer,
+            sculpt_tool_bind_group: bindings.sculpt.tool_bind_group,
             sculpt_tool_shape: AtomicU32::new(0),
-            sculpt_tool_cone_buffer: tools.cone_buffer,
-            sculpt_tool_cone_vertex_bytes: tools.cone_vertex_bytes,
-            sculpt_tool_cone_index_count: tools.index_count,
-            sculpt_tool_cylinder_buffer: tools.cylinder_buffer,
-            sculpt_tool_cylinder_vertex_bytes: tools.cylinder_vertex_bytes,
-            sculpt_tool_cylinder_index_count: tools.index_count,
-            sculpt_tool_knife_buffer: tools.knife_buffer,
-            sculpt_tool_knife_vertex_bytes: tools.knife_vertex_bytes,
-            sculpt_tool_knife_index_count: tools.index_count,
+            sculpt_tool_cone_buffer: bindings.tools.cone_buffer,
+            sculpt_tool_cone_vertex_bytes: bindings.tools.cone_vertex_bytes,
+            sculpt_tool_cone_index_count: bindings.tools.index_count,
+            sculpt_tool_cylinder_buffer: bindings.tools.cylinder_buffer,
+            sculpt_tool_cylinder_vertex_bytes: bindings.tools.cylinder_vertex_bytes,
+            sculpt_tool_cylinder_index_count: bindings.tools.index_count,
+            sculpt_tool_knife_buffer: bindings.tools.knife_buffer,
+            sculpt_tool_knife_vertex_bytes: bindings.tools.knife_vertex_bytes,
+            sculpt_tool_knife_index_count: bindings.tools.index_count,
             point_splat_viewport_width_bits: AtomicU32::new(
                 DEFAULT_POINT_SPLAT_VIEWPORT[0].to_bits(),
             ),
             point_splat_viewport_height_bits: AtomicU32::new(
                 DEFAULT_POINT_SPLAT_VIEWPORT[1].to_bits(),
             ),
-            disabled_clip_buffer,
-            disabled_clip_bind_group,
+            disabled_clip_buffer: bindings.disabled_clip_buffer,
+            disabled_clip_bind_group: bindings.disabled_clip_bind_group,
             depth_format,
-            stencil_back_faces_pipeline,
-            stencil_front_faces_pipeline,
-            cap_pipeline,
-            cap_uniform_layout,
+            stencil_back_faces_pipeline: pipelines.stencil_back_faces_pipeline,
+            stencil_front_faces_pipeline: pipelines.stencil_front_faces_pipeline,
+            cap_pipeline: pipelines.cap_pipeline,
+            cap_uniform_layout: layouts.cap_uniform_layout,
             sample_count,
             gpu_error,
             gpu_faulted,
-        })
+        }
     }
 
     /// Create a sibling viewport renderer on the same device, queue and fault latch;
@@ -328,6 +311,57 @@ struct RendererPipelines {
     stencil_back_faces_pipeline: wgpu::RenderPipeline,
     stencil_front_faces_pipeline: wgpu::RenderPipeline,
     cap_pipeline: wgpu::RenderPipeline,
+}
+
+struct RendererBindings {
+    camera_buffer: wgpu::Buffer,
+    disabled_clip_buffer: wgpu::Buffer,
+    disabled_clip_bind_group: wgpu::BindGroup,
+    sculpt: SculptUniforms,
+    tools: SculptToolBuffers,
+}
+
+struct RendererInitParts {
+    device: Arc<wgpu::Device>,
+    queue: Arc<wgpu::Queue>,
+    depth_format: wgpu::TextureFormat,
+    sample_count: u32,
+    gpu_error: GpuErrorLatch,
+    gpu_faulted: Arc<AtomicBool>,
+    layouts: PipelineResources,
+    pipelines: RendererPipelines,
+    bindings: RendererBindings,
+}
+
+fn create_renderer_bindings(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    layouts: &PipelineResources,
+) -> Result<RendererBindings, RenderError> {
+    let camera_buffer = camera_uniform_buffer(device, "occluview camera uniform")?;
+    let (disabled_clip_buffer, disabled_clip_bind_group) = uniform_binding(UniformBinding {
+        device,
+        queue,
+        layout: &layouts.clip_layout,
+        buffer_label: "occluview clip plane (disabled)",
+        bind_group_label: "occluview clip bind group (disabled)",
+        value: &ClipPlane::disabled(),
+    });
+    let sculpt = sculpt_uniforms(
+        device,
+        queue,
+        &layouts.sculpt_brush_layout,
+        &layouts.sculpt_tool_layout,
+        "",
+    );
+    let tools = sculpt_tool_buffers(device, queue);
+    Ok(RendererBindings {
+        camera_buffer,
+        disabled_clip_buffer,
+        disabled_clip_bind_group,
+        sculpt,
+        tools,
+    })
 }
 
 fn create_pipeline_resources(device: &wgpu::Device) -> PipelineResources {

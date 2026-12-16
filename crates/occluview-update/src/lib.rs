@@ -1,5 +1,5 @@
 //! Signed, offer-only update checks: fetches and verifies `latest.json`, never installs unasked.
-
+#![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 #![cfg_attr(
     test,
@@ -35,6 +35,22 @@ pub const UPDATE_PUBKEYS: &[&str] = &[UPDATE_PUBKEY];
 
 /// Platform keys a release can carry.
 pub const PUBLISHED_PLATFORMS: &[&str] = &["windows-x86_64", "linux-x86_64", "macos-aarch64"];
+
+/// Untrusted-input entry points used by the standalone fuzz crate.
+#[cfg(feature = "fuzz")]
+pub mod fuzz {
+    /// Parse a release manifest from untrusted JSON bytes.
+    pub fn manifest(bytes: &[u8]) {
+        drop(serde_json::from_slice::<super::Manifest>(bytes));
+    }
+
+    /// Verify a minisign signature over untrusted message bytes.
+    pub fn signature(pubkeys: &[&str], message: &[u8], signature: &[u8]) {
+        drop(super::signature::verify_signature(
+            pubkeys, message, signature,
+        ));
+    }
+}
 
 const MANIFEST_SCHEMA: u32 = 1;
 

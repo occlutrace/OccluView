@@ -202,36 +202,7 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
 fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     let (mut app, source, layer_id, original_mesh) = app_with_layer();
     let destination = move_to_new_scene(&mut app, source, layer_id);
-    let layer = scene(&app, destination)
-        .document
-        .scene
-        .as_ref()
-        .unwrap()
-        .meshes()[0]
-        .clone();
-    let token = scene_mut(&mut app, destination)
-        .document
-        .edit_mode
-        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
-        .unwrap();
-    let changed_mesh = Arc::new(Mesh::empty());
-    scene_mut(&mut app, destination)
-        .document
-        .live_scene_mut()
-        .unwrap()
-        .meshes_mut()[0]
-        .mesh = Arc::clone(&changed_mesh);
-    assert_eq!(
-        scene_mut(&mut app, destination)
-            .document
-            .edit_mode
-            .finish_layer_edit_success(token),
-        BusyFinish::Applied
-    );
-    scene_mut(&mut app, destination)
-        .document
-        .edit_mode
-        .finish_edit_session();
+    let changed_mesh = begin_edited_destination_session(&mut app, destination);
 
     app.navigate_workspace_history(destination, HistoryDirection::Undo)
         .unwrap();
@@ -294,6 +265,43 @@ fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
             .mesh,
         &changed_mesh
     ));
+}
+
+fn begin_edited_destination_session(
+    app: &mut crate::app::OccluViewApp,
+    destination: crate::app::workspace::id::SceneKey,
+) -> Arc<Mesh> {
+    let layer = scene(app, destination)
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()[0]
+        .clone();
+    let token = scene_mut(app, destination)
+        .document
+        .edit_mode
+        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
+        .unwrap();
+    let changed_mesh = Arc::new(Mesh::empty());
+    scene_mut(app, destination)
+        .document
+        .live_scene_mut()
+        .unwrap()
+        .meshes_mut()[0]
+        .mesh = Arc::clone(&changed_mesh);
+    assert_eq!(
+        scene_mut(app, destination)
+            .document
+            .edit_mode
+            .finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    scene_mut(app, destination)
+        .document
+        .edit_mode
+        .finish_edit_session();
+    changed_mesh
 }
 
 #[test]

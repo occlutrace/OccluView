@@ -172,6 +172,9 @@ const ABOUT_FOOTER_WIDTH: f32 = 146.0;
 
 const ABOUT_ACTION_ROW_HEIGHT: f32 = 27.0;
 
+/// Opacity of the hover fill behind about links.
+const ABOUT_LINK_HOVER_OPACITY: f32 = 0.08;
+
 /// Centers a fixed-width row without expanding the modal vertically.
 fn centered_about_row(
     ui: &mut egui::Ui,
@@ -199,7 +202,7 @@ fn about_link_clicked(ui: &mut egui::Ui, width: f32, icon: AppIcon, label: &str)
         ui.painter().rect_filled(
             rect,
             metrics::RADIUS_CONTROL_PX,
-            tokens.accent().gamma_multiply(0.08),
+            tokens.accent().gamma_multiply(ABOUT_LINK_HOVER_OPACITY),
         );
     }
     if response.has_focus() {

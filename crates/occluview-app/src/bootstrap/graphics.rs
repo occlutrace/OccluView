@@ -5,10 +5,25 @@ use std::sync::Arc;
 use anyhow::Result;
 use eframe::egui;
 use eframe::egui_wgpu::wgpu;
+use thiserror::Error;
+
+use crate::ui::format::push_line;
 
 use super::{MAX_RENDER_TEXTURE_DIMENSION, load_window_icon};
 
 const LIVE_MSAA_SAMPLE_COUNT: u16 = 4;
+
+/// Window depth and stencil buffer widths requested from eframe.
+const DEPTH_BUFFER_BITS: u8 = 24;
+const STENCIL_BUFFER_BITS: u8 = 8;
+/// Default root window size before the persisted size is applied, in points.
+const DEFAULT_WINDOW_SIZE: [f32; 2] = [1024.0, 768.0];
+/// Adapter ranking scores for each device class.
+const DISCRETE_GPU_SCORE: i32 = 40;
+const INTEGRATED_GPU_SCORE: i32 = 30;
+const VIRTUAL_GPU_SCORE: i32 = 20;
+const CPU_GPU_SCORE: i32 = 10;
+const PREFERENCE_BONUS: i32 = 5;
 
 pub(super) const LIVE_SAFE_SAMPLE_COUNT: u16 = 1;
 
@@ -53,14 +68,15 @@ pub(super) fn native_options(
         let preflight = preflight.clone();
         create_new.native_adapter_selector = Some(Arc::new(move |adapters, surface| {
             select_native_adapter(adapters, surface, power_preference, &preflight)
+                .map_err(|error| error.to_string())
         }));
     }
 
     eframe::NativeOptions {
         viewport: root_viewport_builder(window_title),
         renderer: eframe::Renderer::Wgpu,
-        depth_buffer: 24,
-        stencil_buffer: 8,
+        depth_buffer: DEPTH_BUFFER_BITS,
+        stencil_buffer: STENCIL_BUFFER_BITS,
         multisampling: preflight.live_sample_count,
         wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
             surface: eframe::egui_wgpu::SurfaceConfig::LOW_LATENCY,
@@ -80,40 +96,101 @@ fn native_graphics_profile() -> (wgpu::InstanceDescriptor, wgpu::PowerPreference
     (create_new.instance_descriptor, create_new.power_preference)
 }
 
+/// Why graphics adapter selection or a preflight probe failed.
+#[derive(Clone, Debug, Error, PartialEq, Eq)]
+pub(super) enum GraphicsProbeError {
+    /// No adapter can present to the desktop surface.
+    #[error(
+        "no graphics adapter can present to the desktop surface; run `occluview --diagnostics` and check the GPU driver, or set OCCLUVIEW_LIVE_MSAA=1 to start without multisampling"
+    )]
+    NoPresentableAdapter,
+    /// Requesting a device from an adapter failed during preflight.
+    #[error("{adapter} ({backend:?}): {detail}")]
+    DeviceRequestFailed {
+        /// Adapter name reported by wgpu.
+        adapter: String,
+        /// Backend the adapter belongs to.
+        backend: wgpu::Backend,
+        /// Driver error text.
+        detail: String,
+    },
+}
+
 /// Best adapter that can present to the desktop surface, ranked by power preference.
+fn adapter_surface_has_formats(
+    adapter: &wgpu::Adapter,
+    surface: Option<&wgpu::Surface<'_>>,
+) -> bool {
+    surface.is_none_or(|surface| !surface.get_capabilities(adapter).formats.is_empty())
+}
+
+fn adapter_matches_preflight(info: &wgpu::AdapterInfo, preflight: &GraphicsPreflight) -> bool {
+    preflight.adapters.is_empty()
+        || preflight
+            .adapters
+            .iter()
+            .any(|candidate| candidate.matches(info))
+}
+
+fn log_adapter_without_surface_format(info: &wgpu::AdapterInfo) {
+    tracing::debug!(
+        adapter = %info.name,
+        backend = ?info.backend,
+        "skipping adapter without a surface format"
+    );
+}
+
+fn log_adapter_failed_preflight(info: &wgpu::AdapterInfo) {
+    tracing::debug!(
+        adapter = %info.name,
+        backend = ?info.backend,
+        "skipping adapter that failed graphics preflight"
+    );
+}
+
+fn log_adapter_unsupported_live_targets(info: &wgpu::AdapterInfo, sample_count: u16) {
+    tracing::warn!(
+        adapter = %info.name,
+        backend = ?info.backend,
+        sample_count,
+        "skipping adapter that cannot create the configured live targets; \
+         set {LIVE_MSAA_ENV}=1 to start without multisampling"
+    );
+}
+
+fn adapter_passes_preflight(
+    adapter: &wgpu::Adapter,
+    info: &wgpu::AdapterInfo,
+    surface: Option<&wgpu::Surface<'_>>,
+    preflight: &GraphicsPreflight,
+) -> bool {
+    if !adapter_surface_has_formats(adapter, surface) {
+        log_adapter_without_surface_format(info);
+        return false;
+    }
+    if !adapter_matches_preflight(info, preflight) {
+        log_adapter_failed_preflight(info);
+        return false;
+    }
+    if !adapter_supports_live_sample_count(adapter, surface, preflight.live_sample_count) {
+        log_adapter_unsupported_live_targets(info, preflight.live_sample_count);
+        return false;
+    }
+    true
+}
+
 fn select_native_adapter(
     adapters: &[wgpu::Adapter],
     surface: Option<&wgpu::Surface<'_>>,
     power_preference: wgpu::PowerPreference,
     preflight: &GraphicsPreflight,
-) -> Result<wgpu::Adapter, String> {
+) -> Result<wgpu::Adapter, GraphicsProbeError> {
     let mut best: Option<(i32, usize)> = None;
     for (index, adapter) in adapters.iter().enumerate() {
         let info = adapter.get_info();
-        if surface.is_some_and(|surface| surface.get_capabilities(adapter).formats.is_empty()) {
-            tracing::debug!(adapter = %info.name, backend = ?info.backend, "skipping adapter without a surface format");
+        if !adapter_passes_preflight(adapter, &info, surface, preflight) {
             continue;
         }
-        if !preflight.adapters.is_empty()
-            && !preflight
-                .adapters
-                .iter()
-                .any(|candidate| candidate.matches(&info))
-        {
-            tracing::debug!(adapter = %info.name, backend = ?info.backend, "skipping adapter that failed graphics preflight");
-            continue;
-        }
-        if !adapter_supports_live_sample_count(adapter, surface, preflight.live_sample_count) {
-            tracing::warn!(
-                adapter = %info.name,
-                backend = ?info.backend,
-                sample_count = preflight.live_sample_count,
-                "skipping adapter that cannot create the configured live targets; \
-                 set {LIVE_MSAA_ENV}=1 to start without multisampling"
-            );
-            continue;
-        }
-
         let score = adapter_device_score(info.device_type, power_preference);
         if best.is_none_or(|(best_score, _)| score > best_score) {
             best = Some((score, index));
@@ -121,9 +198,7 @@ fn select_native_adapter(
     }
 
     let Some((_, index)) = best else {
-        return Err(format!(
-            "no graphics adapter can present to the desktop surface; run `occluview --diagnostics` and check the GPU driver, or set {LIVE_MSAA_ENV}=1 to start without multisampling",
-        ));
+        return Err(GraphicsProbeError::NoPresentableAdapter);
     };
     let adapter = adapters[index].clone();
     let info = adapter.get_info();
@@ -184,18 +259,18 @@ pub(super) fn adapter_device_score(
     power_preference: wgpu::PowerPreference,
 ) -> i32 {
     let base = match device_type {
-        wgpu::DeviceType::DiscreteGpu => 40,
-        wgpu::DeviceType::IntegratedGpu => 30,
-        wgpu::DeviceType::VirtualGpu => 20,
-        wgpu::DeviceType::Cpu => 10,
+        wgpu::DeviceType::DiscreteGpu => DISCRETE_GPU_SCORE,
+        wgpu::DeviceType::IntegratedGpu => INTEGRATED_GPU_SCORE,
+        wgpu::DeviceType::VirtualGpu => VIRTUAL_GPU_SCORE,
+        wgpu::DeviceType::Cpu => CPU_GPU_SCORE,
         wgpu::DeviceType::Other => 0,
     };
     match power_preference {
         wgpu::PowerPreference::LowPower if device_type == wgpu::DeviceType::IntegratedGpu => {
-            base + 5
+            base + PREFERENCE_BONUS
         }
         wgpu::PowerPreference::HighPerformance if device_type == wgpu::DeviceType::DiscreteGpu => {
-            base + 5
+            base + PREFERENCE_BONUS
         }
         _ => base,
     }
@@ -317,12 +392,13 @@ pub(super) fn validate_graphics_environment_values(
     Ok(())
 }
 
-/// Request a device before the window exists, trying every hardware adapter
-/// before falling back to software adapters.
-pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
-    let (descriptor, power_preference) = native_graphics_profile();
-    let backends = descriptor.backends;
-    let instance = wgpu::Instance::new(descriptor);
+type ProbeOutcome = (AdapterIdentity, wgpu::Adapter, wgpu::Device, wgpu::Queue);
+
+fn enumerate_ranked_adapters(
+    instance: &wgpu::Instance,
+    backends: wgpu::Backends,
+    power_preference: wgpu::PowerPreference,
+) -> Vec<wgpu::Adapter> {
     let mut adapters = pollster::block_on(instance.enumerate_adapters(backends));
     adapters.sort_by(|left, right| {
         let left_info = left.get_info();
@@ -332,6 +408,71 @@ pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
             power_preference,
         ))
     });
+    adapters
+}
+
+fn probe_graphics_adapter(
+    adapter: wgpu::Adapter,
+    power_preference: wgpu::PowerPreference,
+) -> Result<ProbeOutcome, GraphicsProbeError> {
+    let info = adapter.get_info();
+    match pollster::block_on(adapter.request_device(&device_descriptor_for_adapter(&adapter))) {
+        Ok((device, queue)) => {
+            tracing::info!(
+                adapter = %info.name,
+                backend = ?info.backend,
+                device_type = ?info.device_type,
+                power_preference = ?power_preference,
+                "graphics device preflight passed"
+            );
+            Ok((
+                AdapterIdentity::from_adapter(&adapter),
+                adapter,
+                device,
+                queue,
+            ))
+        }
+        Err(error) => Err(GraphicsProbeError::DeviceRequestFailed {
+            adapter: info.name,
+            backend: info.backend,
+            detail: error.to_string(),
+        }),
+    }
+}
+
+fn shared_preflight_setup(
+    instance: &wgpu::Instance,
+    identities: &[AdapterIdentity],
+    working_adapters: &[ProbeOutcome],
+    live_sample_count: u16,
+) -> Option<eframe::egui_wgpu::WgpuSetup> {
+    if !can_reuse_preflight_devices(identities) {
+        return None;
+    }
+    let (_, adapter, device, queue) = &working_adapters[0];
+    let info = adapter.get_info();
+    let reusable = matches!(
+        info.device_type,
+        wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu
+    ) && info.backend != wgpu::Backend::Gl
+        && adapter_supports_live_sample_count(adapter, None, live_sample_count);
+    reusable.then(|| {
+        eframe::egui_wgpu::WgpuSetup::Existing(eframe::egui_wgpu::WgpuSetupExisting {
+            instance: instance.clone(),
+            adapter: adapter.clone(),
+            device: device.clone(),
+            queue: queue.clone(),
+        })
+    })
+}
+
+/// Request a device before the window exists, trying every hardware adapter
+/// before falling back to software adapters.
+pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
+    let (descriptor, power_preference) = native_graphics_profile();
+    let backends = descriptor.backends;
+    let instance = wgpu::Instance::new(descriptor);
+    let adapters = enumerate_ranked_adapters(&instance, backends, power_preference);
     if adapters.is_empty() {
         return Err(anyhow::anyhow!(
             "no graphics adapter was found for the selected backend; run `occluview --diagnostics` and install or update the GPU driver"
@@ -343,83 +484,48 @@ pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
     let (native, gl): (Vec<_>, Vec<_>) = hardware
         .into_iter()
         .partition(|adapter| adapter.get_info().backend != wgpu::Backend::Gl);
-    let mut probe = |adapter: wgpu::Adapter| {
-        let info = adapter.get_info();
-        match pollster::block_on(adapter.request_device(&device_descriptor_for_adapter(&adapter))) {
-            Ok((device, queue)) => {
-                tracing::info!(
-                    adapter = %info.name,
-                    backend = ?info.backend,
-                    device_type = ?info.device_type,
-                    power_preference = ?power_preference,
-                    "graphics device preflight passed"
-                );
-                Ok((
-                    AdapterIdentity::from_adapter(&adapter),
-                    adapter,
-                    device,
-                    queue,
-                ))
-            }
-            Err(error) => Err(format!("{} ({:?}): {error}", info.name, info.backend)),
-        }
-    };
+    let mut probe = |adapter: wgpu::Adapter| probe_graphics_adapter(adapter, power_preference);
     let (mut working_adapters, mut failures) = probe_preflight_candidates(native, gl, &mut probe);
     if working_adapters.is_empty() {
         let (working, failed) = probe_preflight_candidates(Vec::new(), software, &mut probe);
         working_adapters = working;
         failures.extend(failed);
     }
-    if !working_adapters.is_empty() {
-        if !failures.is_empty() {
-            tracing::warn!(
-                failed_adapters = ?failures,
-                "some graphics adapters failed preflight; restricting surface selection to working adapters"
-            );
-        }
-        let identities: Vec<_> = working_adapters
-            .iter()
-            .map(|candidate| candidate.0.clone())
-            .collect();
-        let live_sample_count = live_sample_count_for(
-            &identities,
-            power_preference,
-            live_msaa_override(std::env::var(LIVE_MSAA_ENV).ok().as_deref()),
-        );
-        tracing::info!(
-            sample_count = live_sample_count,
-            override_env = %LIVE_MSAA_ENV,
-            "live viewport sample count selected"
-        );
-        let shared_setup = if can_reuse_preflight_devices(&identities) {
-            let (_, adapter, device, queue) = &working_adapters[0];
-            let info = adapter.get_info();
-            (matches!(
-                info.device_type,
-                wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu
-            ) && info.backend != wgpu::Backend::Gl
-                && adapter_supports_live_sample_count(adapter, None, live_sample_count))
-            .then(|| {
-                eframe::egui_wgpu::WgpuSetup::Existing(eframe::egui_wgpu::WgpuSetupExisting {
-                    instance: instance.clone(),
-                    adapter: adapter.clone(),
-                    device: device.clone(),
-                    queue: queue.clone(),
-                })
-            })
-        } else {
-            None
-        };
-        return Ok(GraphicsPreflight {
-            adapters: identities,
-            live_sample_count,
-            shared_setup,
-        });
+    if working_adapters.is_empty() {
+        return Err(anyhow::anyhow!(
+            "no graphics adapter could create a device; run `occluview --diagnostics`; \
+             attempts: {}",
+            failures.join("; ")
+        ));
     }
-    Err(anyhow::anyhow!(
-        "no graphics adapter could create a device; run `occluview --diagnostics`; attempts: {}",
-        failures.join("; ")
-    ))
+    if !failures.is_empty() {
+        tracing::warn!(
+            failed_adapters = ?failures,
+            "some graphics adapters failed preflight; \
+             restricting surface selection to working adapters"
+        );
+    }
+    let identities: Vec<_> = working_adapters
+        .iter()
+        .map(|candidate| candidate.0.clone())
+        .collect();
+    let live_sample_count = live_sample_count_for(
+        &identities,
+        power_preference,
+        live_msaa_override(std::env::var(LIVE_MSAA_ENV).ok().as_deref()),
+    );
+    tracing::info!(
+        sample_count = live_sample_count,
+        override_env = %LIVE_MSAA_ENV,
+        "live viewport sample count selected"
+    );
+    let shared_setup =
+        shared_preflight_setup(&instance, &identities, &working_adapters, live_sample_count);
+    Ok(GraphicsPreflight {
+        adapters: identities,
+        live_sample_count,
+        shared_setup,
+    })
 }
 
 /// Whether the adapters are one PCI device; a single adapter is reused without a PCI id.
@@ -445,7 +551,7 @@ pub(super) fn can_reuse_preflight_devices(adapters: &[AdapterIdentity]) -> bool 
 pub(super) fn probe_preflight_candidates<T, U>(
     hardware: Vec<T>,
     software: Vec<T>,
-    mut probe: impl FnMut(T) -> Result<U, String>,
+    mut probe: impl FnMut(T) -> Result<U, GraphicsProbeError>,
 ) -> (Vec<U>, Vec<String>) {
     let mut working = Vec::new();
     let mut failures = Vec::new();
@@ -456,7 +562,7 @@ pub(super) fn probe_preflight_candidates<T, U>(
         for candidate in candidates {
             match probe(candidate) {
                 Ok(adapter) => working.push(adapter),
-                Err(error) => failures.push(error),
+                Err(error) => failures.push(error.to_string()),
             }
         }
     }
@@ -500,7 +606,7 @@ fn device_descriptor_for_adapter(adapter: &wgpu::Adapter) -> wgpu::DeviceDescrip
 
 pub(super) fn root_viewport_builder(window_title: &str) -> egui::ViewportBuilder {
     let builder = egui::ViewportBuilder::default()
-        .with_inner_size([1024.0, 768.0])
+        .with_inner_size(DEFAULT_WINDOW_SIZE)
         .with_title(window_title)
         .with_icon(load_window_icon());
 
@@ -515,81 +621,72 @@ pub(super) fn root_viewport_builder(window_title: &str) -> egui::ViewportBuilder
     }
 }
 
-fn graphics_diagnostics_report() -> String {
-    use std::fmt::Write as _;
+fn push_diagnostics_header(report: &mut String, backends: wgpu::Backends, adapter_count: usize) {
+    push_line(report, format_args!("OccluView graphics diagnostics"));
+    push_line(
+        report,
+        format_args!("version: {}", env!("CARGO_PKG_VERSION")),
+    );
+    push_line(report, format_args!("backends: {backends:?}"));
+    push_line(
+        report,
+        format_args!(
+            "WGPU_BACKEND: {}",
+            std::env::var("WGPU_BACKEND").unwrap_or_else(|_| "<unset>".to_string())
+        ),
+    );
+    push_line(
+        report,
+        format_args!(
+            "WGPU_POWER_PREF: {}",
+            std::env::var("WGPU_POWER_PREF").unwrap_or_else(|_| "<unset>".to_string())
+        ),
+    );
+    push_line(
+        report,
+        format_args!(
+            "{LIVE_MSAA_ENV}: {}",
+            std::env::var(LIVE_MSAA_ENV).unwrap_or_else(|_| "<unset>".to_string())
+        ),
+    );
+    push_line(
+        report,
+        format_args!("DISPLAY: {}", environment_state("DISPLAY")),
+    );
+    push_line(
+        report,
+        format_args!("WAYLAND_DISPLAY: {}", environment_state("WAYLAND_DISPLAY")),
+    );
+    push_line(report, format_args!("adapters: {adapter_count}"));
+}
 
-    let (descriptor, power_preference) = native_graphics_profile();
-    let backends = descriptor.backends;
-    let instance = wgpu::Instance::new(descriptor);
-    let adapters = pollster::block_on(instance.enumerate_adapters(backends));
-    let mut report = String::new();
-    // Writing to a String cannot fail; the fmt Results in this function are ignored.
-    let _ = writeln!(report, "OccluView graphics diagnostics");
-    // String formatting cannot fail.
-    let _ = writeln!(report, "version: {}", env!("CARGO_PKG_VERSION"));
-    // String formatting cannot fail.
-    let _ = writeln!(report, "backends: {backends:?}");
-    // String formatting cannot fail.
-    let _ = writeln!(
+fn describe_diagnostics_adapter(
+    report: &mut String,
+    index: usize,
+    adapter: &wgpu::Adapter,
+) -> Option<AdapterIdentity> {
+    let info = adapter.get_info();
+    let supported = adapter.limits();
+    let requested = device_limits_for_backend(info.backend, &supported);
+    push_line(report, format_args!("adapter[{index}]:"));
+    push_line(report, format_args!("  name: {}", info.name));
+    push_line(report, format_args!("  backend: {}", info.backend));
+    push_line(
         report,
-        "WGPU_BACKEND: {}",
-        std::env::var("WGPU_BACKEND").unwrap_or_else(|_| "<unset>".to_string())
+        format_args!("  device_type: {:?}", info.device_type),
     );
-    // String formatting cannot fail.
-    let _ = writeln!(
+    push_line(report, format_args!("  driver: {}", info.driver));
+    push_line(report, format_args!("  driver_info: {}", info.driver_info));
+    push_line(
         report,
-        "WGPU_POWER_PREF: {}",
-        std::env::var("WGPU_POWER_PREF").unwrap_or_else(|_| "<unset>".to_string())
-    );
-    // String formatting cannot fail.
-    let _ = writeln!(
-        report,
-        "{LIVE_MSAA_ENV}: {}",
-        std::env::var(LIVE_MSAA_ENV).unwrap_or_else(|_| "<unset>".to_string())
-    );
-    // String formatting cannot fail.
-    let _ = writeln!(report, "DISPLAY: {}", environment_state("DISPLAY"));
-    // String formatting cannot fail.
-    let _ = writeln!(
-        report,
-        "WAYLAND_DISPLAY: {}",
-        environment_state("WAYLAND_DISPLAY")
-    );
-    // String formatting cannot fail.
-    let _ = writeln!(report, "adapters: {}", adapters.len());
-
-    if adapters.is_empty() {
-        // Writing to a String cannot fail.
-        let _ = writeln!(report, "adapter_result: none");
-        return report;
-    }
-
-    let mut working_identities: Vec<AdapterIdentity> = Vec::new();
-    for (index, adapter) in adapters.iter().enumerate() {
-        let info = adapter.get_info();
-        let supported = adapter.limits();
-        let requested = device_limits_for_backend(info.backend, &supported);
-        // Writing to a String cannot fail.
-        let _ = writeln!(report, "adapter[{index}]:");
-        // String formatting cannot fail.
-        let _ = writeln!(report, "  name: {}", info.name);
-        // String formatting cannot fail.
-        let _ = writeln!(report, "  backend: {}", info.backend);
-        // String formatting cannot fail.
-        let _ = writeln!(report, "  device_type: {:?}", info.device_type);
-        // String formatting cannot fail.
-        let _ = writeln!(report, "  driver: {}", info.driver);
-        // String formatting cannot fail.
-        let _ = writeln!(report, "  driver_info: {}", info.driver_info);
-        // String formatting cannot fail.
-        let _ = writeln!(
-            report,
+        format_args!(
             "  max_texture_dimension_2d: supported={} requested={}",
             supported.max_texture_dimension_2d, requested.max_texture_dimension_2d
-        );
-        // String formatting cannot fail.
-        let _ = writeln!(
-            report,
+        ),
+    );
+    push_line(
+        report,
+        format_args!(
             "  msaa{count}_preflight: {}",
             if adapter_supports_preflight_msaa_4(adapter) {
                 "supported"
@@ -597,29 +694,49 @@ fn graphics_diagnostics_report() -> String {
                 "unsupported"
             },
             count = LIVE_MSAA_SAMPLE_COUNT,
-        );
-        let device_status = match pollster::block_on(
-            adapter.request_device(&device_descriptor_for_adapter(adapter)),
-        ) {
-            Ok((_device, _queue)) => {
-                working_identities.push(AdapterIdentity::from_adapter(adapter));
-                "ok".to_string()
-            }
-            Err(error) => format!("error: {error}"),
-        };
-        // Writing to a String cannot fail.
-        let _ = writeln!(report, "  device_request: {device_status}");
+        ),
+    );
+    match pollster::block_on(adapter.request_device(&device_descriptor_for_adapter(adapter))) {
+        Ok((_device, _queue)) => {
+            push_line(report, format_args!("  device_request: ok"));
+            Some(AdapterIdentity::from_adapter(adapter))
+        }
+        Err(error) => {
+            push_line(report, format_args!("  device_request: error: {error}"));
+            None
+        }
+    }
+}
+
+fn graphics_diagnostics_report() -> String {
+    let (descriptor, power_preference) = native_graphics_profile();
+    let backends = descriptor.backends;
+    let instance = wgpu::Instance::new(descriptor);
+    let adapters = pollster::block_on(instance.enumerate_adapters(backends));
+    let mut report = String::new();
+    push_diagnostics_header(&mut report, backends, adapters.len());
+    if adapters.is_empty() {
+        push_line(&mut report, format_args!("adapter_result: none"));
+        return report;
+    }
+
+    let mut working_identities: Vec<AdapterIdentity> = Vec::new();
+    for (index, adapter) in adapters.iter().enumerate() {
+        if let Some(identity) = describe_diagnostics_adapter(&mut report, index, adapter) {
+            working_identities.push(identity);
+        }
     }
     let live_sample_count = live_sample_count_for(
         &working_identities,
         power_preference,
         live_msaa_override(std::env::var(LIVE_MSAA_ENV).ok().as_deref()),
     );
-    // Writing to a String cannot fail.
-    let _ = writeln!(
-        report,
-        "live_sample_count: {live_sample_count} (over {} adapter(s) that created a device)",
-        working_identities.len()
+    push_line(
+        &mut report,
+        format_args!(
+            "live_sample_count: {live_sample_count} (over {} adapter(s) that created a device)",
+            working_identities.len()
+        ),
     );
     report
 }

@@ -1,4 +1,5 @@
 //! Explorer integration: a thumbnail provider, a preview handler and shell self-registration.
+#![doc = include_str!("../README.md")]
 #![cfg_attr(not(test), deny(unsafe_code))]
 #![cfg_attr(
     test,

@@ -324,7 +324,7 @@ f 1 2 3
 
         let loaded = PreviewSceneState::from_file(&file);
 
-        let _ = std::fs::remove_file(&file);
+        occluview_formats::remove_best_effort(&file);
         let state = loaded.expect("a small STL file path should load");
         assert_eq!(state.scene.meshes().len(), 1);
         assert_eq!(state.scene.meshes()[0].mesh.triangle_count(), 1);
@@ -348,7 +348,7 @@ f 1 2 3
 
         let loaded = PreviewSceneState::from_file(&file);
 
-        let _ = std::fs::remove_file(&file);
+        occluview_formats::remove_best_effort(&file);
         let Err(error) = loaded else {
             panic!("a preview input over the cap must fail");
         };
@@ -375,7 +375,7 @@ f 1 2 3
 
         let loaded = PreviewSceneState::from_file(&directory);
 
-        let _ = std::fs::remove_dir(&directory);
+        drop(std::fs::remove_dir(&directory));
         let Err(error) = loaded else {
             panic!("a directory preview input must fail");
         };

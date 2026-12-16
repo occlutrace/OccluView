@@ -2,6 +2,7 @@
 
 use eframe::egui;
 
+use super::{WorkspaceCommandError, workspace_command_error_text};
 use crate::app::OccluViewApp;
 use crate::app::app_test_support::{named_scene, test_app};
 use crate::app::state_render::RenderedFrame;
@@ -9,6 +10,7 @@ use crate::app::workspace::commands::{SplitSide, WorkspaceCommand};
 use crate::app::workspace::id::SceneKey;
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::workspace::state::CloseRequest;
+use crate::i18n::LocaleManager;
 
 fn add_second(app: &mut OccluViewApp) -> SceneKey {
     app.active_context()
@@ -244,5 +246,43 @@ fn command_dialog_drops_queued_commands_except_graphics_retry() {
             .as_deref(),
         Some(expected_status.as_str()),
         "RetryGraphics must still run"
+    );
+}
+
+#[test]
+fn workspace_command_errors_keep_the_existing_localized_text() {
+    let locale = LocaleManager::for_tests();
+    assert_eq!(
+        workspace_command_error_text(&WorkspaceCommandError::TwoSceneLimit, &locale),
+        "This workspace supports two scenes."
+    );
+    assert_eq!(
+        workspace_command_error_text(&WorkspaceCommandError::SeparateViewport, &locale),
+        "The new scene needs a separate viewport."
+    );
+    assert_eq!(
+        workspace_command_error_text(
+            &WorkspaceCommandError::SceneCreateFailed {
+                detail: "driver unavailable".to_owned(),
+            },
+            &locale,
+        ),
+        "Could not create a scene: \u{2068}driver unavailable\u{2069}"
+    );
+    assert_eq!(
+        workspace_command_error_text(
+            &WorkspaceCommandError::ViewportLock {
+                detail: "lock poisoned".to_owned(),
+            },
+            &locale,
+        ),
+        "Could not create a scene: \u{2068}lock poisoned\u{2069}"
+    );
+    assert_eq!(
+        WorkspaceCommandError::ViewportPeer {
+            detail: "no peer".to_owned(),
+        }
+        .to_string(),
+        "no peer"
     );
 }

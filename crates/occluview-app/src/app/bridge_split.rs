@@ -18,6 +18,12 @@ use crate::cut::section_view::{SectionMainView, SectionPanelContent, SectionView
 use crate::edit_mode::{BusyFinish, EditModeCommand};
 use crate::viewer::viewport_ray;
 
+/// Fraction of the scene bounding diagonal used as the initial disc radius.
+const DISC_RADIUS_WORLD_RATIO: f32 = 0.22;
+
+/// Repaint interval while a planted separator disc is pending, in milliseconds.
+const PLANTED_REPAINT_INTERVAL_MS: u64 = 16;
+
 struct BridgeFrameContext<'a> {
     camera: &'a Camera,
     scene: &'a Scene,
@@ -68,7 +74,8 @@ impl SceneContext<'_> {
         let object_radius = {
             let world_diagonal = entry.mesh.bbox().size().length()
                 * crate::sculpt::tool::mean_uniform_scale(&entry.transform);
-            (0.22 * world_diagonal).max(crate::cut::cut_manipulator::DEFAULT_DISC_RADIUS_MM)
+            (DISC_RADIUS_WORLD_RATIO * world_diagonal)
+                .max(crate::cut::cut_manipulator::DEFAULT_DISC_RADIUS_MM)
         };
 
         // Finish the Align transaction before the disc can claim pointer events.
@@ -157,7 +164,9 @@ impl SceneContext<'_> {
             self.tools.bridge_split.session().mode(),
             BridgeSplitMode::PlantedPending
         ) {
-            ctx.request_repaint_after(std::time::Duration::from_millis(16));
+            ctx.request_repaint_after(std::time::Duration::from_millis(
+                PLANTED_REPAINT_INTERVAL_MS,
+            ));
         }
         update.consumed_pointer() || panel_action.is_some() || section_consumed
     }
@@ -190,14 +199,13 @@ impl SceneContext<'_> {
         update
     }
 
-    fn show_bridge_split_section(&mut self, input: BridgeSectionInput<'_>) -> bool {
-        let BridgeSectionInput {
-            ui,
-            ctx,
-            frame_context,
-            frame,
-            panel_zoom_notches,
-        } = input;
+    fn sync_bridge_section_view(
+        &mut self,
+        ctx: &egui::Context,
+        frame_context: &BridgeFrameContext<'_>,
+        frame: &CutFrameInput,
+        panel_zoom_notches: f32,
+    ) {
         let section_frame = self
             .tools
             .bridge_split_disc
@@ -222,6 +230,17 @@ impl SceneContext<'_> {
             self.render.invalidation.overlay_tools_changed();
             ctx.request_repaint();
         }
+    }
+
+    fn show_bridge_split_section(&mut self, input: BridgeSectionInput<'_>) -> bool {
+        let BridgeSectionInput {
+            ui,
+            ctx,
+            frame_context,
+            frame,
+            panel_zoom_notches,
+        } = input;
+        self.sync_bridge_section_view(ctx, frame_context, frame, panel_zoom_notches);
         if let Some(pose) = self.tools.bridge_split_disc.pose() {
             paint_separator_disc(
                 ui.painter(),

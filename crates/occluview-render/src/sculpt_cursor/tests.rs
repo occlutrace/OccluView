@@ -17,6 +17,8 @@ use super::{
     sculpt_tool_length, tool_vertex_layout, unit_tube_geometry,
 };
 
+mod gpu;
+
 /// CPU counterpart of the WGSL `sculpt_brush_field`; 0 for a non-positive or non-finite radius.
 #[must_use]
 fn sculpt_footprint_field(tip: TipStamp, offset: [f32; 3], radius: f32, axis: [f32; 3]) -> f32 {

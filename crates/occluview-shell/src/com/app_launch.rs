@@ -1,3 +1,6 @@
+//! Launches the sibling occluview executable for Open with, quoting arbitrary UTF-16 paths.
+//! Resolution and ShellExecuteW failures are logged rather than returned.
+
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use windows::Win32::Foundation::HWND;

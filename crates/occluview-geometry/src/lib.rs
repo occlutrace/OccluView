@@ -1,9 +1,5 @@
-//! Shared leaf crate for geometry constants, vector and triangle math, sculpt tip
-//! falloffs and nearest-surface queries over triangle soups.
-//!
-//! Values are in the caller's coordinate and length units; `_mm` names assume
-//! millimeters. No I/O; no `unsafe`.
-
+//! Shared leaf crate for geometry constants, vector and triangle math, and surface queries.
+#![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 #![cfg_attr(
     test,

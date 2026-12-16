@@ -117,7 +117,7 @@ fn write_latest_json_script_emits_the_published_platform_keys() {
         "occluview-write-latest-json-{}",
         std::process::id()
     ));
-    let _ = std::fs::remove_dir_all(&directory);
+    drop(std::fs::remove_dir_all(&directory));
     std::fs::create_dir_all(&directory).expect("create the script directory");
     let signature = "untrusted comment: signature\nRWS1\n";
     let windows_signature = directory.join("win.minisig");

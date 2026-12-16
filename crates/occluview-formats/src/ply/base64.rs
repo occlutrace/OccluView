@@ -1,3 +1,6 @@
+//! Decodes PLY base64 payloads with required padding and canonical tail bits.
+//! ASCII whitespace is skipped; malformed or non-canonical input returns None.
+
 #![expect(
     clippy::cast_possible_truncation,
     reason = "shifted bytes are masked to their low eight bits before narrowing"

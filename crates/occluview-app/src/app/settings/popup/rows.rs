@@ -38,6 +38,15 @@ const SLIDER_END_ROOM: f32 = 10.0;
 
 const NUMERIC_LABEL_HEIGHT: f32 = 16.0;
 
+/// Height of the slider widget row in points.
+const SLIDER_ROW_HEIGHT: f32 = 20.0;
+/// Step size of the settings slider.
+const SLIDER_STEP: f64 = 0.05;
+/// Font size of slider row labels in points.
+const SLIDER_LABEL_FONT_SIZE: f32 = 11.5;
+/// Font size of slider numeric readouts in points.
+const SLIDER_READOUT_FONT_SIZE: f32 = 11.0;
+
 pub(super) struct SliderRow<'a> {
     pub(super) label: &'a str,
     pub(super) value: f32,
@@ -121,10 +130,10 @@ fn slider_f32_row_inner<F>(
         .scope(|ui| {
             ui.spacing_mut().slider_width = row_width - SLIDER_END_ROOM;
             ui.add_sized(
-                [row_width, 20.0],
+                [row_width, SLIDER_ROW_HEIGHT],
                 egui::Slider::new(&mut edit, range)
                     .show_value(false)
-                    .step_by(0.05)
+                    .step_by(SLIDER_STEP)
                     .trailing_fill(true),
             )
         })
@@ -156,7 +165,7 @@ fn slider_f32_row_inner<F>(
             .max_rect(caption)
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     )
-    .add(egui::Label::new(egui::RichText::new(label).size(11.5)).truncate())
+    .add(egui::Label::new(egui::RichText::new(label).size(SLIDER_LABEL_FONT_SIZE)).truncate())
     .on_hover_text(tooltip);
     ui.new_child(
         egui::UiBuilder::new()
@@ -169,7 +178,7 @@ fn slider_f32_row_inner<F>(
                 "{}{suffix}",
                 locale.number_format().decimal(f64::from(edit), 2)
             ))
-            .size(11.0)
+            .size(SLIDER_READOUT_FONT_SIZE)
             .color(theme::ThemeTokens::from_ui(ui).text_muted()),
         )
         .truncate(),

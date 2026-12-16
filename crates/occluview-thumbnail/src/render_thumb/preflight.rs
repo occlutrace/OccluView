@@ -1,3 +1,6 @@
+//! Validates file and stream thumbnail inputs and builds cache keys before rendering.
+//! File checks cover extension, regular-file status and size; stream checks cover size and format.
+
 use std::path::Path;
 
 use occluview_formats::{FormatError, FormatKind};

@@ -47,7 +47,7 @@ pub(super) fn sized_frame(
     let mut native_frame = eframe::Frame::_new_kittest();
     // `run_logic` reads only focus and viewport state; the ui pass below still receives
     // every event.
-    let _ = ctx.run_logic(&input, |ctx| app.logic(ctx, &mut native_frame));
+    drop(ctx.run_logic(&input, |ctx| app.logic(ctx, &mut native_frame)));
     // Keep the UI pass off the offscreen path and give it a cached image
     // instead of creating a GPU device.
     for scene in &mut app.workspace.scenes {

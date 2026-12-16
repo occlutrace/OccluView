@@ -57,8 +57,7 @@ pub(crate) fn write_atomically(
         Ok(())
     })();
     if let Err(error) = result {
-        // Best-effort cleanup of the temporary file after the write failure.
-        let _ = std::fs::remove_file(&temporary);
+        occluview_formats::remove_best_effort(&temporary);
         return Err(error);
     }
     let published = if overwrite {
@@ -67,13 +66,11 @@ pub(crate) fn write_atomically(
         std::fs::hard_link(&temporary, path)
     };
     if let Err(error) = published {
-        // Best-effort cleanup of the temporary file after the publish failure.
-        let _ = std::fs::remove_file(&temporary);
+        occluview_formats::remove_best_effort(&temporary);
         return Err(error.into());
     }
     if !overwrite {
-        // Best-effort cleanup of the temporary link source after publishing.
-        let _ = std::fs::remove_file(&temporary);
+        occluview_formats::remove_best_effort(&temporary);
     }
     Ok(())
 }

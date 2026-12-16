@@ -1,0 +1,86 @@
+# occluview-tools: workspace-private tool controllers and overlays.
+
+[package]
+name = "occluview-tools"
+description = "Workspace-private presentation and tool controllers consumed by the OccluView desktop app."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "occluview_tools"
+path = "src/lib.rs"
+
+[features]
+# Enables app-side test helpers and test-only state-directory redirection.
+test-support = ["dep:tracing-subscriber"]
+
+[dependencies]
+occluview-align = { workspace = true }
+occluview-contact = { workspace = true }
+occluview-core    = { workspace = true }
+occluview-formats = { workspace = true }
+occluview-geometry = { workspace = true }
+occluview-mesh-edit = { workspace = true, features = ["robust-csg"] }
+occluview-render  = { workspace = true }
+occluview-sculpt  = { workspace = true }
+occluview-ui      = { workspace = true }
+occluview-update  = { workspace = true }
+anyhow            = { workspace = true }
+tracing           = { workspace = true }
+tracing-subscriber = { workspace = true, optional = true }
+glam              = { workspace = true }
+rayon             = { workspace = true }
+egui              = { workspace = true }
+eframe            = { workspace = true, features = ["wgpu", "default_fonts", "x11", "wayland"] }
+serde             = { workspace = true }
+serde_json        = { workspace = true }
+# Main-window handle for the single-instance file handoff; see
+# src/desktop/single_instance/activation.rs.
+raw-window-handle = "0.6.2"
+
+# Test-only: shared core fixtures and the optional tracing subscriber helper.
+[dev-dependencies]
+occluview-core      = { workspace = true, features = ["test-support"] }
+tracing-subscriber  = { workspace = true }
+
+# Linux window raise for the file handoff; see activation.rs.
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb             = "0.13.2"
+wayland-client    = { workspace = true }
+wayland-protocols = { workspace = true }
+
+# macOS Finder document-open callbacks.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "=0.6.4"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSApplication", "NSResponder"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSNotification", "NSObject", "NSString", "NSURL", "NSPathUtilities"] }
+
+# Windows: single-instance pipe, Explorer type names in the registry,
+# jump-list publishing through shell COM.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_EnhancedStorage",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Variant",
+] }

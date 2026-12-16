@@ -1,3 +1,6 @@
+//! Inputs, reports and outputs for planar bridge splitting with a separator-disc kerf.
+//! Closed bridge results provide two capped parts; open surface splits are best effort.
+
 use glam::Vec3;
 
 use crate::MeshEditBuffers;

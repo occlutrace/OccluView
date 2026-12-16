@@ -5,6 +5,27 @@ use eframe::egui;
 use crate::ui::icons::AppIcon;
 use crate::ui::theme;
 
+/// Guard dialog width in points.
+const GUARD_DIALOG_WIDTH: f32 = 420.0;
+/// Guard dialog height in points.
+const GUARD_DIALOG_HEIGHT: f32 = 150.0;
+/// Horizontal item spacing inside the guard dialog in points.
+const GUARD_DIALOG_ITEM_SPACING_X: f32 = 6.0;
+/// Vertical item spacing inside the guard dialog in points.
+const GUARD_DIALOG_ITEM_SPACING_Y: f32 = 4.0;
+/// Guard dialog icon size in points.
+const GUARD_DIALOG_ICON_SIZE: f32 = 16.0;
+/// Guard dialog title font size in points.
+const GUARD_DIALOG_TITLE_FONT_SIZE: f32 = 13.0;
+/// Guard dialog headline font size in points.
+const GUARD_DIALOG_HEADLINE_FONT_SIZE: f32 = 12.5;
+/// Guard dialog note font size in points.
+const GUARD_DIALOG_NOTE_FONT_SIZE: f32 = 11.5;
+/// Guard dialog detail font size in points.
+const GUARD_DIALOG_DETAIL_FONT_SIZE: f32 = 11.0;
+/// Height of the guard dialog action row in points.
+const GUARD_DIALOG_ACTIONS_HEIGHT: f32 = 28.0;
+
 pub(super) struct GuardDialogSpec<'a> {
     pub(super) id: &'static str,
     pub(super) title: &'a str,
@@ -36,13 +57,16 @@ pub(super) fn show_guard_dialog(
     let modal = crate::ui::modal_surface::show_compact_information_modal(
         ctx,
         egui::Id::new(spec.id),
-        egui::vec2(420.0, 150.0),
+        egui::vec2(GUARD_DIALOG_WIDTH, GUARD_DIALOG_HEIGHT),
         &cancel,
         |ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
+            ui.spacing_mut().item_spacing =
+                egui::vec2(GUARD_DIALOG_ITEM_SPACING_X, GUARD_DIALOG_ITEM_SPACING_Y);
             ui.horizontal(|ui| {
-                let (icon_rect, _) =
-                    ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+                let (icon_rect, _) = ui.allocate_exact_size(
+                    egui::vec2(GUARD_DIALOG_ICON_SIZE, GUARD_DIALOG_ICON_SIZE),
+                    egui::Sense::hover(),
+                );
                 crate::ui::icons::paint(
                     ui.painter(),
                     icon_rect,
@@ -52,31 +76,31 @@ pub(super) fn show_guard_dialog(
                 ui.label(
                     egui::RichText::new(spec.title)
                         .strong()
-                        .size(13.0)
+                        .size(GUARD_DIALOG_TITLE_FONT_SIZE)
                         .color(theme::ThemeTokens::from_context(ctx).text()),
                 );
             });
             ui.label(
                 egui::RichText::new(spec.headline)
                     .strong()
-                    .size(12.5)
+                    .size(GUARD_DIALOG_HEADLINE_FONT_SIZE)
                     .color(theme::ThemeTokens::from_context(ctx).text()),
             );
             if let Some(note) = spec.note {
                 ui.label(
                     egui::RichText::new(note)
-                        .size(11.5)
+                        .size(GUARD_DIALOG_NOTE_FONT_SIZE)
                         .color(theme::ThemeTokens::from_context(ctx).text()),
                 );
             }
             ui.label(
                 egui::RichText::new(spec.detail)
                     .color(theme::ThemeTokens::from_context(ctx).text_weak())
-                    .size(11.0),
+                    .size(GUARD_DIALOG_DETAIL_FONT_SIZE),
             );
             ui.add_space(2.0);
             ui.allocate_ui_with_layout(
-                egui::vec2(ui.available_width(), 28.0),
+                egui::vec2(ui.available_width(), GUARD_DIALOG_ACTIONS_HEIGHT),
                 egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true),
                 |ui| {
                     if ui
@@ -110,13 +134,22 @@ mod tests {
 
     use super::{GuardDialogSpec, show_guard_dialog};
 
+    /// Width of the test screen in points.
+    const TEST_SCREEN_WIDTH: f32 = 800.0;
+    /// Height of the test screen in points.
+    const TEST_SCREEN_HEIGHT: f32 = 600.0;
+    /// Maximum allowed guard dialog width in points.
+    const MAX_GUARD_WIDTH: f32 = 460.0;
+    /// Maximum allowed guard dialog height in points.
+    const MAX_GUARD_HEIGHT: f32 = 150.0;
+
     #[test]
     fn production_guard_dialog_stays_content_sized() -> anyhow::Result<()> {
         let ctx = egui::Context::default();
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
-                egui::vec2(800.0, 600.0),
+                egui::vec2(TEST_SCREEN_WIDTH, TEST_SCREEN_HEIGHT),
             )),
             ..Default::default()
         };
@@ -142,8 +175,16 @@ mod tests {
         else {
             return Err(anyhow::anyhow!("the production guard should render"));
         };
-        assert!(rect.width() <= 460.0, "guard width was {}", rect.width());
-        assert!(rect.height() <= 150.0, "guard height was {}", rect.height());
+        assert!(
+            rect.width() <= MAX_GUARD_WIDTH,
+            "guard width was {}",
+            rect.width()
+        );
+        assert!(
+            rect.height() <= MAX_GUARD_HEIGHT,
+            "guard height was {}",
+            rect.height()
+        );
         Ok(())
     }
 }

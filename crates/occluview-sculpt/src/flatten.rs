@@ -1,3 +1,6 @@
+//! Defines flatten-dab surface queries and computes displacement toward a plane.
+//! Scales by strength clamped to 0..1 times weight; invalid or degenerate input yields zero.
+
 use glam::DVec3;
 
 /// Surface that supplies vertex positions to a flatten dab.

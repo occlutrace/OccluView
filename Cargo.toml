@@ -14,6 +14,8 @@ members = [
     "crates/occluview-contact",
     "crates/occluview-core",
     "crates/occluview-formats",
+    "crates/occluview-ui",
+    "crates/occluview-tools",
     "crates/occluview-render",
     "crates/occluview-thumbnail",
     "crates/occluview-shell",
@@ -33,6 +35,8 @@ default-members = [
     "crates/occluview-contact",
     "crates/occluview-core",
     "crates/occluview-formats",
+    "crates/occluview-ui",
+    "crates/occluview-tools",
     "crates/occluview-render",
     "crates/occluview-thumbnail",
     "crates/occluview-update",
@@ -57,14 +61,18 @@ occluview-render = 3
 occluview-thumbnail = 4
 # Align's test fixtures load the formats reader.
 occluview-align = 4
+# Shared presentation primitives and localization consumed by the desktop app.
+occluview-ui = 4
+# Workspace-private tool controllers and overlays consumed by the desktop app.
+occluview-tools = 5
 # User-facing entry points.
 occluview-shell = 5
-occluview-app = 5
+occluview-app = 6
 occluview-cli = 5
 
 # Workspace-wide package metadata. Crates override only what they need.
 [workspace.package]
-version = "1.2.3"
+version = "1.2.4"
 edition = "2024"
 rust-version = "1.98"        # MSRV; matches rust-toolchain.toml
 authors = ["Dental Cloud Technologies and contributors"]
@@ -85,6 +93,8 @@ occluview-align   = { path = "crates/occluview-align" }
 occluview-contact = { path = "crates/occluview-contact" }
 occluview-core    = { path = "crates/occluview-core" }
 occluview-formats = { path = "crates/occluview-formats" }
+occluview-ui      = { path = "crates/occluview-ui" }
+occluview-tools   = { path = "crates/occluview-tools" }
 occluview-render  = { path = "crates/occluview-render" }
 occluview-thumbnail = { path = "crates/occluview-thumbnail" }
 occluview-shell   = { path = "crates/occluview-shell" }
@@ -173,6 +183,7 @@ rust_2018_idioms         = { level = "deny", priority = -1 }
 unsafe_op_in_unsafe_fn   = "deny"
 missing_docs             = "warn"
 unused_qualifications    = "warn"
+unreachable_pub          = "deny"
 
 [workspace.lints.clippy]
 # `pedantic` and `all` are groups; specific lints below must override them, so
@@ -192,6 +203,9 @@ print_stderr      = "deny"
 module_name_repetitions = { level = "allow", priority = 1 }
 must_use_candidate      = { level = "allow", priority = 1 }
 needless_pass_by_value  = { level = "allow", priority = 1 }
+allow_attributes_without_reason = "deny"
+let_underscore_must_use         = "deny"
+cognitive_complexity            = "deny"
 
 [profile.release]
 # Local builds only: panics abort here. The shipped app, CLI, and shell use

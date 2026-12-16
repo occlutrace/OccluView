@@ -90,16 +90,16 @@ pub(super) fn valid_obj_tiles(min_bytes: usize) -> Vec<u8> {
             (0.22, 0.22, 0.0, 205, 160, 88),
             (0.0, 0.22, 0.0, 210, 166, 92),
         ] {
-            let _ = writeln!(out, "v {} {} {} {} {} {}", x + dx, y + dy, z + dz, r, g, b);
+            let _ignored = writeln!(out, "v {} {} {} {} {} {}", x + dx, y + dy, z + dz, r, g, b);
         }
-        let _ = writeln!(
+        let _ignored = writeln!(
             out,
             "f {} {} {}",
             base_index,
             base_index + 1,
             base_index + 2
         );
-        let _ = writeln!(
+        let _ignored = writeln!(
             out,
             "f {} {} {}",
             base_index,
@@ -119,7 +119,7 @@ pub(super) fn obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     let mut base_index = 1u32;
     let mut tile = 0u32;
     while out.len() < min_bytes {
-        let _ = writeln!(
+        let _ignored = writeln!(
             out,
             "f {}/{} {}/{} {}/{}",
             base_index,
@@ -137,8 +137,8 @@ pub(super) fn obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
             (0.18, 0.0, 215, 170, 96),
             (0.0, 0.18, 235, 196, 122),
         ] {
-            let _ = writeln!(out, "vt {dx} {dy}");
-            let _ = writeln!(out, "v {} {} {} {} {} {}", x + dx, y + dy, z, r, g, b);
+            let _ignored = writeln!(out, "vt {dx} {dy}");
+            let _ignored = writeln!(out, "v {} {} {} {} {} {}", x + dx, y + dy, z, r, g, b);
         }
         base_index += 3;
         tile += 1;

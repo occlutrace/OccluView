@@ -24,6 +24,27 @@ const CHIP_PADDING_PX: f32 = 22.0;
 /// Width the glyph adds in a chip, as `ui::chip::chip` draws it.
 const CHIP_GLYPH_PX: f32 = 20.0;
 
+/// Horizontal spacing between items in the ruler options strip in points.
+const STRIP_ITEM_SPACING_X: f32 = 6.0;
+/// Font size of the ruler options title in points.
+const STRIP_TITLE_FONT_SIZE: f32 = 12.0;
+/// Font size of ruler option labels and notes in points.
+const STRIP_LABEL_FONT_SIZE: f32 = 11.5;
+/// Height of the divider in the ruler options strip in points.
+const STRIP_DIVIDER_HEIGHT: f32 = 18.0;
+/// Font size of the Shift keycap in points.
+const KEYCAP_FONT_SIZE: f32 = 10.5;
+/// Horizontal padding of the Shift keycap in points.
+const KEYCAP_PADDING_X: f32 = 10.0;
+/// Vertical padding of the Shift keycap in points.
+const KEYCAP_PADDING_Y: f32 = 4.0;
+/// Corner radius of the Shift keycap in points.
+const KEYCAP_RADIUS: f32 = 3.0;
+/// Fill opacity of the held Shift keycap.
+const KEYCAP_HELD_FILL_OPACITY: f32 = 0.16;
+/// Border opacity of the Shift keycap.
+const KEYCAP_BORDER_OPACITY: f32 = 0.6;
+
 impl SceneContext<'_> {
     /// The live choice: the setting, or its opposite while Shift is held.
     pub(super) fn ruler_line_angle(&self, ctx: &egui::Context) -> RulerLineAngle {
@@ -59,10 +80,10 @@ impl SceneContext<'_> {
             .show(ctx, |ui| {
                 theme::overlay_frame(theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
+                        ui.spacing_mut().item_spacing.x = STRIP_ITEM_SPACING_X;
                         ui.label(
                             egui::RichText::new(&title)
-                                .size(12.0)
+                                .size(STRIP_TITLE_FONT_SIZE)
                                 .color(theme::ThemeTokens::from_context(ctx).text_muted()),
                         )
                         .on_hover_text(&hint);
@@ -76,7 +97,7 @@ impl SceneContext<'_> {
                                 .painter()
                                 .layout_no_wrap(
                                     label.clone(),
-                                    egui::FontId::proportional(11.5),
+                                    egui::FontId::proportional(STRIP_LABEL_FONT_SIZE),
                                     theme::ThemeTokens::from_context(ctx).text(),
                                 )
                                 .rect
@@ -93,11 +114,11 @@ impl SceneContext<'_> {
                                 chosen = Some(option);
                             }
                         }
-                        theme::vertical_divider(ui, 18.0);
+                        theme::vertical_divider(ui, STRIP_DIVIDER_HEIGHT);
                         shift_keycap(ui, live != self.persistence.settings.ruler_line_angle);
                         ui.label(
                             egui::RichText::new(&shift_note)
-                                .size(11.5)
+                                .size(STRIP_LABEL_FONT_SIZE)
                                 .color(theme::ThemeTokens::from_context(ctx).text_weak()),
                         );
                     });
@@ -151,29 +172,29 @@ fn strip_origin(
 }
 
 fn shift_keycap(ui: &mut egui::Ui, held: bool) {
-    let font = egui::FontId::proportional(10.5);
+    let font = egui::FontId::proportional(KEYCAP_FONT_SIZE);
     let ink = if held {
         theme::ThemeTokens::from_ui(ui).accent()
     } else {
         theme::ThemeTokens::from_ui(ui).text_muted()
     };
     let galley = ui.painter().layout_no_wrap("Shift".to_owned(), font, ink);
-    let size = galley.size() + egui::vec2(10.0, 4.0);
+    let size = galley.size() + egui::vec2(KEYCAP_PADDING_X, KEYCAP_PADDING_Y);
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     let painter = ui.painter();
     if held {
         painter.rect_filled(
             rect,
-            3.0,
+            KEYCAP_RADIUS,
             theme::ThemeTokens::from_ui(ui)
                 .accent()
-                .gamma_multiply(0.16),
+                .gamma_multiply(KEYCAP_HELD_FILL_OPACITY),
         );
     }
     painter.rect_stroke(
         rect,
-        3.0,
-        egui::Stroke::new(1.0_f32, ink.gamma_multiply(0.6)),
+        KEYCAP_RADIUS,
+        egui::Stroke::new(1.0_f32, ink.gamma_multiply(KEYCAP_BORDER_OPACITY)),
         egui::StrokeKind::Middle,
     );
     painter.galley(rect.center() - galley.size() * 0.5, galley, ink);
@@ -184,25 +205,57 @@ mod tests {
     use super::*;
     use crate::app::app_test_support::test_app;
 
+    /// Top coordinate of the test viewport in points.
+    const VIEWPORT_TOP: f32 = 40.0;
+    /// Width of the test viewport in points.
+    const VIEWPORT_WIDTH: f32 = 1200.0;
+    /// Height of the test viewport in points.
+    const VIEWPORT_HEIGHT: f32 = 800.0;
+    /// Width of the strip used by placement tests in points.
+    const STRIP_WIDTH: f32 = 400.0;
+    /// Top coordinate of the strip used by placement tests in points.
+    const STRIP_TOP: f32 = 50.0;
+    /// Tolerance for comparing strip coordinates in points.
+    const ORIGIN_TOLERANCE: f32 = 1.0e-3;
+    /// Clear-of coordinate in the layers-panel placement test in points.
+    const LAYERS_PANEL_CLEAR_OF: f32 = 520.0;
+    /// Width of the narrow viewport in the placement test in points.
+    const NARROW_VIEWPORT_WIDTH: f32 = 500.0;
+    /// Height of the narrow viewport in the placement test in points.
+    const NARROW_VIEWPORT_HEIGHT: f32 = 600.0;
+    /// Clear-of coordinate in the narrow placement test in points.
+    const NARROW_CLEAR_OF: f32 = 330.0;
+
     fn viewport() -> egui::Rect {
-        egui::Rect::from_min_size(egui::pos2(0.0, 40.0), egui::vec2(1200.0, 800.0))
+        egui::Rect::from_min_size(
+            egui::pos2(0.0, VIEWPORT_TOP),
+            egui::vec2(VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
+        )
     }
 
     #[test]
     fn the_strip_centres_over_the_viewport_when_nothing_is_in_the_way() {
-        let origin = strip_origin(viewport(), 400.0, None, 50.0);
-        assert!((origin.x - 400.0).abs() < 1.0e-3);
-        assert!((origin.y - 50.0).abs() < 1.0e-3);
+        let origin = strip_origin(viewport(), STRIP_WIDTH, None, STRIP_TOP);
+        assert!((origin.x - STRIP_WIDTH).abs() < ORIGIN_TOLERANCE);
+        assert!((origin.y - STRIP_TOP).abs() < ORIGIN_TOLERANCE);
     }
 
     #[test]
     fn the_strip_moves_clear_of_the_layers_panel_and_stays_in_the_viewport() {
-        let origin = strip_origin(viewport(), 400.0, Some(520.0), 50.0);
-        assert!((origin.x - 520.0).abs() < 1.0e-3);
-        let narrow = egui::Rect::from_min_size(egui::pos2(0.0, 40.0), egui::vec2(500.0, 600.0));
-        let origin = strip_origin(narrow, 400.0, Some(330.0), 50.0);
+        let origin = strip_origin(
+            viewport(),
+            STRIP_WIDTH,
+            Some(LAYERS_PANEL_CLEAR_OF),
+            STRIP_TOP,
+        );
+        assert!((origin.x - LAYERS_PANEL_CLEAR_OF).abs() < ORIGIN_TOLERANCE);
+        let narrow = egui::Rect::from_min_size(
+            egui::pos2(0.0, VIEWPORT_TOP),
+            egui::vec2(NARROW_VIEWPORT_WIDTH, NARROW_VIEWPORT_HEIGHT),
+        );
+        let origin = strip_origin(narrow, STRIP_WIDTH, Some(NARROW_CLEAR_OF), STRIP_TOP);
         assert!(
-            origin.x + 400.0 <= narrow.right(),
+            origin.x + STRIP_WIDTH <= narrow.right(),
             "never past the right edge"
         );
         assert!(origin.x >= narrow.left());

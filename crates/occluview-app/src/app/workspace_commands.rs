@@ -3,12 +3,13 @@
 use std::time::Duration;
 
 use eframe::egui;
+use thiserror::Error;
 
 use occluview_core::SceneMeshId;
 
-use crate::i18n::message_id;
+use crate::i18n::{LocaleManager, message_id};
 use crate::ui::icons::AppIcon;
-use crate::ui::theme::{ThemeTokens, panel_shadow};
+use crate::ui::theme::{ThemeTokens, metrics, panel_shadow};
 use crate::ui::toolbar_toggle::{ToolbarToggle, toolbar_toggle};
 
 use super::guard_dialog::{GuardDialogAction, GuardDialogSpec, show_guard_dialog};
@@ -21,6 +22,47 @@ use super::workspace::layout::WorkspaceLayout;
 use super::workspace::state::{CloseRequest, SceneSession};
 use super::{OccluViewApp, SceneContext};
 
+/// Poll delay while a close guard waits for live edits to settle.
+const SAVE_RETRY_DELAY: Duration = Duration::from_millis(50);
+
+/// Popup corner radius and inner padding, in egui points.
+const POPUP_CORNER_RADIUS: u8 = 6;
+const POPUP_INNER_MARGIN: i8 = 6;
+/// Width of the scene switcher popup, in points.
+const SCENES_POPUP_WIDTH: f32 = 184.0;
+/// Minimum size of one scene menu item, in points.
+const SCENE_MENU_WIDTH: f32 = 172.0;
+const SCENE_MENU_HEIGHT: f32 = 26.0;
+
+/// Why a workspace scene creation command failed.
+#[derive(Clone, Debug, Error, PartialEq, Eq)]
+pub(in crate::app) enum WorkspaceCommandError {
+    /// The existing viewport mutex was poisoned.
+    #[error("{detail}")]
+    ViewportLock {
+        /// Poison error text.
+        detail: String,
+    },
+    /// The renderer could not create a peer for the new viewport.
+    #[error("{detail}")]
+    ViewportPeer {
+        /// Renderer error text.
+        detail: String,
+    },
+    /// The workspace already has the two-scene maximum.
+    #[error("the workspace supports two scenes")]
+    TwoSceneLimit,
+    /// A scene session could not be created.
+    #[error("could not create a scene: {detail}")]
+    SceneCreateFailed {
+        /// Underlying scene session failure text.
+        detail: String,
+    },
+    /// The new scene would overlap an existing viewport.
+    #[error("the new scene needs a separate viewport")]
+    SeparateViewport,
+}
+
 impl OccluViewApp {
     /// Build a session for `key` in `pane`, adding a peer to the first live viewport and
     /// seeding its sculpt brush.
@@ -29,7 +71,7 @@ impl OccluViewApp {
         key: SceneKey,
         pane: PaneId,
         name: String,
-    ) -> Result<SceneSession, String> {
+    ) -> Result<SceneSession, WorkspaceCommandError> {
         let viewport = self
             .workspace
             .scenes
@@ -39,9 +81,13 @@ impl OccluViewApp {
             Some(viewport) => Some(
                 viewport
                     .lock()
-                    .map_err(|error| error.to_string())?
+                    .map_err(|error| WorkspaceCommandError::ViewportLock {
+                        detail: error.to_string(),
+                    })?
                     .new_peer()
-                    .map_err(|error| error.to_string())?,
+                    .map_err(|error| WorkspaceCommandError::ViewportPeer {
+                        detail: error.to_string(),
+                    })?,
             ),
             None => None,
         };
@@ -122,7 +168,9 @@ impl OccluViewApp {
                     scene,
                     pane,
                     side,
-                } => self.create_workspace_scene(anchor, scene, pane, side),
+                } => self
+                    .create_workspace_scene(anchor, scene, pane, side)
+                    .map_err(|error| workspace_command_error_text(&error, &self.ui.locale)),
                 WorkspaceCommand::SetLayout(layout) => {
                     self.apply_workspace_layout(layout);
                     Ok(())
@@ -135,13 +183,15 @@ impl OccluViewApp {
                     source,
                     destination,
                     layers,
-                } => self.transfer_layers(source, destination, layers),
-                WorkspaceCommand::Undo { scene } => {
-                    self.navigate_workspace_history(scene, HistoryDirection::Undo)
-                }
-                WorkspaceCommand::Redo { scene } => {
-                    self.navigate_workspace_history(scene, HistoryDirection::Redo)
-                }
+                } => self
+                    .transfer_layers(source, destination, layers)
+                    .map_err(|error| self.transfer_error_status(&error)),
+                WorkspaceCommand::Undo { scene } => self
+                    .navigate_workspace_history(scene, HistoryDirection::Undo)
+                    .map_err(|error| self.transfer_error_status(&error)),
+                WorkspaceCommand::Redo { scene } => self
+                    .navigate_workspace_history(scene, HistoryDirection::Redo)
+                    .map_err(|error| self.transfer_error_status(&error)),
             };
             if let Err(error) = result
                 && let Some(scene) = self.workspace.scene(self.workspace.active_id())
@@ -191,9 +241,9 @@ impl OccluViewApp {
         key: SceneKey,
         pane: PaneId,
         side: SplitSide,
-    ) -> Result<(), String> {
+    ) -> Result<(), WorkspaceCommandError> {
         if self.workspace.scenes.len() >= 2 {
-            return Err(self.ui.locale.tr(message_id!("workspace-two-scene-limit")));
+            return Err(WorkspaceCommandError::TwoSceneLimit);
         }
         let Some(anchor_pane) = self
             .workspace
@@ -209,21 +259,17 @@ impl OccluViewApp {
             &[("number", &key.id.get().to_string())],
         );
         let scene = self.make_scene_session(key, pane, name).map_err(|error| {
-            self.ui.locale.tr_with(
-                message_id!("workspace-scene-create-failed"),
-                &[("detail", &error)],
-            )
+            WorkspaceCommandError::SceneCreateFailed {
+                detail: error.to_string(),
+            }
         })?;
         let target = scene.target();
         let (left, right) = match side {
             SplitSide::Left => (pane, anchor_pane),
             SplitSide::Right => (anchor_pane, pane),
         };
-        let layout = WorkspaceLayout::side_by_side(left, right, 0.5).map_err(|_| {
-            self.ui
-                .locale
-                .tr(message_id!("workspace-scene-separate-viewport"))
-        })?;
+        let layout = WorkspaceLayout::side_by_side(left, right, 0.5)
+            .map_err(|_| WorkspaceCommandError::SeparateViewport)?;
         self.workspace.scenes.push(scene);
         self.workspace.layout = layout;
         self.workspace.saved_split = Some(self.workspace.layout);
@@ -401,7 +447,7 @@ impl OccluViewApp {
                         continue;
                     };
                     if scene.document.edit_mode.is_busy() || scene.sculpt_has_live_work() {
-                        ctx.request_repaint_after(Duration::from_millis(50));
+                        ctx.request_repaint_after(SAVE_RETRY_DELAY);
                         return;
                     }
                     if matches!(
@@ -512,7 +558,7 @@ impl SceneContext<'_> {
             .id(scenes_popup_id())
             .align(egui::RectAlign::BOTTOM_START)
             .align_alternatives(&[])
-            .gap(4.0)
+            .gap(metrics::SPACE_S)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
             .frame(
                 egui::Frame::new()
@@ -521,13 +567,13 @@ impl SceneContext<'_> {
                         1.0,
                         ThemeTokens::from_ui(ui).panel_stroke(),
                     ))
-                    .corner_radius(6)
+                    .corner_radius(POPUP_CORNER_RADIUS)
                     .shadow(panel_shadow())
-                    .inner_margin(egui::Margin::same(6)),
+                    .inner_margin(egui::Margin::same(POPUP_INNER_MARGIN)),
             )
             .show(|ui| {
-                ui.set_width(184.0);
-                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.set_width(SCENES_POPUP_WIDTH);
+                ui.spacing_mut().item_spacing.y = metrics::SPACE_XS;
                 if ui
                     .add_enabled(can_create, scene_menu_item(&new_scene))
                     .clicked()
@@ -557,7 +603,22 @@ fn scenes_popup_id() -> egui::Id {
 }
 
 fn scene_menu_item(label: &str) -> egui::Button<'_> {
-    egui::Button::new(label).min_size(egui::vec2(172.0, 26.0))
+    egui::Button::new(label).min_size(egui::vec2(SCENE_MENU_WIDTH, SCENE_MENU_HEIGHT))
+}
+
+fn workspace_command_error_text(error: &WorkspaceCommandError, locale: &LocaleManager) -> String {
+    match error {
+        WorkspaceCommandError::ViewportLock { detail }
+        | WorkspaceCommandError::ViewportPeer { detail }
+        | WorkspaceCommandError::SceneCreateFailed { detail } => locale.tr_with(
+            message_id!("workspace-scene-create-failed"),
+            &[("detail", detail)],
+        ),
+        WorkspaceCommandError::TwoSceneLimit => locale.tr(message_id!("workspace-two-scene-limit")),
+        WorkspaceCommandError::SeparateViewport => {
+            locale.tr(message_id!("workspace-scene-separate-viewport"))
+        }
+    }
 }
 
 #[cfg(test)]

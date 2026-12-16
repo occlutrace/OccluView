@@ -17,3 +17,10 @@ rayon = { workspace = true }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+criterion = { workspace = true }
+
+[[bench]]
+name = "contact_field"
+harness = false

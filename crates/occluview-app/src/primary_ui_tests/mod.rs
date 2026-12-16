@@ -1,6 +1,9 @@
 //! Primary UI contract tests over source files, platform metadata and viewport layout.
 
-#![allow(clippy::panic)]
+#![allow(
+    clippy::panic,
+    reason = "interface contract tests fail on mismatched fixtures"
+)]
 
 use std::path::{Path, PathBuf};
 

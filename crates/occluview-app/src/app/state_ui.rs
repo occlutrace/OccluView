@@ -319,7 +319,11 @@ mod tests {
     #[test]
     fn dialog_predicates_track_each_input_owning_surface() {
         let mut ui = UiState::new(egui::Context::default(), LocaleManager::for_tests());
+        assert_workspace_dialog_flags(&mut ui);
+        assert_error_and_popup_dialog_flags(&mut ui);
+    }
 
+    fn assert_workspace_dialog_flags(ui: &mut UiState) {
         ui.workspace_modal_open = true;
         assert!(ui.modal_dialog_open());
         assert!(ui.command_dialog_open());
@@ -342,7 +346,9 @@ mod tests {
         assert!(ui.command_dialog_open());
         assert!(ui.foreground_dialog_open());
         ui.pending_replace_open = None;
+    }
 
+    fn assert_error_and_popup_dialog_flags(ui: &mut UiState) {
         ui.app_error = Some(AppErrorDialog {
             title: String::new(),
             summary: String::new(),

@@ -152,37 +152,11 @@ fn weld_boundary_vertices(
     let mut remap: Vec<u32> = identity();
 
     let directed = directed_edges(mesh, alive);
-    let mut boundary: Vec<u32> = Vec::new();
-    let mut seen = vec![false; vertex_count];
-    let mut edge_lengths: Vec<f32> = Vec::new();
-    for &(a, b) in &directed {
-        if directed.contains(&(b, a)) {
-            continue;
-        }
-        for v in [a, b] {
-            if !seen[v as usize] {
-                seen[v as usize] = true;
-                boundary.push(v);
-            }
-        }
-        let pa = Vec3::from_array(mesh.vertices[a as usize].position);
-        let pb = Vec3::from_array(mesh.vertices[b as usize].position);
-        edge_lengths.push((pb - pa).length());
-    }
+    let (mut boundary, mut edge_lengths) = boundary_vertices_and_edge_lengths(mesh, &directed);
     if boundary.len() < 2 || edge_lengths.is_empty() {
         return (remap, 0);
     }
-    if let Some(selection) = selection {
-        let mut protected = vec![false; vertex_count];
-        for (triangle, face) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
-            if alive[triangle] && !selection.as_slice()[triangle] {
-                for &vertex in face {
-                    protected[vertex as usize] = true;
-                }
-            }
-        }
-        boundary.retain(|&vertex| !protected[vertex as usize]);
-    }
+    remove_selected_vertices_from_boundary(mesh, alive, selection, &mut boundary);
     boundary.sort_unstable();
     edge_lengths.sort_by(f32::total_cmp);
     let median = edge_lengths[edge_lengths.len() / 2];
@@ -241,6 +215,49 @@ fn weld_boundary_vertices(
         }
     }
     (remap, welded)
+}
+
+fn boundary_vertices_and_edge_lengths(
+    mesh: &MeshEditBuffers,
+    directed: &HashSet<(u32, u32)>,
+) -> (Vec<u32>, Vec<f32>) {
+    let mut boundary: Vec<u32> = Vec::new();
+    let mut seen = vec![false; mesh.vertices.len()];
+    let mut edge_lengths: Vec<f32> = Vec::new();
+    for &(a, b) in directed {
+        if directed.contains(&(b, a)) {
+            continue;
+        }
+        for v in [a, b] {
+            if !seen[v as usize] {
+                seen[v as usize] = true;
+                boundary.push(v);
+            }
+        }
+        let pa = Vec3::from_array(mesh.vertices[a as usize].position);
+        let pb = Vec3::from_array(mesh.vertices[b as usize].position);
+        edge_lengths.push((pb - pa).length());
+    }
+    (boundary, edge_lengths)
+}
+
+fn remove_selected_vertices_from_boundary(
+    mesh: &MeshEditBuffers,
+    alive: &[bool],
+    selection: Option<&FaceSelection>,
+    boundary: &mut Vec<u32>,
+) {
+    if let Some(selection) = selection {
+        let mut protected = vec![false; mesh.vertices.len()];
+        for (triangle, face) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
+            if alive[triangle] && !selection.as_slice()[triangle] {
+                for &vertex in face {
+                    protected[vertex as usize] = true;
+                }
+            }
+        }
+        boundary.retain(|&vertex| !protected[vertex as usize]);
+    }
 }
 
 #[expect(

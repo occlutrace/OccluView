@@ -1,5 +1,10 @@
 //! Analytic dental-arch surfaces with closed-form partial derivatives and normals.
 
+#![allow(
+    unreachable_pub,
+    reason = "integration test support modules are crate-local fixtures"
+)]
+
 use glam::DVec3;
 
 use crate::support::rng::Rng;

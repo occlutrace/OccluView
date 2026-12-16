@@ -1,6 +1,6 @@
 //! Tests for platform metadata, document types and dependency notices.
 
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, reason = "test bodies unwrap expected metadata")]
 
 use std::collections::BTreeSet;
 

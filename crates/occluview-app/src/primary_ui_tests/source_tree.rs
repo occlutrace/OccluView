@@ -161,7 +161,7 @@ fn the_privacy_guard_flags_planted_paths_and_case_numbers() {
         };
         flagged.extend(privacy_offenders(path, &text));
     }
-    let _ = std::fs::remove_dir_all(&root);
+    drop(std::fs::remove_dir_all(&root));
 
     let count_for = |name: &str| flagged.iter().filter(|line| line.contains(name)).count();
     assert_eq!(

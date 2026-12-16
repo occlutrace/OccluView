@@ -11,7 +11,7 @@ use crate::texture_decode::decode_embedded_raster;
 
 const MAX_MATERIAL_LIBRARY_BYTES: u64 = 1 << 20;
 
-const MAX_MATERIAL_LIBRARIES: usize = 64;
+pub(crate) const MAX_MATERIAL_LIBRARIES: usize = 64;
 
 /// Largest companion image read, in bytes; larger files are skipped.
 pub(crate) const MAX_COMPANION_IMAGE_BYTES: u64 = 64 << 20;
@@ -139,7 +139,7 @@ fn unsupported_material(property: &str) -> FormatError {
     }
 }
 
-fn validate_material_properties(lines: &[&str]) -> Result<(), FormatError> {
+pub(crate) fn validate_material_properties(lines: &[&str]) -> Result<(), FormatError> {
     for line in lines {
         let tokens: Vec<_> = without_inline_comment(line)
             .split_ascii_whitespace()
@@ -207,7 +207,7 @@ fn validate_map_properties(mut tokens: &[&str]) -> Result<(), FormatError> {
     Ok(())
 }
 
-fn used_face_material(obj: &[u8]) -> Option<String> {
+pub(crate) fn used_face_material(obj: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(obj).ok()?;
     let mut current = None;
     for line in text.trim_start_matches('\u{feff}').lines() {
@@ -222,7 +222,10 @@ fn used_face_material(obj: &[u8]) -> Option<String> {
     current
 }
 
-fn directive_values<'a>(bytes: &'a [u8], keyword: &'a str) -> impl Iterator<Item = String> + 'a {
+pub(crate) fn directive_values<'a>(
+    bytes: &'a [u8],
+    keyword: &'a str,
+) -> impl Iterator<Item = String> + 'a {
     let bytes = crate::strip_utf8_bom(bytes);
     std::str::from_utf8(bytes)
         .into_iter()
@@ -246,7 +249,7 @@ fn directive_values<'a>(bytes: &'a [u8], keyword: &'a str) -> impl Iterator<Item
         })
 }
 
-fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {
+pub(crate) fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {
     directive_values(bytes, keyword).collect()
 }
 

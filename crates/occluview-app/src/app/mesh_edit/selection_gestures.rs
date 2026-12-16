@@ -11,6 +11,23 @@ use crate::ui::theme::ThemeTokens;
 use crate::viewer::lasso_capture::{self, LassoEvent};
 use crate::viewer::pick_scene_hit;
 
+/// Corner radius of the marquee selection outline in points.
+const MARQUEE_RADIUS: f32 = 3.0;
+/// Fill opacity of the marquee selection rectangle.
+const MARQUEE_FILL_OPACITY: f32 = 0.08;
+/// Stroke opacity of the marquee selection rectangle.
+const MARQUEE_STROKE_OPACITY: f32 = 0.85;
+/// Stroke width of the lasso outline in points.
+const LASSO_STROKE_WIDTH: f32 = 1.5;
+/// Dash length of the lasso outline in points.
+const LASSO_DASH_LENGTH: f32 = 6.0;
+/// Gap length of the lasso outline in points.
+const LASSO_GAP_LENGTH: f32 = 4.0;
+/// Opacity of the lasso close-handle hint line.
+const LASSO_HINT_OPACITY: f32 = 0.48;
+/// Radius of the lasso close-handle circle in points.
+const LASSO_CLOSE_HANDLE_RADIUS: f32 = 4.0;
+
 impl SceneContext<'_> {
     /// Draw the active marquee rectangle or lasso outline in the viewport.
     pub(in crate::app) fn paint_mesh_selection_drag_overlay(&self, ui: &egui::Ui) {
@@ -21,12 +38,15 @@ impl SceneContext<'_> {
         match drag {
             MeshSelectionDrag::Rect { origin, current } => {
                 let rect = egui::Rect::from_two_pos(*origin, *current);
-                ui.painter()
-                    .rect_filled(rect, 3.0, accent.gamma_multiply(0.08));
+                ui.painter().rect_filled(
+                    rect,
+                    MARQUEE_RADIUS,
+                    accent.gamma_multiply(MARQUEE_FILL_OPACITY),
+                );
                 ui.painter().rect_stroke(
                     rect,
-                    3.0,
-                    egui::Stroke::new(1.0_f32, accent.gamma_multiply(0.85)),
+                    MARQUEE_RADIUS,
+                    egui::Stroke::new(1.0_f32, accent.gamma_multiply(MARQUEE_STROKE_OPACITY)),
                     egui::StrokeKind::Middle,
                 );
             }
@@ -34,8 +54,8 @@ impl SceneContext<'_> {
                 let Some(&first) = points.first() else {
                     return;
                 };
-                let stroke = egui::Stroke::new(1.5_f32, accent);
-                let (dash, gap) = (6.0, 4.0);
+                let stroke = egui::Stroke::new(LASSO_STROKE_WIDTH, accent);
+                let (dash, gap) = (LASSO_DASH_LENGTH, LASSO_GAP_LENGTH);
                 if points.len() >= 2 {
                     ui.painter()
                         .extend(egui::Shape::dashed_line(points, stroke, dash, gap));
@@ -50,7 +70,7 @@ impl SceneContext<'_> {
                         ));
                     }
                     if points.len() >= 2 {
-                        let hint_color = accent.gamma_multiply(0.48);
+                        let hint_color = accent.gamma_multiply(LASSO_HINT_OPACITY);
                         let hint = egui::Stroke::new(1.0_f32, hint_color);
                         ui.painter().extend(egui::Shape::dashed_line(
                             &[hover, first],
@@ -61,7 +81,8 @@ impl SceneContext<'_> {
                     }
                 }
                 // The circle marks the close handle.
-                ui.painter().circle_stroke(first, 4.0, stroke);
+                ui.painter()
+                    .circle_stroke(first, LASSO_CLOSE_HANDLE_RADIUS, stroke);
             }
         }
     }
@@ -224,39 +245,19 @@ impl SceneContext<'_> {
 
         match lasso_capture::decide(&frame) {
             LassoEvent::AddPoint(pos) => {
-                match &mut self.document.mesh_selection_drag {
-                    Some(MeshSelectionDrag::Lasso { points }) => points.push(pos),
-                    _ => {
-                        self.document.mesh_selection_drag =
-                            Some(MeshSelectionDrag::Lasso { points: vec![pos] });
-                    }
-                }
-                ctx.request_repaint();
+                self.lasso_add_point(ctx, pos);
                 true
             }
             LassoEvent::Sample(pos) => {
-                if let Some(MeshSelectionDrag::Lasso { points }) =
-                    &mut self.document.mesh_selection_drag
-                {
-                    points.push(pos);
-                    ctx.request_repaint();
-                }
+                self.lasso_sample_point(ctx, pos);
                 true
             }
             LassoEvent::Close => {
-                if let Some(MeshSelectionDrag::Lasso { points }) =
-                    self.document.mesh_selection_drag.take()
-                {
-                    self.commit_screen_polygon_selection(ctx, viewport_rect, &points);
-                }
-                ctx.request_repaint();
+                self.lasso_close(ctx, viewport_rect);
                 true
             }
             LassoEvent::Drop => {
-                self.document.mesh_selection_drag = None;
-                self.scene_ui.status_message =
-                    Some(self.ui.locale.tr(message_id!("lasso-dropped")));
-                ctx.request_repaint();
+                self.lasso_drop(ctx);
                 true
             }
             LassoEvent::None => {
@@ -274,6 +275,38 @@ impl SceneContext<'_> {
                 owns_primary
             }
         }
+    }
+
+    fn lasso_add_point(&mut self, ctx: &egui::Context, pos: egui::Pos2) {
+        match &mut self.document.mesh_selection_drag {
+            Some(MeshSelectionDrag::Lasso { points }) => points.push(pos),
+            _ => {
+                self.document.mesh_selection_drag =
+                    Some(MeshSelectionDrag::Lasso { points: vec![pos] });
+            }
+        }
+        ctx.request_repaint();
+    }
+
+    fn lasso_sample_point(&mut self, ctx: &egui::Context, pos: egui::Pos2) {
+        if let Some(MeshSelectionDrag::Lasso { points }) = &mut self.document.mesh_selection_drag {
+            points.push(pos);
+            ctx.request_repaint();
+        }
+    }
+
+    fn lasso_close(&mut self, ctx: &egui::Context, viewport_rect: egui::Rect) {
+        if let Some(MeshSelectionDrag::Lasso { points }) = self.document.mesh_selection_drag.take()
+        {
+            self.commit_screen_polygon_selection(ctx, viewport_rect, &points);
+        }
+        ctx.request_repaint();
+    }
+
+    fn lasso_drop(&mut self, ctx: &egui::Context) {
+        self.document.mesh_selection_drag = None;
+        self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("lasso-dropped")));
+        ctx.request_repaint();
     }
 
     /// Run one closed screen-space outline through the shared selection API; Shift un-marks.

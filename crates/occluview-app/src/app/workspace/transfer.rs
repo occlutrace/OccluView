@@ -4,6 +4,8 @@ mod apply;
 
 mod command;
 
+mod error;
+
 mod navigate;
 
 mod record;

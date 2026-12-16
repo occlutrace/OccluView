@@ -2,6 +2,7 @@
 
 #![allow(
     dead_code,
+    unreachable_pub,
     reason = "each test binary uses a different subset of the fixtures"
 )]
 

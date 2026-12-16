@@ -3,8 +3,22 @@
 use super::language::language_header;
 use super::*;
 
+/// Width of the wireframe shot screen in points.
+const SHOT_SCREEN_WIDTH: f32 = 480.0;
+/// Height of the wireframe shot screen in points.
+const SHOT_SCREEN_HEIGHT: f32 = 900.0;
+/// Height of the simulated toolbar in points.
+const SHOT_TOOLBAR_HEIGHT: f32 = 30.0;
+/// Rasterized width of the wireframe shot in pixels.
+const SHOT_RASTER_WIDTH: u32 = 480;
+/// Rasterized height of the wireframe shot in pixels.
+const SHOT_RASTER_HEIGHT: u32 = 900;
+
 fn shot_screen() -> egui::Rect {
-    egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(480.0, 900.0))
+    egui::Rect::from_min_size(
+        egui::Pos2::ZERO,
+        egui::vec2(SHOT_SCREEN_WIDTH, SHOT_SCREEN_HEIGHT),
+    )
 }
 
 fn settings_frame(
@@ -21,7 +35,7 @@ fn settings_frame(
         },
         |ui| {
             egui::Panel::top("settings-language-shot-toolbar")
-                .exact_size(30.0)
+                .exact_size(SHOT_TOOLBAR_HEIGHT)
                 .show(ui, |ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let trigger = show_settings_toolbar_toggle(ui, true, locale, false);
@@ -109,8 +123,8 @@ fn language_selector_wireframes_for_visual_review() -> anyhow::Result<()> {
             &format!("settings-language-closed-{tag}"),
             &ctx,
             visible,
-            480,
-            900,
+            SHOT_RASTER_WIDTH,
+            SHOT_RASTER_HEIGHT,
         );
 
         let _ = click(&ctx, &manager, header_center)?;
@@ -124,8 +138,8 @@ fn language_selector_wireframes_for_visual_review() -> anyhow::Result<()> {
             &format!("settings-language-open-{tag}"),
             &ctx,
             open,
-            480,
-            900,
+            SHOT_RASTER_WIDTH,
+            SHOT_RASTER_HEIGHT,
         );
     }
     Ok(())

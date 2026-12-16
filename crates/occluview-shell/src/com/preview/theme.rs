@@ -1,3 +1,6 @@
+//! Selects light or dark preview pane colors from the Windows app theme setting.
+//! A missing theme value defaults to light, with matching clear and canvas colors.
+
 use windows::core::w;
 
 const PREVIEW_LIGHT_BACKGROUND_SRGB: [f64; 4] = [0.80, 0.82, 0.84, 1.0];

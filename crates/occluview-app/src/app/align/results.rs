@@ -12,6 +12,7 @@ use super::pose_mutation::{PoseMutation, stage_layer_pose};
 use crate::align::state::{AlignOverlay, FittedAlignment};
 use crate::align::worker::{AlignCompletion, AlignFailure, AlignOutcome, AlignWorker};
 use crate::i18n::{MessageId, message_id};
+use crate::ui::palette::RGBA_CHANNELS;
 
 fn change_affects_pair(
     moving: Option<SceneMeshId>,
@@ -198,7 +199,7 @@ impl SceneContext<'_> {
     /// Adopt the measurement's scale and colors when the map is authorized and shown.
     fn apply_measured_outcome(
         &mut self,
-        colors: Vec<[u8; 4]>,
+        colors: Vec<[u8; RGBA_CHANNELS]>,
         stats: DeviationStats,
         seen: Option<Observability>,
         scale_mm: f64,
@@ -382,10 +383,4 @@ fn fit_rejection_parts(rejection: FitRejection) -> (MessageId, String, String) {
 }
 
 #[cfg(test)]
-mod authority_tests;
-
-#[cfg(test)]
-mod results_tests;
-
-#[cfg(test)]
-mod outcome_tests;
+mod tests;

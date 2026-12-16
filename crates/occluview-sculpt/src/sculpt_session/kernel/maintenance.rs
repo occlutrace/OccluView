@@ -283,6 +283,12 @@ impl SculptSession {
     }
 
     fn refresh_cached_display_scope_normals(&mut self, scope: &[u32]) {
+        self.clear_scope_display_normals(scope);
+        self.accumulate_scope_display_face_normals(scope);
+        self.normalize_and_average_scope_display_normals(scope);
+    }
+
+    fn clear_scope_display_normals(&mut self, scope: &[u32]) {
         self.display_normals.resize(self.verts.len(), 0.0);
         for &group in scope {
             for &vertex in self.topology.members(group) {
@@ -290,11 +296,13 @@ impl SculptSession {
                 self.display_normals[offset..offset + 3].fill(0.0);
             }
         }
+    }
+
+    fn accumulate_scope_display_face_normals(&mut self, scope: &[u32]) {
         let topology = &self.topology;
         let triangles = &self.tris;
         let face_slots = &self.normal_face_slots;
         let face_normals = &self.normal_display_faces;
-        let brush_normals = &self.brush_normals;
         for &group in scope {
             for &triangle in topology.incident_triangles(group) {
                 let offset = triangle as usize * 3;
@@ -317,6 +325,11 @@ impl SculptSession {
                 }
             }
         }
+    }
+
+    fn normalize_and_average_scope_display_normals(&mut self, scope: &[u32]) {
+        let topology = &self.topology;
+        let brush_normals = &self.brush_normals;
         let display_normals = &mut self.display_normals;
         let member_normals = &mut self.normal_member_output;
         for &group in scope {

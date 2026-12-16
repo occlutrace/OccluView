@@ -1,3 +1,6 @@
+//! Reads the selected glTF 2.0 scene into a static mesh, attaching its first resolved texture.
+//! Required extensions, sparse accessors, animation, skinning and morph targets are refused.
+
 use glam::Mat4;
 use occluview_core::{Mesh, MeshBuilder};
 

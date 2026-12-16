@@ -15,6 +15,22 @@ pub(super) fn resolve_material_texture(
     material_idx: usize,
     bin_chunk: &[u8],
 ) -> Result<Option<MeshTexture>, FormatError> {
+    let Some(base_color_tex) = material_base_color_texture(doc, material_idx)? else {
+        return Ok(None);
+    };
+    let tex_idx = base_color_tex
+        .get("index")
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| malformed("baseColorTexture has no index"))?;
+    let tex_idx = usize::try_from(tex_idx).map_err(|_| malformed("texture index out of range"))?;
+    let img_bytes = embedded_image_bytes(doc, tex_idx, bin_chunk)?;
+    decode_embedded_raster(img_bytes, "glTF").map(Some)
+}
+
+fn material_base_color_texture(
+    doc: &schema::Document,
+    material_idx: usize,
+) -> Result<Option<&serde_json::Value>, FormatError> {
     let material = doc
         .materials
         .get(material_idx)
@@ -53,11 +69,14 @@ pub(super) fn resolve_material_texture(
             "alternate or transformed base-color coordinates are unsupported",
         ));
     }
-    let tex_idx = base_color_tex
-        .get("index")
-        .and_then(serde_json::Value::as_u64)
-        .ok_or_else(|| malformed("baseColorTexture has no index"))?;
-    let tex_idx = usize::try_from(tex_idx).map_err(|_| malformed("texture index out of range"))?;
+    Ok(Some(base_color_tex))
+}
+
+fn embedded_image_bytes<'a>(
+    doc: &schema::Document,
+    tex_idx: usize,
+    bin_chunk: &'a [u8],
+) -> Result<&'a [u8], FormatError> {
     let texture = doc
         .textures
         .get(tex_idx)
@@ -99,7 +118,7 @@ pub(super) fn resolve_material_texture(
         expected: end,
         got: bin_chunk.len(),
     })?;
-    decode_embedded_raster(img_bytes, "glTF").map(Some)
+    Ok(img_bytes)
 }
 
 #[cfg(test)]

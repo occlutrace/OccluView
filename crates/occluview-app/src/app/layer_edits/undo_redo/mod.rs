@@ -229,7 +229,7 @@ fn install_restored_layer_mesh(scene: &mut Scene, index: usize, restored: SceneM
     *entry = replacement;
     // Warm the cached bbox so the next scene bounds query does not walk the vertices;
     // the value is unused.
-    let _ = entry.mesh.bbox();
+    let _cached_bbox = entry.mesh.bbox();
     true
 }
 

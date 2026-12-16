@@ -1,0 +1,10 @@
+# Magic bytes and chunk markers for PNG and JPEG decoding.
+"\x89PNG\r\n\x1a\n"
+"IHDR"
+"IDAT"
+"IEND"
+"\xff\xd8\xff"
+"\xff\xe0"
+"\xff\xe2"
+"JFIF"
+"Exif"

@@ -1,3 +1,6 @@
+//! Borrowed, unvalidated triangle soup view with an optional nonzero-exclusion mask.
+//! Partial trailing groups are ignored and missing mask entries are included.
+
 /// A borrowed triangle mesh of xyz triples and u32 indices; not validated.
 #[derive(Clone, Copy, Debug)]
 pub struct Soup<'a> {

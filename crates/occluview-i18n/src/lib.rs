@@ -1,10 +1,11 @@
 //! Shared Fluent catalogs, locale resolution, and number formatting for the viewer and shell.
-
+#![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 
 pub mod tags;
 
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};
+use thiserror::Error;
 use unic_langid::LanguageIdentifier;
 
 /// Language tags with an embedded Fluent catalog.
@@ -110,6 +111,35 @@ impl NumberFormat {
     }
 }
 
+/// Why a Fluent catalog could not be built.
+#[derive(Clone, Debug, Error, PartialEq, Eq)]
+pub enum CatalogError {
+    /// No embedded catalog ships for this tag.
+    #[error("no embedded catalog for '{tag}'")]
+    MissingEmbedded {
+        /// Tag without an embedded catalog.
+        tag: &'static str,
+    },
+    /// The language tag could not be parsed.
+    #[error("bad tag '{tag}'")]
+    InvalidTag {
+        /// Invalid language tag.
+        tag: &'static str,
+    },
+    /// The Fluent source failed to parse.
+    #[error("{errors}")]
+    Parse {
+        /// Joined Fluent parser errors.
+        errors: String,
+    },
+    /// The parsed resource could not be added to the bundle.
+    #[error("{errors}")]
+    Resource {
+        /// Joined Fluent bundle errors.
+        errors: String,
+    },
+}
+
 /// Parsed Fluent catalog for one language tag.
 pub struct Catalog {
     tag: &'static str,
@@ -121,9 +151,8 @@ impl Catalog {
     ///
     /// # Errors
     /// Returns the missing-tag or Fluent parse error.
-    pub fn build(tag: &'static str) -> Result<Self, String> {
-        let source =
-            embedded_source(tag).ok_or_else(|| format!("no embedded catalog for '{tag}'"))?;
+    pub fn build(tag: &'static str) -> Result<Self, CatalogError> {
+        let source = embedded_source(tag).ok_or(CatalogError::MissingEmbedded { tag })?;
         Self::from_source(tag, source)
     }
 
@@ -131,14 +160,20 @@ impl Catalog {
     ///
     /// # Errors
     /// Returns a bad-tag or Fluent parse error.
-    pub fn from_source(tag: &'static str, source: &str) -> Result<Self, String> {
-        let langid: LanguageIdentifier = tag.parse().map_err(|_| format!("bad tag '{tag}'"))?;
-        let resource = FluentResource::try_new(source.to_owned())
-            .map_err(|(_, errors)| join_errors(&errors))?;
+    pub fn from_source(tag: &'static str, source: &str) -> Result<Self, CatalogError> {
+        let langid: LanguageIdentifier =
+            tag.parse().map_err(|_| CatalogError::InvalidTag { tag })?;
+        let resource = FluentResource::try_new(source.to_owned()).map_err(|(_, errors)| {
+            CatalogError::Parse {
+                errors: join_errors(&errors),
+            }
+        })?;
         let mut bundle = FluentBundle::new(vec![langid]);
         bundle
             .add_resource(resource)
-            .map_err(|errors| join_errors(&errors))?;
+            .map_err(|errors| CatalogError::Resource {
+                errors: join_errors(&errors),
+            })?;
         Ok(Self { tag, bundle })
     }
 
@@ -368,11 +403,11 @@ mod tests {
     #[test]
     fn fallback_catalog_is_built_once() {
         CATALOG_BUILDS.with(|count| count.set(0));
-        let _ = LocalizedCatalog::for_tag("en");
+        drop(LocalizedCatalog::for_tag("en"));
         assert_eq!(CATALOG_BUILDS.with(std::cell::Cell::get), 1);
 
         let before_german = CATALOG_BUILDS.with(std::cell::Cell::get);
-        let _ = LocalizedCatalog::for_tag("de");
+        drop(LocalizedCatalog::for_tag("de"));
         assert_eq!(CATALOG_BUILDS.with(std::cell::Cell::get) - before_german, 2);
     }
 
@@ -413,6 +448,31 @@ mod tests {
         assert!(Catalog::build("xx").is_err());
         assert!(Catalog::from_source("not a tag", "key = value\n").is_err());
         assert!(Catalog::from_source("en", "key = { $unclosed\n").is_err());
+    }
+
+    #[test]
+    fn catalog_errors_keep_the_existing_message_text() {
+        let missing = Catalog::build("xx").err().expect("missing tag fails");
+        assert_eq!(missing.to_string(), "no embedded catalog for 'xx'");
+        assert!(matches!(
+            missing,
+            CatalogError::MissingEmbedded { tag: "xx" }
+        ));
+
+        let bad_tag = Catalog::from_source("not a tag", "key = value\n")
+            .err()
+            .expect("invalid tag fails");
+        assert_eq!(bad_tag.to_string(), "bad tag 'not a tag'");
+        assert!(matches!(
+            bad_tag,
+            CatalogError::InvalidTag { tag: "not a tag" }
+        ));
+
+        let parse = Catalog::from_source("en", "key = { $unclosed\n")
+            .err()
+            .expect("invalid source fails");
+        assert!(matches!(parse, CatalogError::Parse { .. }));
+        assert!(!parse.to_string().is_empty());
     }
 
     #[test]

@@ -28,8 +28,8 @@ fn a_symlinked_test_runtime_dir_is_refused_without_touching_the_target() {
         .permissions()
         .mode()
         & 0o777;
-    let _ = std::fs::remove_file(&link);
-    let _ = std::fs::remove_dir(&victim);
+    drop(std::fs::remove_file(&link));
+    drop(std::fs::remove_dir(&victim));
 
     assert!(outcome.is_err(), "a symlinked runtime dir must be refused");
     assert_eq!(mode, 0o750, "the symlink target must keep its mode");
@@ -51,8 +51,8 @@ fn create_private_runtime_dir_refuses_a_symlink_without_chmodding_the_target() {
         .permissions()
         .mode()
         & 0o777;
-    let _ = std::fs::remove_file(&link);
-    let _ = std::fs::remove_dir(&victim);
+    drop(std::fs::remove_file(&link));
+    drop(std::fs::remove_dir(&victim));
 
     assert!(outcome.is_err(), "a symlinked runtime dir must be refused");
     assert_eq!(mode, 0o750, "the symlink target must keep its mode");
@@ -71,7 +71,7 @@ fn create_private_runtime_dir_refuses_an_existing_directory_that_is_not_private(
         .permissions()
         .mode()
         & 0o777;
-    let _ = std::fs::remove_dir(&dir);
+    drop(std::fs::remove_dir(&dir));
     assert!(
         outcome.is_err(),
         "a non-private runtime dir must be refused"

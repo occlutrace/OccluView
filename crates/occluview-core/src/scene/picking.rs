@@ -1,3 +1,5 @@
+//! World-space ray picking against visible scene layers, returning the nearest triangle hit.
+
 use glam::Vec3;
 
 use crate::bbox::normalized_direction;

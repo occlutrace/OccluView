@@ -1,3 +1,6 @@
+//! Headless renderer construction over wgpu primary backends with optional fallback enforcement.
+//! Fails with `NoAdapter` without a matching adapter and maps device setup errors to `Surface`.
+
 use crate::error::RenderError;
 use crate::offscreen::{AdapterResult, adapter_result_for_device_type};
 

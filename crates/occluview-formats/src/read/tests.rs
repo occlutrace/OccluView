@@ -221,7 +221,7 @@ fn a_named_pipe_is_refused_without_blocking_a_file_read() {
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let reader_path = path.clone();
     std::thread::spawn(move || {
-        let _ = done_tx.send(read_file_bytes(&reader_path));
+        drop(done_tx.send(read_file_bytes(&reader_path)));
     });
     let result = done_rx
         .recv_timeout(std::time::Duration::from_secs(10))

@@ -737,6 +737,19 @@ mod tests {
     use super::{MeshSelectionDrag, discard_lasso_outline};
     use crate::layers_overlay::{LayerOverlayChanges, LayerRowChange};
 
+    /// Horizontal offset of the antagonist layer in the reading fixture.
+    const ANTAGONIST_X_OFFSET: f32 = 0.1;
+    /// Horizontal offset of the bystander layer in the reading fixture.
+    const BYSTANDER_X_OFFSET: f32 = 5.0;
+    /// Number of layers in the reading fixture.
+    const READING_LAYER_COUNT: usize = 3;
+    /// Horizontal coordinate of the lasso fixture point.
+    const LASSO_POINT_X: f32 = 10.0;
+    /// Vertical coordinate of the lasso fixture point.
+    const LASSO_POINT_Y: f32 = 20.0;
+    /// Number of RGBA channels in a layer tint.
+    const TINT_CHANNELS: usize = 4;
+
     #[test]
     fn a_reading_marks_both_of_its_arches() {
         use crate::app::app_test_support::{push_named_layer, test_app};
@@ -745,8 +758,8 @@ mod tests {
         let mut app = test_app("reading-marks-both-arches");
         let mut scene = Scene::new();
         let subject = push_named_layer(&mut scene, "lower", 0.0);
-        let antagonist = push_named_layer(&mut scene, "upper", 0.1);
-        let _bystander = push_named_layer(&mut scene, "wax", 5.0);
+        let antagonist = push_named_layer(&mut scene, "upper", ANTAGONIST_X_OFFSET);
+        let _bystander = push_named_layer(&mut scene, "wax", BYSTANDER_X_OFFSET);
         let scene = super::Arc::new(scene);
         app.workspace.scenes[0].document.scene = Some(super::Arc::clone(&scene));
         app.workspace.scenes[0].tools.contacts.open(ContactPair {
@@ -759,7 +772,7 @@ mod tests {
             .expect("live test scene")
             .contact_rows(scene.as_ref());
 
-        assert_eq!(marked.len(), 3, "one row per layer");
+        assert_eq!(marked.len(), READING_LAYER_COUNT, "one row per layer");
         assert!(
             marked[0] && marked[1],
             "both scans of the reading wear the marks: {marked:?}"
@@ -778,7 +791,7 @@ mod tests {
     #[test]
     fn context_menu_drops_only_an_in_progress_lasso() {
         let mut lasso = Some(MeshSelectionDrag::Lasso {
-            points: vec![egui::pos2(10.0, 20.0)],
+            points: vec![egui::pos2(LASSO_POINT_X, LASSO_POINT_Y)],
         });
         assert!(discard_lasso_outline(&mut lasso));
         assert!(lasso.is_none());
@@ -804,7 +817,7 @@ mod tests {
             index: 0,
             visible,
             opacity: 1.0,
-            tint: [0.0; 4],
+            tint: [0.0; TINT_CHANNELS],
             tint_clicked: false,
         };
 

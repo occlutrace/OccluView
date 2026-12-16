@@ -1,3 +1,6 @@
+//! Rejects malformed mesh data, point clouds, invalid selections and invalid edit options.
+//! Also checks finite vertex positions for edit pipelines.
+
 use super::adjacency::vertex_index;
 use super::{EditVertex, FaceSelection, MeshEditError, MeshEditOptions, MeshTopology};
 

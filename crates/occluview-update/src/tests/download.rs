@@ -63,7 +63,7 @@ fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
             );
         }
     }
-    let _ = std::fs::remove_file(path);
+    drop(std::fs::remove_file(path));
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn an_installer_larger_than_the_artifact_limit_is_refused_before_reading() {
         read_artifact(&path, 3).expect("read the artifact"),
         vec![1u8, 2, 3]
     );
-    let _ = std::fs::remove_file(path);
+    drop(std::fs::remove_file(path));
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn download_verifies_hash_and_signature_end_to_end() {
     assert!(installer.ends_with("OccluView-9.9.9.msi"));
     assert_eq!(last_progress, payload.len() as u64);
     assert_eq!(std::fs::read(&installer).expect("read artifact"), payload);
-    let _ = std::fs::remove_dir_all(&dir);
+    drop(std::fs::remove_dir_all(&dir));
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn a_download_replaces_an_existing_artifact_of_the_same_name() {
     let (keypair, pubkey) = test_keypair();
     let payload = b"replacement installer bytes".to_vec();
     let dir = std::env::temp_dir().join(format!("occluview-update-replace-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    drop(std::fs::remove_dir_all(&dir));
     crate::download::prepare_download_dir(&dir).expect("create the download directory");
     let previous = dir.join("OccluView-9.9.9.msi");
     std::fs::write(&previous, b"stale installer").expect("write the stale artifact");
@@ -160,7 +160,7 @@ fn a_download_replaces_an_existing_artifact_of_the_same_name() {
         std::fs::read(&installer).expect("read the artifact"),
         payload
     );
-    let _ = std::fs::remove_dir_all(&dir);
+    drop(std::fs::remove_dir_all(&dir));
 }
 
 #[test]
@@ -181,7 +181,7 @@ fn download_rejects_hash_mismatch_and_removes_partial() {
     let result = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
     assert!(matches!(result, Err(UpdateError::BadHash)));
     assert!(!dir.join("OccluView-9.9.9.msi.partial").exists());
-    let _ = std::fs::remove_dir_all(&dir);
+    drop(std::fs::remove_dir_all(&dir));
 }
 
 #[test]
@@ -203,7 +203,7 @@ fn download_rejects_bad_signature_and_removes_partial() {
     let result = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
     assert!(matches!(result, Err(UpdateError::BadSignature)));
     assert!(!dir.join("OccluView-9.9.9.msi.partial").exists());
-    let _ = std::fs::remove_dir_all(&dir);
+    drop(std::fs::remove_dir_all(&dir));
 }
 
 #[test]
@@ -211,7 +211,7 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
     let (keypair, pubkey) = test_keypair();
     let payload = b"fake installer bytes".to_vec();
     let dir = std::env::temp_dir().join(format!("occluview-update-badname-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    drop(std::fs::remove_dir_all(&dir));
     std::fs::create_dir_all(&dir).expect("create the download directory");
 
     for path in ["/", "/..", "/.", "/a:b.msi", "/a\\b.msi"] {
@@ -243,7 +243,7 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
         leftovers.is_empty(),
         "a rejected artifact name must leave nothing behind: {leftovers:?}"
     );
-    let _ = std::fs::remove_dir_all(&dir);
+    drop(std::fs::remove_dir_all(&dir));
 }
 
 #[test]
@@ -292,7 +292,7 @@ fn a_group_or_world_writable_download_directory_is_refused() {
     use std::os::unix::fs::PermissionsExt;
 
     let base = std::env::temp_dir().join(format!("occluview-update-dir-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    drop(std::fs::remove_dir_all(&base));
     std::fs::create_dir_all(&base).expect("create the test directory");
 
     for mode in [0o777, 0o757, 0o727, 0o770] {
@@ -322,14 +322,14 @@ fn a_group_or_world_writable_download_directory_is_refused() {
     );
     crate::download::prepare_download_dir(&private).expect("and is accepted on the next run");
 
-    let _ = std::fs::remove_dir_all(&base);
+    drop(std::fs::remove_dir_all(&base));
 }
 
 #[cfg(unix)]
 #[test]
 fn a_symlinked_download_directory_is_refused() {
     let base = std::env::temp_dir().join(format!("occluview-update-link-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    drop(std::fs::remove_dir_all(&base));
     std::fs::create_dir_all(base.join("real")).expect("create the target");
 
     let link = base.join("link");
@@ -342,14 +342,14 @@ fn a_symlinked_download_directory_is_refused() {
         "{error}"
     );
 
-    let _ = std::fs::remove_dir_all(&base);
+    drop(std::fs::remove_dir_all(&base));
 }
 
 #[cfg(unix)]
 #[test]
 fn a_regular_file_at_the_download_directory_path_is_refused() {
     let path = std::env::temp_dir().join(format!("occluview-update-file-{}", std::process::id()));
-    let _ = std::fs::remove_file(&path);
+    drop(std::fs::remove_file(&path));
     std::fs::write(&path, b"not a directory").expect("write a regular file");
 
     let error = crate::download::prepare_download_dir(&path)
@@ -359,7 +359,7 @@ fn a_regular_file_at_the_download_directory_path_is_refused() {
         "{error}"
     );
 
-    let _ = std::fs::remove_file(&path);
+    drop(std::fs::remove_file(&path));
 }
 
 #[cfg(unix)]
@@ -378,7 +378,7 @@ fn an_unsafe_download_directory_is_refused_before_the_transfer() {
     };
 
     let base = std::env::temp_dir().join(format!("occluview-update-order-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    drop(std::fs::remove_dir_all(&base));
     std::fs::create_dir_all(base.join("real")).expect("create the target");
     let link = base.join("link");
     std::os::unix::fs::symlink(base.join("real"), &link).expect("create the symlink");
@@ -389,5 +389,5 @@ fn an_unsafe_download_directory_is_refused_before_the_transfer() {
         "the destination must be validated before the transfer, got {result:?}"
     );
 
-    let _ = std::fs::remove_dir_all(&base);
+    drop(std::fs::remove_dir_all(&base));
 }

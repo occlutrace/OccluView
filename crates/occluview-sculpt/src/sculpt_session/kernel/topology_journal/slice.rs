@@ -1,3 +1,6 @@
+//! Captures topology journal changes since a mark as u32 words and f32 vertex data.
+//! Material edits are excluded from the encoded slice.
+
 use crate::sculpt_session::SculptSession;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

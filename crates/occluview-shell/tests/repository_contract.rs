@@ -18,40 +18,39 @@ fn repo_file(path: &str) -> String {
 }
 
 #[cfg(target_os = "linux")]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the fixture builds a complete package tree before one checker run"
-)]
-#[test]
-fn check_deb_reports_missing_readme() {
+fn write_fixture_file(path: &std::path::Path, contents: &str) {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).expect("fixture directory");
+    }
+    std::fs::write(path, contents).expect("fixture file");
+}
+
+#[cfg(target_os = "linux")]
+fn make_fixture_executable(path: &std::path::Path) {
     use std::os::unix::fs::PermissionsExt;
-    use std::process::Command;
 
-    fn write_file(path: &std::path::Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).expect("fixture directory");
-        }
-        std::fs::write(path, contents).expect("fixture file");
-    }
+    let mut permissions = std::fs::metadata(path)
+        .expect("fixture metadata")
+        .permissions();
+    permissions.set_mode(0o755);
+    std::fs::set_permissions(path, permissions).expect("fixture permissions");
+}
 
-    fn make_executable(path: &std::path::Path) {
-        let mut permissions = std::fs::metadata(path)
-            .expect("fixture metadata")
-            .permissions();
-        permissions.set_mode(0o755);
-        std::fs::set_permissions(path, permissions).expect("fixture permissions");
-    }
-
+#[cfg(target_os = "linux")]
+fn deb_fixture_work_dir() -> PathBuf {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock after epoch")
         .as_nanos();
     let pid = std::process::id();
-    let work = std::env::temp_dir().join(format!("occluview-check-deb-{pid}-{stamp}"));
-    let package = work.join("package");
+    std::env::temp_dir().join(format!("occluview-check-deb-{pid}-{stamp}"))
+}
+
+#[cfg(target_os = "linux")]
+fn write_deb_package_tree(package: &std::path::Path) {
     let control = package.join("DEBIAN");
 
-    write_file(
+    write_fixture_file(
         &control.join("control"),
         "Package: occluview\n\
          Version: 1.2.3\n\
@@ -63,19 +62,19 @@ fn check_deb_reports_missing_readme() {
     );
     for script in ["postinst", "postrm"] {
         let path = control.join(script);
-        write_file(
+        write_fixture_file(
             &path,
             "#!/bin/sh\n\
              update-desktop-database || true\n\
              update-mime-database /usr/share/mime || true\n\
              gtk-update-icon-cache /usr/share/icons/hicolor || true\n",
         );
-        make_executable(&path);
+        make_fixture_executable(&path);
     }
     for binary in ["occluview", "occluview-cli"] {
         let path = package.join("usr/bin").join(binary);
-        write_file(&path, "#!/bin/sh\nexit 0\n");
-        make_executable(&path);
+        write_fixture_file(&path, "#!/bin/sh\nexit 0\n");
+        make_fixture_executable(&path);
     }
     for path in [
         "usr/share/applications/ai.occlutrace.OccluView.desktop",
@@ -83,10 +82,10 @@ fn check_deb_reports_missing_readme() {
         "usr/share/mime/packages/occluview-mime.xml",
         "usr/share/thumbnailers/ai.occlutrace.OccluView.thumbnailer",
     ] {
-        write_file(&package.join(path), "fixture\n");
+        write_fixture_file(&package.join(path), "fixture\n");
     }
     for size in [16, 22, 24, 32, 48, 64, 128, 256, 512] {
-        write_file(
+        write_fixture_file(
             &package.join(format!(
                 "usr/share/icons/hicolor/{size}x{size}/apps/occluview.png"
             )),
@@ -100,17 +99,21 @@ fn check_deb_reports_missing_readme() {
         "application-x-ply.svg",
         "application-x-off.svg",
     ] {
-        write_file(
+        write_fixture_file(
             &package.join(format!("usr/share/icons/hicolor/scalable/mimetypes/{icon}")),
             "<svg/>\n",
         );
     }
+}
 
-    let deb = work.join("fixture.deb");
+#[cfg(target_os = "linux")]
+fn build_deb_fixture(package: &std::path::Path, deb: &std::path::Path) {
+    use std::process::Command;
+
     let build = Command::new("dpkg-deb")
         .arg("--build")
-        .arg(&package)
-        .arg(&deb)
+        .arg(package)
+        .arg(deb)
         .output()
         .expect("dpkg-deb is installed");
     let build_stderr = String::from_utf8_lossy(&build.stderr);
@@ -118,6 +121,18 @@ fn check_deb_reports_missing_readme() {
         build.status.success(),
         "the fixture package builds: {build_stderr}"
     );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn check_deb_reports_missing_readme() {
+    use std::process::Command;
+
+    let work = deb_fixture_work_dir();
+    let package = work.join("package");
+    write_deb_package_tree(&package);
+    let deb = work.join("fixture.deb");
+    build_deb_fixture(&package, &deb);
 
     let repo = repo_root();
     let check = Command::new("bash")

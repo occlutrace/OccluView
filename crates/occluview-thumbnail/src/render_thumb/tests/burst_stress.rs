@@ -85,7 +85,7 @@ fn concurrent_mixed_requests_each_yield_a_bitmap_never_nothing() {
             "{} produced an entirely empty bitmap (no visible pixels)",
             path.display()
         );
-        let _ = fs::remove_file(path);
+        drop(fs::remove_file(path));
     }
 }
 
@@ -152,7 +152,7 @@ fn twenty_four_thread_mixed_burst_serves_the_queue_instead_of_dropping_it() {
         if matches!(attempt, ThumbnailAttempt::Bitmap(_)) {
             completed += 1;
         }
-        let _ = fs::remove_file(path);
+        drop(fs::remove_file(path));
     }
     assert!(
         completed > 0,
@@ -203,7 +203,7 @@ fn deadline_under_contention_yields_placeholders_never_errors_or_missing_bitmaps
             "{} returned an empty bitmap under a short deadline",
             path.display()
         );
-        let _ = fs::remove_file(path);
+        drop(fs::remove_file(path));
     }
 }
 
@@ -244,7 +244,7 @@ fn render_that_outran_the_callers_deadline_still_populates_the_cache() {
         placeholder_thumbnail(spec),
         "the cache must hold the real render, not a placeholder"
     );
-    let _ = fs::remove_file(path);
+    drop(fs::remove_file(path));
 }
 
 #[test]
@@ -277,7 +277,7 @@ fn mixed_format_burst_resolves_every_verdict_concurrently() {
     }
 
     for path in [stl_path, obj_path, corrupt_path] {
-        let _ = fs::remove_file(path);
+        drop(fs::remove_file(path));
     }
 }
 
@@ -339,7 +339,7 @@ fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
         } else {
             assert_eq!(pixels, placeholder_thumbnail(spec));
         }
-        let _ = fs::remove_file(path);
+        drop(fs::remove_file(path));
     }
     assert_eq!(supported_count, 3);
 }

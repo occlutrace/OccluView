@@ -19,6 +19,15 @@ use super::{
     structural_apply,
 };
 
+/// Tolerance used to treat a millimeter limit as a whole number of decimals.
+const LIMIT_DECIMAL_TOLERANCE: f64 = 1.0e-4;
+/// Scale factor for testing tenths of a millimeter.
+const TENTH_SCALE: f64 = 10.0;
+/// Scale factor for testing hundredths of a millimeter.
+const HUNDREDTH_SCALE: f64 = 100.0;
+/// Maximum number of decimal places shown for a millimeter limit.
+const MAX_LIMIT_DECIMALS: usize = 3;
+
 /// Apply Close Holes or Invert Normals to one layer and record the edit result.
 pub(super) fn apply_layer_mesh_edit_action_with_status(
     app: &mut SceneContext<'_>,
@@ -291,14 +300,17 @@ fn limit_decimals(limit_mm: f32) -> usize {
         return 0;
     }
     let value = f64::from(limit_mm);
-    if (value - value.round()).abs() < 1.0e-4 {
+    if (value - value.round()).abs() < LIMIT_DECIMAL_TOLERANCE {
         0
-    } else if (value * 10.0 - (value * 10.0).round()).abs() < 1.0e-4 {
+    } else if (value * TENTH_SCALE - (value * TENTH_SCALE).round()).abs() < LIMIT_DECIMAL_TOLERANCE
+    {
         1
-    } else if (value * 100.0 - (value * 100.0).round()).abs() < 1.0e-4 {
+    } else if (value * HUNDREDTH_SCALE - (value * HUNDREDTH_SCALE).round()).abs()
+        < LIMIT_DECIMAL_TOLERANCE
+    {
         2
     } else {
-        3
+        MAX_LIMIT_DECIMALS
     }
 }
 

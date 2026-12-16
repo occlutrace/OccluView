@@ -10,33 +10,7 @@ use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
 
 fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
     let device = renderer.device();
-    let size = wgpu::Extent3d {
-        width: 32,
-        height: 24,
-        depth_or_array_layers: 1,
-    };
-    let color = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("sculpt live compatibility color"),
-        size,
-        mip_level_count: 1,
-        sample_count: renderer.sample_count(),
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    });
-    let depth = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("sculpt live compatibility depth"),
-        size,
-        mip_level_count: 1,
-        sample_count: renderer.sample_count(),
-        dimension: wgpu::TextureDimension::D2,
-        format: renderer.depth_format(),
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    });
-    let color_view = color.create_view(&wgpu::TextureViewDescriptor::default());
-    let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
+    let (color_view, depth_view) = create_live_pass_targets(renderer, device);
 
     renderer.set_camera(&GpuCamera::new(
         Mat4::IDENTITY,
@@ -85,13 +59,47 @@ fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
         renderer.draw_sculpt_tool(&mut pass, &camera_bg, renderer.disabled_clip_bind_group());
     }
     renderer.queue().submit(std::iter::once(encoder.finish()));
-    let _ = device.poll(wgpu::PollType::wait_indefinitely());
+    drop(device.poll(wgpu::PollType::wait_indefinitely()));
 
     assert_eq!(
         renderer.take_gpu_error(),
         None,
         "Sculpt's live volume draw must not submit an incompatible depth pipeline"
     );
+}
+
+fn create_live_pass_targets(
+    renderer: &crate::Renderer,
+    device: &wgpu::Device,
+) -> (wgpu::TextureView, wgpu::TextureView) {
+    let size = wgpu::Extent3d {
+        width: 32,
+        height: 24,
+        depth_or_array_layers: 1,
+    };
+    let color = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("sculpt live compatibility color"),
+        size,
+        mip_level_count: 1,
+        sample_count: renderer.sample_count(),
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let depth = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("sculpt live compatibility depth"),
+        size,
+        mip_level_count: 1,
+        sample_count: renderer.sample_count(),
+        dimension: wgpu::TextureDimension::D2,
+        format: renderer.depth_format(),
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let color_view = color.create_view(&wgpu::TextureViewDescriptor::default());
+    let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
+    (color_view, depth_view)
 }
 
 #[test]
@@ -153,7 +161,7 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
         });
-        let _ = device.poll(wgpu::PollType::wait_indefinitely());
+        drop(device.poll(wgpu::PollType::wait_indefinitely()));
         texture
     };
     let color_probe = probe(

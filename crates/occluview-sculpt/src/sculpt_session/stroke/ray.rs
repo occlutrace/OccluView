@@ -274,6 +274,24 @@ struct GridEntry {
     t1: f64,
 }
 
+struct GridWalkState {
+    cx: i64,
+    cy: i64,
+    cz: i64,
+    step: (i64, i64, i64),
+    tmx: f64,
+    tmy: f64,
+    tmz: f64,
+    tdx: f64,
+    tdy: f64,
+    tdz: f64,
+    min_cell: (i64, i64, i64),
+    max_cell: (i64, i64, i64),
+    t1: f64,
+    guard: i64,
+    guard_limit: i64,
+}
+
 fn grid_entry(rays: &TriBuckets, ray_test: &RayTest<'_, '_, '_>) -> Option<GridEntry> {
     let cell = rays.cell_size_mm;
     let lo = rays.origin_mm;
@@ -334,31 +352,28 @@ fn grid_entry(rays: &TriBuckets, ray_test: &RayTest<'_, '_, '_>) -> Option<GridE
     })
 }
 
-fn raycast_grid_walk<C: Cancellation>(
+fn grid_walk_state(
     rays: &TriBuckets,
-    ray_test: &mut RayTest<'_, '_, '_>,
-    cancel: &C,
-) -> Result<bool, C::Error> {
-    let Some(GridEntry {
+    ray_test: &RayTest<'_, '_, '_>,
+    entry: GridEntry,
+) -> GridWalkState {
+    let GridEntry {
         cell,
         lo,
         min_cell,
         max_cell,
         t0,
         t1,
-    }) = grid_entry(rays, ray_test)
-    else {
-        return Ok(false);
-    };
+    } = entry;
     let origin = ray_test.origin;
     let dir = ray_test.dir;
     let constraints = ray_test.constraints;
     // Nudge a box entry past near by 1e-9 so the first cell lookup lands inside.
     let nudge = if t0 > constraints.near { 1e-9 } else { 0.0 };
     let start = origin + (dir * (t0 + nudge));
-    let mut cx = ((start.x - lo.x) / cell).floor() as i64;
-    let mut cy = ((start.y - lo.y) / cell).floor() as i64;
-    let mut cz = ((start.z - lo.z) / cell).floor() as i64;
+    let cx = ((start.x - lo.x) / cell).floor() as i64;
+    let cy = ((start.y - lo.y) / cell).floor() as i64;
+    let cz = ((start.z - lo.z) / cell).floor() as i64;
     let step = (
         if dir.x > 0.0 { 1i64 } else { -1 },
         if dir.y > 0.0 { 1i64 } else { -1 },
@@ -371,9 +386,9 @@ fn raycast_grid_walk<C: Cancellation>(
         let edge = l + (c as f64 + f64::from(u8::from(d > 0.0))) * cell;
         (edge - o) / d
     };
-    let mut tmx = next_t(cx, origin.x, dir.x, lo.x);
-    let mut tmy = next_t(cy, origin.y, dir.y, lo.y);
-    let mut tmz = next_t(cz, origin.z, dir.z, lo.z);
+    let tmx = next_t(cx, origin.x, dir.x, lo.x);
+    let tmy = next_t(cy, origin.y, dir.y, lo.y);
+    let tmz = next_t(cz, origin.z, dir.z, lo.z);
     let (tdx, tdy, tdz) = (
         (cell / dir.x.abs()).abs(),
         (cell / dir.y.abs()).abs(),
@@ -387,23 +402,50 @@ fn raycast_grid_walk<C: Cancellation>(
         .saturating_mul(3)
         .saturating_add(16);
     let guard_limit = cell_guard.min(face_guard);
-    let mut guard = 0i64;
+    GridWalkState {
+        cx,
+        cy,
+        cz,
+        step,
+        tmx,
+        tmy,
+        tmz,
+        tdx,
+        tdy,
+        tdz,
+        min_cell,
+        max_cell,
+        t1,
+        guard: 0,
+        guard_limit,
+    }
+}
+
+fn raycast_grid_walk<C: Cancellation>(
+    rays: &TriBuckets,
+    ray_test: &mut RayTest<'_, '_, '_>,
+    cancel: &C,
+) -> Result<bool, C::Error> {
+    let Some(entry) = grid_entry(rays, ray_test) else {
+        return Ok(false);
+    };
+    let mut walk = grid_walk_state(rays, ray_test, entry);
     loop {
-        guard += 1;
+        walk.guard += 1;
         ensure_not_cancelled(cancel, CancelCheckpoint::Raycast)?;
-        if guard > guard_limit {
+        if walk.guard > walk.guard_limit {
             return Ok(true);
         }
-        if cx < min_cell.0 - 1
-            || cy < min_cell.1 - 1
-            || cz < min_cell.2 - 1
-            || cx > max_cell.0 + 1
-            || cy > max_cell.1 + 1
-            || cz > max_cell.2 + 1
+        if walk.cx < walk.min_cell.0 - 1
+            || walk.cy < walk.min_cell.1 - 1
+            || walk.cz < walk.min_cell.2 - 1
+            || walk.cx > walk.max_cell.0 + 1
+            || walk.cy > walk.max_cell.1 + 1
+            || walk.cz > walk.max_cell.2 + 1
         {
             break;
         }
-        let list = match [cx, cy, cz].map(i32::try_from) {
+        let list = match [walk.cx, walk.cy, walk.cz].map(i32::try_from) {
             [Ok(x), Ok(y), Ok(z)] => rays.cell_triangles.get(&(x, y, z)),
             _ => None,
         };
@@ -414,29 +456,29 @@ fn raycast_grid_walk<C: Cancellation>(
             }
         }
         if let Some((best_t, _)) = *ray_test.best {
-            let cell_exit = tmx.min(tmy).min(tmz);
+            let cell_exit = walk.tmx.min(walk.tmy).min(walk.tmz);
             if best_t < cell_exit {
                 break;
             }
         }
-        if tmx <= tmy && tmx <= tmz {
-            if tmx > t1 {
+        if walk.tmx <= walk.tmy && walk.tmx <= walk.tmz {
+            if walk.tmx > walk.t1 {
                 break;
             }
-            cx += step.0;
-            tmx += tdx;
-        } else if tmy <= tmz {
-            if tmy > t1 {
+            walk.cx += walk.step.0;
+            walk.tmx += walk.tdx;
+        } else if walk.tmy <= walk.tmz {
+            if walk.tmy > walk.t1 {
                 break;
             }
-            cy += step.1;
-            tmy += tdy;
+            walk.cy += walk.step.1;
+            walk.tmy += walk.tdy;
         } else {
-            if tmz > t1 {
+            if walk.tmz > walk.t1 {
                 break;
             }
-            cz += step.2;
-            tmz += tdz;
+            walk.cz += walk.step.2;
+            walk.tmz += walk.tdz;
         }
     }
     Ok(false)

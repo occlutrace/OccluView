@@ -26,6 +26,12 @@ const DETAILS_WIDTH: f32 = 268.0;
 
 const DETAILS_EDGE_MARGIN: f32 = 4.0;
 
+/// Horizontal inset of the details body, in points.
+const DETAILS_BODY_INSET: f32 = 20.0;
+
+/// Minimum alpha byte of the translucent scale swatch.
+const MIN_SWATCH_ALPHA: u8 = 90;
+
 impl SceneContext<'_> {
     pub(super) fn show_contact_details(
         &mut self,
@@ -33,14 +39,12 @@ impl SceneContext<'_> {
         bar: egui::Rect,
         shown: DetailsContent,
     ) {
-        let locale = &self.ui.locale;
         let clip = ui.clip_rect();
         let width = DETAILS_WIDTH.min((clip.width() - DETAILS_EDGE_MARGIN * 2.0).max(0.0));
         let left = (bar.right() - width).max(clip.left() + DETAILS_EDGE_MARGIN);
-        let top = bar.bottom() + 6.0;
-        let available = (clip.bottom() - 4.0 - top).max(0.0);
+        let top = bar.bottom() + theme::metrics::SPACE_MEDIUM_PX;
+        let available = (clip.bottom() - theme::metrics::SPACE_S - top).max(0.0);
         let rect = egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, available));
-        let flatten = self.tools.contacts.flatten_patches();
         let busy = self.tools.contacts.is_busy();
         let mut toggle: Option<bool> = None;
         let mut close = false;
@@ -54,60 +58,17 @@ impl SceneContext<'_> {
         let details_response = ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
             ui.set_width(width);
             theme::overlay_frame(theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
-                ui.set_width(width - 20.0);
-                ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
+                ui.set_width(width - DETAILS_BODY_INSET);
+                ui.spacing_mut().item_spacing =
+                    egui::vec2(theme::metrics::SPACE_MEDIUM_PX, theme::metrics::SPACE_S);
                 egui::ScrollArea::vertical()
-                    .max_height((available - 16.0).max(0.0))
+                    .max_height((available - theme::metrics::SPACE_L).max(0.0))
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
-                        if chip(
-                            ui,
-                            ui.available_width(),
-                            None,
-                            &locale.tr(message_id!("contact-flatten")),
-                            ChipState::new(!busy, flatten),
-                        )
-                        .on_hover_text(locale.tr(message_id!("contact-flatten-hint")))
-                        .clicked()
-                        {
-                            toggle = Some(!flatten);
-                        }
-                        pick = paint_antagonist_picker(ui, &candidates, busy, locale);
-                        if let Some(numbers) = shown.numbers {
-                            paint_stats(
-                                ui,
-                                numbers,
-                                locale,
-                                self.persistence.settings.unit_display,
-                            );
-                        }
-                        if let Some(sentence) = shown.sentence {
-                            ui.label(
-                                egui::RichText::new(locale.tr(sentence.key()))
-                                    .color(theme::ThemeTokens::from_ui(ui).text_weak())
-                                    .size(11.0),
-                            )
-                            .on_hover_text(locale.tr(status_hint_key(sentence)));
-                        }
-                        let [red, green, blue, alpha] = self.tools.contacts.scale().color_at(0.0);
-                        let (swatch, _) = ui.allocate_exact_size(
-                            egui::vec2(ui.available_width(), 2.0),
-                            egui::Sense::hover(),
-                        );
-                        ui.painter().rect_filled(
-                            swatch,
-                            0.0,
-                            egui::Color32::from_rgba_unmultiplied(red, green, blue, alpha.max(90)),
-                        );
-                        if ui
-                            .add(
-                                egui::Button::new(locale.tr(message_id!("contact-details-close")))
-                                    .frame(false),
-                            )
-                            .clicked()
-                        {
-                            close = true;
-                        }
+                        let actions = self.show_contact_details_body(ui, shown, &candidates, busy);
+                        toggle = actions.0;
+                        pick = actions.1;
+                        close = actions.2;
                     });
             });
         });
@@ -120,6 +81,58 @@ impl SceneContext<'_> {
         });
 
         self.apply_details_actions(toggle, pick, close);
+    }
+
+    fn show_contact_details_body(
+        &self,
+        ui: &mut egui::Ui,
+        shown: DetailsContent,
+        candidates: &[(SceneMeshId, String)],
+        busy: bool,
+    ) -> (Option<bool>, Option<SceneMeshId>, bool) {
+        let locale = &self.ui.locale;
+        let flatten = self.tools.contacts.flatten_patches();
+        let mut toggle = None;
+        let mut close = false;
+        if chip(
+            ui,
+            ui.available_width(),
+            None,
+            &locale.tr(message_id!("contact-flatten")),
+            ChipState::new(!busy, flatten),
+        )
+        .on_hover_text(locale.tr(message_id!("contact-flatten-hint")))
+        .clicked()
+        {
+            toggle = Some(!flatten);
+        }
+        let pick = paint_antagonist_picker(ui, candidates, busy, locale);
+        if let Some(numbers) = shown.numbers {
+            paint_stats(ui, numbers, locale, self.persistence.settings.unit_display);
+        }
+        if let Some(sentence) = shown.sentence {
+            ui.label(
+                egui::RichText::new(locale.tr(sentence.key()))
+                    .color(theme::ThemeTokens::from_ui(ui).text_weak())
+                    .size(theme::metrics::FONT_SMALL_PX),
+            )
+            .on_hover_text(locale.tr(status_hint_key(sentence)));
+        }
+        let [red, green, blue, alpha] = self.tools.contacts.scale().color_at(0.0);
+        let (swatch, _) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), 2.0), egui::Sense::hover());
+        ui.painter().rect_filled(
+            swatch,
+            0.0,
+            egui::Color32::from_rgba_unmultiplied(red, green, blue, alpha.max(MIN_SWATCH_ALPHA)),
+        );
+        if ui
+            .add(egui::Button::new(locale.tr(message_id!("contact-details-close"))).frame(false))
+            .clicked()
+        {
+            close = true;
+        }
+        (toggle, pick, close)
     }
 
     fn antagonist_picks(&self, pair: ContactPair) -> Vec<(SceneMeshId, String)> {
@@ -165,7 +178,7 @@ fn paint_antagonist_picker(
     let mut pick = None;
     ui.label(
         egui::RichText::new(locale.tr(message_id!("contact-antagonist-pick")))
-            .size(11.0)
+            .size(theme::metrics::FONT_SMALL_PX)
             .color(theme::ThemeTokens::from_ui(ui).text_muted()),
     )
     .on_hover_text(locale.tr(message_id!("contact-antagonist-pick-hint")));
@@ -230,12 +243,15 @@ fn paint_stats(
     ];
     egui::Grid::new("contact_details_stats")
         .num_columns(2)
-        .spacing(egui::vec2(10.0, 3.0))
+        .spacing(egui::vec2(
+            theme::metrics::SPACE_WIDE_PX,
+            theme::metrics::SPACE_2XS,
+        ))
         .show(ui, |ui| {
             for (key, value) in rows {
                 let label = ui.label(
                     egui::RichText::new(locale.tr(key))
-                        .size(11.0)
+                        .size(theme::metrics::FONT_SMALL_PX)
                         .color(theme::ThemeTokens::from_ui(ui).text_weak()),
                 );
                 // Balance row splits contact area at the subject's mean vertex x, not by
@@ -244,7 +260,7 @@ fn paint_stats(
                     label.on_hover_text(locale.tr(message_id!("contact-stats-balance-hover")));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new(value).size(11.5));
+                    ui.label(egui::RichText::new(value).size(theme::metrics::FONT_BODY_PX));
                 });
                 ui.end_row();
             }

@@ -1,0 +1,331 @@
+//! Sculpt tool arming, queued presses, background session preparation and the stroke input buffer.
+
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, RwLock, mpsc};
+use std::thread;
+
+use eframe::egui;
+use glam::Affine3A;
+
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
+use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
+use occluview_render::PreparedSceneTopology;
+
+#[cfg(test)]
+use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::kernel::{BrushRayStep, BrushSession};
+use crate::sculpt::worker::SculptWorker;
+
+mod catalog;
+
+mod scale;
+
+mod session;
+
+pub use catalog::{SculptTip, SculptToolKind};
+pub use scale::{mean_uniform_scale, uniform_scale_factor};
+pub use session::{DabFailure, DabOutcome, SculptSession};
+
+pub const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
+
+const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
+
+const MAX_PENDING_SCULPT_PRESSES: usize = 64;
+
+#[derive(Default)]
+pub struct SculptTool {
+    pub armed: Option<SculptToolKind>,
+    pub worker: Option<SculptWorker>,
+    pub stroke: Option<StrokeState>,
+    pub pending_presses: VecDeque<PendingSculptPress>,
+    pub finish_requested: bool,
+    pub finish_retry: bool,
+    /// Pending undo or redo: `Some(true)` is redo; waits for sculpt to finish.
+    pub pending_history: Option<bool>,
+    pub pointer_modifiers: egui::Modifiers,
+    pending_preparation: Option<PendingSculptPreparation>,
+    retired_preparations: Vec<thread::JoinHandle<()>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PendingSculptPress {
+    pub layer_id: SceneMeshId,
+    pub topology_id: u64,
+    pub world_to_local: Affine3A,
+    /// Mesh-local millimeters per world millimeter.
+    pub local_per_world: f32,
+    pub press_pointer: [f32; 2],
+    pub latest_pointer: [f32; 2],
+    pub start_step: BrushRayStep,
+    pub latest_step: BrushRayStep,
+    pub moved: bool,
+    pub break_before_latest: bool,
+    pub released: bool,
+}
+
+struct PendingSculptPreparation {
+    layer_id: SceneMeshId,
+    topology_id: u64,
+    cancel: Arc<AtomicBool>,
+    receiver: mpsc::Receiver<Result<SculptSession, SculptPreparationError>>,
+    thread: thread::JoinHandle<()>,
+}
+
+/// Why a background sculpt session could not be prepared.
+#[derive(Debug)]
+pub enum SculptPreparationError {
+    /// Mesh preparation rejected the layer.
+    Prepare(String),
+    /// The preparation thread disconnected before sending a result.
+    WorkerStopped,
+}
+
+pub fn is_sculptable(entry: &SceneMesh) -> bool {
+    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
+}
+
+impl SculptTool {
+    pub fn toggle(&mut self, kind: SculptToolKind) {
+        self.stroke = None;
+        self.pending_presses.clear();
+        self.armed = if self.armed == Some(kind) {
+            None
+        } else {
+            Some(kind)
+        };
+    }
+
+    pub fn disarm(&mut self) {
+        self.armed = None;
+        self.invalidate_session();
+    }
+
+    pub fn invalidate_session(&mut self) {
+        self.stroke = None;
+        self.pending_presses.clear();
+        self.worker = None;
+        self.finish_requested = false;
+        self.finish_retry = false;
+        self.pending_history = None;
+        self.cancel_pending_preparation();
+    }
+
+    pub fn session_matches(&self, layer_id: SceneMeshId, topology_id: u64) -> bool {
+        self.worker
+            .as_ref()
+            .is_some_and(|worker| worker.layer_id == layer_id && worker.topology_id == topology_id)
+    }
+
+    pub fn pending_matches(&self, layer_id: SceneMeshId, topology_id: u64) -> bool {
+        self.pending_preparation.as_ref().is_some_and(|pending| {
+            pending.layer_id == layer_id && pending.topology_id == topology_id
+        })
+    }
+
+    pub fn worker_has_pending_work(&self) -> bool {
+        self.worker
+            .as_ref()
+            .is_some_and(|worker| !worker.is_quiescent())
+    }
+
+    pub fn is_busy(&self) -> bool {
+        self.stroke.is_some()
+            || !self.pending_presses.is_empty()
+            || self.pending_preparation.is_some()
+            || self.worker_has_pending_work()
+            || self.finish_requested
+            || self.finish_retry
+            || self.pending_history.is_some()
+    }
+
+    pub fn preparation_in_progress(&self) -> bool {
+        self.pending_preparation.is_some() || !self.retired_preparations.is_empty()
+    }
+
+    pub fn queue_pending_press(&mut self, press: PendingSculptPress) -> bool {
+        if self.pending_presses.len() >= MAX_PENDING_SCULPT_PRESSES {
+            return false;
+        }
+        self.pending_presses.push_back(press);
+        true
+    }
+
+    /// Prepare a session for one layer; `true` only when a session for the same layer and
+    /// topology is already ready.
+    pub fn queue_preparation(&mut self, scene: Arc<Scene>, index: usize) -> bool {
+        self.reap_finished_preparations();
+        let Some(entry) = scene.meshes().get(index) else {
+            return false;
+        };
+        if !is_sculptable(entry) {
+            return false;
+        }
+        if uniform_scale_factor(&entry.transform).is_none() {
+            return false;
+        }
+        let layer_id = entry.id();
+        let topology_id = entry.mesh.topology_id();
+        if self.session_matches(layer_id, topology_id)
+            || self.pending_matches(layer_id, topology_id)
+        {
+            return self.session_matches(layer_id, topology_id);
+        }
+
+        self.cancel_pending_preparation();
+        if !self.retired_preparations.is_empty() {
+            return false;
+        }
+        let (sender, receiver) = mpsc::sync_channel(1);
+        let cancel = Arc::new(AtomicBool::new(false));
+        let worker_cancel = Arc::clone(&cancel);
+
+        // An `Arc<Scene>` here would conflict with in-place scene edits.
+        let mesh = entry.mesh.clone();
+        let transform = entry.transform;
+        drop(scene);
+
+        let spawned = thread::Builder::new()
+            .name("occluview-sculpt-prepare".to_string())
+            .spawn(move || {
+                if worker_cancel.load(Ordering::Relaxed) {
+                    return;
+                }
+                if !worker_cancel.load(Ordering::Relaxed) {
+                    mesh.warm_bvh();
+                }
+                let prepared = {
+                    let buffers = mesh_edit_buffers_from_mesh(&mesh);
+                    BrushSession::prepare(&buffers)
+                        .map_err(|error| SculptPreparationError::Prepare(error.to_string()))
+                };
+                let result = prepared.map(move |session| {
+                    let scale = uniform_scale_factor(&transform).unwrap_or(1.0);
+                    let shadow = Arc::new(RwLock::new(mesh.vertices().to_vec()));
+                    let topology = PreparedSceneTopology::from_mesh(&mesh);
+                    SculptSession {
+                        layer_id,
+                        topology_id,
+                        session,
+                        base_mesh: mesh,
+                        shadow,
+                        topology,
+                        world_to_local: transform.inverse(),
+                        local_per_world: 1.0 / scale,
+                        dirty_stroke: false,
+                        topology_dirty_stroke: false,
+                        stroke_start_mesh: None,
+                    }
+                });
+                if !worker_cancel.load(Ordering::Relaxed) {
+                    // Receiver may be dropped when this preparation is retired.
+                    drop(sender.send(result));
+                }
+            });
+        let Ok(thread) = spawned else {
+            return false;
+        };
+        self.pending_preparation = Some(PendingSculptPreparation {
+            layer_id,
+            topology_id,
+            cancel,
+            receiver,
+            thread,
+        });
+        false
+    }
+
+    pub fn poll_preparation(&mut self) -> Option<Result<SculptSession, SculptPreparationError>> {
+        self.reap_finished_preparations();
+        let pending = self.pending_preparation.take()?;
+        match pending.receiver.try_recv() {
+            Ok(result) => {
+                // The preparation result arrives through the channel; join reaps the thread.
+                drop(pending.thread.join());
+                Some(result)
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                self.pending_preparation = Some(pending);
+                None
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                // The result channel closed; join reaps the failed preparation thread.
+                drop(pending.thread.join());
+                Some(Err(SculptPreparationError::WorkerStopped))
+            }
+        }
+    }
+
+    fn cancel_pending_preparation(&mut self) {
+        if let Some(pending) = self.pending_preparation.take() {
+            pending.cancel.store(true, Ordering::Relaxed);
+            self.retired_preparations.push(pending.thread);
+        }
+        self.reap_finished_preparations();
+    }
+
+    fn reap_finished_preparations(&mut self) {
+        let mut active = Vec::with_capacity(self.retired_preparations.len());
+        for worker in self.retired_preparations.drain(..) {
+            if worker.is_finished() {
+                // Retired preparation threads are reaped; their results are unused.
+                drop(worker.join());
+            } else {
+                active.push(worker);
+            }
+        }
+        self.retired_preparations = active;
+    }
+}
+
+impl Drop for SculptTool {
+    fn drop(&mut self) {
+        self.cancel_pending_preparation();
+        for worker in self.retired_preparations.drain(..) {
+            // Retired preparation threads are reaped on tool drop.
+            drop(worker.join());
+        }
+    }
+}
+
+pub struct StrokeState {
+    pub layer_id: SceneMeshId,
+    pub last_pointer: [f32; 2],
+    pub input_pointer: [f32; 2],
+    pub last_ray: Option<BrushRayStep>,
+    pub hold_seconds: f32,
+    pub path_break_pending: bool,
+    pub release_pending: bool,
+    pub retained_samples: VecDeque<RetainedSculptSample>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct RetainedSculptSample {
+    pub step: BrushRayStep,
+    pub pointer: [f32; 2],
+    pub break_before: bool,
+}
+
+impl StrokeState {
+    pub fn retain_sample(&mut self, sample: RetainedSculptSample) -> bool {
+        if let Some(previous) = self.retained_samples.back_mut()
+            && !previous.break_before
+            && !sample.break_before
+            && crate::sculpt::worker::ray_samples_coalesce(&previous.step, &sample.step)
+        {
+            let input_pointer = sample.pointer;
+            *previous = sample;
+            self.input_pointer = input_pointer;
+            return true;
+        }
+        if self.retained_samples.len() >= MAX_RETAINED_SCULPT_SAMPLES {
+            return false;
+        }
+        self.input_pointer = sample.pointer;
+        self.retained_samples.push_back(sample);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests;

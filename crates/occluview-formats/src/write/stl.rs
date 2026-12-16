@@ -1,3 +1,6 @@
+//! Writes binary STL for a triangle mesh, warning when color, UV or texture data is dropped.
+//! Non-triangle meshes fail and degenerate or non-finite facets use a +Z normal.
+
 use std::io::Write;
 
 use occluview_core::{Mesh, MeshKind};

@@ -1,3 +1,6 @@
+//! Placeholder thumbnails for oversized inputs or files and for mapped thumbnail errors.
+//! Corrupt format data gets the corrupt placeholder; other failures get the plain one.
+
 use occluview_formats::FormatError;
 use occluview_render::ThumbnailSpec;
 

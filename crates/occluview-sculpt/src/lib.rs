@@ -1,5 +1,5 @@
 //! Surface sculpting kernel: `f32` millimeters in, `f64` geometry; no UI, renderer or file format.
-
+#![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![allow(
@@ -54,7 +54,10 @@ pub use occluview_geometry::{
 };
 pub use remesh_policy::{RemeshPolicy, TopologyRevision};
 pub use respace::{RESPACE_GAIN, RespaceSurface, tangential_respace_target};
-pub use sculpt_session::*;
+pub use sculpt_session::{
+    BrushMode, BrushStep, DWELL_FULL_DOSE_MS, Dab, SculptRayConstraints, SculptSession,
+    StrokePathResult, StrokeRecord, TopoJournal, TopoSlice, tip_dab_spacing_mm,
+};
 pub use shape_preserve::{DEFAULT_PRESERVE_RINGS, preserve_alpha};
 pub use surface_topology::{SculptInputError, SurfacePoint, SurfaceTopology};
 pub use tip_stamp::segment_stamp_weight;

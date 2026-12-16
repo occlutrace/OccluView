@@ -54,7 +54,7 @@ fn bounded_diagnostic_log_preserves_existing_data_when_next_event_does_not_fit()
 
     let contents = std::fs::read(&log).expect("read bounded diagnostic log");
     assert_eq!(contents, vec![b'x'; seed_len]);
-    let _ = std::fs::remove_dir_all(root);
+    drop(std::fs::remove_dir_all(root));
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn append_accepts_a_line_that_exactly_fills_the_cap() {
         std::fs::read(&log).expect("read full diagnostic log"),
         line.as_bytes()
     );
-    let _ = std::fs::remove_dir_all(root);
+    drop(std::fs::remove_dir_all(root));
 }
 
 #[test]
@@ -150,7 +150,7 @@ fn append_drops_a_line_larger_than_the_cap_without_creating_the_log() {
     append_diagnostic_line(&log, &line).expect("oversized line is dropped");
 
     assert!(!log.exists(), "an oversized line must not create the log");
-    let _ = std::fs::remove_dir_all(root);
+    drop(std::fs::remove_dir_all(root));
 }
 
 #[test]
@@ -178,7 +178,7 @@ fn append_keeps_existing_lines_when_the_file_has_room() {
         std::fs::read(&log).expect("read appended diagnostic log"),
         format!("first\n{}", event.json_line()).into_bytes()
     );
-    let _ = std::fs::remove_dir_all(root);
+    drop(std::fs::remove_dir_all(root));
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn append_rejects_a_line_when_the_file_is_already_at_the_cap() {
     append_diagnostic_line(&log, "x").expect("full log is a no-op");
 
     assert_eq!(std::fs::read(&log).expect("read full diagnostic log"), seed);
-    let _ = std::fs::remove_dir_all(root);
+    drop(std::fs::remove_dir_all(root));
 }
 
 #[test]

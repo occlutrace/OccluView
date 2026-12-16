@@ -1,3 +1,5 @@
+//! Window chrome helpers: loads the app logo image and re-exports status overlay geometry.
+
 use eframe::egui;
 
 pub(crate) use crate::ui::status_row::status_overlay_rect;

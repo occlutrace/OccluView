@@ -618,7 +618,4 @@ fn transform_world_normal(transform: Affine3A, local: Vec3) -> Vec3 {
 mod test_support;
 
 #[cfg(test)]
-mod click_tests;
-
-#[cfg(test)]
-mod triangle_tests;
+mod tests;

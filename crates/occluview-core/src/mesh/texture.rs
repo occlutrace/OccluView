@@ -1,3 +1,5 @@
+//! RGBA8 texture storage whose dimensions and pixel buffer are validated on construction.
+
 /// RGBA8 pixels for a mesh material. `rgba` must hold `width * height * 4` bytes;
 /// [`MeshTexture::new`] enforces this, while struct literals can break it.
 #[derive(Clone, Debug)]

@@ -23,6 +23,9 @@ use super::state_render::RenderState;
 use super::state_tool::ToolState;
 use super::state_ui::{SceneUiState, UiState};
 use super::workspace::commands::{LayerDragPayload, WorkspaceCommand};
+
+/// Tolerance below which the current zoom is treated as the target zoom.
+const ZOOM_EPSILON: f32 = 1e-3;
 use super::workspace::id::{IdAllocator, SceneEpoch, SceneKey};
 use super::workspace::input::{GestureOwner, InputArbiter, PointerRoute};
 use super::workspace::loading::LoadCoordinator;
@@ -355,7 +358,9 @@ impl eframe::App for OccluViewApp {
         ui.style_mut().interaction.selectable_labels = false;
         ui.style_mut().interaction.multi_widget_text_select = false;
         let target_ui_scale = self.persistence.settings.ui_scale();
-        if zoom_change_is_allowed(&ctx) && (ctx.zoom_factor() - target_ui_scale).abs() > 1e-3 {
+        if zoom_change_is_allowed(&ctx)
+            && (ctx.zoom_factor() - target_ui_scale).abs() > ZOOM_EPSILON
+        {
             ctx.set_zoom_factor(target_ui_scale);
         }
         self.ui.popup_open_at_frame_start = egui::Popup::is_any_open(&ctx);

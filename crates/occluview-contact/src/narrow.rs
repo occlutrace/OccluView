@@ -1,3 +1,5 @@
+//! Numeric narrowing helpers with saturating integer conversion and IEEE float narrowing.
+
 /// Narrow a count to `u32`, saturating at `u32::MAX`.
 pub(crate) fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)

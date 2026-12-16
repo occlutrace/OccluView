@@ -9,6 +9,7 @@ use crate::bridge_split::{
     BridgeSplitMode, BridgeSplitToolError, MAX_BRIDGE_SPLIT_KERF_MM, MIN_BRIDGE_SPLIT_KERF_MM,
 };
 use crate::cut::cut_manipulator::{DiscPose, MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM};
+use crate::ui::palette;
 use crate::ui::theme;
 use crate::viewer::project_world_to_viewport;
 
@@ -16,13 +17,44 @@ const PANEL_WIDTH: f32 = 224.0;
 
 const RIM_SEGMENTS: u16 = 72;
 
-const HALO: egui::Color32 = egui::Color32::from_rgba_premultiplied(245, 247, 249, 180);
+/// Horizontal inset of the panel body, in points.
+const PANEL_BODY_INSET_PX: f32 = 22.0;
 
-const READY: egui::Color32 = egui::Color32::from_rgb(38, 121, 92);
+/// Hover and press transition time for the panel, in seconds.
+const PANEL_ANIMATION_S: f32 = 0.05;
 
-const PENDING: egui::Color32 = egui::Color32::from_rgb(177, 116, 24);
+/// Step of the kerf slider, in millimeters.
+const KERF_SLIDER_STEP_MM: f64 = 0.01;
 
-const FOLLOW: egui::Color32 = egui::Color32::from_rgb(49, 96, 165);
+/// Step of the separator diameter slider, in millimeters.
+const DISC_SLIDER_STEP_MM: f64 = 0.25;
+
+/// Opacity of the separator disc fill.
+const DISC_FILL_OPACITY: f32 = 0.12;
+
+/// Stroke width of the halo behind each disc rim, in points.
+const DISC_RIM_HALO_WIDTH_PX: f32 = 3.8;
+
+/// Stroke width of the dashed disc rim, in points.
+const DISC_RIM_STROKE_WIDTH_PX: f32 = 1.5;
+
+/// Dash length of the disc rim, in points.
+const DISC_DASH_PX: f32 = 6.0;
+
+/// Gap length of the disc rim, in points.
+const DISC_DASH_GAP_PX: f32 = 4.0;
+
+/// Radius of the disc centre marker, in points.
+const DISC_CENTER_RADIUS_PX: f32 = 4.0;
+
+/// Opacity of the disc centre marker fill.
+const DISC_CENTER_FILL_OPACITY: f32 = 0.35;
+
+/// Stroke width of the disc centre marker, in points.
+const DISC_CENTER_STROKE_PX: f32 = 1.2;
+
+/// Threshold below which the plane seed falls back to the Y axis.
+const PLANE_SEED_AXIS_THRESHOLD: f32 = 0.9;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum BridgeSplitPanelAction {
@@ -61,7 +93,11 @@ pub(crate) fn show_panel(
     state: BridgeSplitPanelState<'_>,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<BridgeSplitPanelAction> {
-    let default_pos = viewport_rect.right_top() + egui::vec2(-PANEL_WIDTH - 16.0, 16.0);
+    let default_pos = viewport_rect.right_top()
+        + egui::vec2(
+            -PANEL_WIDTH - theme::metrics::SPACE_L,
+            theme::metrics::SPACE_L,
+        );
     let mm_suffix = millimetre_suffix(locale);
     let mut action = None;
     let mut open = true;
@@ -77,22 +113,11 @@ pub(crate) fn show_panel(
     .collapsible(false)
     .open(&mut open)
     .show(ctx, |ui| {
-        ui.set_width(PANEL_WIDTH - 22.0);
+        ui.set_width(PANEL_WIDTH - PANEL_BODY_INSET_PX);
         theme::window_contents(ui, viewport_rect.height(), |ui| {
-            ui.style_mut().animation_time = 0.05;
-            ui.label(
-                egui::RichText::new(status_label(state.mode, locale))
-                    .weak()
-                    .size(11.0),
-            );
-            if let Some(error) = state.failure {
-                ui.label(
-                    egui::RichText::new(error_label(error, locale))
-                        .color(theme::ThemeTokens::from_context(ctx).danger())
-                        .size(11.0),
-                );
-            }
-            ui.add_space(4.0);
+            ui.style_mut().animation_time = PANEL_ANIMATION_S;
+            panel_status_labels(ui, ctx, &state, locale);
+            ui.add_space(theme::metrics::SPACE_S);
             let mut kerf = state.kerf_mm;
             let response = ui.add_enabled(
                 !matches!(state.mode, BridgeSplitMode::PlantedPending),
@@ -102,7 +127,7 @@ pub(crate) fn show_panel(
                 )
                 .text(locale.tr(crate::i18n::message_id!("bridge-kerf")).as_str())
                 .suffix(mm_suffix.as_str())
-                .step_by(0.01),
+                .step_by(KERF_SLIDER_STEP_MM),
             );
             if response.changed() {
                 action = Some(BridgeSplitPanelAction::SetKerfMm(kerf));
@@ -121,32 +146,64 @@ pub(crate) fn show_panel(
                         .as_str(),
                 )
                 .suffix(mm_suffix.as_str())
-                .step_by(0.25),
+                .step_by(DISC_SLIDER_STEP_MM),
             );
             if size_response.changed() {
                 action = Some(BridgeSplitPanelAction::SetDiscRadiusMm(diameter_mm * 0.5));
             }
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui
-                    .button(locale.tr(crate::i18n::message_id!("bridge-cancel")))
-                    .clicked()
-                {
-                    action = Some(BridgeSplitPanelAction::Cancel);
-                }
-                let apply = ui.add_enabled(
-                    state.can_apply,
-                    egui::Button::new(locale.tr(crate::i18n::message_id!("bridge-apply"))),
-                );
-                if apply.clicked() {
-                    action = Some(BridgeSplitPanelAction::Apply);
-                }
-            });
+            if let Some(clicked) = panel_action_buttons(ui, locale, state.can_apply) {
+                action = Some(clicked);
+            }
         });
     });
     if !open {
         action = Some(BridgeSplitPanelAction::Cancel);
     }
+    action
+}
+
+fn panel_status_labels(
+    ui: &mut egui::Ui,
+    ctx: &egui::Context,
+    state: &BridgeSplitPanelState<'_>,
+    locale: &crate::i18n::LocaleManager,
+) {
+    ui.label(
+        egui::RichText::new(status_label(state.mode, locale))
+            .weak()
+            .size(theme::metrics::FONT_SMALL_PX),
+    );
+    if let Some(error) = state.failure {
+        ui.label(
+            egui::RichText::new(error_label(error, locale))
+                .color(theme::ThemeTokens::from_context(ctx).danger())
+                .size(theme::metrics::FONT_SMALL_PX),
+        );
+    }
+}
+
+fn panel_action_buttons(
+    ui: &mut egui::Ui,
+    locale: &crate::i18n::LocaleManager,
+    can_apply: bool,
+) -> Option<BridgeSplitPanelAction> {
+    let mut action = None;
+    ui.add_space(theme::metrics::SPACE_M);
+    ui.horizontal(|ui| {
+        if ui
+            .button(locale.tr(crate::i18n::message_id!("bridge-cancel")))
+            .clicked()
+        {
+            action = Some(BridgeSplitPanelAction::Cancel);
+        }
+        let apply = ui.add_enabled(
+            can_apply,
+            egui::Button::new(locale.tr(crate::i18n::message_id!("bridge-apply"))),
+        );
+        if apply.clicked() {
+            action = Some(BridgeSplitPanelAction::Apply);
+        }
+    });
     action
 }
 
@@ -188,32 +245,40 @@ pub(crate) fn paint_separator_disc(
         return;
     };
     let color = match mode {
-        BridgeSplitMode::PlantedReady => READY,
-        BridgeSplitMode::PlantedPending | BridgeSplitMode::Failed => PENDING,
-        BridgeSplitMode::Following | BridgeSplitMode::Off => FOLLOW,
+        BridgeSplitMode::PlantedReady => palette::BRIDGE_SPLIT_READY,
+        BridgeSplitMode::PlantedPending | BridgeSplitMode::Failed => palette::BRIDGE_SPLIT_PENDING,
+        BridgeSplitMode::Following | BridgeSplitMode::Off => palette::BRIDGE_SPLIT_FOLLOW,
     };
     painter.add(egui::Shape::convex_polygon(
         front.clone(),
-        color.gamma_multiply(0.12),
+        color.gamma_multiply(DISC_FILL_OPACITY),
         egui::Stroke::NONE,
     ));
     for rim in [&front, &back] {
         painter.add(egui::Shape::line(
             rim.clone(),
-            egui::Stroke::new(3.8_f32, HALO),
+            egui::Stroke::new(DISC_RIM_HALO_WIDTH_PX, palette::BRIDGE_SPLIT_DISC_HALO),
         ));
         painter.extend(egui::Shape::dashed_line(
             rim,
-            egui::Stroke::new(1.5_f32, color),
-            6.0,
-            4.0,
+            egui::Stroke::new(DISC_RIM_STROKE_WIDTH_PX, color),
+            DISC_DASH_PX,
+            DISC_DASH_GAP_PX,
         ));
     }
     if let Some((center, depth)) = project_world_to_viewport(camera, viewport_rect, pose.center)
         && depth > 0.0
     {
-        painter.circle_filled(center, 4.0, color.gamma_multiply(0.35));
-        painter.circle_stroke(center, 4.0, egui::Stroke::new(1.2_f32, color));
+        painter.circle_filled(
+            center,
+            DISC_CENTER_RADIUS_PX,
+            color.gamma_multiply(DISC_CENTER_FILL_OPACITY),
+        );
+        painter.circle_stroke(
+            center,
+            DISC_CENTER_RADIUS_PX,
+            egui::Stroke::new(DISC_CENTER_STROKE_PX, color),
+        );
     }
 }
 
@@ -246,7 +311,7 @@ fn project_rim(
 }
 
 fn plane_basis(normal: Vec3) -> (Vec3, Vec3) {
-    let seed = if normal.x.abs() < 0.9 {
+    let seed = if normal.x.abs() < PLANE_SEED_AXIS_THRESHOLD {
         Vec3::X
     } else {
         Vec3::Y

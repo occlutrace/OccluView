@@ -6,6 +6,7 @@
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
+    unreachable_pub,
     reason = "shared fixtures are used across test binaries and convert small non-negative fixture counts"
 )]
 
