@@ -1,0 +1,303 @@
+//! Stroke records and undo/redo for positions and the topology journal.
+
+use glam::DVec3;
+
+use super::{SculptSession, TopoJournal, TopologyRevision};
+use crate::hash::FxHashSet as HashSet;
+
+/// Kernel state on both sides of a completed stroke.
+#[derive(Default)]
+pub struct StrokeRecord {
+    /// Vertex ids whose positions changed.
+    pub indices: Vec<u32>,
+    /// Positions before the stroke, xyz per entry, millimeters.
+    pub before: Vec<f32>,
+    /// Positions after the stroke, xyz per entry, millimeters.
+    pub after: Vec<f32>,
+    /// Vertex ids for `normal_values`; matches `indices` order.
+    pub normal_indices: Vec<u32>,
+    /// Display normals after the stroke, xyz per entry.
+    pub normal_values: Vec<f32>,
+    /// Topology edits replayed for undo and redo.
+    pub journal: TopoJournal,
+}
+
+impl SculptSession {
+    /// Open a stroke: arm remeshing and start a fresh undo record.
+    pub fn start_stroke(&mut self) {
+        self.set_remesh_armed(true);
+        self.set_stroke_open(true);
+        self.topo_touched.clear();
+        self.stroke_topo_bytes = 0;
+        self.set_topo_budget_open(true);
+        self.dab_axis = None;
+        self.stroke_indices.clear();
+        self.stroke_positions.clear();
+        self.smooth_stroke_travel.fill(0.0);
+        self.topo_journal.clear_for_stroke(
+            self.verts.len() / 3,
+            self.tris.len() / 3,
+            self.topology.group_count() as u32,
+            self.live_tris,
+        );
+        self.topo_journal.base_revision = self.topo_revision.0;
+        self.stroke_retired_base = self.retired_groups;
+        self.stroke_epoch = self.stroke_epoch.wrapping_add(1);
+        if self.stroke_epoch == 0 {
+            self.stroke_mark.iter_mut().for_each(|s| *s = 0);
+            self.material_mark.iter_mut().for_each(|s| *s = 0);
+            self.stroke_normal_mark.fill(u32::MAX);
+            self.stroke_epoch = 1;
+        }
+        self.stroke_path = None;
+        self.invalidate_sheet_state(false);
+    }
+
+    /// Close the stroke and return its undo record.
+    pub fn end_stroke(&mut self) -> StrokeRecord {
+        self.finish_stroke_record()
+    }
+
+    fn finish_stroke_record(&mut self) -> StrokeRecord {
+        self.dab_axis = None;
+        self.set_stroke_open(false);
+        self.stroke_path = None;
+        self.invalidate_sheet_state(false);
+        let count = self.stroke_indices.len();
+        let stroke_indices = std::mem::take(&mut self.stroke_indices);
+        let stroke_positions = std::mem::take(&mut self.stroke_positions);
+        // A rolled-back cycle leaves slots past the live array; drop them.
+        let live_verts = self.verts.len() / 3;
+        let mut order: Vec<u32> = (0..count as u32)
+            .filter(|&slot| (stroke_indices[slot as usize] as usize) < live_verts)
+            .collect();
+        order.sort_unstable_by_key(|&slot| stroke_indices[slot as usize]);
+        let mut indices = Vec::with_capacity(count);
+        let mut before = Vec::with_capacity(count * 3);
+        let mut after = Vec::with_capacity(count * 3);
+        let mut normal_indices = Vec::with_capacity(count);
+        let mut normal_values = Vec::with_capacity(count * 3);
+        for slot in order {
+            let slot = slot as usize;
+            let vertex = stroke_indices[slot];
+            indices.push(vertex);
+            before.extend_from_slice(&stroke_positions[slot * 3..slot * 3 + 3]);
+            let offset = vertex as usize * 3;
+            after.extend_from_slice(&self.verts[offset..offset + 3]);
+            normal_values.extend_from_slice(&self.display_normals[offset..offset + 3]);
+        }
+        normal_indices.extend_from_slice(&indices);
+        let mut journal = std::mem::take(&mut self.topo_journal);
+        journal.next_revision = self.topo_revision.0;
+        self.seal_material_edits(&mut journal);
+        self.set_remesh_armed(false);
+        self.topo_touched.clear();
+        StrokeRecord {
+            indices,
+            before,
+            after,
+            normal_indices,
+            normal_values,
+            journal,
+        }
+    }
+
+    /// Write back positions for a stroke that never split; `None` on invalid input.
+    pub fn restore(&mut self, indices: &[u32], positions: &[f32]) -> Option<Vec<u32>> {
+        if !position_history_is_valid(indices, positions, self.vertex_count()) {
+            return None;
+        }
+        Some(self.restore_inner(indices, positions))
+    }
+
+    /// Replay (`redo`) or invert one stroke; `None` on malformed history, a stale
+    /// revision or a journal mismatch.
+    pub fn restore_topo(
+        &mut self,
+        indices: &[u32],
+        positions: &[f32],
+        redo: bool,
+        journal: &TopoJournal,
+    ) -> Option<Vec<u32>> {
+        let present = if redo && !journal.is_empty() {
+            journal.base_verts.checked_add(journal.added_verts.len())?
+        } else {
+            self.vertex_count()
+        };
+        if !position_history_is_valid(indices, positions, present) {
+            return None;
+        }
+        if !journal.is_empty() {
+            let expected = if redo {
+                journal.base_revision
+            } else {
+                journal.next_revision
+            };
+            if self.topo_revision.0 != expected || !self.topology_history_is_valid(journal, redo) {
+                return None;
+            }
+        }
+        self.set_remesh_armed(false);
+        if !journal.is_empty() {
+            let applied = if redo {
+                self.apply_topo_forward(journal)
+            } else {
+                self.apply_topo_inverse(journal)
+            };
+            if !applied {
+                return None;
+            }
+            self.restore_material(journal, redo);
+        }
+        let live = self.verts.len() / 3;
+        let mut extra_indices: Vec<u32> = Vec::new();
+        let mut extra_positions: Vec<f32> = Vec::new();
+        let mut seen: HashSet<u32> = indices.iter().copied().collect();
+        for rewire in &journal.rewired {
+            for &corner in rewire.before.iter().chain(rewire.after.iter()) {
+                if (corner as usize) < live && seen.insert(corner) {
+                    let offset = corner as usize * 3;
+                    extra_indices.push(corner);
+                    extra_positions.extend_from_slice(&self.verts[offset..offset + 3]);
+                }
+            }
+        }
+        let mut all_indices = indices.to_vec();
+        let mut all_positions = positions.to_vec();
+        all_indices.extend_from_slice(&extra_indices);
+        all_positions.extend_from_slice(&extra_positions);
+        let mut kept_indices = Vec::with_capacity(all_indices.len());
+        let mut kept_positions = Vec::with_capacity(all_positions.len());
+        for (slot, &vertex) in all_indices.iter().enumerate() {
+            if (vertex as usize) < live {
+                kept_indices.push(vertex);
+                kept_positions.extend_from_slice(&all_positions[slot * 3..slot * 3 + 3]);
+            }
+        }
+        if !journal.is_empty() {
+            self.rewind_revision(journal, redo);
+        }
+        Some(self.restore_inner(&kept_indices, &kept_positions))
+    }
+
+    fn rewind_revision(&mut self, journal: &TopoJournal, redo: bool) {
+        self.topo_revision = TopologyRevision(if redo {
+            journal.next_revision
+        } else {
+            journal.base_revision
+        });
+    }
+
+    fn restore_inner(&mut self, indices: &[u32], positions: &[f32]) -> Vec<u32> {
+        let generation = self.next_stamp();
+        let mut groups: Vec<u32> = Vec::with_capacity(indices.len());
+        for &vertex in indices {
+            let group = self.topology.group_of(vertex);
+            if self.group_stamp[group as usize] != generation {
+                self.group_stamp[group as usize] = generation;
+                groups.push(group);
+            }
+        }
+        let tri_generation = self.next_tri_stamp();
+        let mut affected = Vec::new();
+        for &group in &groups {
+            for &triangle in self.topology.incident_triangles(group) {
+                if self.tri_marks[triangle as usize] != tri_generation {
+                    self.tri_marks[triangle as usize] = tri_generation;
+                    let offset = triangle as usize * 3;
+                    let span = self.rays.span_for_points(
+                        self.v(self.tris[offset]),
+                        self.v(self.tris[offset + 1]),
+                        self.v(self.tris[offset + 2]),
+                    );
+                    affected.push((triangle, span));
+                }
+            }
+        }
+        for (k, &i) in indices.iter().enumerate() {
+            let p = DVec3::new(
+                positions[k * 3] as f64,
+                positions[k * 3 + 1] as f64,
+                positions[k * 3 + 2] as f64,
+            );
+            self.set_v(i, p);
+        }
+
+        let mut changed_triangles: Vec<u32> = Vec::new();
+        for &(triangle, old_span) in &affected {
+            let offset = triangle as usize * 3;
+            let new_span = self.rays.span_for_points(
+                self.v(self.tris[offset]),
+                self.v(self.tris[offset + 1]),
+                self.v(self.tris[offset + 2]),
+            );
+            if new_span != old_span {
+                changed_triangles.push(triangle);
+            }
+        }
+        if !changed_triangles.is_empty() {
+            self.rays
+                .update_triangles(&self.verts, &self.tris, &changed_triangles);
+        }
+        for &group in &groups {
+            let now = self.group_v(group);
+            self.brush_grid.relocate(group, now);
+        }
+        self.begin_dirty_batch();
+        self.merge_dirty_batch(indices);
+        let scope = self.collect_normal_scope(&groups);
+        self.refresh_step_budget(&scope);
+        self.refresh_scope_normals(&scope);
+        for &group in &scope {
+            for index in 0..self.topology.members(group).len() {
+                let vertex = self.topology.members(group)[index];
+                self.merge_dirty_batch(&[vertex]);
+            }
+        }
+        self.normal_scope = scope;
+        let dirty = self.finish_dirty_batch();
+        self.invalidate_sheet_state(true);
+        dirty
+    }
+}
+
+fn position_history_is_valid(indices: &[u32], positions: &[f32], present: usize) -> bool {
+    indices.len().checked_mul(3) == Some(positions.len())
+        && positions.iter().all(|value| value.is_finite())
+        && indices.iter().all(|&vertex| (vertex as usize) < present)
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+
+    #[test]
+    fn malformed_position_history_is_refused_before_any_write() {
+        for (indices, positions) in [
+            (vec![0, 1], vec![0.0, 0.0, 1.0]),
+            (vec![0, u32::MAX], vec![0.0, 0.0, 1.0, 0.0, 0.0, 2.0]),
+            (vec![0], vec![f32::NAN, 0.0, 0.0]),
+        ] {
+            let mut session = SculptSession::new(
+                vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+                vec![0, 1, 2],
+            )
+            .expect("valid mesh fixture");
+            let before = session.verts.clone();
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                session.restore_topo(&indices, &positions, false, &TopoJournal::default())
+            }));
+            assert!(outcome.is_ok(), "malformed position history must not panic");
+            assert!(
+                outcome.expect("no panic").is_none(),
+                "malformed history must be refused"
+            );
+            assert_eq!(
+                session.verts, before,
+                "refusal must preserve the whole surface"
+            );
+            assert!(session.restore(&indices, &positions).is_none());
+            assert_eq!(session.verts, before);
+        }
+    }
+}

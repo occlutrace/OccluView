@@ -1,0 +1,606 @@
+//! Session construction, accessors, scratch helpers, normal rebuilds, and
+//! wall-thickness memoization.
+
+use glam::{DVec3, Vec3};
+use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
+
+use super::grid::GroupGrid;
+use super::kernel;
+use super::ray_buckets::TriBuckets;
+use super::wall::WallProbe;
+use super::{BrushTip, Dab, SculptSession, SurfaceTopology, TipStamp};
+use super::{DWELL_FULL_DOSE_MS, RemeshPolicy};
+
+const WALL_PROBE_CAP_MM: f64 = 10.0;
+
+const WALL_PROBE_RAYS: usize = 8;
+
+const WALL_PROBE_CONE_DEG: f64 = 30.0;
+
+const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
+
+impl SculptSession {
+    /// Open a session over a welded triangle mesh in millimeters.
+    ///
+    /// # Errors
+    /// Returns [`crate::SculptInputError`] when the buffers are not a valid welded triangle mesh.
+    pub fn new(verts: Vec<f32>, tris: Vec<u32>) -> Result<SculptSession, crate::SculptInputError> {
+        let nv = verts.len() / 3;
+        let triangle_count = tris.len() / 3;
+        let topology = SurfaceTopology::new(&verts, &tris)?;
+        let rays = TriBuckets::build(&verts, &tris, 2.0);
+        let reference_verts = verts.clone();
+        let opening_verts = verts.clone();
+        let opening_tris = tris.clone();
+        let group_count = topology.group_count();
+        let live_tris = tris.len() as u32 / 3;
+        let face_origin: Vec<u32> = (0..live_tris).collect();
+        let sheet_component = flood_sheet_components(&topology);
+        let brush_grid = GroupGrid::build(GroupPositionIter {
+            verts: &verts,
+            topology: &topology,
+            next: 0,
+        });
+        let input_spacing_mm = kernel::input_spacing_mm(&reference_verts, &tris);
+        let mut s = SculptSession {
+            brush_normals: vec![0.0; verts.len()],
+            display_normals: vec![0.0; verts.len()],
+            normal_face_slots: vec![u32::MAX; triangle_count],
+            reference_normals: vec![0.0; verts.len()],
+            brush_grid,
+            group_stamp: vec![0; group_count],
+            selection_stamp: vec![0; group_count],
+            pre_pos: vec![[0.0; 3]; group_count],
+            snapshot_stamp: vec![0; group_count],
+            smooth_stroke_travel: vec![0.0; group_count],
+            stroke_mark: vec![0; nv],
+            material_mark: vec![0; nv],
+            sheet_axis: vec![[0.0; 3]; group_count],
+            sheet_axis_mark: vec![u32::MAX; group_count],
+            stroke_normal: vec![[0.0; 3]; group_count],
+            stroke_normal_mark: vec![u32::MAX; group_count],
+            dirty_marks: vec![0; nv],
+            tri_marks: vec![0; triangle_count],
+            region_distance: vec![f64::INFINITY; group_count],
+            region_normal: vec![[0.0; 3]; group_count],
+            rollback_marks: vec![0; group_count],
+            rollback_factor: vec![1.0; group_count],
+            dab_dose: 1.0,
+            session_base_groups: group_count as u32,
+            denoise_amount: vec![0.0; group_count],
+            live_tris,
+            face_origin,
+            sheet_component,
+            group_retired: vec![false; group_count],
+            verts,
+            reference_verts,
+            opening_verts,
+            opening_tris,
+            reference_wall_mm: vec![f32::NAN; group_count],
+            reference_wall_at: vec![[f32::NAN; 3]; group_count],
+            input_spacing_mm,
+            tris,
+            topology,
+            rays,
+            ray_test_marks: vec![0; triangle_count],
+            ..SculptSession::default()
+        };
+        s.refresh_all_normals();
+        s.reference_normals.clone_from(&s.brush_normals);
+        s.step_budget = s.compute_step_budgets_mm();
+        s.group_area = s.compute_all_group_areas();
+        s.reserve_session_growth();
+        Ok(s)
+    }
+
+    fn reserve_session_growth(&mut self) {
+        let groups = RemeshPolicy::standard().max_added_groups_per_session;
+        let faces = 2 * groups;
+        let rows = groups / 2;
+        self.verts.reserve(3 * groups);
+        self.brush_normals.reserve(3 * groups);
+        self.display_normals.reserve(3 * groups);
+        self.reference_verts.reserve(3 * groups);
+        self.reference_normals.reserve(3 * groups);
+        self.reference_wall_mm.reserve(groups);
+        self.reference_wall_at.reserve(groups);
+        self.stroke_mark.reserve(groups);
+        self.material_mark.reserve(groups);
+        self.sheet_axis.reserve(groups);
+        self.sheet_axis_mark.reserve(groups);
+        self.stroke_normal.reserve(groups);
+        self.stroke_normal_mark.reserve(groups);
+        self.sheet_votes.reserve(groups / 2);
+        self.dirty_marks.reserve(groups);
+        self.sheet_component.reserve(groups);
+        self.group_retired.reserve(groups);
+        self.group_stamp.reserve(groups);
+        self.snapshot_stamp.reserve(groups);
+        self.selection_stamp.reserve(groups);
+        self.pre_pos.reserve(groups);
+        self.step_budget.reserve(groups);
+        self.smooth_stroke_travel.reserve(groups);
+        self.region_distance.reserve(groups);
+        self.region_normal.reserve(groups);
+        self.rollback_marks.reserve(groups);
+        self.rollback_factor.reserve(groups);
+        self.group_area.reserve(groups);
+        self.denoise_amount.reserve(groups);
+        self.tris.reserve(3 * faces);
+        self.face_origin.reserve(faces);
+        self.tri_marks.reserve(faces);
+        self.ray_test_marks.reserve(faces);
+        self.topology.reserve_growth(groups, faces, rows);
+        self.rays.reserve_growth(faces);
+    }
+
+    /// Current topology revision; a remesh bumps it and undo rewinds it.
+    pub fn topology_revision(&self) -> u32 {
+        self.topo_revision.0
+    }
+
+    /// Number of stored vertices, including retired collapse slots.
+    pub fn vertex_count(&self) -> usize {
+        self.verts.len() / 3
+    }
+
+    /// Set the tip stamp used by subsequent dabs.
+    pub fn set_brush_tip(&mut self, tip: TipStamp) {
+        self.brush_tip = BrushTip::new(tip);
+    }
+
+    /// Set the mesh-local knife bearing for the next [`Self::dab`]; zero or
+    /// non-finite length axes store `None`.
+    pub fn set_dab_axis(&mut self, axis: Option<DVec3>) {
+        self.dab_axis = axis.filter(|value| {
+            value.is_finite() && value.length().is_finite() && value.length() > 1e-12
+        });
+    }
+
+    /// Enable the shape-preserve skirt for Deposit, Erode and Flatten dabs until changed.
+    pub fn set_preserve_skirt(&mut self, on: bool) {
+        self.set_preserve_skirt_flag(on);
+    }
+
+    #[inline]
+    pub(super) fn v(&self, i: u32) -> DVec3 {
+        let k = i as usize * 3;
+        DVec3::new(
+            self.verts[k] as f64,
+            self.verts[k + 1] as f64,
+            self.verts[k + 2] as f64,
+        )
+    }
+
+    pub(super) fn set_v(&mut self, i: u32, p: DVec3) {
+        let k = i as usize * 3;
+        self.verts[k] = p.x as f32;
+        self.verts[k + 1] = p.y as f32;
+        self.verts[k + 2] = p.z as f32;
+    }
+
+    #[inline]
+    fn n(&self, i: u32) -> DVec3 {
+        let k = i as usize * 3;
+        DVec3::new(
+            self.brush_normals[k] as f64,
+            self.brush_normals[k + 1] as f64,
+            self.brush_normals[k + 2] as f64,
+        )
+    }
+
+    pub(super) fn display_n(&self, i: u32) -> DVec3 {
+        let k = i as usize * 3;
+        DVec3::new(
+            self.display_normals[k] as f64,
+            self.display_normals[k + 1] as f64,
+            self.display_normals[k + 2] as f64,
+        )
+    }
+
+    pub(super) fn triangle_normal(&self, triangle: u32) -> Option<DVec3> {
+        let offset = triangle as usize * 3;
+        let indices = self.tris.get(offset..offset + 3)?;
+        let normal = (self.v(indices[1]) - self.v(indices[0]))
+            .cross(self.v(indices[2]) - self.v(indices[0]))
+            .normalize_or_zero();
+        (normal.length() > 1e-12).then_some(normal)
+    }
+
+    pub(super) fn next_stamp(&mut self) -> u32 {
+        self.stamp_generation = self.stamp_generation.wrapping_add(1);
+        if self.stamp_generation == 0 {
+            self.group_stamp.iter_mut().for_each(|s| *s = 0);
+            self.stamp_generation = 1;
+        }
+        self.stamp_generation
+    }
+
+    pub(super) fn next_snapshot_stamp(&mut self) -> u32 {
+        self.snapshot_generation = self.snapshot_generation.wrapping_add(1);
+        if self.snapshot_generation == 0 {
+            self.snapshot_stamp.fill(0);
+            self.snapshot_generation = 1;
+        }
+        self.snapshot_generation
+    }
+
+    pub(super) fn next_selection_stamp(&mut self) -> u32 {
+        self.selection_generation = self.selection_generation.wrapping_add(1);
+        if self.selection_generation == 0 {
+            self.selection_stamp.iter_mut().for_each(|s| *s = 0);
+            self.selection_generation = 1;
+        }
+        self.selection_generation
+    }
+
+    pub(super) fn next_tri_stamp(&mut self) -> u32 {
+        self.tri_epoch = self.tri_epoch.wrapping_add(1);
+        if self.tri_epoch == 0 {
+            self.tri_marks.iter_mut().for_each(|s| *s = 0);
+            self.tri_epoch = 1;
+        }
+        self.tri_epoch
+    }
+
+    pub(super) fn refresh_all_normals(&mut self) {
+        let mut group_normals = vec![DVec3::new(0.0, 0.0, 0.0); self.topology.group_count()];
+        let tris = std::mem::take(&mut self.tris);
+        for t in tris.as_chunks::<3>().0 {
+            let (a, b, c) = (self.v(t[0]), self.v(t[1]), self.v(t[2]));
+            let fnrm = (b - a).cross(c - a);
+            for &vi in t {
+                let group = self.topology.group_of(vi) as usize;
+                group_normals[group] += fnrm;
+            }
+        }
+        self.tris = tris;
+        for (group, sum) in group_normals.into_iter().enumerate() {
+            let normal = sum.normalize_or_zero();
+            for &vertex in self.topology.members(group as u32) {
+                let k = vertex as usize * 3;
+                self.brush_normals[k] = normal.x as f32;
+                self.brush_normals[k + 1] = normal.y as f32;
+                self.brush_normals[k + 2] = normal.z as f32;
+            }
+        }
+        self.refresh_all_display_normals();
+    }
+
+    fn refresh_all_display_normals(&mut self) {
+        let vertex_count = self.verts.len() / 3;
+        let mut source_normals = accumulate_smooth_normals(vertex_count, &self.tris, |index| {
+            let offset = index * 3;
+            self.verts
+                .get(offset..offset + 3)
+                .map(|position| Vec3::new(position[0], position[1], position[2]))
+        });
+        for normal in &mut source_normals {
+            *normal = normal.normalize_or_zero();
+        }
+        self.display_normals.resize(self.verts.len(), 0.0);
+        for group in 0..self.topology.group_count() as u32 {
+            let members = self.topology.members(group);
+            self.normal_member_output.resize(members.len(), Vec3::ZERO);
+            let output = &mut self.normal_member_output[..members.len()];
+            output.fill(Vec3::ZERO);
+            average_duplicate_normal_group(
+                members.len(),
+                |slot| source_normals[members[slot] as usize],
+                output,
+            );
+            for (slot, &vertex) in members.iter().enumerate() {
+                let normal = if output[slot].length_squared() > f32::EPSILON {
+                    output[slot]
+                } else {
+                    source_normals[vertex as usize]
+                };
+                if normal.length_squared() > f32::EPSILON {
+                    let offset = vertex as usize * 3;
+                    self.display_normals[offset..offset + 3].copy_from_slice(&normal.to_array());
+                }
+            }
+        }
+    }
+
+    /// Elapsed time since the previous dab, in milliseconds; the dose clamps to `0..=1`.
+    pub fn set_dab_elapsed_ms(&mut self, elapsed_ms: f64) {
+        self.dab_dose = if elapsed_ms.is_finite() {
+            (elapsed_ms / DWELL_FULL_DOSE_MS).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+    }
+
+    pub(super) fn record_stroke_vertex(&mut self, vertex: u32) {
+        let mark = &mut self.stroke_mark[vertex as usize];
+        if *mark == self.stroke_epoch {
+            return;
+        }
+        *mark = self.stroke_epoch;
+        let k = vertex as usize * 3;
+        self.stroke_indices.push(vertex);
+        self.stroke_positions
+            .extend_from_slice(&self.verts[k..k + 3]);
+    }
+
+    pub(super) fn begin_dirty_batch(&mut self) {
+        self.dirty_epoch = self.dirty_epoch.wrapping_add(1);
+        if self.dirty_epoch == 0 {
+            self.dirty_marks.fill(0);
+            self.dirty_epoch = 1;
+        }
+        self.dirty_touched.clear();
+    }
+
+    pub(super) fn merge_dirty_batch(&mut self, moved: &[u32]) {
+        for &vertex in moved {
+            let mark = &mut self.dirty_marks[vertex as usize];
+            if *mark != self.dirty_epoch {
+                *mark = self.dirty_epoch;
+                self.dirty_touched.push(vertex);
+            }
+        }
+    }
+
+    pub(super) fn finish_dirty_batch(&mut self) -> Vec<u32> {
+        self.dirty_touched.sort_unstable();
+        let capacity = self.dirty_touched.capacity();
+        let finished = std::mem::take(&mut self.dirty_touched);
+        self.dirty_touched = Vec::with_capacity(capacity);
+        finished
+    }
+
+    #[inline]
+    pub(super) fn group_v(&self, group: u32) -> DVec3 {
+        self.v(self.topology.representative(group))
+    }
+
+    #[inline]
+    pub(super) fn group_n(&self, group: u32) -> DVec3 {
+        self.n(self.topology.representative(group))
+    }
+
+    pub(super) fn reference_group_v(&self, group: u32) -> DVec3 {
+        let vertex = self.topology.representative(group);
+        let offset = vertex as usize * 3;
+        DVec3::new(
+            self.reference_verts[offset] as f64,
+            self.reference_verts[offset + 1] as f64,
+            self.reference_verts[offset + 2] as f64,
+        )
+    }
+
+    pub(super) fn reference_group_n(&self, group: u32) -> DVec3 {
+        let vertex = self.topology.representative(group);
+        let offset = vertex as usize * 3;
+        DVec3::new(
+            self.reference_normals[offset] as f64,
+            self.reference_normals[offset + 1] as f64,
+            self.reference_normals[offset + 2] as f64,
+        )
+    }
+
+    /// Build the immutable opposing-wall probe from the session-opening mesh.
+    pub fn prepare_wall_probe(&mut self) {
+        self.ensure_wall_probe();
+    }
+
+    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing
+    /// at most `budget` uncached groups.
+    pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
+        self.ensure_wall_probe();
+        if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
+            return 0;
+        }
+        let mut candidates = std::mem::take(&mut self.region_candidates);
+        candidates.clear();
+        self.brush_grid
+            .query_radius(center, radius, &mut candidates);
+        candidates.sort_unstable();
+        candidates.dedup();
+        let radius_squared = radius * radius;
+        let mut computed = 0;
+        for group in candidates.iter().copied() {
+            if computed >= budget {
+                break;
+            }
+            if self.group_retired[group as usize]
+                || !self.reference_wall_mm[group as usize].is_nan()
+                || (self.group_v(group) - center).length_squared() > radius_squared
+            {
+                continue;
+            }
+            self.reference_group_wall_mm(group);
+            computed += 1;
+        }
+        self.region_candidates = candidates;
+        computed
+    }
+
+    fn ensure_wall_probe(&mut self) {
+        if self.wall_probe.is_none() {
+            let opening_verts = std::mem::take(&mut self.opening_verts);
+            let opening_tris = std::mem::take(&mut self.opening_tris);
+            self.wall_probe = Some(WallProbe::new(
+                opening_verts,
+                opening_tris,
+                WALL_PROBE_CAP_MM,
+                WALL_PROBE_RAYS,
+                WALL_PROBE_CONE_DEG,
+            ));
+        }
+    }
+
+    pub(super) fn reference_group_wall_mm(&mut self, group: u32) -> f64 {
+        let index = group as usize;
+        let cached = self.reference_wall_mm[index];
+        let material = self.reference_group_v(group);
+        if !cached.is_nan() {
+            let anchor = self.reference_wall_at[index];
+            let drift = (DVec3::new(anchor[0] as f64, anchor[1] as f64, anchor[2] as f64)
+                - material)
+                .length();
+            if drift.is_nan() {
+                return cached as f64;
+            }
+            if drift <= WALL_REPROBE_DRIFT_MM {
+                return (cached as f64 - drift).max(0.0);
+            }
+        }
+        let Some(probe) = self.wall_probe.as_ref() else {
+            // Unknown until `prepare_wall_probe`; the cap keeps the reserve widest.
+            return WALL_PROBE_CAP_MM;
+        };
+        let mut wall = f64::INFINITY;
+        for &vertex in self.topology.members(group) {
+            let offset = vertex as usize * 3;
+            let Some(position) = self.reference_verts.get(offset..offset + 3) else {
+                continue;
+            };
+            let Some(normal) = self.reference_normals.get(offset..offset + 3) else {
+                continue;
+            };
+            let origin = DVec3::new(position[0] as f64, position[1] as f64, position[2] as f64);
+            let normal = DVec3::new(normal[0] as f64, normal[1] as f64, normal[2] as f64);
+            wall = wall.min(probe.thickness_at_pose(origin, normal) as f64);
+        }
+        if !wall.is_finite() {
+            wall = WALL_PROBE_CAP_MM;
+        }
+        self.reference_wall_mm[index] = wall as f32;
+        self.reference_wall_at[index] = [material.x as f32, material.y as f32, material.z as f32];
+        wall
+    }
+
+    pub(super) fn inherit_wall_reading(&mut self, group: u32, a: u32, b: u32) {
+        let (wa, wb) = (
+            self.reference_wall_mm[a as usize],
+            self.reference_wall_mm[b as usize],
+        );
+        if wa.is_nan() || wb.is_nan() {
+            return;
+        }
+        let parent = if wa <= wb { a } else { b };
+        self.reference_wall_mm[group as usize] = self.reference_wall_mm[parent as usize];
+        self.reference_wall_at[group as usize] = self.reference_wall_at[parent as usize];
+    }
+
+    /// Live per-vertex shading normals, interleaved xyz.
+    pub fn normals(&self) -> &[f32] {
+        &self.display_normals
+    }
+
+    /// Per-vertex welded normals used by brush geometry, interleaved xyz.
+    pub fn brush_normals(&self) -> &[f32] {
+        &self.brush_normals
+    }
+
+    /// Faces the last [`SculptSession::dab`] may have moved or rewired, sorted.
+    pub fn dab_dirty_triangles(&self) -> &[u32] {
+        &self.dab_dirty_triangles
+    }
+
+    /// Vertices the last [`SculptSession::dab`] minted as `(child, parent_a, parent_b)`.
+    pub fn dab_added_parents(&self) -> &[(u32, u32, u32)] {
+        &self.dab_added_parents
+    }
+
+    /// Live triangle corners, three vertex ids per face.
+    pub fn faces(&self) -> &[u32] {
+        &self.tris
+    }
+
+    /// The live mesh's welded group and adjacency structure.
+    pub fn topology(&self) -> &SurfaceTopology {
+        &self.topology
+    }
+
+    /// Whether any point in `dab`'s footprint has a nonzero weight.
+    pub fn dab_reaches_surface(&mut self, dab: &Dab) -> bool {
+        if !self.prepare_dab(dab) {
+            return false;
+        }
+        let region = std::mem::take(&mut self.region_points);
+        self.assign_sheet_axes(dab, &region);
+        let reaches = region.iter().any(|point| self.weight(*point, dab) > 0.0);
+        self.region_points = region;
+        reaches
+    }
+
+    /// True when every live face passes `triangle_final_is_safe` against its baseline.
+    pub fn is_apply_safe(&self) -> bool {
+        let point = |verts: &[f32], vertex: u32| {
+            let offset = vertex as usize * 3;
+            DVec3::new(
+                verts[offset] as f64,
+                verts[offset + 1] as f64,
+                verts[offset + 2] as f64,
+            )
+        };
+        self.tris[..self.live_tris as usize * 3]
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .all(|triangle| {
+                let vertices = [triangle[0], triangle[1], triangle[2]];
+                let baseline = vertices.map(|vertex| point(&self.reference_verts, vertex));
+                let stored = vertices.map(|vertex| point(&self.verts, vertex));
+                Self::triangle_final_is_safe(baseline, stored)
+            })
+    }
+
+    /// Accepted face slot each live face descends from, in live order.
+    pub fn face_origins(&self) -> Vec<u32> {
+        self.face_origin[..self.live_tris as usize].to_vec()
+    }
+}
+
+fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
+    let count = topology.group_count();
+    let mut component = vec![u32::MAX; count];
+    let mut next = 0u32;
+    for seed in 0..count as u32 {
+        if component[seed as usize] != u32::MAX {
+            continue;
+        }
+        component[seed as usize] = next;
+        let mut stack = vec![seed];
+        while let Some(group) = stack.pop() {
+            for &neighbor in topology.neighbors(group) {
+                if component[neighbor as usize] == u32::MAX {
+                    component[neighbor as usize] = next;
+                    stack.push(neighbor);
+                }
+            }
+        }
+        next = next.saturating_add(1);
+    }
+    component
+}
+
+#[derive(Clone)]
+struct GroupPositionIter<'a> {
+    verts: &'a [f32],
+    topology: &'a SurfaceTopology,
+    next: u32,
+}
+
+impl Iterator for GroupPositionIter<'_> {
+    type Item = DVec3;
+    fn next(&mut self) -> Option<DVec3> {
+        if (self.next as usize) >= self.topology.group_count() {
+            return None;
+        }
+        let vertex = self.topology.representative(self.next) as usize * 3;
+        self.next += 1;
+        Some(DVec3::new(
+            self.verts[vertex] as f64,
+            self.verts[vertex + 1] as f64,
+            self.verts[vertex + 2] as f64,
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests;

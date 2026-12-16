@@ -1,0 +1,103 @@
+//! Adjacency rows and per-group slot growth maintained by topology transactions.
+
+use crate::SurfaceTopology;
+use crate::sculpt_session::SculptSession;
+
+impl SculptSession {
+    pub(super) fn grow_group_slot(&mut self) {
+        self.sheet_component.push(u32::MAX);
+        self.group_retired.push(false);
+        self.group_stamp.push(0);
+        self.snapshot_stamp.push(0);
+        self.selection_stamp.push(0);
+        self.pre_pos.push([0.0; 3]);
+        self.step_budget.push(0.0);
+        self.smooth_stroke_travel.push(0.0);
+        self.region_distance.push(f64::INFINITY);
+        self.region_normal.push([0.0; 3]);
+        self.rollback_marks.push(0);
+        self.rollback_factor.push(1.0);
+        self.group_area.push(0.0);
+        self.denoise_amount.push(0.0);
+        self.reference_wall_mm.push(f32::NAN);
+        self.reference_wall_at.push([f32::NAN; 3]);
+        self.sheet_axis.push([0.0; 3]);
+        self.sheet_axis_mark.push(u32::MAX);
+        self.stroke_normal.push([0.0; 3]);
+        self.stroke_normal_mark.push(u32::MAX);
+        debug_assert_eq!(self.group_stamp.len(), self.topology.group_count());
+    }
+
+    pub(super) fn set_incident_row(topology: &mut SurfaceTopology, group: u32, mut row: Vec<u32>) {
+        row.sort_unstable();
+        row.dedup();
+        if group < topology.base_group_count()
+            && topology.incident_triangles_or_empty(group) == row.as_slice()
+        {
+            return;
+        }
+        topology.set_incident(group, row);
+    }
+
+    pub(super) fn refresh_neighbor_rows(topology: &mut SurfaceTopology, groups: &[u32]) {
+        for &group in groups {
+            let mut row: Vec<u32> = Vec::new();
+            for &tri in topology.incident_triangles_or_empty(group) {
+                if let Some(triple) = topology.triangle(tri) {
+                    for &member in &triple {
+                        if member != group && !row.contains(&member) {
+                            row.push(member);
+                        }
+                    }
+                }
+            }
+            row.sort_unstable();
+            if group < topology.base_group_count()
+                && topology.neighbors_or_empty(group) == row.as_slice()
+            {
+                continue;
+            }
+            topology.set_neighbors(group, row);
+        }
+    }
+
+    pub(super) fn rebuild_rows(&mut self, groups: &[u32]) {
+        let group_count = self.topology.group_count();
+        let stamp = self.next_selection_stamp();
+        let mut row_index: crate::hash::FxHashMap<u32, usize> = crate::hash::FxHashMap::default();
+        let mut rows: Vec<Vec<u32>> = Vec::new();
+        for &group in groups {
+            if (group as usize) < group_count && self.selection_stamp[group as usize] != stamp {
+                self.selection_stamp[group as usize] = stamp;
+                row_index.insert(group, rows.len());
+                rows.push(Vec::new());
+            }
+        }
+        if rows.is_empty() {
+            return;
+        }
+        for triangle in 0..self.live_tris {
+            let Some(corners) = self.topology.triangle(triangle) else {
+                continue;
+            };
+            for (index, &group) in corners.iter().enumerate() {
+                // A face with repeated corners in one group lists that face once.
+                if self.selection_stamp.get(group as usize) != Some(&stamp)
+                    || corners[..index].contains(&group)
+                {
+                    continue;
+                }
+                if let Some(&at) = row_index.get(&group) {
+                    rows[at].push(triangle);
+                }
+            }
+        }
+        let mut touched_groups: Vec<u32> = Vec::with_capacity(rows.len());
+        for (&group, &at) in &row_index {
+            touched_groups.push(group);
+            Self::set_incident_row(&mut self.topology, group, std::mem::take(&mut rows[at]));
+        }
+        touched_groups.sort_unstable();
+        Self::refresh_neighbor_rows(&mut self.topology, &touched_groups);
+    }
+}
