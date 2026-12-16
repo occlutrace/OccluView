@@ -1,0 +1,179 @@
+//! Mesh fixtures and field helpers for the contact tests.
+
+#![allow(
+    dead_code,
+    reason = "each test binary uses a different subset of the fixtures"
+)]
+
+use occluview_contact::{ContactField, ContactSettings, compute_contact_field};
+use occluview_geometry::surface::{CancelFlag, Soup};
+
+#[derive(Clone, Debug, Default)]
+pub struct Mesh {
+    pub positions: Vec<f32>,
+    pub indices: Vec<u32>,
+}
+
+impl Mesh {
+    pub fn new(points: &[[f64; 3]], indices: &[u32]) -> Self {
+        let mut positions = Vec::with_capacity(points.len() * 3);
+        for point in points {
+            positions.push(to_f32(point[0]));
+            positions.push(to_f32(point[1]));
+            positions.push(to_f32(point[2]));
+        }
+        Self {
+            positions,
+            indices: indices.to_vec(),
+        }
+    }
+
+    pub fn soup(&self) -> Soup<'_> {
+        Soup {
+            positions: &self.positions,
+            indices: &self.indices,
+            mask: None,
+        }
+    }
+
+    pub fn vertex_count(&self) -> usize {
+        self.positions.len() / 3
+    }
+
+    pub fn vertex(&self, index: usize) -> [f64; 3] {
+        let offset = index * 3;
+        [
+            f64::from(self.positions[offset]),
+            f64::from(self.positions[offset + 1]),
+            f64::from(self.positions[offset + 2]),
+        ]
+    }
+}
+
+pub type PlateSpec = (f64, f64, usize, usize, f64, bool);
+
+pub fn plate((half_x, half_y, cells_x, cells_y, z_mm, flip): PlateSpec) -> Mesh {
+    let mut points = Vec::with_capacity((cells_x + 1) * (cells_y + 1));
+    for row in 0..=cells_y {
+        let y = -half_y + 2.0 * half_y * index_fraction(row, cells_y);
+        for column in 0..=cells_x {
+            let x = -half_x + 2.0 * half_x * index_fraction(column, cells_x);
+            points.push([x, y, z_mm]);
+        }
+    }
+    let stride = u32::try_from(cells_x + 1).unwrap_or(u32::MAX);
+    let mut indices = Vec::with_capacity(cells_x * cells_y * 6);
+    for row in 0..cells_y {
+        for column in 0..cells_x {
+            let row = u32::try_from(row).unwrap_or(u32::MAX);
+            let column = u32::try_from(column).unwrap_or(u32::MAX);
+            let corner = row * stride + column;
+            let next_row = corner + stride;
+            if flip {
+                indices.extend_from_slice(&[corner, next_row, corner + 1]);
+                indices.extend_from_slice(&[corner + 1, next_row, next_row + 1]);
+            } else {
+                indices.extend_from_slice(&[corner, corner + 1, next_row]);
+                indices.extend_from_slice(&[corner + 1, next_row + 1, next_row]);
+            }
+        }
+    }
+    Mesh::new(&points, &indices)
+}
+
+pub type QuadSpec = (f64, f64, f64, f64, f64, bool);
+
+pub fn quad((x0, x1, y0, y1, z_mm, flip): QuadSpec) -> Mesh {
+    let points = [
+        [x0, y0, z_mm],
+        [x1, y0, z_mm],
+        [x0, y1, z_mm],
+        [x1, y1, z_mm],
+    ];
+    let indices: [u32; 6] = if flip {
+        [0, 2, 1, 1, 2, 3]
+    } else {
+        [0, 1, 2, 1, 3, 2]
+    };
+    Mesh::new(&points, &indices)
+}
+
+pub fn combine(meshes: &[Mesh]) -> Mesh {
+    let mut combined = Mesh::default();
+    for mesh in meshes {
+        let offset = u32::try_from(combined.vertex_count()).unwrap_or(u32::MAX);
+        combined.positions.extend_from_slice(&mesh.positions);
+        combined
+            .indices
+            .extend(mesh.indices.iter().map(|index| index + offset));
+    }
+    combined
+}
+
+pub fn field(subject: &Mesh, antagonist: &Mesh) -> ContactField {
+    field_with(subject, antagonist, ContactSettings::default())
+}
+
+pub fn field_with(subject: &Mesh, antagonist: &Mesh, settings: ContactSettings) -> ContactField {
+    measure(subject, antagonist, settings, &CancelFlag::new())
+}
+
+pub fn field_cancelled(subject: &Mesh, antagonist: &Mesh) -> ContactField {
+    let cancel = CancelFlag::new();
+    cancel.cancel();
+    measure(subject, antagonist, ContactSettings::default(), &cancel)
+}
+
+fn measure(
+    subject: &Mesh,
+    antagonist: &Mesh,
+    settings: ContactSettings,
+    cancel: &CancelFlag,
+) -> ContactField {
+    compute_contact_field(subject.soup(), antagonist.soup(), settings, cancel)
+}
+
+fn index_fraction(index: usize, count: usize) -> f64 {
+    if count == 0 {
+        0.0
+    } else {
+        to_f64(index) / to_f64(count)
+    }
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "test points are small f64 coordinates narrowed to f32"
+)]
+fn to_f32(value: f64) -> f32 {
+    value as f32
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "test counts are small and fit f64 exactly"
+)]
+fn to_f64(value: usize) -> f64 {
+    value as f64
+}
+
+pub fn bits(values: &[f32]) -> Vec<u32> {
+    values.iter().map(|value| value.to_bits()).collect()
+}
+
+pub fn rotate_z_90(mesh: &Mesh) -> Mesh {
+    let points: Vec<[f64; 3]> = mesh
+        .positions
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|point| {
+            [
+                -f64::from(point[1]),
+                f64::from(point[0]),
+                f64::from(point[2]),
+            ]
+        })
+        .collect();
+    Mesh::new(&points, &mesh.indices)
+}
