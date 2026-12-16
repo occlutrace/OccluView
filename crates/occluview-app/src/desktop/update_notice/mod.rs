@@ -190,11 +190,14 @@ impl UpdateNotice {
     }
 
     fn offer(&mut self, update: AvailableUpdate) {
-        if matches!(
-            self.phase,
-            Phase::Idle | Phase::Dismissed | Phase::Failed(_)
-        ) {
+        if !matches!(self.phase, Phase::Downloading { .. } | Phase::Ready { .. }) {
             self.phase = Phase::Available(update);
+        }
+    }
+
+    fn dismiss_stale_offer(&mut self) {
+        if matches!(self.phase, Phase::Available(_)) {
+            self.phase = Phase::Dismissed;
         }
     }
 
@@ -210,12 +213,18 @@ impl UpdateNotice {
 
     fn finish_check(&mut self, result: CheckResult) {
         match result {
-            Err(error) => self.check_status = UpdateCheckStatus::Failed(error),
-            Ok(None) => self.check_status = UpdateCheckStatus::Current,
+            Err(error) => {
+                self.check_status = UpdateCheckStatus::Failed(error);
+            }
+            Ok(None) => {
+                self.check_status = UpdateCheckStatus::Current;
+                self.dismiss_stale_offer();
+            }
             Ok(Some(update)) => {
                 let version = update.version.to_string();
                 if load_skipped_version().as_deref() == Some(version.as_str()) {
                     self.check_status = UpdateCheckStatus::Skipped(version);
+                    self.dismiss_stale_offer();
                 } else {
                     self.check_status = UpdateCheckStatus::Available(version);
                     self.offer(update);

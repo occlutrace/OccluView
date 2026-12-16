@@ -1,7 +1,7 @@
 use super::support::{serve_once, sign, test_keypair};
 use crate::download::{
-    artifact_agent, check_with, download_with, metadata_agent, read_artifact, sha256_hex,
-    stream_and_verify, ArtifactVerification,
+    artifact_agent, artifact_file_name, check_with, download_with, metadata_agent, read_artifact,
+    sha256_hex, stream_and_verify, ArtifactVerification,
 };
 use crate::{AvailableUpdate, PlatformArtifact, UpdateError, MAX_ARTIFACT_BYTES, METADATA_TIMEOUT};
 
@@ -242,6 +242,17 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
         "a rejected artifact name must leave nothing behind: {leftovers:?}"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn artifact_file_name_reads_the_url_path_without_query_or_fragment() {
+    assert_eq!(
+        artifact_file_name("https://example.invalid/OccluView-9.9.9.msi?token=a/b#frag"),
+        Some("OccluView-9.9.9.msi")
+    );
+    assert_eq!(artifact_file_name("https://example.invalid/."), None);
+    assert_eq!(artifact_file_name("https://example.invalid/.."), None);
+    assert_eq!(artifact_file_name("https://example.invalid/a:b"), None);
 }
 
 #[test]

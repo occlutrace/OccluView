@@ -32,10 +32,10 @@ for test in scripts/tests/test-*.sh; do
   if [[ $status -ne 0 && $status -ne 77 ]]; then exit "$status"; fi
 done
 ```
-These cover Debian packaging, the third-party notice generator, the shell-pin
-report, `test-linux.sh`, the private acceptance wrapper, and package modes on
-Apple Silicon. A test whose prerequisites are missing exits 77 and counts as
-skipped.
+These cover Debian packaging, the third-party notice generator, the release
+handoff, the shell-pin report, `test-linux.sh`, the private acceptance wrapper,
+and package modes on Apple Silicon. A test whose prerequisites are missing exits
+77 and counts as skipped.
 
 The `Manual verification` GitHub Actions workflow is started on demand. It is
 not a pull-request or release gate and adds Windows and macOS checks, parser
@@ -205,10 +205,13 @@ the implementation or its checks.
 
 ## Releases
 
-Bump the workspace version and tag `vX.Y.Z`. The `Package` workflow builds and
-signs the distributable packages and publishes a short download list. The
-`Manual verification` workflow is separate from packaging and is not a release
-gate. Signing-key rotation is described in `SECURITY.md`.
+Bump the workspace version and tag `vX.Y.Z`. Add the same version, newest
+first, to the `<releases>` list in
+`install/linux/ai.occlutrace.OccluView.metainfo.xml`; `install/linux/check-deb.sh`
+checks that the newest entry matches the package version. The `Package` workflow
+builds and signs the distributable packages and publishes a short download
+list. The `Manual verification` workflow is separate from packaging and is not
+a release gate. Signing-key rotation is described in `SECURITY.md`.
 
 Every crate is `publish = false`, so the workspace carries no semver obligation
 to crates.io. The one compatibility-committed artifact is the update feed:

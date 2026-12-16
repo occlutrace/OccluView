@@ -6,7 +6,7 @@ use crate::align::geometry_cache::transform_key;
 use super::state::ContactPair;
 use super::worker::ContactJobKeys;
 
-/// Visible triangle meshes other than `layer`, nearest by world-box center distance.
+/// Visible triangle meshes other than a triangle `layer`, nearest by world-box center distance.
 pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<SceneMeshId> {
     let Some(subject) = scene.meshes().iter().find(|entry| entry.id() == layer) else {
         return Vec::new();

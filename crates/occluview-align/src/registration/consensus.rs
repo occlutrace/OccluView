@@ -133,8 +133,13 @@ pub(super) fn consensus(
     let mut found: Vec<Hypothesis> = Vec::new();
     let follow = FOLLOW * spacing;
     for seed in seeds {
-        if found.len() >= limit || partner_counts[seed] < MIN_PARTNERS || stop() {
+        if found.len() >= limit || stop() {
             break;
+        }
+        // Seeds are reordered by triple support within the leading prefix, so
+        // their partner counts are no longer monotone here: skip, do not break.
+        if partner_counts[seed] < MIN_PARTNERS {
+            continue;
         }
         if taken[seed] {
             continue;

@@ -48,6 +48,37 @@ pub(crate) type SculptOutputSnapshot = (
     Option<SculptUpdate>,
 );
 
+/// Ordered vertex and face updates with every new triangle slot covered.
+fn delta_updates_are_valid(delta: &SculptTopologyDelta) -> bool {
+    if !delta.base_index_count.is_multiple_of(3)
+        || !delta.live_index_count.is_multiple_of(3)
+        || delta
+            .updated_vertices
+            .windows(2)
+            .any(|pair| pair[0].vertex >= pair[1].vertex)
+        || delta
+            .updated_vertices
+            .iter()
+            .any(|update| update.vertex as usize >= delta.base_vertex_count)
+        || delta
+            .face_updates
+            .windows(2)
+            .any(|pair| pair[0].triangle >= pair[1].triangle)
+    {
+        return false;
+    }
+    let base_triangles = delta.base_index_count / 3;
+    let live_triangles = delta.live_index_count / 3;
+    (base_triangles..live_triangles).all(|triangle| {
+        u32::try_from(triangle).is_ok_and(|triangle| {
+            delta
+                .face_updates
+                .binary_search_by_key(&triangle, |update| update.triangle)
+                .is_ok()
+        })
+    })
+}
+
 impl WorkerState {
     pub(super) fn begin_geometry_update(&self) {
         self.geometry_revision.fetch_add(1, Ordering::AcqRel);
@@ -112,8 +143,7 @@ impl WorkerState {
             .base_vertex_count
             .checked_add(delta.appended_vertices.len())
             != Some(shadow_len)
-            || !delta.base_index_count.is_multiple_of(3)
-            || !delta.live_index_count.is_multiple_of(3)
+            || !delta_updates_are_valid(&delta)
         {
             self.set_error(SculptFailure::ShadowShapeMismatch);
             return;

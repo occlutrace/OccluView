@@ -20,7 +20,8 @@ pub(in crate::render_thumb) fn wait_for_thumbnail_file_cache(
     timeout: Duration,
     mut cached: impl FnMut() -> bool,
 ) -> bool {
-    let deadline = Instant::now() + timeout;
+    let now = Instant::now();
+    let deadline = now.checked_add(timeout).unwrap_or(now);
     let (lock, changed) = thumbnail_file_cache_changed();
     let mut guard = lock
         .lock()

@@ -45,7 +45,8 @@ fn world_triangle(entry: &SceneMesh, tri: &[u32]) -> Option<[Vec3; 3]> {
     Some(out)
 }
 
-/// Interpolated world-space normal at `point`, else the face normal; `None` if both degenerate.
+/// Interpolated world-space normal at `point`, falling back to the face normal;
+/// `None` when the face is degenerate.
 fn surface_normal_at(
     entry: &SceneMesh,
     tri: &[u32],

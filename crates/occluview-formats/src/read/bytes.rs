@@ -73,7 +73,8 @@ fn normalized_extension(path: &Path) -> Result<String, FormatError> {
 
 /// Read a file into owned bytes, capped at [`MAX_IMPORT_BYTES`].
 /// # Errors
-/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] or [`FormatError::Io`] on read.
+/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] or [`FormatError::Io`] on read,
+/// including a path that is not a regular file.
 pub fn read_file_bytes(path: &Path) -> Result<FileBytes, FormatError> {
     read_file_bytes_with_limit(path, MAX_IMPORT_BYTES)
 }
@@ -115,6 +116,12 @@ fn open_bounded_file(
     path: &Path,
     limit: u64,
 ) -> Result<(std::fs::File, std::fs::Metadata, Vec<u8>), FormatError> {
+    if !std::fs::metadata(path).map_err(FormatError::Io)?.is_file() {
+        return Err(FormatError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "path is not a regular file",
+        )));
+    }
     let mut file = std::fs::File::open(path).map_err(FormatError::Io)?;
     let metadata = file.metadata().map_err(FormatError::Io)?;
     if metadata.len() > limit {

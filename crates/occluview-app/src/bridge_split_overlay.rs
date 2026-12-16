@@ -62,6 +62,7 @@ pub(crate) fn show_panel(
     locale: &crate::i18n::LocaleManager,
 ) -> Option<BridgeSplitPanelAction> {
     let default_pos = viewport_rect.right_top() + egui::vec2(-PANEL_WIDTH - 16.0, 16.0);
+    let mm_suffix = millimetre_suffix(locale);
     let mut action = None;
     let mut open = true;
     theme::window(
@@ -100,7 +101,7 @@ pub(crate) fn show_panel(
                     MIN_BRIDGE_SPLIT_KERF_MM..=MAX_BRIDGE_SPLIT_KERF_MM,
                 )
                 .text(locale.tr(crate::i18n::message_id!("bridge-kerf")).as_str())
-                .suffix(" mm")
+                .suffix(mm_suffix.as_str())
                 .step_by(0.01),
             );
             if response.changed() {
@@ -119,7 +120,7 @@ pub(crate) fn show_panel(
                         .tr(crate::i18n::message_id!("bridge-disc-size"))
                         .as_str(),
                 )
-                .suffix(" mm")
+                .suffix(mm_suffix.as_str())
                 .step_by(0.25),
             );
             if size_response.changed() {
@@ -147,6 +148,10 @@ pub(crate) fn show_panel(
         action = Some(BridgeSplitPanelAction::Cancel);
     }
     action
+}
+
+fn millimetre_suffix(locale: &crate::i18n::LocaleManager) -> String {
+    format!(" {}", locale.tr(crate::i18n::message_id!("unit-mm-suffix")))
 }
 
 pub(crate) fn paint_separator_disc(
@@ -385,5 +390,15 @@ mod tests {
         assert!(!label.to_ascii_lowercase().contains("repair"));
         assert!(!label.to_ascii_lowercase().contains("degenerate"));
         assert!(label.contains("original mesh was kept"));
+    }
+
+    #[test]
+    fn panel_suffix_follows_the_active_catalog() {
+        assert_eq!(millimetre_suffix(&english()), " mm");
+        let mut russian = crate::i18n::LocaleManager::for_tests();
+        russian.set_preference(crate::i18n::preference::UiLanguagePreference::Explicit(
+            "ru",
+        ));
+        assert_eq!(millimetre_suffix(&russian), " мм");
     }
 }

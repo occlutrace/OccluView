@@ -118,21 +118,47 @@ pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 #[inline]
 #[must_use]
 pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32) -> bool {
-    face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN
+    let threshold = longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN;
+    if threshold.is_finite() {
+        face_normal_length_sq > threshold
+    } else {
+        f64::from(face_normal_length_sq)
+            > f64::from(longest_edge_sq)
+                * f64::from(longest_edge_sq)
+                * f64::from(DEGENERATE_AREA_SIN)
+    }
 }
 
 /// Closest parameter on segment `a -> b` to `point`, and squared distance. `t` is
 /// clamped to `[0, 1]`; squared length at most `f32::EPSILON` reports `t = 0` and distance to `a`.
 #[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the overflow fallback narrows a clamped parameter and squared distance to f32"
+)]
 pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {
     let along = b - a;
     let length_sq = along.length_squared();
-    let t = if length_sq <= f32::EPSILON {
-        0.0
+    let offset = point - a;
+    let dot = offset.dot(along);
+    if length_sq.is_finite() && dot.is_finite() {
+        let t = if length_sq <= f32::EPSILON {
+            0.0
+        } else {
+            (dot / length_sq).clamp(0.0, 1.0)
+        };
+        (t, point.distance_squared(a + along * t))
     } else {
-        ((point - a).dot(along) / length_sq).clamp(0.0, 1.0)
-    };
-    (t, point.distance_squared(a + along * t))
+        let along = along.as_dvec2();
+        let offset = offset.as_dvec2();
+        let length_sq = along.length_squared();
+        let t = if length_sq <= f64::from(f32::EPSILON) {
+            0.0
+        } else {
+            (offset.dot(along) / length_sq).clamp(0.0, 1.0)
+        };
+        (t as f32, (offset - along * t).length_squared() as f32)
+    }
 }
 
 /// Quantization step, in millimeters; points closer than one step can cross a cell boundary.
@@ -157,7 +183,7 @@ fn position_lane_key(value: f32) -> i32 {
         return 0;
     }
 
-    let scaled = f64::from(value / COINCIDENT_POSITION_EPS_MM).round();
+    let scaled = (f64::from(value) / f64::from(COINCIDENT_POSITION_EPS_MM)).round();
     if scaled <= f64::from(i32::MIN) {
         i32::MIN
     } else if scaled >= f64::from(i32::MAX) {
@@ -552,5 +578,26 @@ mod tests {
             2.0,
             f32::from_bits(floor.to_bits() + 1)
         ));
+    }
+
+    #[test]
+    fn facet_gate_does_not_overflow_on_large_edges() {
+        assert!(facet_contributes_normal(1.0e20, 1.0e35));
+    }
+
+    #[test]
+    fn coincident_position_key_clamps_large_finite_coordinates() {
+        assert_eq!(
+            coincident_position_key([f32::MAX, f32::MIN, f32::MAX]),
+            [i32::MAX, i32::MIN, i32::MAX]
+        );
+    }
+
+    #[test]
+    fn closest_segment_parameter_survives_large_finite_coordinates() {
+        let (t, distance_sq) =
+            closest_param_on_segment_2d(Vec2::new(5.0e19, 0.0), Vec2::ZERO, Vec2::new(1.0e20, 0.0));
+        assert!((t - 0.5).abs() < 1.0e-6, "t = {t}");
+        assert!(distance_sq.is_finite(), "distance squared = {distance_sq}");
     }
 }

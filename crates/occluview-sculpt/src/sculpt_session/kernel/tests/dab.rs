@@ -69,6 +69,25 @@ fn motion_limits_preserve_identity_and_requested_direction_after_compression() {
 }
 
 #[test]
+fn non_finite_motion_request_is_ignored() {
+    let mut session = SculptSession::new(
+        vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh fixture");
+    session.write_group_position(1, DVec3::new(0.1, 0.0, 0.0));
+    let here = session.group_v(0);
+    assert_eq!(
+        session.clamp_step_at(0, here, DVec3::new(f64::NAN, 0.0, 0.0)),
+        here
+    );
+    assert_eq!(
+        session.clamp_step_at(0, here, DVec3::new(f64::INFINITY, 0.0, 0.0)),
+        here
+    );
+}
+
+#[test]
 fn add_and_remove_keep_the_taubin_field_within_one_full_brush_dose() {
     let center = grid_vertex(8, 0, 0);
     let dab = centered_dab(2.0, BrushMode::Deposit, 1.0);

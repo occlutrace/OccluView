@@ -187,6 +187,7 @@ where
 
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
+    let mut ignored = VertexFields::default();
     let texcoord_prop_idx = element
         .properties
         .iter()
@@ -200,8 +201,9 @@ where
                 count_ty, elem_ty, ..
             } = prop
             else {
-                if tokens.next().is_none() {
-                    return Err(truncated(data_len));
+                if let Property::Scalar { ty, .. } = prop {
+                    let tok = tokens.next().ok_or_else(|| truncated(data_len))?;
+                    apply_scalar(tok, *ty, FieldPlan::Skip, &mut ignored)?;
                 }
                 continue;
             };
@@ -223,9 +225,8 @@ where
                 }
             } else {
                 for _ in 0..n {
-                    if tokens.next().is_none() {
-                        return Err(truncated(data_len));
-                    }
+                    let tok = tokens.next().ok_or_else(|| truncated(data_len))?;
+                    apply_scalar(tok, *elem_ty, FieldPlan::Skip, &mut ignored)?;
                 }
             }
         }

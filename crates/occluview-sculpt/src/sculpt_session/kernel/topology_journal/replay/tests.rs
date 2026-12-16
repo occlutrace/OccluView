@@ -111,3 +111,38 @@ fn redo_refuses_an_appended_face_without_its_origin_record() {
     journal.added_origins.push(0);
     assert!(session.restore_topo(&[], &[], true, &journal).is_some());
 }
+
+#[test]
+fn appended_vertex_replay_keeps_display_normals_aligned() {
+    let mut session = SculptSession::new(
+        vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh fixture");
+    let mut journal = TopoJournal {
+        base_verts: 3,
+        base_tris: 1,
+        base_groups: 3,
+        base_live_tris: 1,
+        live_tris: 1,
+        ..TopoJournal::default()
+    };
+    journal.push_added_vert(TopoAddedVert {
+        vertex: 3,
+        group: 3,
+        component: 0,
+        pos: [0.5, 0.5, 0.25],
+        nrm: [0.0, 0.0, 1.0],
+        ref_nrm: [0.0, 0.0, 1.0],
+        reference: [0.5, 0.5, 0.0],
+        budget: 0.25,
+        area: 0.125,
+    });
+
+    assert!(session.restore_topo(&[], &[], true, &journal).is_some());
+    assert_eq!(session.vertex_count(), 4);
+    assert_eq!(session.normals().len(), session.vertex_count() * 3);
+    assert!(session.restore_topo(&[], &[], false, &journal).is_some());
+    assert_eq!(session.vertex_count(), 3);
+    assert_eq!(session.normals().len(), session.vertex_count() * 3);
+}

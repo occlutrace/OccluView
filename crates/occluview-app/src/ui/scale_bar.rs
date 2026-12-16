@@ -30,19 +30,25 @@ impl ScaleBar {
         })
     }
 
-    /// Format the bar length in `unit`, using `number_format` for digits and separators.
+    /// Format the bar length in `unit`, using `number_format` for digits and separators
+    /// and the caller's localized unit suffix.
     #[must_use]
-    pub(crate) fn label(self, unit: UnitDisplay, number_format: NumberFormat) -> String {
+    pub(crate) fn label(
+        self,
+        unit: UnitDisplay,
+        number_format: NumberFormat,
+        unit_suffix: &str,
+    ) -> String {
         match unit {
             UnitDisplay::Millimeters => {
                 let length = f64::from(self.length_mm);
                 let mm = number_format.decimal(length, decimal_places(length, 0));
-                format!("{mm} mm")
+                format!("{mm} {unit_suffix}")
             }
             UnitDisplay::Inches => {
                 let length = f64::from(self.length_mm) / 25.4;
                 let inches = number_format.decimal(length, decimal_places(length, 2));
-                format!("{inches} in")
+                format!("{inches} {unit_suffix}")
             }
         }
     }
@@ -111,11 +117,11 @@ mod tests {
         assert_eq!(bar.length_mm, 20.0);
         assert!((bar.width_px - 128.0).abs() < 0.01);
         assert_eq!(
-            bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag("en"),),
+            bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag("en"), "mm"),
             "20 mm"
         );
         assert_eq!(
-            bar.label(UnitDisplay::Inches, NumberFormat::for_tag("en"),),
+            bar.label(UnitDisplay::Inches, NumberFormat::for_tag("en"), "in"),
             "0.79 in"
         );
     }
@@ -136,7 +142,7 @@ mod tests {
         assert_eq!(bar.length_mm, 1.0);
         assert!((bar.width_px - 128.0).abs() < 0.01);
         assert_eq!(
-            bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag("en"),),
+            bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag("en"), "mm"),
             "1 mm"
         );
     }
@@ -145,13 +151,21 @@ mod tests {
     fn zoomed_scale_bar_keeps_nonzero_lengths_in_both_units_and_locales() {
         let bar = ScaleBar::for_mm_per_px(0.5 / 512.0).expect("close view");
         assert_eq!(bar.length_mm, 0.1);
-        for (tag, mm, inches) in [("en", "0.1 mm", "0.004 in"), ("de", "0,1 mm", "0,004 in")] {
+        for (tag, mm_suffix, inch_suffix, mm, inches) in [
+            ("en", "mm", "in", "0.1 mm", "0.004 in"),
+            ("de", "mm", "in", "0,1 mm", "0,004 in"),
+            ("ru", "мм", "дюйм", "0,1 мм", "0,004 дюйм"),
+        ] {
             assert_eq!(
-                bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag(tag)),
+                bar.label(
+                    UnitDisplay::Millimeters,
+                    NumberFormat::for_tag(tag),
+                    mm_suffix
+                ),
                 mm
             );
             assert_eq!(
-                bar.label(UnitDisplay::Inches, NumberFormat::for_tag(tag)),
+                bar.label(UnitDisplay::Inches, NumberFormat::for_tag(tag), inch_suffix),
                 inches
             );
         }
@@ -164,7 +178,7 @@ mod tests {
         assert_eq!(bar.length_mm, 100.0);
         assert!((bar.width_px - 102.4).abs() < 0.01);
         assert_eq!(
-            bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag("en"),),
+            bar.label(UnitDisplay::Millimeters, NumberFormat::for_tag("en"), "mm"),
             "100 mm"
         );
     }

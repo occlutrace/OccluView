@@ -263,6 +263,7 @@ impl SculptSession {
                 }
                 self.verts.extend_from_slice(&added.pos);
                 self.brush_normals.extend_from_slice(&added.nrm);
+                self.display_normals.extend_from_slice(&[0.0; 3]);
                 self.stroke_mark.push(0);
                 self.material_mark.push(0);
                 self.dirty_marks.push(0);
@@ -558,6 +559,7 @@ impl SculptSession {
         self.tris.truncate(journal.base_tris * 3);
         self.verts.truncate(base_v3);
         self.brush_normals.truncate(base_v3);
+        self.display_normals.truncate(base_v3);
         self.stroke_mark.truncate(journal.base_verts);
         self.material_mark.truncate(journal.base_verts);
         self.dirty_marks.truncate(journal.base_verts);

@@ -20,35 +20,38 @@ pub(super) fn show_fatal_notice(report_path: Option<&Path>, details: &str, text:
 
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
-        let report =
-            report_path.map_or_else(|| "none".to_owned(), |path| path.display().to_string());
-        tracing::error!(report, details, "OccluView could not continue");
-        let body = notice_report_body(text, &report);
+        let report = report_path.map(|path| path.display().to_string());
+        tracing::error!(
+            report = report.as_deref().unwrap_or("none"),
+            details,
+            "OccluView could not continue"
+        );
+        let body = fatal_report_body(text, report_path);
         notify_desktop(&text.fatal_title, &body, "critical");
     }
 
     #[cfg(target_os = "macos")]
     {
-        let report =
-            report_path.map_or_else(|| "none".to_owned(), |path| path.display().to_string());
-        tracing::error!(report, details, "OccluView could not continue");
-        let body = notice_report_body(text, &report);
+        let report = report_path.map(|path| path.display().to_string());
+        tracing::error!(
+            report = report.as_deref().unwrap_or("none"),
+            details,
+            "OccluView could not continue"
+        );
+        let body = fatal_report_body(text, report_path);
         notify_macos_dialog(&text.fatal_title, &body);
     }
 }
 
 pub(super) fn show_diagnostics_message(report_path: Option<&Path>, text: &StartupText) {
-    let report = report_path.map_or_else(|| "none".to_owned(), |path| path.display().to_string());
-
     #[cfg(windows)]
     {
         use windows::core::HSTRING;
         use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONINFORMATION, MB_OK};
 
-        let message = if report == "none" {
-            text.diagnostics_none.clone()
-        } else {
-            format!("{}\n{report}", text.diagnostics_saved)
+        let message = match report_path {
+            None => text.diagnostics_none.clone(),
+            Some(path) => format!("{}\n{}", text.diagnostics_saved, path.display()),
         };
         let title = HSTRING::from(text.diagnostics_title.as_str());
         let message = HSTRING::from(message);
@@ -60,22 +63,41 @@ pub(super) fn show_diagnostics_message(report_path: Option<&Path>, text: &Startu
 
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
-        tracing::info!(report, "graphics diagnostics written");
-        let body = notice_report_body(text, &report);
+        let report = report_path.map(|path| path.display().to_string());
+        tracing::info!(
+            report = report.as_deref().unwrap_or("none"),
+            "graphics diagnostics written"
+        );
+        let body = notice_report_body(text, report_path);
         notify_desktop(&text.diagnostics_title, &body, "normal");
     }
 
     #[cfg(target_os = "macos")]
     {
-        tracing::info!(report, "graphics diagnostics written");
-        let body = notice_report_body(text, &report);
+        let report = report_path.map(|path| path.display().to_string());
+        tracing::info!(
+            report = report.as_deref().unwrap_or("none"),
+            "graphics diagnostics written"
+        );
+        let body = notice_report_body(text, report_path);
         notify_macos_dialog(&text.diagnostics_title, &body);
     }
 }
 
 #[cfg(not(windows))]
-fn notice_report_body(text: &StartupText, report: &str) -> String {
-    format!("{} {report}", text.diagnostic_report_label)
+fn notice_report_body(text: &StartupText, report_path: Option<&Path>) -> String {
+    match report_path {
+        Some(path) => format!("{} {}", text.diagnostic_report_label, path.display()),
+        None => text.diagnostics_none.clone(),
+    }
+}
+
+#[cfg(not(windows))]
+fn fatal_report_body(text: &StartupText, report_path: Option<&Path>) -> String {
+    match report_path {
+        Some(path) => format!("{}\n{}", text.fatal_report_saved, path.display()),
+        None => text.fatal_report_none.clone(),
+    }
 }
 
 #[cfg(all(not(windows), not(target_os = "macos")))]

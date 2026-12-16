@@ -346,6 +346,44 @@ mod renderer_pool_recovery_tests {
     }
 
     #[test]
+    fn an_expired_checkout_does_not_use_or_retire_an_idle_renderer() {
+        let _guard = occluview_core::test_support::acquire_render_test_guard("thumbnail");
+        let pool = ThumbnailRendererPool::new(1);
+        let renderer = match pool.checkout_renderer_within_budget(Duration::from_secs(20)) {
+            Ok(renderer) => renderer,
+            Err(ThumbnailError::Render(RenderError::NoAdapter)) => {
+                occluview_core::test_support::report_gpu_test_skip(
+                    "an_expired_checkout_does_not_use_or_retire_an_idle_renderer",
+                    "no GPU adapter",
+                );
+                return;
+            }
+            Err(error) => panic!("unexpected renderer checkout failure: {error:?}"),
+        };
+        drop(super::ThumbnailRendererLease::new(&pool, renderer));
+
+        let outcome = pool.with_renderer(
+            RenderDeadline::after(Duration::ZERO),
+            AdapterPolicy::FallbackOnly,
+            |_| Ok(7_u8),
+        );
+        assert!(
+            matches!(
+                outcome,
+                Err(ThumbnailError::Render(RenderError::ReadbackTimeout { .. }))
+            ),
+            "an expired checkout must time out: {outcome:?}"
+        );
+        let state = lock_recover(&pool.state);
+        assert_eq!(state.total_renderers, 1, "the pool keeps the renderer");
+        assert_eq!(
+            state.idle.len(),
+            1,
+            "the expired checkout must leave the idle renderer parked"
+        );
+    }
+
+    #[test]
     fn a_panicking_render_retires_its_device_instead_of_reusing_it() {
         let _guard = occluview_core::test_support::acquire_render_test_guard("thumbnail");
         let pool = ThumbnailRendererPool::new(1);

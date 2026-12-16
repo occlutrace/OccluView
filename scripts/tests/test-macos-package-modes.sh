@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Test for caller-independent app bundle and package modes in
-# install/macos/build-app.sh and install/macos/build-pkg.sh.
+# Test for caller-independent app bundle, disk image and package modes in
+# install/macos/build-app.sh, install/macos/build-dmg.sh and
+# install/macos/build-pkg.sh.
 # Run on a native Apple Silicon Mac after one release build so the binaries exist.
 # Usage: bash scripts/tests/test-macos-package-modes.sh
 # Exit 77 means the test environment is unavailable; a runner must treat it as skipped, not passed.
@@ -54,6 +55,18 @@ fi
 mode="$(stat -f '%Lp' "$applications_dir")"
 if [[ "$mode" != 755 ]]; then
   echo "FAIL: package Applications directory is mode $mode, expected 755" >&2
+  exit 1
+fi
+
+(umask 077; bash install/macos/build-dmg.sh --no-build >/dev/null)
+disk_image="target/macos/OccluView-${version}-aarch64.dmg"
+if [[ ! -f "$disk_image" ]]; then
+  echo "FAIL: build-dmg.sh did not create $disk_image" >&2
+  exit 1
+fi
+mode="$(stat -f '%Lp' "$disk_image")"
+if [[ "$mode" != 644 ]]; then
+  echo "FAIL: $disk_image is mode $mode, expected 644" >&2
   exit 1
 fi
 

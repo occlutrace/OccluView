@@ -100,13 +100,9 @@ pub(crate) fn ruler_anchor_at(
     let mut closest: Option<(f32, RulerAnchorRef)> = None;
     for (ruler_index, segment) in tool.ruler_segments().iter().enumerate() {
         for (endpoint, point) in [(RulerEndpoint::A, segment.a), (RulerEndpoint::B, segment.b)] {
-            let Some((screen, depth)) = project_world_to_viewport(camera, viewport_rect, point)
-            else {
+            let Some((screen, _)) = project_world_to_viewport(camera, viewport_rect, point) else {
                 continue;
             };
-            if depth <= 0.0 {
-                continue;
-            }
             let distance_sq = screen.distance_sq(pointer);
             if distance_sq <= radius_sq && closest.is_none_or(|(best, _)| distance_sq < best) {
                 closest = Some((
@@ -169,12 +165,9 @@ fn ruler_line_index_under(
     for (index, segment) in tool.ruler_segments().iter().enumerate() {
         let a = project_world_to_viewport(camera, viewport_rect, segment.a);
         let b = project_world_to_viewport(camera, viewport_rect, segment.b);
-        let (Some((a, depth_a)), Some((b, depth_b))) = (a, b) else {
+        let (Some((a, _)), Some((b, _))) = (a, b) else {
             continue;
         };
-        if depth_a <= 0.0 || depth_b <= 0.0 {
-            continue;
-        }
         let (_, distance_sq) = closest_param_on_segment_2d(
             Vec2::new(pointer.x, pointer.y),
             Vec2::new(a.x, a.y),

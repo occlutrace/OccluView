@@ -48,6 +48,13 @@ Windows Registry Editor Version 5.00
 [HKEY_CLASSES_ROOT\SystemFileAssociations\.stl\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
 @="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
 
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.stl\shell\OccluView.Edit]
+@="Edit in OccluView"
+"Icon"="<APP_EXE_PATH>"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.stl\shell\OccluView.Edit\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
 [HKEY_CLASSES_ROOT\.ply]
 @="MeshFile.PLY"
 "ThumbnailCutoff"=dword:00000001
@@ -67,6 +74,13 @@ Windows Registry Editor Version 5.00
 
 [HKEY_CLASSES_ROOT\SystemFileAssociations\.ply\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
 @="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.ply\shell\OccluView.Edit]
+@="Edit in OccluView"
+"Icon"="<APP_EXE_PATH>"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.ply\shell\OccluView.Edit\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
 
 [HKEY_CLASSES_ROOT\.obj]
 @="MeshFile.OBJ"
@@ -88,6 +102,13 @@ Windows Registry Editor Version 5.00
 [HKEY_CLASSES_ROOT\SystemFileAssociations\.obj\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
 @="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
 
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.obj\shell\OccluView.Edit]
+@="Edit in OccluView"
+"Icon"="<APP_EXE_PATH>"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.obj\shell\OccluView.Edit\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
 [HKEY_CLASSES_ROOT\.off]
 @="MeshFile.OFF"
 "ThumbnailCutoff"=dword:00000001
@@ -108,6 +129,13 @@ Windows Registry Editor Version 5.00
 [HKEY_CLASSES_ROOT\SystemFileAssociations\.off\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
 @="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
 
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.off\shell\OccluView.Edit]
+@="Edit in OccluView"
+"Icon"="<APP_EXE_PATH>"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.off\shell\OccluView.Edit\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
+
 [HKEY_CLASSES_ROOT\.glb]
 @="MeshFile.GLB"
 "ThumbnailCutoff"=dword:00000001
@@ -127,6 +155,13 @@ Windows Registry Editor Version 5.00
 
 [HKEY_CLASSES_ROOT\SystemFileAssociations\.glb\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}]
 @="{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.glb\shell\OccluView.Edit]
+@="Edit in OccluView"
+"Icon"="<APP_EXE_PATH>"
+
+[HKEY_CLASSES_ROOT\SystemFileAssociations\.glb\shell\OccluView.Edit\command]
+@="\"<APP_EXE_PATH>\" \"%1\""
 
 [HKEY_CLASSES_ROOT\MeshFile.STL]
 @="STL File"

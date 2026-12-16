@@ -337,8 +337,8 @@ fn socket_request_write_times_out_instead_of_blocking() {
     let listener = UnixListener::bind(socket_dir.join(SOCKET_NAME));
     assert!(listener.is_ok(), "socket bind failed: {listener:?}");
     let listener = listener.expect("socket bind failed");
-    let previous = std::env::var_os("XDG_RUNTIME_DIR");
-    std::env::set_var("XDG_RUNTIME_DIR", &base);
+    let _env_lock = crate::test_support::lock_process_env();
+    let _xdg_runtime_dir = crate::test_support::ProcessEnvGuard::set("XDG_RUNTIME_DIR", &base);
 
     let request = OpenRequest {
         paths: vec![PathBuf::from("x".repeat(MAX_REQUEST_BYTES - 64))],
@@ -350,10 +350,6 @@ fn socket_request_write_times_out_instead_of_blocking() {
         let _ = sender.send(result.map_err(|error| error.to_string()));
     });
     let reply = receiver.recv_timeout(SOCKET_WRITE_TIMEOUT * 3);
-    match previous {
-        Some(value) => std::env::set_var("XDG_RUNTIME_DIR", value),
-        None => std::env::remove_var("XDG_RUNTIME_DIR"),
-    }
     let result = reply.expect("the socket write must return before the timeout");
     let error = result.expect_err("an undrained socket must fail the write");
     assert!(

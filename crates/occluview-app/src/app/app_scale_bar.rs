@@ -3,7 +3,7 @@ use occluview_core::Camera;
 
 use crate::align::drag::mm_per_pixel;
 use crate::app_settings::{UnitDisplay, ViewportBackground};
-use crate::i18n::LocaleManager;
+use crate::i18n::{message_id, LocaleManager};
 use crate::ui::scale_bar::ScaleBar;
 use crate::ui::theme::{viewport_ink, viewport_ink_halo};
 
@@ -48,8 +48,34 @@ pub(super) fn paint_scale_bar(
     painter.text(
         egui::pos2(x0, y - 22.0),
         egui::Align2::LEFT_TOP,
-        bar.label(unit, locale.number_format()),
+        bar.label(
+            unit,
+            locale.number_format(),
+            &scale_bar_unit_suffix(unit, locale),
+        ),
         egui::FontId::proportional(13.0),
         viewport_ink(viewport_is_dark),
     );
+}
+
+fn scale_bar_unit_suffix(unit: UnitDisplay, locale: &LocaleManager) -> String {
+    locale.tr(match unit {
+        UnitDisplay::Millimeters => message_id!("unit-mm-suffix"),
+        UnitDisplay::Inches => message_id!("unit-inches-suffix"),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scale_bar_suffix_follows_the_active_catalog() {
+        let locale = LocaleManager::for_tests_in(&["ru"]);
+        assert_eq!(
+            scale_bar_unit_suffix(UnitDisplay::Millimeters, &locale),
+            "мм"
+        );
+        assert_eq!(scale_bar_unit_suffix(UnitDisplay::Inches, &locale), "дюйм");
+    }
 }

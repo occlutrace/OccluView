@@ -126,7 +126,7 @@ pub(crate) fn walk_boundary_loop(
     }
 }
 
-/// Split a rim at bit-identical positions when both sides keep at least three edges; parts sort by first slot.
+/// Split a rim at bit-identical positions when both sides keep at least three edges; parts sort by their first vertex id.
 pub(crate) fn split_loop_at_coincident_positions(
     mesh: &MeshEditBuffers,
     boundary_loop: Vec<usize>,

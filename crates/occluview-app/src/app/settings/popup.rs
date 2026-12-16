@@ -251,7 +251,7 @@ fn scene_section(
         &locale.tr(message_id!("settings-measurements")),
         settings.unit_display,
         &UnitDisplay::OPTIONS,
-        |option, _locale| option.label().to_owned(),
+        |option, locale| locale.tr(unit_key(option)),
         action,
         SettingsAction::SetUnitDisplay,
     );
@@ -437,10 +437,31 @@ fn theme_key(option: ThemePreference) -> MessageId {
     }
 }
 
+fn unit_key(option: UnitDisplay) -> MessageId {
+    match option {
+        UnitDisplay::Millimeters => message_id!("unit-mm-suffix"),
+        UnitDisplay::Inches => message_id!("unit-inches-suffix"),
+    }
+}
+
 #[cfg(target_os = "macos")]
 fn scroll_behavior_key(option: ScrollBehavior) -> MessageId {
     match option {
         ScrollBehavior::Pan => message_id!("settings-scroll-pan"),
         ScrollBehavior::Zoom => message_id!("settings-scroll-zoom"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n::preference::UiLanguagePreference;
+
+    #[test]
+    fn unit_option_labels_follow_the_active_catalog() {
+        let mut locale = LocaleManager::for_tests();
+        locale.set_preference(UiLanguagePreference::Explicit("ru"));
+        assert_eq!(locale.tr(unit_key(UnitDisplay::Millimeters)), "мм");
+        assert_eq!(locale.tr(unit_key(UnitDisplay::Inches)), "дюйм");
     }
 }

@@ -6,6 +6,7 @@ use super::{
     targets::{
         begin_clear_color_depth_pass, extent, extent_rect, make_color_target,
         make_color_target_extent, make_depth_target, make_depth_target_extent,
+        validate_render_extent,
     },
     Offscreen, PreparedScene, PreparedSceneClipRequest, PreparedViewportClipRequest,
     PreparedViewportRequest, RenderDeadline, SceneDrawEntry, ThumbnailSpec, ViewportSpec,
@@ -52,6 +53,7 @@ impl Offscreen {
         let size = u32::from(spec.size_px);
         let device = self.renderer.device();
         let queue = self.renderer.queue();
+        validate_render_extent(&device.limits(), size, size)?;
 
         let (color_texture, color_view) = make_color_target(device, size);
         let (_depth_texture, depth_view) =
@@ -149,6 +151,7 @@ impl Offscreen {
         let size = u32::from(spec.size_px);
         let device = self.renderer.device();
         let queue = self.renderer.queue();
+        validate_render_extent(&device.limits(), size, size)?;
 
         let (color_texture, color_view) = make_color_target(device, size);
         let (_depth_texture, depth_view) =
@@ -239,6 +242,7 @@ impl Offscreen {
         let height = u32::from(height_px);
         let device = self.renderer.device();
         let queue = self.renderer.queue();
+        validate_render_extent(&device.limits(), width, height)?;
 
         let (color_texture, color_view) = make_color_target_extent(device, width, height);
         let (_depth_texture, depth_view) =
@@ -314,6 +318,7 @@ impl Offscreen {
         let height = u32::from(height_px);
         let device = self.renderer.device();
         let queue = self.renderer.queue();
+        validate_render_extent(&device.limits(), width, height)?;
 
         let (color_texture, color_view) = make_color_target_extent(device, width, height);
         let (_depth_texture, depth_view) =

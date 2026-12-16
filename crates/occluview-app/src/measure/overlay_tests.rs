@@ -121,6 +121,45 @@ fn screen(point: Vec3) -> egui::Pos2 {
         .0
 }
 
+#[test]
+fn ruler_handles_stay_reachable_behind_the_orthographic_eye() {
+    let behind_eye = Camera {
+        distance: 10.0,
+        yaw: 0.0,
+        pitch: 0.0,
+        ..camera()
+    };
+    let mut tool = MeasureTool::default();
+    tool.arm(MeasureMode::Ruler);
+    let a = Vec3::new(-8.0, 0.0, 50.0);
+    let b = Vec3::new(8.0, 0.0, 50.0);
+    tool.place_ruler_point(a);
+    tool.place_ruler_point(b);
+    let (screen_b, depth_b) =
+        project_world_to_viewport(&behind_eye, rect(), b).expect("endpoint projects");
+    assert!(
+        depth_b < 0.0,
+        "the fixture must place the endpoint behind the orthographic eye"
+    );
+    assert_eq!(
+        ruler_anchor_at(&behind_eye, rect(), &tool, screen_b),
+        Some(RulerAnchorRef {
+            ruler_index: 0,
+            endpoint: RulerEndpoint::B,
+        })
+    );
+
+    tool.place_ruler_point(Vec3::new(0.0, 12.0, 50.0));
+    let on_line = project_world_to_viewport(&behind_eye, rect(), Vec3::new(2.0, 0.0, 50.0))
+        .expect("line point projects")
+        .0;
+    let target = ruler_line_target(&behind_eye, rect(), &tool, on_line, RulerLineAngle::Free);
+    assert!(
+        matches!(target, Some((0, LinePlacement::At(t))) if (t - 0.625).abs() < 1.0e-4),
+        "a ruler line behind the eye must stay targetable: {target:?}"
+    );
+}
+
 fn tool_with_pending_over_a_ruler() -> MeasureTool {
     let mut tool = MeasureTool::default();
     tool.arm(MeasureMode::Ruler);

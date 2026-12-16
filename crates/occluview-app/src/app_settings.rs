@@ -64,13 +64,6 @@ pub(crate) enum UnitDisplay {
 
 impl UnitDisplay {
     pub(crate) const OPTIONS: [Self; 2] = [Self::Millimeters, Self::Inches];
-
-    pub(crate) const fn label(self) -> &'static str {
-        match self {
-            Self::Millimeters => "mm",
-            Self::Inches => "in",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -57,10 +57,17 @@ pub(crate) fn remove_unreferenced_vertices(
     mesh: &mut MeshEditBuffers,
 ) -> Result<usize, MeshEditError> {
     let mut referenced = vec![false; mesh.vertices.len()];
-    for &index in &mesh.indices {
-        if let Some(slot) = referenced.get_mut(index as usize) {
-            *slot = true;
-        }
+    for (position, &index) in mesh.indices.iter().enumerate() {
+        let slot =
+            referenced
+                .get_mut(index as usize)
+                .ok_or_else(|| MeshEditError::MalformedMesh {
+                    reason: format!(
+                        "index {index} at position {position} is out of range for vertex_count {}",
+                        mesh.vertices.len()
+                    ),
+                })?;
+        *slot = true;
     }
     let survivors: Vec<usize> = referenced
         .iter()

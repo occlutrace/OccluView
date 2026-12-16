@@ -266,6 +266,21 @@ fn button_release_ends_the_drag_cleanly() {
 }
 
 #[test]
+fn a_held_drag_without_motion_reports_no_pose_change() {
+    let mut m = planted();
+    grab_center(&mut m);
+    let out = m.update(&CutFrameInput {
+        primary_down: true,
+        ..base()
+    });
+    assert!(out.consumed_pointer, "the held drag still owns the pointer");
+    assert!(
+        !out.pose_changed,
+        "an unmoved held drag must not mark the section dirty every frame"
+    );
+}
+
+#[test]
 fn press_off_viewport_never_plants() {
     let mut m = CutManipulator::default();
     m.arm();

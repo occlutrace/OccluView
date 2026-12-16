@@ -353,6 +353,22 @@ fn face_scalar_and_unread_list_properties_are_consumed() {
 }
 
 #[test]
+fn malformed_face_scalar_and_skipped_list_values_are_refused() {
+    for row in ["3 0 1 2 not-a-number 2 0.5 0.25", "3 0 1 2 127 2 0.5 nan"] {
+        let ply = format!(
+            "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nproperty uchar confidence\nproperty list uchar float weights\nend_header\n0 0 0\n1 0 0\n0 1 0\n{row}\n"
+        );
+        assert!(
+            matches!(
+                crate::ply::read(ply.as_bytes()),
+                Err(FormatError::Malformed { .. })
+            ),
+            "accepted malformed face row {row:?}"
+        );
+    }
+}
+
+#[test]
 fn an_ascii_unknown_scalar_element_is_skipped() {
     let ply = "ply\nformat ascii 1.0\nelement edge 1\nproperty int a\nproperty int b\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n4 5\n1 2 3\n";
     let mesh = read(&parse_ascii_fixture(ply)).expect("valid");

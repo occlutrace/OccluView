@@ -93,6 +93,9 @@ impl<'a> SceneWalk<'a> {
             .get(node_idx)
             .ok_or_else(|| malformed("node out of range"))?;
         let world_transform = parent_transform * node_transform(node)?;
+        if !matrix_is_finite(world_transform) {
+            return Err(malformed("node transform is not finite"));
+        }
         if let Some(mesh_idx) = node.mesh {
             let mesh = self
                 .doc
@@ -130,10 +133,17 @@ fn node_transform(node: &schema::Node) -> Result<Mat4, FormatError> {
             .as_slice()
             .try_into()
             .map_err(|_| malformed("node matrix must have 16 elements"))?;
+        if cols.iter().any(|value| !value.is_finite()) {
+            return Err(malformed("node matrix must be finite"));
+        }
         return Ok(Mat4::from_cols_array(&cols));
     }
 
-    let translation = Vec3::from_array(node.translation.unwrap_or([0.0, 0.0, 0.0]));
+    let translation_values = node.translation.unwrap_or([0.0, 0.0, 0.0]);
+    if translation_values.iter().any(|value| !value.is_finite()) {
+        return Err(malformed("node translation must be finite"));
+    }
+    let translation = Vec3::from_array(translation_values);
     let rotation = node.rotation.unwrap_or([0.0, 0.0, 0.0, 1.0]);
     let [x, y, z, w] = rotation.map(f64::from);
     let length_squared = x * x + y * y + z * z + w * w;
@@ -152,13 +162,21 @@ fn node_transform(node: &schema::Node) -> Result<Mat4, FormatError> {
     } else {
         Quat::IDENTITY
     };
-    let scale = Vec3::from_array(node.scale.unwrap_or([1.0, 1.0, 1.0]));
+    let scale_values = node.scale.unwrap_or([1.0, 1.0, 1.0]);
+    if scale_values.iter().any(|value| !value.is_finite()) {
+        return Err(malformed("node scale must be finite"));
+    }
+    let scale = Vec3::from_array(scale_values);
 
     Ok(Mat4::from_scale_rotation_translation(
         scale,
         rotation,
         translation,
     ))
+}
+
+fn matrix_is_finite(matrix: Mat4) -> bool {
+    matrix.to_cols_array().iter().all(|value| value.is_finite())
 }
 
 #[cfg(test)]
@@ -258,5 +276,43 @@ mod tests {
             transform.transform_point3(Vec3::new(0.0, 1.0, 0.0)),
             Vec3::new(1.0, 1.0, 3.0)
         );
+    }
+
+    #[test]
+    fn non_finite_node_transforms_are_refused() {
+        for field in ["matrix", "translation", "scale"] {
+            let value = if field == "matrix" {
+                serde_json::json!([
+                    1.0e40, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0,
+                    1.0
+                ])
+            } else {
+                serde_json::json!([1.0e40, 0.0, 0.0])
+            };
+            let node: schema::Node = serde_json::from_value(serde_json::json!({ field: value }))
+                .expect("node with an overflowing number");
+            let error = node_transform(&node).expect_err("overflowing transform must be refused");
+            assert!(
+                error.to_string().contains("must be finite"),
+                "{field}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_nested_transform_overflow_is_refused_before_drawing() {
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({
+            "nodes": [
+                {"scale": [1.0e20, 1.0e20, 1.0e20], "children": [1]},
+                {"scale": [1.0e20, 1.0e20, 1.0e20]}
+            ]
+        }))
+        .expect("nested scaling nodes");
+        let mut builder = MeshBuilder::new();
+        let mut walk = SceneWalk::new(&doc, &[], &mut builder);
+        let error = walk
+            .emit_node(0, Mat4::IDENTITY)
+            .expect_err("the nested product overflows f32");
+        assert!(error.to_string().contains("not finite"), "{error}");
     }
 }

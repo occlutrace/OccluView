@@ -17,6 +17,7 @@ COLLECTOR = (
     ROOT / "install" / "diagnostics" / "Collect-PreviewDiagnostics.ps1"
 )
 INSTALLER = ROOT / "install" / "occluview.wxs"
+REGISTRATION = ROOT / "install" / "occluview-shell-registration.reg"
 
 
 def powershell_value(text: str, name: str) -> str:
@@ -104,6 +105,49 @@ class InstallContractTests(unittest.TestCase):
         for name, sizes in script_sizes.items():
             with self.subTest(script=name):
                 self.assertEqual(sizes, hicolor)
+
+    def test_registration_file_matches_installer(self):
+        installer = INSTALLER.read_text(encoding="utf-8")
+        registration = REGISTRATION.read_text(encoding="utf-8")
+        sections = set(
+            re.findall(r"^\[([^\]]+)\]$", registration, re.MULTILINE)
+        )
+        for define in ("ShellClsid", "PreviewClsid"):
+            clsid = wxs_define(installer, define)
+            with self.subTest(define=define):
+                self.assertIn(f"HKEY_CLASSES_ROOT\\CLSID\\{clsid}", sections)
+                self.assertIn(
+                    f"HKEY_CLASSES_ROOT\\CLSID\\{clsid}\\InprocServer32",
+                    sections,
+                )
+        for define in ("ThumbnailProviderCategory", "PreviewHandlerCategory"):
+            with self.subTest(define=define):
+                self.assertIn(wxs_define(installer, define), registration)
+        self.assertIn(wxs_define(installer, "PrevhostAppId"), registration)
+        extensions = wxs_association_extensions(installer)
+        registration_extensions = set(
+            re.findall(
+                r"SystemFileAssociations\\(\.[^\\]+)\\ShellEx",
+                registration,
+            )
+        )
+        self.assertEqual(registration_extensions, extensions)
+        for extension in sorted(extensions):
+            with self.subTest(extension=extension):
+                self.assertIn(
+                    f"HKEY_CLASSES_ROOT\\SystemFileAssociations\\{extension}\\shell\\OccluView.Edit",
+                    sections,
+                )
+                self.assertIn(
+                    f"HKEY_CLASSES_ROOT\\SystemFileAssociations\\{extension}\\shell\\OccluView.Edit\\command",
+                    sections,
+                )
+        self.assertEqual(
+            registration.count('@="Edit in OccluView"'), len(extensions)
+        )
+        self.assertEqual(
+            registration.count('"Icon"="<APP_EXE_PATH>"'), len(extensions)
+        )
 
     def test_check_deb_requires_exact_exec_lines(self):
         script = (ROOT / "install" / "linux" / "check-deb.sh").read_text(

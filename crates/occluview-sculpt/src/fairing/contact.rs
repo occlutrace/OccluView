@@ -66,7 +66,7 @@ pub struct FairingContactStats {
     pub linear_steps: usize,
     /// Step halvings rejected before a pass made progress.
     pub backtracks: usize,
-    /// Largest projected position change in the last outer iteration, in millimeters.
+    /// Largest unweighted position residual after projection in the last outer iteration, in millimeters.
     pub projected_residual_mm: f64,
 }
 

@@ -204,3 +204,32 @@ fn read_files_with_no_paths_returns_an_empty_scene() {
     let scene = read_files(&[]).expect("an empty file list is accepted");
     assert!(scene.meshes().is_empty());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_named_pipe_is_refused_without_blocking_a_file_read() {
+    let directory = tempfile::tempdir().expect("tempdir");
+    let path = directory.path().join("pipe.stl");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&path)
+        .status()
+        .expect("mkfifo is available on Unix");
+    assert!(made.success(), "mkfifo creates the named pipe");
+
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    let reader_path = path.clone();
+    std::thread::spawn(move || {
+        let _ = done_tx.send(read_file_bytes(&reader_path));
+    });
+    let result = done_rx
+        .recv_timeout(std::time::Duration::from_secs(3))
+        .expect("a named pipe must not block the reader");
+    assert!(
+        matches!(
+            result,
+            Err(FormatError::Io(ref error))
+                if error.kind() == std::io::ErrorKind::InvalidInput
+        ),
+        "a named pipe must be refused with InvalidInput"
+    );
+}

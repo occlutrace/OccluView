@@ -40,6 +40,11 @@ error-add-title = Datei kann nicht hinzugefügt werden
 
 help-title = Tastatur- und Maussteuerung
 help-close = Schließen
+help-gesture-rmb-drag = RMB ziehen
+help-gesture-mmb-drag = MMB ziehen
+help-gesture-wheel-pinch = Rad / Pinch
+help-gesture-mmb-click = MMB klicken
+help-gesture-mmb-scene-tab = MMB: Szenenreiter
 
 help-basic-tools = Bearbeiten / Ausrichten / Schnittansicht
 help-basic-sculpt = Hinzufügen/Entfernen / Glätten
@@ -918,6 +923,7 @@ contact-mode-approach-hint = Wie nah der Gegenscan überall ist, einschließlich
 
 contact-load-label = rot bei
 unit-mm-suffix = mm
+unit-mm2-suffix = mm²
 unit-inches-suffix = in
 measure-not-available = k. A.
 sculpt-prepare-worker-stopped = Der Vorbereitungs-Worker für das Modellieren wurde unerwartet beendet.
@@ -1033,6 +1039,7 @@ startup-failure-heading = Startfehler
 startup-fatal-title = OccluView konnte nicht starten
 startup-fatal-heading = OccluView konnte nicht fortfahren.
 startup-fatal-report-saved = Ein Absturzbericht wurde gespeichert unter:
+startup-fatal-report-none = Es konnte kein Absturzbericht geschrieben werden.
 startup-diagnostics-title = OccluView Grafikdiagnose
 startup-diagnostics-saved = Grafikdiagnose wurde gespeichert unter:
 startup-diagnostics-none = Es konnte kein Diagnosebericht geschrieben werden.

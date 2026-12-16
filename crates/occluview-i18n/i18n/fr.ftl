@@ -40,6 +40,11 @@ error-add-title = Impossible d’ajouter le fichier
 
 help-title = Commandes clavier et souris
 help-close = Fermer
+help-gesture-rmb-drag = Glisser BRD
+help-gesture-mmb-drag = Glisser BMM
+help-gesture-wheel-pinch = Molette / pincement
+help-gesture-mmb-click = Clic BMM
+help-gesture-mmb-scene-tab = BMM : onglet de scène
 
 help-basic-tools = Éditer / Aligner / Vue en coupe
 help-basic-sculpt = Ajouter/Retirer / Lisser
@@ -919,6 +924,7 @@ contact-mode-approach-hint = À quelle distance se trouve l’autre scan partout
 
 contact-load-label = rouge à
 unit-mm-suffix = mm
+unit-mm2-suffix = mm²
 unit-inches-suffix = in
 measure-not-available = n/d
 sculpt-prepare-worker-stopped = Le processus de préparation de sculpture s’est arrêté de façon inattendue.
@@ -1034,6 +1040,7 @@ startup-failure-heading = Échec du démarrage
 startup-fatal-title = OccluView n’a pas pu démarrer
 startup-fatal-heading = OccluView n’a pas pu continuer.
 startup-fatal-report-saved = Un rapport d’erreur a été enregistré dans :
+startup-fatal-report-none = Aucun rapport d’erreur n’a pu être écrit.
 startup-diagnostics-title = Diagnostic graphique d’OccluView
 startup-diagnostics-saved = Le diagnostic graphique a été enregistré sous :
 startup-diagnostics-none = Aucun rapport de diagnostic n’a pu être écrit.

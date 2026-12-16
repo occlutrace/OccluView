@@ -109,6 +109,10 @@ impl SculptSession {
 
     fn clamp_step_scaled(&self, group: u32, here: DVec3, proposed: DVec3, dabs: f64) -> DVec3 {
         let step = proposed - here;
+        if !step.is_finite() {
+            diag::bump(|diag| diag.clamp_zero += 1);
+            return here;
+        }
         let budget = self.step_limit_mm(group, dabs);
         if !budget.is_finite() || budget <= 0.0 {
             diag::bump(|diag| diag.clamp_zero += 1);

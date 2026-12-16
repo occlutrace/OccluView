@@ -434,6 +434,31 @@ end_header
 }
 
 #[test]
+fn ply_ascii_fast_path_refuses_rows_with_wrong_field_counts() {
+    for (properties, vertex_row) in [
+        (
+            "property float x\nproperty float y\nproperty float z\nproperty uchar red\n",
+            "0 0 0",
+        ),
+        (
+            "property float x\nproperty float y\nproperty float z\n",
+            "0 0 0 1",
+        ),
+    ] {
+        let bytes = format!(
+            "ply\nformat ascii 1.0\nelement vertex 1\n{properties}end_header\n{vertex_row}\n"
+        );
+        assert!(
+            matches!(
+                fast_ply_thumbnail_mesh(bytes.as_bytes()),
+                Err(FormatError::Malformed { .. })
+            ),
+            "accepted vertex row {vertex_row:?}"
+        );
+    }
+}
+
+#[test]
 fn ply_ascii_point_cloud_fast_path_skips_non_finite_positions() {
     let bytes = br"ply
 format ascii 1.0

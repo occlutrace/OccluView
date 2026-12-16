@@ -142,6 +142,7 @@ fn fast_ply_ascii_vertices(
         reason: "ASCII body is not valid UTF-8".to_string(),
     })?;
     let vertex_count = parsed.elements[0].count;
+    let declared_fields = parsed.elements[0].properties.len();
     let mut lines = text.lines();
     for index in 0..vertex_count {
         let line = lines.next().ok_or(FormatError::Malformed {
@@ -153,6 +154,16 @@ fn fast_ply_ascii_vertices(
             continue;
         }
         let tokens: Vec<&str> = line.split_ascii_whitespace().collect();
+        if tokens.len() != declared_fields {
+            return Err(FormatError::Malformed {
+                format: "PLY",
+                offset: 0,
+                reason: format!(
+                    "vertex row has {} fields, expected {declared_fields}",
+                    tokens.len()
+                ),
+            });
+        }
         let mut vertex = Vertex::at(glam::Vec3::new(
             parse_ascii_scalar(tokens.get(layout.x.property_index).copied())?,
             parse_ascii_scalar(tokens.get(layout.y.property_index).copied())?,

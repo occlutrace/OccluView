@@ -92,13 +92,7 @@ pub fn download_with(
         .as_ref()
         .ok_or(UpdateError::NoPlatformAsset)?;
 
-    let file_name = artifact
-        .url
-        .rsplit('/')
-        .next()
-        .filter(|name| {
-            !name.is_empty() && *name != "." && *name != ".." && !name.contains(['\\', ':'])
-        })
+    let file_name = artifact_file_name(&artifact.url)
         .ok_or_else(|| UpdateError::BadManifest("artifact URL has no file name".to_string()))?;
     prepare_download_dir(dest_dir)?;
     let agent = artifact_agent();
@@ -196,6 +190,13 @@ pub(super) fn read_artifact(path: &Path, max_bytes: u64) -> Result<Vec<u8>, Upda
         return Err(UpdateError::ArtifactTooLarge);
     }
     Ok(bytes)
+}
+
+pub(super) fn artifact_file_name(url: &str) -> Option<&str> {
+    let path = url.split(['?', '#']).next().unwrap_or_default();
+    path.rsplit('/').next().filter(|name| {
+        !name.is_empty() && *name != "." && *name != ".." && !name.contains(['\\', ':'])
+    })
 }
 
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {

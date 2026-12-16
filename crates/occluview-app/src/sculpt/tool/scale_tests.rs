@@ -57,6 +57,24 @@ fn non_finite_scales_are_rejected() {
 }
 
 #[test]
+fn a_non_finite_translation_is_rejected() {
+    for translation in [
+        Vec3A::splat(f32::NAN),
+        Vec3A::new(f32::INFINITY, 0.0, 0.0),
+        Vec3A::new(0.0, f32::NEG_INFINITY, 0.0),
+    ] {
+        let transform = Affine3A {
+            matrix3: Mat3A::IDENTITY,
+            translation,
+        };
+        assert!(
+            uniform_scale_factor(&transform).is_none(),
+            "a non-finite translation is not a usable sculpt transform"
+        );
+    }
+}
+
+#[test]
 fn mean_uniform_scale_defaults_to_one_for_a_non_finite_transform() {
     assert_eq!(
         mean_uniform_scale(&Affine3A::from_scale(Vec3::splat(f32::NAN))),

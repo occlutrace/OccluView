@@ -41,6 +41,11 @@ error-add-title = Не удаётся добавить файл
 
 help-title = Управление с клавиатуры и мыши
 help-close = Закрыть
+help-gesture-rmb-drag = ПКМ перетаскивание
+help-gesture-mmb-drag = СКМ перетаскивание
+help-gesture-wheel-pinch = Колесо / сведение
+help-gesture-mmb-click = Клик СКМ
+help-gesture-mmb-scene-tab = СКМ: вкладка сцены
 
 help-basic-tools = Правка / Сопоставление / Сечение
 help-basic-sculpt = Добавить/Удалить / Сгладить
@@ -1013,6 +1018,7 @@ contact-mode-approach-hint = Насколько близко встречный 
 
 contact-load-label = красный при
 unit-mm-suffix = мм
+unit-mm2-suffix = мм²
 unit-inches-suffix = дюйм
 measure-not-available = н/д
 sculpt-prepare-worker-stopped = Процесс подготовки скульптуры неожиданно остановился.
@@ -1128,6 +1134,7 @@ startup-failure-heading = Сбой запуска
 startup-fatal-title = OccluView не удалось запустить
 startup-fatal-heading = OccluView не удалось продолжить работу.
 startup-fatal-report-saved = Отчёт о сбое сохранён в:
+startup-fatal-report-none = Не удалось записать отчёт о сбое.
 startup-diagnostics-title = Диагностика графики OccluView
 startup-diagnostics-saved = Диагностика графики сохранена как:
 startup-diagnostics-none = Не удалось записать отчёт о диагностике.

@@ -6,7 +6,7 @@ use glam::Vec3;
 
 use occluview_core::test_support::coarse_ridge_mesh;
 use occluview_core::Vertex;
-use occluview_render::{SculptFaceUpdate, SculptTopologyDelta};
+use occluview_render::{SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate};
 
 use super::*;
 
@@ -330,4 +330,86 @@ fn a_topology_delta_with_partial_triangles_is_rejected() {
         before
     );
     assert!(!worker.has_pending_topology_delta());
+}
+
+#[test]
+fn malformed_updated_vertices_are_rejected_before_publication() {
+    let worker = test_worker();
+    let before = worker.live_geometry().expect("base live geometry");
+    let vertex_count = u32::try_from(before.0.len()).expect("fixture vertex count fits u32");
+    for updated in [
+        vec![
+            SculptVertexUpdate {
+                vertex: 2,
+                value: Vertex::at(Vec3::ZERO),
+            },
+            SculptVertexUpdate {
+                vertex: 1,
+                value: Vertex::at(Vec3::ZERO),
+            },
+        ],
+        vec![SculptVertexUpdate {
+            vertex: vertex_count,
+            value: Vertex::at(Vec3::ZERO),
+        }],
+    ] {
+        worker.state.record_topology(SculptTopologyDelta {
+            base_vertex_count: before.0.len(),
+            appended_vertices: Vec::new(),
+            updated_vertices: updated,
+            base_index_count: before.1.len(),
+            live_index_count: before.1.len(),
+            face_updates: Vec::new(),
+            dirty_triangles: Vec::new(),
+        });
+        assert_eq!(
+            worker.take_error(),
+            Some(SculptFailure::ShadowShapeMismatch)
+        );
+        assert_eq!(
+            worker.live_geometry().expect("geometry stays valid"),
+            before
+        );
+        assert!(!worker.has_pending_topology_delta());
+    }
+}
+
+#[test]
+fn a_topology_delta_with_unsorted_or_missing_face_updates_is_rejected() {
+    let worker = test_worker();
+    let before = worker.live_geometry().expect("base live geometry");
+    let base_triangles = before.1.len() / 3;
+    let extra = 2usize;
+    for face_updates in [
+        vec![
+            SculptFaceUpdate {
+                triangle: 1,
+                indices: [0, 1, 2],
+            },
+            SculptFaceUpdate {
+                triangle: 0,
+                indices: [0, 1, 2],
+            },
+        ],
+        Vec::new(),
+    ] {
+        worker.state.record_topology(SculptTopologyDelta {
+            base_vertex_count: before.0.len(),
+            appended_vertices: Vec::new(),
+            updated_vertices: Vec::new(),
+            base_index_count: before.1.len(),
+            live_index_count: (base_triangles + extra) * 3,
+            face_updates,
+            dirty_triangles: Vec::new(),
+        });
+        assert_eq!(
+            worker.take_error(),
+            Some(SculptFailure::ShadowShapeMismatch)
+        );
+        assert_eq!(
+            worker.live_geometry().expect("geometry stays valid"),
+            before
+        );
+        assert!(!worker.has_pending_topology_delta());
+    }
 }

@@ -140,8 +140,12 @@ impl Aabb {
     /// Radius of the tightest sphere around the box; non-finite for [`Aabb::EMPTY`].
     #[inline]
     #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the f64 half diagonal narrows to the f32 radius, saturating to infinity above f32::MAX"
+    )]
     pub fn half_diagonal(self) -> f32 {
-        (self.max * 0.5 - self.min * 0.5).length()
+        (self.max.as_dvec3() * 0.5 - self.min.as_dvec3() * 0.5).length() as f32
     }
 }
 
@@ -203,6 +207,18 @@ mod tests {
             (b.half_diagonal() - expected).abs() < 1e-5,
             "got {} expected {expected}",
             b.half_diagonal()
+        );
+    }
+
+    #[test]
+    fn half_diagonal_stays_finite_for_large_finite_coordinates() {
+        let b = Aabb::from_min_max(Vec3::ZERO, Vec3::splat(1.0e38));
+        let diagonal = b.half_diagonal();
+        assert!(diagonal.is_finite(), "got {diagonal}");
+        let expected = (0.5_f64 * 3.0_f64.sqrt() * 1.0e38) as f32;
+        assert!(
+            (diagonal - expected).abs() <= expected * 1e-6,
+            "got {diagonal}, expected about {expected}"
         );
     }
 

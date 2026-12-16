@@ -40,6 +40,11 @@ error-add-title = Impossibile aggiungere il file
 
 help-title = Controlli da tastiera e mouse
 help-close = Chiudi
+help-gesture-rmb-drag = Trascina DX
+help-gesture-mmb-drag = Trascina CM
+help-gesture-wheel-pinch = Rotella / pizzico
+help-gesture-mmb-click = Clic CM
+help-gesture-mmb-scene-tab = CM: scheda scena
 
 help-basic-tools = Modifica / Allinea / Vista in sezione
 help-basic-sculpt = Aggiungi/Rimuovi / Leviga
@@ -919,6 +924,7 @@ contact-mode-approach-hint = Quanto è vicina l’altra scansione ovunque, compr
 
 contact-load-label = rosso a
 unit-mm-suffix = mm
+unit-mm2-suffix = mm²
 unit-inches-suffix = in
 measure-not-available = n/d
 sculpt-prepare-worker-stopped = Il processo di preparazione della scultura si è interrotto inaspettatamente.
@@ -1034,6 +1040,7 @@ startup-failure-heading = Errore di avvio
 startup-fatal-title = OccluView non è riuscito ad avviarsi
 startup-fatal-heading = OccluView non è riuscito a continuare.
 startup-fatal-report-saved = È stato salvato un rapporto di arresto in:
+startup-fatal-report-none = Non è stato possibile scrivere alcun rapporto di arresto.
 startup-diagnostics-title = Diagnostica grafica di OccluView
 startup-diagnostics-saved = La diagnostica grafica è stata salvata come:
 startup-diagnostics-none = Non è stato possibile scrivere alcun rapporto di diagnostica.

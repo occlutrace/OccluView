@@ -192,9 +192,10 @@ impl OccluViewApp {
                     .locale
                     .tr(message_id!("workspace-transfer-rollback-complete"))
             });
+            let detail = history_error_text(error, &self.ui.locale);
             return Err(self.ui.locale.tr_with(
                 message_id!("workspace-transfer-commit-failed"),
-                &[("detail", &format!("{error:?}")), ("rollback", &rollback)],
+                &[("detail", &detail), ("rollback", &rollback)],
             ));
         }
 

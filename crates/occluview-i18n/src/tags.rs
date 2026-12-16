@@ -17,6 +17,9 @@ pub fn canonicalize(raw: &str) -> Option<String> {
         return None;
     }
     if let Some(cut) = parts.iter().position(|part| part.len() == 1) {
+        if cut + 1 >= parts.len() {
+            return None;
+        }
         parts.truncate(cut);
     }
     let normalized: String = parts.join("-");
@@ -221,6 +224,8 @@ mod tests {
         assert_eq!(canonicalize("de_DE@euro"), Some("de-DE".to_owned()));
         assert_eq!(canonicalize("zh-hans-cn"), Some("zh-Hans-CN".to_owned()));
         assert_eq!(canonicalize("en-US-u-va-posix"), Some("en-US".to_owned()));
+        assert_eq!(canonicalize("de-1"), None);
+        assert_eq!(canonicalize("en-US-u"), None);
         assert_eq!(canonicalize(""), None);
         assert_eq!(canonicalize("-de"), None);
         assert_eq!(canonicalize("de-"), None);

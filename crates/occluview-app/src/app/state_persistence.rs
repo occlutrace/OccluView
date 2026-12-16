@@ -35,6 +35,7 @@ pub(super) struct PersistenceState {
     pub(super) last_export_dir: Option<PathBuf>,
     pub(super) update_notice: UpdateNotice,
     sculpt_settings_last_change_at: Option<Instant>,
+    sculpt_preferences_scene: Option<SceneKey>,
 }
 
 impl PersistenceState {
@@ -56,6 +57,7 @@ impl PersistenceState {
             last_export_dir,
             update_notice: UpdateNotice::begin_check(update_check_on_start),
             sculpt_settings_last_change_at: None,
+            sculpt_preferences_scene: None,
         }
     }
 
@@ -70,6 +72,7 @@ impl PersistenceState {
             last_export_dir: None,
             update_notice: UpdateNotice::begin_check(false),
             sculpt_settings_last_change_at: None,
+            sculpt_preferences_scene: None,
         }
     }
 
@@ -130,6 +133,22 @@ impl PersistenceState {
         if let Some(delay) = self.language_persistence.retry_after(now) {
             ctx.request_repaint_after(delay);
         }
+    }
+
+    /// Seed a newly active scene from the shared brush preference, then sync it back.
+    pub(super) fn sync_active_sculpt_preferences(
+        &mut self,
+        ctx: &egui::Context,
+        scene_key: SceneKey,
+    ) {
+        if self.sculpt_preferences_scene != Some(scene_key) {
+            if self.settings.remember_sculpt_brush {
+                let mut settings = self.settings.clone();
+                super::state::restore_sculpt_preferences(ctx, scene_key, &mut settings);
+            }
+            self.sculpt_preferences_scene = Some(scene_key);
+        }
+        self.sync_sculpt_preferences(ctx, scene_key);
     }
 
     /// Mirror sculpt settings into preferences while "remember brush settings" is on.
@@ -307,5 +326,39 @@ mod tests {
         persistence.push_recent_paths(&[PathBuf::from("/tmp/a.stl")]);
 
         assert!(persistence.recent_files.is_empty());
+    }
+
+    #[test]
+    fn switching_scenes_keeps_the_shared_sculpt_brush_preference() {
+        let ctx = egui::Context::default();
+        let first = SceneKey::INITIAL;
+        let second = SceneKey::from_raw_for_test(2, 2).expect("second scene key");
+        let mut persistence = PersistenceState::for_tests();
+
+        persistence.sync_active_sculpt_preferences(&ctx, first);
+        overlay::set_sculpt_tip(&ctx, first, SculptTip::Knife);
+        overlay::set_sculpt_radius_share(&ctx, first, 0.25);
+        persistence.sync_active_sculpt_preferences(&ctx, first);
+        assert_eq!(persistence.settings.last_sculpt_tip, SculptTip::Knife);
+
+        overlay::set_sculpt_tip(&ctx, second, SculptTip::Ball);
+        overlay::set_sculpt_radius_share(&ctx, second, 0.5);
+        persistence.sync_active_sculpt_preferences(&ctx, second);
+        assert_eq!(
+            persistence.settings.last_sculpt_tip,
+            SculptTip::Knife,
+            "a stale inactive scene must not overwrite the shared preference"
+        );
+        assert_eq!(overlay::sculpt_tip(&ctx, second), SculptTip::Knife);
+        assert_eq!(
+            overlay::sculpt_radius_share(&ctx, second).to_bits(),
+            0.25f32.to_bits()
+        );
+
+        overlay::set_sculpt_tip(&ctx, second, SculptTip::Cylinder);
+        persistence.sync_active_sculpt_preferences(&ctx, second);
+        persistence.sync_active_sculpt_preferences(&ctx, first);
+        assert_eq!(persistence.settings.last_sculpt_tip, SculptTip::Cylinder);
+        assert_eq!(overlay::sculpt_tip(&ctx, first), SculptTip::Cylinder);
     }
 }

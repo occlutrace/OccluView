@@ -312,7 +312,8 @@ impl eframe::App for OccluViewApp {
         self.workspace.retired_frame_textures.clear();
         self.ui.sync_native_title(ctx);
         if let Some(active) = self.workspace.scene(self.workspace.active_id()) {
-            self.persistence.sync_sculpt_preferences(ctx, active.key);
+            self.persistence
+                .sync_active_sculpt_preferences(ctx, active.key);
         }
         self.persistence.persist_settings_if_due(ctx);
         let preference = self.ui.locale.snapshot().preference.clone();

@@ -29,17 +29,18 @@ pub(crate) fn paint_section_contour(
         let color = color_for(layer.layer_id);
         for polyline in &layer.polylines {
             let mut screen: Vec<egui::Pos2> = Vec::with_capacity(polyline.points.len() + 1);
+            let mut split = false;
             for point in &polyline.points {
                 let world = point.as_vec3();
-                match project_world_to_viewport(camera, rect, world) {
-                    Some((pos, depth)) if depth > 0.0 => screen.push(pos),
-                    _ => {
-                        draw_polyline(painter, &screen, false, color);
-                        screen.clear();
-                    }
+                if let Some((pos, _)) = project_world_to_viewport(camera, rect, world) {
+                    screen.push(pos);
+                } else {
+                    split = true;
+                    draw_polyline(painter, &screen, false, color);
+                    screen.clear();
                 }
             }
-            draw_polyline(painter, &screen, polyline.closed, color);
+            draw_polyline(painter, &screen, polyline.closed && !split, color);
         }
     }
 }
@@ -80,7 +81,7 @@ pub(crate) fn paint_disc(
         let theta = std::f32::consts::TAU * f32::from(i) / f32::from(DISC_SEGMENTS);
         let world = pose.center + (u * theta.cos() + v * theta.sin()) * pose.radius_mm;
         match project_world_to_viewport(camera, rect, world) {
-            Some((pos, depth)) if depth > 0.0 => rim.push(pos),
+            Some((pos, _)) => rim.push(pos),
             _ => return,
         }
     }
@@ -97,26 +98,22 @@ pub(crate) fn paint_disc(
         5.0,
     ));
 
-    if let Some((center, depth)) = project_world_to_viewport(camera, rect, pose.center) {
-        if depth > 0.0 {
-            painter.circle_filled(
-                center,
-                5.0,
-                egui::Color32::from_rgba_unmultiplied(15, 23, 42, 51),
-            );
-            painter.circle_stroke(center, 5.0, egui::Stroke::new(1.5_f32, SLATE));
-        }
+    if let Some((center, _)) = project_world_to_viewport(camera, rect, pose.center) {
+        painter.circle_filled(
+            center,
+            5.0,
+            egui::Color32::from_rgba_unmultiplied(15, 23, 42, 51),
+        );
+        painter.circle_stroke(center, 5.0, egui::Stroke::new(1.5_f32, SLATE));
     }
 
     if planted {
         for i in 0u16..4 {
             let theta = std::f32::consts::FRAC_PI_2 * f32::from(i);
             let world = pose.center + (u * theta.cos() + v * theta.sin()) * pose.radius_mm;
-            if let Some((pos, depth)) = project_world_to_viewport(camera, rect, world) {
-                if depth > 0.0 {
-                    painter.circle_filled(pos, 4.5, HALO);
-                    painter.circle_filled(pos, 3.0, SLATE);
-                }
+            if let Some((pos, _)) = project_world_to_viewport(camera, rect, world) {
+                painter.circle_filled(pos, 4.5, HALO);
+                painter.circle_filled(pos, 3.0, SLATE);
             }
         }
     }
@@ -199,6 +196,110 @@ mod tests {
         assert!(
             spread > 20,
             "two stone shades produced contours {spread} levels apart"
+        );
+    }
+
+    fn behind_eye_camera() -> Camera {
+        Camera {
+            distance: 10.0,
+            yaw: 0.0,
+            pitch: 0.0,
+            orthographic_height: 40.0,
+            ..Camera::default()
+        }
+    }
+
+    fn test_layer_id() -> SceneMeshId {
+        use occluview_core::{Mesh, Scene, SceneMesh};
+        let mut scene = Scene::new();
+        let index = scene.add(SceneMesh::new(Mesh::empty()));
+        scene.meshes()[index].id()
+    }
+
+    #[test]
+    fn contours_and_disc_paint_behind_the_orthographic_eye() {
+        use glam::DVec3;
+        use occluview_mesh_edit::scene::{LayerSection, SceneSection};
+
+        let camera = behind_eye_camera();
+        let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
+        let section = SceneSection {
+            per_layer: vec![LayerSection {
+                layer_id: test_layer_id(),
+                polylines: vec![occluview_mesh_edit::SectionPolyline {
+                    points: vec![DVec3::new(-5.0, 0.0, 50.0), DVec3::new(5.0, 0.0, 50.0)],
+                    closed: false,
+                }],
+            }],
+        };
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            paint_section_contour(ui.painter(), &camera, rect, &section, |_| {
+                egui::Color32::RED
+            });
+        });
+        output.textures_delta.clear();
+        assert!(
+            !output.shapes.is_empty(),
+            "a visible contour behind the orthographic eye must still paint"
+        );
+
+        let pose = DiscPose {
+            center: Vec3::new(0.0, 0.0, 50.0),
+            plane_normal: Vec3::Z,
+            radius_mm: 4.0,
+        };
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            paint_disc(ui.painter(), &camera, rect, pose, true);
+        });
+        output.textures_delta.clear();
+        assert!(
+            !output.shapes.is_empty(),
+            "a visible cut disc behind the orthographic eye must still paint"
+        );
+    }
+
+    #[test]
+    fn a_split_closed_contour_does_not_close_a_visible_fragment() {
+        use glam::DVec3;
+        use occluview_mesh_edit::scene::{LayerSection, SceneSection};
+
+        let camera = behind_eye_camera();
+        let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
+        let section = SceneSection {
+            per_layer: vec![LayerSection {
+                layer_id: test_layer_id(),
+                polylines: vec![occluview_mesh_edit::SectionPolyline {
+                    points: vec![
+                        DVec3::new(-5.0, 0.0, 0.0),
+                        DVec3::new(5.0, 0.0, 0.0),
+                        DVec3::new(f64::NAN, 0.0, 0.0),
+                        DVec3::new(-3.0, 3.0, 0.0),
+                        DVec3::new(3.0, 3.0, 0.0),
+                    ],
+                    closed: true,
+                }],
+            }],
+        };
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            paint_section_contour(ui.painter(), &camera, rect, &section, |_| {
+                egui::Color32::RED
+            });
+        });
+        output.textures_delta.clear();
+        let paths: Vec<_> = output
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::Path(path) => Some(path),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(paths.len(), 4, "two runs, each with halo and stroke");
+        assert!(
+            paths.iter().all(|path| path.points.len() == 2),
+            "a split closed contour must leave each visible run open"
         );
     }
 }

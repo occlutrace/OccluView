@@ -15,35 +15,81 @@ const HELP_ROW_HEIGHT: f32 = 22.0;
 
 const HELP_GESTURE_WIDTH: f32 = 172.0;
 
+#[derive(Clone, Copy, Debug)]
 enum HelpAction {
     Gesture(&'static str),
     Message(crate::i18n::MessageId),
 }
 
-const HELP_ROWS: &[(&str, HelpAction)] = &[
-    ("Ctrl+O", HelpAction::Gesture("Ctrl+O")),
-    ("RMB drag", HelpAction::Gesture("RMB drag")),
-    ("MMB drag", HelpAction::Gesture("MMB drag")),
-    ("Wheel / pinch", HelpAction::Gesture("Wheel")),
-    ("MMB click", HelpAction::Gesture("MMB click")),
-    (
-        "E / A / C",
-        HelpAction::Message(crate::i18n::message_id!("help-basic-tools")),
+#[derive(Clone, Copy, Debug)]
+enum HelpLabel {
+    Shortcut(&'static str),
+    Catalog(crate::i18n::MessageId),
+}
+
+#[derive(Clone, Copy, Debug)]
+struct HelpRow {
+    label: HelpLabel,
+    action: HelpAction,
+}
+
+impl HelpRow {
+    const fn shortcut(label: &'static str, gesture: &'static str) -> Self {
+        Self {
+            label: HelpLabel::Shortcut(label),
+            action: HelpAction::Gesture(gesture),
+        }
+    }
+
+    const fn catalog(label: crate::i18n::MessageId, gesture: &'static str) -> Self {
+        Self {
+            label: HelpLabel::Catalog(label),
+            action: HelpAction::Gesture(gesture),
+        }
+    }
+
+    const fn message(label: &'static str, id: crate::i18n::MessageId) -> Self {
+        Self {
+            label: HelpLabel::Shortcut(label),
+            action: HelpAction::Message(id),
+        }
+    }
+
+    const fn catalog_message(label: crate::i18n::MessageId, id: crate::i18n::MessageId) -> Self {
+        Self {
+            label: HelpLabel::Catalog(label),
+            action: HelpAction::Message(id),
+        }
+    }
+}
+
+const HELP_ROWS: &[HelpRow] = &[
+    HelpRow::shortcut("Ctrl+O", "Ctrl+O"),
+    HelpRow::catalog(
+        crate::i18n::message_id!("help-gesture-rmb-drag"),
+        "RMB drag",
     ),
-    ("Ctrl+Z", HelpAction::Gesture("Ctrl+Z")),
-    (
-        "Ctrl+Y / Ctrl+Shift+Z",
-        HelpAction::Gesture("Ctrl+Y / Ctrl+Shift+Z"),
+    HelpRow::catalog(
+        crate::i18n::message_id!("help-gesture-mmb-drag"),
+        "MMB drag",
     ),
-    ("Delete", HelpAction::Gesture("Delete / Backspace")),
-    (
-        "1 / 2",
-        HelpAction::Message(crate::i18n::message_id!("help-basic-sculpt")),
+    HelpRow::catalog(
+        crate::i18n::message_id!("help-gesture-wheel-pinch"),
+        "Wheel",
     ),
-    ("F6 / Shift+F6", HelpAction::Gesture("F6 / Shift+F6")),
-    (
-        "MMB: scene tab",
-        HelpAction::Message(crate::i18n::message_id!("help-basic-close-scene")),
+    HelpRow::catalog(
+        crate::i18n::message_id!("help-gesture-mmb-click"),
+        "MMB click",
+    ),
+    HelpRow::message("E / A / C", crate::i18n::message_id!("help-basic-tools")),
+    HelpRow::shortcut("Ctrl+Z", "Ctrl+Z"),
+    HelpRow::shortcut("Ctrl+Y / Ctrl+Shift+Z", "Ctrl+Y / Ctrl+Shift+Z"),
+    HelpRow::shortcut("Delete", "Delete / Backspace"),
+    HelpRow::message("1 / 2", crate::i18n::message_id!("help-basic-sculpt")),
+    HelpRow::shortcut("F6 / Shift+F6", "F6 / Shift+F6"),
+    HelpRow::catalog_message(
+        crate::i18n::message_id!("help-gesture-mmb-scene-tab"),
+        crate::i18n::message_id!("help-basic-close-scene"),
     ),
 ];
 
@@ -130,10 +176,14 @@ fn draw_help_rows(
         / f32::from(u16::try_from(HELP_ROWS.len()).unwrap_or(u16::MAX))
         - 3.0)
         .clamp(18.0, HELP_ROW_HEIGHT);
-    for (label, action) in HELP_ROWS {
-        let action = match action {
+    for row in HELP_ROWS {
+        let action = match row.action {
             HelpAction::Gesture(gesture) => catalogue(gesture).unwrap_or_default(),
-            HelpAction::Message(id) => locale.tr(*id),
+            HelpAction::Message(id) => locale.tr(id),
+        };
+        let label = match row.label {
+            HelpLabel::Shortcut(label) => crate::i18n::platform_shortcut_text(label),
+            HelpLabel::Catalog(id) => crate::i18n::platform_shortcut_text(&locale.tr(id)),
         };
         ui.allocate_ui_with_layout(
             egui::vec2(ui.available_width(), row_height),
@@ -142,7 +192,7 @@ fn draw_help_rows(
                 ui.add_sized(
                     egui::vec2(HELP_GESTURE_WIDTH, row_height),
                     egui::Label::new(
-                        egui::RichText::new(crate::i18n::platform_shortcut_text(label))
+                        egui::RichText::new(label)
                             .strong()
                             .size(11.5)
                             .color(theme::ThemeTokens::from_ui(ui).text()),
@@ -165,20 +215,41 @@ fn draw_help_rows(
 
 #[cfg(test)]
 mod tests {
-    use super::{HelpAction, HELP_ROWS};
+    use super::{HelpAction, HelpLabel, HELP_ROWS};
     use crate::ui::interaction_hints::ALL_SECTIONS;
 
     #[test]
     fn help_gesture_rows_resolve_in_the_hint_catalog() {
-        for (label, action) in HELP_ROWS {
-            if let HelpAction::Gesture(gesture) = action {
+        for row in HELP_ROWS {
+            if let HelpAction::Gesture(gesture) = row.action {
                 assert!(
                     ALL_SECTIONS
                         .iter()
                         .flat_map(|section| section.rows)
-                        .any(|row| row.gesture == *gesture),
-                    "help row {label} refers to a gesture missing from ALL_SECTIONS"
+                        .any(|row| row.gesture == gesture),
+                    "help row {:?} refers to a gesture missing from ALL_SECTIONS",
+                    row.label
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn gesture_labels_render_from_the_active_catalog() {
+        let locale = crate::i18n::LocaleManager::for_tests_in(&["ru"]);
+        assert_eq!(
+            locale.tr(crate::i18n::message_id!("help-gesture-mmb-drag")),
+            "СКМ перетаскивание"
+        );
+        assert_eq!(
+            locale.tr(crate::i18n::message_id!("help-gesture-wheel-pinch")),
+            "Колесо / сведение"
+        );
+        for row in HELP_ROWS {
+            if let HelpLabel::Catalog(id) = row.label {
+                let label = locale.tr(id);
+                assert!(!label.is_empty());
+                assert!(!label.contains("drag") && !label.contains("click"));
             }
         }
     }

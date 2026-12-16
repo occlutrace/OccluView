@@ -673,8 +673,8 @@ fn a_second_job_of_the_same_kind_replaces_the_one_still_queued() {
     }
     let completions = harvest_one(&worker, &repaint_rx);
     assert!(
-        !completions.is_empty() && completions.len() <= 2,
-        "five submissions produced {} results: the queue is not collapsing",
+        completions.len() == 1,
+        "five submissions produced {} results: only the newest request may answer",
         completions.len()
     );
 }

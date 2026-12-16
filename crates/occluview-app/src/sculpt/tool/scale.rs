@@ -22,6 +22,7 @@ pub(crate) fn uniform_scale_factor(transform: &Affine3A) -> Option<f32> {
     if !max.is_finite()
         || max <= f32::EPSILON
         || !min.is_finite()
+        || !transform.translation.is_finite()
         || (max - min) > max * RELATIVE_TOLERANCE
         || !m.determinant().is_finite()
         || m.determinant() <= 0.0

@@ -73,3 +73,19 @@ fn the_inch_display_converts_millimeters_and_keeps_a_placeholder_for_missing_val
         "-- µm"
     );
 }
+
+#[test]
+fn negative_magnitudes_keep_the_unit_threshold_and_drop_a_rounded_zero_sign() {
+    assert_eq!(format_contact_value(-0.082), "-82 µm");
+    assert_eq!(format_contact_value(-1.25), "-1.25 mm");
+    assert_eq!(format_contact_value(-0.0001), "0 µm");
+    assert_eq!(format_contact_value(-0.0), "0 µm");
+    assert_eq!(
+        format_contact_value_in(-25.4, ContactLengthUnit::Inches),
+        "-1.0000 in"
+    );
+    assert_eq!(
+        format_contact_value_in(-0.0001, ContactLengthUnit::Inches),
+        "0.0000 in"
+    );
+}

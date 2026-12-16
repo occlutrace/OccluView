@@ -102,7 +102,12 @@ impl ReadScan {
         let mut omitted = 0;
         let mut gather = CloudBuilder::new(layout.fine_mm);
         let normal_matrix = authored_normal_matrix(mesh.world_from_local.matrix3);
-        for (corners, normal) in world_triangles(mesh, layout.origin, &mut omitted, normal_matrix) {
+        for (ordinal, (corners, normal)) in
+            world_triangles(mesh, layout.origin, &mut omitted, normal_matrix).enumerate()
+        {
+            if ordinal % 1024 == 0 && admission.checkpoint().is_some() {
+                break;
+            }
             gather.add_triangle_with_normal(corners, normal);
         }
         let area = gather.area();

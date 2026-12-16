@@ -4,7 +4,7 @@
 use crate::app_settings::ScrollBehavior;
 use crate::i18n::{message_id, LocaleManager, MessageId};
 
-/// One help row: displayed gesture text and the catalog key for its action.
+/// One help row: a gesture lookup key and the catalog key for its action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct HintRow {
     pub(crate) gesture: &'static str,

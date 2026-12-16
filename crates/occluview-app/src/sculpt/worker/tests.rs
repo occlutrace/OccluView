@@ -759,6 +759,25 @@ fn a_poisoned_pick_lock_leaves_geometry_revision_even() {
         .is_multiple_of(2));
 }
 
+#[test]
+fn a_poisoned_queue_lock_is_not_reported_as_idle() {
+    let worker = test_worker();
+    let queue = Arc::clone(&worker.queue);
+    let poison = thread::spawn(move || {
+        let _guard = queue.state.lock().expect("queue lock");
+        panic!("test poison");
+    });
+    assert!(poison.join().is_err());
+    assert!(
+        !worker.queue.is_idle(),
+        "an unreadable queue must never report itself idle"
+    );
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::WorkerStatePoisoned)
+    );
+}
+
 #[path = "output_tests.rs"]
 mod output_tests;
 

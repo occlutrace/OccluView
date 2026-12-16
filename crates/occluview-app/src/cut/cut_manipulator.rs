@@ -384,7 +384,6 @@ impl CutManipulator {
                 if input.primary_down {
                     apply_drag(&mut pose, active, input);
                     self.radius_mm = pose.radius_mm;
-                    out.pose_changed = true;
                 } else {
                     drag = None;
                 }

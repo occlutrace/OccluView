@@ -33,7 +33,8 @@ where
     T: Send + 'static,
     F: FnOnce(mpsc::SyncSender<ThumbnailJobProgress<T>>) + Send + 'static,
 {
-    let deadline = Instant::now() + timeout;
+    let now = Instant::now();
+    let deadline = now.checked_add(timeout).unwrap_or(now);
     run_thumbnail_job_in_gate(gate, deadline, work)
 }
 
@@ -161,5 +162,13 @@ mod tests {
 
         let outcome = finished_message_outcome(deadline, deadline, true, value);
         assert!(matches!(outcome, ThumbnailJobOutcome::RenderTimedOut));
+    }
+
+    #[test]
+    fn an_unrepresentable_work_timeout_expires_without_panicking() {
+        let gate = ThumbnailJobGate::new(1);
+        let outcome: ThumbnailJobOutcome<()> =
+            run_thumbnail_job_within(&gate, Duration::MAX, |_| {});
+        assert!(matches!(outcome, ThumbnailJobOutcome::SetupTimedOut));
     }
 }

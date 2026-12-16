@@ -20,6 +20,10 @@ pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
 /// Three FPFH angles mapped onto the unit interval and equal from either end; `None` when the points coincide or are not finite, or the line is parallel to a normal.
 fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -> Option<[f64; 3]> {
+    if !point.is_finite() || !normal.is_finite() || !other.is_finite() || !other_normal.is_finite()
+    {
+        return None;
+    }
     let line = other - point;
     let length = line.length();
     if !positive(length) {
@@ -239,6 +243,13 @@ mod tests {
             DVec3::new(f64::NAN, 0., 1.),
             DVec3::X,
             DVec3::Z
+        )
+        .is_none());
+        assert!(pair_angles(
+            DVec3::ZERO,
+            DVec3::Z,
+            DVec3::X,
+            DVec3::new(0., f64::NAN, 1.)
         )
         .is_none());
     }

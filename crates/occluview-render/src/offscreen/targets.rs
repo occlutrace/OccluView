@@ -1,8 +1,38 @@
 use wgpu::TextureView;
 
+use super::readback::padded_bytes_per_row;
+use crate::error::RenderError;
+
 pub(super) struct RenderTargets<'a> {
     pub(super) color: &'a TextureView,
     pub(super) depth: &'a TextureView,
+}
+
+/// Reject empty, oversized or unreadable targets before allocating GPU resources.
+pub(super) fn validate_render_extent(
+    limits: &wgpu::Limits,
+    width: u32,
+    height: u32,
+) -> Result<(), RenderError> {
+    if width == 0 || height == 0 {
+        return Err(RenderError::Surface(
+            "offscreen render dimensions must be at least 1x1".to_string(),
+        ));
+    }
+    if width > limits.max_texture_dimension_2d || height > limits.max_texture_dimension_2d {
+        return Err(RenderError::Surface(format!(
+            "offscreen render size {width}x{height} exceeds device texture limit {}",
+            limits.max_texture_dimension_2d
+        )));
+    }
+    let readback_bytes = u64::from(padded_bytes_per_row(width)).saturating_mul(u64::from(height));
+    if readback_bytes > limits.max_buffer_size {
+        return Err(RenderError::Surface(format!(
+            "offscreen readback needs {readback_bytes} bytes, above device buffer limit {}",
+            limits.max_buffer_size
+        )));
+    }
+    Ok(())
 }
 
 pub(super) fn make_color_target(device: &wgpu::Device, size: u32) -> (wgpu::Texture, TextureView) {
@@ -106,4 +136,36 @@ pub(super) fn begin_clear_color_depth_pass<'a>(
         occlusion_query_set: None,
         multiview_mask: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn render_extent_validation_rejects_empty_oversized_and_unreadable_targets() {
+        let limits = wgpu::Limits::downlevel_defaults();
+        assert!(validate_render_extent(&limits, 1, 1).is_ok());
+        assert!(matches!(
+            validate_render_extent(&limits, 0, 1),
+            Err(RenderError::Surface(_))
+        ));
+        assert!(matches!(
+            validate_render_extent(&limits, 1, 0),
+            Err(RenderError::Surface(_))
+        ));
+        assert!(matches!(
+            validate_render_extent(&limits, limits.max_texture_dimension_2d + 1, 1),
+            Err(RenderError::Surface(_))
+        ));
+        let tiny_budget = wgpu::Limits {
+            max_buffer_size: 1024,
+            ..wgpu::Limits::downlevel_defaults()
+        };
+        assert!(validate_render_extent(&tiny_budget, 64, 2).is_ok());
+        assert!(matches!(
+            validate_render_extent(&tiny_budget, 64, 8),
+            Err(RenderError::Surface(_))
+        ));
+    }
 }

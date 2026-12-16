@@ -76,7 +76,8 @@ pub fn interpolate_field_at_triangle(
     if !blended.is_finite() {
         return None;
     }
-    Some(to_f32(blended))
+    let narrowed = to_f32(blended);
+    narrowed.is_finite().then_some(narrowed)
 }
 
 /// Whether `signed_mm` is non-finite (unmeasured); the finite far sentinel counts as measured.

@@ -50,8 +50,9 @@ absent from `default-members`; use `--workspace` to cover every crate.
 ## Data model and state
 
 `occluview-core` owns the data model. All lengths are millimeters and the world
-frame is right-handed with +Y up. `Mesh` holds vertices, triangles, textures,
-normals, picking data, and the BVH. `Scene` holds placed `SceneMesh` layers with
+frame is right-handed with +Y up. `Mesh` holds vertices (position, normal,
+color, UV), triangle indices, an optional texture, cached bounds and principal
+frame, and the BVH. `Scene` holds placed `SceneMesh` layers with
 their materials, transforms, and display state; `SceneMeshId` identifies a layer
 across operations. `units` maps source coordinates to millimeters through
 `Millimeters`, `SourceUnit`, and `UnitInterpretation`. `camera` holds the orbit
@@ -64,10 +65,11 @@ load coordinator, the UI state, persistence, and platform handles.
 history handle, the layout, the input arbiter, the command queue, and drag
 state. `DocumentState` is scene-local: it holds `Arc<Scene>` as the only content
 handle, the current file paths, the `EditModeController` for selection and undo,
-and a content revision counter. `RenderState` holds the camera, GPU mirrors,
-prepared scenes, and invalidation cursors. `ToolState` holds sculpt, align,
-contact, cut, bridge-split, measure, and mesh-editor state. `UiState` holds the
-egui context, the locale manager, and dialogs.
+and a content revision counter. `RenderState` holds the camera, live viewport,
+offscreen renderer, prepared scenes, caches, and invalidation cursors.
+`ToolState` holds sculpt, align, contact, cut, bridge-split, measure, and
+mesh-editor state. `UiState` holds the egui context, the locale manager, and
+dialogs.
 
 `SceneContext` is the borrowed view passed to scene operations. For one scene
 it borrows the document, render state, tool state, scene UI state, app UI
@@ -170,9 +172,10 @@ Import memory is bounded before parsing. `MAX_IMPORT_BYTES` caps one file at
 OBJ are located beside the source file and attached after the mesh loads.
 
 The export side lives under `write/` and produces binary STL, binary
-little-endian PLY, and OBJ. PLY and OBJ bake an attached atlas into per-vertex
-color when the options allow it; STL writes geometry only and records dropped
-payloads as warnings. Writers stage the file next to the destination and
+little-endian PLY, and OBJ; `glb_writer` builds a textured GLB in memory for the
+library API. PLY and OBJ bake an attached atlas into per-vertex color when the
+options allow it; STL writes geometry only and records dropped payloads as
+warnings. Writers in `write/` stage the file next to the destination and
 publish it after a complete write.
 
 ## Platform boundaries

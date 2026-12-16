@@ -204,10 +204,14 @@ fn paint_stats(
     // Area stays in mm²; depth follows the operator's unit preference.
     let depth_unit = contact_length_unit(unit);
     let number_format = locale.number_format();
+    let area_suffix = locale.tr(message_id!("unit-mm2-suffix"));
     let rows = [
         (
             message_id!("contact-stats-area"),
-            format!("{} mm²", number_format.decimal(stats.contact_area_mm2, 1)),
+            format!(
+                "{} {area_suffix}",
+                number_format.decimal(stats.contact_area_mm2, 1)
+            ),
         ),
         (
             message_id!("contact-stats-contacts"),
@@ -220,7 +224,7 @@ fn paint_stats(
         (
             message_id!("contact-stats-balance"),
             format!(
-                "{} / {} mm²",
+                "{} / {} {area_suffix}",
                 number_format.decimal(stats.minus_x_area_mm2, 1),
                 number_format.decimal(stats.plus_x_area_mm2, 1)
             ),

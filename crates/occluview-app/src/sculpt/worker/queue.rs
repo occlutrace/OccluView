@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, TryLockError};
 
 use glam::DVec3;
 
@@ -66,7 +66,9 @@ impl SculptCommandQueue {
         }
     }
 
-    /// Submit a sample; a matching sample replaces the newest queued ray unless that ray is first or is not the last queued command.
+    /// Submit a sample; a matching sample replaces the newest queued ray unless that ray is
+    /// first or is not the last queued command. `false` when shut down, full, or the lock is
+    /// poisoned.
     pub(super) fn push_ray_step(&self, step: BrushRayStep) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
@@ -135,7 +137,8 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Queue a path break for the open stroke; `true` when queued, already last, or no stroke is open.
+    /// Queue a path break for the open stroke; `true` when queued, already last, or no stroke
+    /// is open. `false` when shut down, full, or the lock is poisoned.
     pub(super) fn push_break_path(&self) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
@@ -261,7 +264,8 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Queue a Finish marker for the open stroke; `true` when no stroke is open or the marker is queued.
+    /// Queue a Finish marker for the open stroke; `true` when no stroke is open or the marker
+    /// is queued. `false` when shut down, full, or the lock is poisoned.
     pub(super) fn push_finish(&self) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
@@ -313,11 +317,13 @@ impl SculptCommandQueue {
     }
 
     pub(super) fn shutdown(&self) {
-        let Some(mut state) = self.lock_state() else {
-            return;
-        };
-        state.shutdown = true;
-        state.commands.clear();
+        match self.state.lock() {
+            Ok(mut state) => {
+                state.shutdown = true;
+                state.commands.clear();
+            }
+            Err(_) => self.report_failure(),
+        }
         self.wake.notify_all();
     }
 
@@ -336,8 +342,13 @@ impl SculptCommandQueue {
     }
 
     pub(super) fn is_idle(&self) -> bool {
-        self.state
-            .try_lock()
-            .is_ok_and(|state| state.commands.is_empty() && !self.active.load(Ordering::Acquire))
+        match self.state.try_lock() {
+            Ok(state) => state.commands.is_empty() && !self.active.load(Ordering::Acquire),
+            Err(TryLockError::WouldBlock) => false,
+            Err(TryLockError::Poisoned(_)) => {
+                self.report_failure();
+                false
+            }
+        }
     }
 }

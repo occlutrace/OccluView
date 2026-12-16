@@ -1,6 +1,6 @@
 //! Principal axes of a point cloud: centroid and eigenvectors by descending variance.
 
-use glam::Vec3;
+use glam::{DVec3, Vec3};
 
 /// Right-handed orthonormal axes by descending variance, with their centroid.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -16,12 +16,12 @@ pub(super) fn principal_frame(
     points: impl Iterator<Item = Vec3> + Clone,
 ) -> Option<PrincipalFrame> {
     let mut count: u64 = 0;
-    let mut centroid = Vec3::ZERO;
+    let mut centroid = DVec3::ZERO;
     for p in points.clone() {
         if !p.is_finite() {
             continue;
         }
-        centroid += p;
+        centroid += p.as_dvec3();
         count += 1;
     }
     if count < 3 {
@@ -31,7 +31,8 @@ pub(super) fn principal_frame(
         clippy::cast_precision_loss,
         reason = "point count is small relative to f32 precision"
     )]
-    let centroid = centroid / count as f32;
+    let centroid = centroid / count as f64;
+    let centroid_f32 = centroid.as_vec3();
 
     let mut scatter = [[0.0_f64; 3]; 3];
     let mut finite_count: u64 = 0;
@@ -39,7 +40,7 @@ pub(super) fn principal_frame(
         if !p.is_finite() {
             continue;
         }
-        let d = (p - centroid).as_dvec3();
+        let d = p.as_dvec3() - centroid;
         scatter[0][0] += d.x * d.x;
         scatter[0][1] += d.x * d.y;
         scatter[0][2] += d.x * d.z;
@@ -95,7 +96,7 @@ pub(super) fn principal_frame(
         return None;
     }
     Some(PrincipalFrame {
-        centroid,
+        centroid: centroid_f32,
         axes: [a0, a1, a2],
     })
 }

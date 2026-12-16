@@ -480,6 +480,10 @@ pub(crate) fn register(
         areas: [moving_area, fixed_area],
         ..SearchResult::default()
     };
+    if let Some(done) = control.checkpoint(settings.wall_limit) {
+        out.stopped = Some(done);
+        return out;
+    }
     if !(solve::positive(moving_area) && solve::positive(fixed_area)) {
         out.stopped = Some(Completion::NoUsableSurface);
         return out;
@@ -526,6 +530,10 @@ pub(crate) fn register(
         out.stopped = Some(done);
         return out;
     }
+    if !(solve::positive(out.areas[0]) && solve::positive(out.areas[1])) {
+        out.stopped = Some(Completion::NoUsableSurface);
+        return out;
+    }
     let mut starts = search.starts(input, &mut out);
     out.rounds += search.seat_coarse(&mut starts);
     trace_stage("coarse", began, format_args!("kept={}", starts.len()));
@@ -553,6 +561,11 @@ pub(crate) fn register(
 #[cfg(test)]
 mod tests {
     use super::spacings;
+    use crate::{
+        search_alignment, AlignmentInput, CancelFlag, Completion, MeshInput, Rigid, SearchControl,
+        SearchSettings, Soup,
+    };
+    use glam::DAffine3;
 
     #[test]
     fn cloud_spacings_follow_the_areas() {
@@ -567,5 +580,35 @@ mod tests {
     #[test]
     fn a_tiny_surface_keeps_the_coarse_spacing_floor() {
         assert_eq!(spacings([10., 20.]), [0.3, 0.5]);
+    }
+
+    #[test]
+    fn triangles_below_the_area_floor_report_no_usable_surface() {
+        let positions = [0.0_f32, 0.0, 0.0, 1.0e-7, 0.0, 0.0, 0.0, 1.0e-7, 0.0];
+        let indices = [0_u32, 1, 2];
+        let soup = Soup {
+            positions: &positions,
+            indices: &indices,
+            mask: None,
+        };
+        let mesh = MeshInput {
+            soup,
+            world_from_local: DAffine3::IDENTITY,
+            revision: 0,
+        };
+        let input = AlignmentInput {
+            moving: mesh,
+            fixed: mesh,
+            landmarks: &[],
+            seeds: &[Rigid::IDENTITY],
+        };
+        let result = search_alignment(
+            &input,
+            &SearchSettings::default(),
+            &SearchControl::new(CancelFlag::new(), std::time::Duration::from_secs(10)),
+        )
+        .expect("finite input");
+        assert_eq!(result.completion, Completion::NoUsableSurface);
+        assert_eq!(result.candidates[0].pose, Rigid::IDENTITY);
     }
 }

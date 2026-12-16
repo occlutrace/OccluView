@@ -46,7 +46,12 @@ pub fn apply_brush(
             let base = chunk * VERTICES_PER_CHUNK;
             let mut local = Vec::new();
             for (offset, slot) in slots.iter().enumerate() {
-                if *slot == target {
+                let already = if edit.erase {
+                    *slot == INCLUDED
+                } else {
+                    *slot != INCLUDED
+                };
+                if already {
                     continue;
                 }
                 let vertex = base + offset;

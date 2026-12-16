@@ -189,8 +189,11 @@ fn disk_fallback_listener_exits_when_listener_is_dropped() {
         std::env::temp_dir().join(format!("occluview-fallback-exit-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&state_dir);
     assert!(std::fs::create_dir_all(&state_dir).is_ok());
-    let previous_state_dir = std::env::var_os(crate::desktop::app_paths::TEST_STATE_DIR_ENV);
-    std::env::set_var(crate::desktop::app_paths::TEST_STATE_DIR_ENV, &state_dir);
+    let _env_lock = crate::test_support::lock_process_env();
+    let _state_dir_env = crate::test_support::ProcessEnvGuard::set(
+        crate::desktop::app_paths::TEST_STATE_DIR_ENV,
+        &state_dir,
+    );
 
     let (sender, receiver) = mpsc::channel::<OpenRequest>();
     let listener_alive = std::sync::Arc::new(());
@@ -210,10 +213,6 @@ fn disk_fallback_listener_exits_when_listener_is_dropped() {
         matches!(exited_rx.recv_timeout(Duration::from_secs(5)), Ok(Ok(()))),
         "disk fallback poller did not exit within 5 s of its listener being dropped"
     );
-    match previous_state_dir {
-        Some(value) => std::env::set_var(crate::desktop::app_paths::TEST_STATE_DIR_ENV, value),
-        None => std::env::remove_var(crate::desktop::app_paths::TEST_STATE_DIR_ENV),
-    }
     let _ = std::fs::remove_dir_all(&state_dir);
 }
 

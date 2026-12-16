@@ -97,6 +97,7 @@ impl ThumbnailRendererPool {
         adapter_policy: AdapterPolicy,
     ) -> Result<Offscreen, ThumbnailError> {
         loop {
+            deadline.remaining().map_err(ThumbnailError::Render)?;
             let mut state = lock_recover(&self.state);
             if let Some(offscreen) = state.idle.pop() {
                 return Ok(offscreen);

@@ -71,7 +71,9 @@ supported.
 
 ## Build
 
-The pinned toolchain in `rust-toolchain.toml` is Rust 1.98.0. Build the viewer with the shipped profile:
+The pinned toolchain in `rust-toolchain.toml` is Rust 1.98.0. Building also
+needs CMake and a C++ compiler for the bundled Manifold geometry kernel. Build
+the viewer with the shipped profile:
 
 ```bash
 cargo build --locked --profile release-unwind -p occluview-app

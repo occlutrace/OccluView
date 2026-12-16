@@ -4,6 +4,7 @@ use glam::DVec3;
 
 use crate::components::connected_components;
 use crate::narrow::to_u32;
+use crate::PENETRATION_EPS_MM;
 
 const TOUCH_MM: f32 = 0.02;
 
@@ -121,7 +122,7 @@ fn triangle_area(first: DVec3, second: DVec3, third: DVec3) -> f64 {
 fn deepest_penetration(values: &[f32]) -> f64 {
     let mut deepest = 0.0_f64;
     for value in values {
-        if !value.is_finite() || *value >= 0.0 {
+        if !value.is_finite() || *value >= -PENETRATION_EPS_MM {
             continue;
         }
         deepest = deepest.max(-f64::from(*value));
@@ -156,6 +157,20 @@ mod tests {
         assert_eq!(
             compute_contact_stats(&[0.0; 8], &indices, &[0.0; 3]),
             ContactStats::default()
+        );
+    }
+
+    #[test]
+    #[allow(
+        clippy::float_cmp,
+        reason = "penetration threshold test compares the exact floor and epsilon"
+    )]
+    fn penetration_at_or_inside_the_epsilon_is_not_counted() {
+        assert_eq!(deepest_penetration(&[]), 0.0);
+        assert_eq!(deepest_penetration(&[0.0, -0.000_5, -0.001]), 0.0);
+        assert_eq!(
+            deepest_penetration(&[-0.002, -0.000_5]),
+            f64::from(0.002_f32)
         );
     }
 }

@@ -34,7 +34,7 @@ pub(in crate::app) struct ParkedLoadMeta {
 }
 
 impl LoadCoordinator {
-    /// Insert in `requested_at` order; a Replace retires earlier work for its scene and any queued Replace.
+    /// Insert in `requested_at` order; a Replace retires earlier queued and active work for its scene.
     pub(crate) fn enqueue(&mut self, request: SceneLoadRequest) {
         if request.mode == SceneLoadMode::Replace {
             self.supersede_before_replace(request.scene_key, request.requested_at);

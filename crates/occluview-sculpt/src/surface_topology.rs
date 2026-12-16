@@ -445,8 +445,9 @@ impl SurfaceTopology {
         id
     }
 
-    /// Drop appended groups, the triangle tail and overlay rows touching appended
-    /// groups. The caller truncates its own buffers to the same ids.
+    /// Drop appended groups, the triangle tail, and overlay rows keyed by dropped groups.
+    /// Rows of retained groups that reference dropped groups are left for the caller to rebuild;
+    /// the caller also truncates its own buffers to the same ids.
     pub fn truncate_appended(&mut self, base_groups: u32, base_triangles: u32) {
         let base = self.base_groups;
         self.added_members

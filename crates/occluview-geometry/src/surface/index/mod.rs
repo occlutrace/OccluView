@@ -191,7 +191,7 @@ impl SurfaceIndex {
         }
     }
 
-    /// Use `control` for later [`Self::nearest`] calls and feature-cloud sampling; it cannot be cleared.
+    /// Use `control` for later [`Self::nearest`] calls; it cannot be cleared.
     pub fn set_query_control(&mut self, control: GeometryControl) {
         self.query_control = Some(control);
     }

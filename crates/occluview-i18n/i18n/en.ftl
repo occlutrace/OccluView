@@ -41,6 +41,11 @@ error-add-title = Cannot add file
 
 help-title = Keyboard and mouse controls
 help-close = Close
+help-gesture-rmb-drag = RMB drag
+help-gesture-mmb-drag = MMB drag
+help-gesture-wheel-pinch = Wheel / pinch
+help-gesture-mmb-click = MMB click
+help-gesture-mmb-scene-tab = MMB: scene tab
 
 help-basic-tools = Edit / Align / Cut View
 help-basic-sculpt = Add/Remove / Smooth
@@ -921,6 +926,7 @@ contact-mode-approach-hint = How close the other scan is everywhere, including c
 
 contact-load-label = red at
 unit-mm-suffix = mm
+unit-mm2-suffix = mm²
 unit-inches-suffix = in
 measure-not-available = n/a
 sculpt-prepare-worker-stopped = Sculpt preparation worker stopped unexpectedly.
@@ -1036,6 +1042,7 @@ startup-failure-heading = Startup failure
 startup-fatal-title = OccluView could not start
 startup-fatal-heading = OccluView could not continue.
 startup-fatal-report-saved = A crash report was saved to:
+startup-fatal-report-none = No crash report could be written.
 startup-diagnostics-title = OccluView graphics diagnostics
 startup-diagnostics-saved = Graphics diagnostics were saved as:
 startup-diagnostics-none = No diagnostic report could be written.

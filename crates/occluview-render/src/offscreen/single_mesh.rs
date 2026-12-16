@@ -3,7 +3,8 @@ use occluview_core::{Mesh, MeshKind};
 use super::{
     readback::encode_color_readback,
     targets::{
-        begin_clear_color_depth_pass, extent, make_color_target, make_depth_target, RenderTargets,
+        begin_clear_color_depth_pass, extent, make_color_target, make_depth_target,
+        validate_render_extent, RenderTargets,
     },
     ClippedMeshRequest, CutMeshRequest, Offscreen, RenderDeadline, ThumbnailSpec,
 };
@@ -33,6 +34,7 @@ impl Offscreen {
         let size = u32::from(spec.size_px);
         let device = self.renderer.device();
         let queue = self.renderer.queue();
+        validate_render_extent(&device.limits(), size, size)?;
 
         let (color_texture, color_view) = make_color_target(device, size);
         let (_depth_texture, depth_view) =
@@ -96,6 +98,7 @@ impl Offscreen {
         let size = u32::from(spec.size_px);
         let device = self.renderer.device();
         let queue = self.renderer.queue();
+        validate_render_extent(&device.limits(), size, size)?;
 
         let (color_texture, color_view) = make_color_target(device, size);
         let (_depth_texture, depth_view) =
@@ -193,6 +196,7 @@ impl Offscreen {
         let size = u32::from(spec.size_px);
         let device = self.renderer.device();
         let queue = self.renderer.queue();
+        validate_render_extent(&device.limits(), size, size)?;
 
         let (color_texture, color_view) = make_color_target(device, size);
         let (_depth_texture, depth_view) =

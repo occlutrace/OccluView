@@ -62,3 +62,18 @@ fn raw_triangle_mesh_validation_rejects_bad_indices() {
     let bad_range = validate_triangle_mesh_data(&vertices, &[0, 1, 2]).expect_err("bad range");
     assert!(matches!(bad_range, MeshEditError::MalformedMesh { .. }));
 }
+
+#[test]
+fn remove_unreferenced_vertices_rejects_out_of_range_indices() {
+    let mut mesh = MeshEditBuffers {
+        vertices: vec![v([0.0, 0.0, 0.0]), v([1.0, 0.0, 0.0])],
+        indices: vec![0, 1, 2],
+        topology: MeshTopology::TriangleMesh,
+    };
+    assert!(matches!(
+        crate::attributes::remove_unreferenced_vertices(&mut mesh),
+        Err(MeshEditError::MalformedMesh { .. })
+    ));
+    assert_eq!(mesh.vertices.len(), 2);
+    assert_eq!(mesh.indices, vec![0, 1, 2]);
+}

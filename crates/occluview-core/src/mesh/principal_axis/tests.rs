@@ -165,3 +165,17 @@ fn centroid_skips_non_finite_points_like_the_axes_do() {
     );
     assert_eq!(frame.centroid.y, 0.0);
 }
+
+#[test]
+fn large_finite_coordinates_still_yield_a_centroid_and_axes() {
+    let base = 2.0e38_f32;
+    let points = [
+        Vec3::new(base, 0.0, 0.0),
+        Vec3::new(base, 1.0, 0.0),
+        Vec3::new(base, 0.0, 1.0),
+    ];
+    let frame = principal_frame(points.into_iter()).expect("three non-collinear points");
+    assert!(frame.centroid.is_finite(), "centroid {}", frame.centroid);
+    assert!((frame.centroid.x - base).abs() <= base * 1e-6);
+    assert_unit_and_orthogonal(frame.axes);
+}

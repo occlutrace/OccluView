@@ -1,20 +1,24 @@
 //! Formatting of contact magnitudes for display.
 
 /// Format a magnitude in millimeters: whole micrometers below 0.9995 mm, two
-/// decimals at or above; non-finite reads `-- µm` and negative input keeps its sign.
+/// decimals at or above; non-finite reads `-- µm` and negative input keeps its sign
+/// unless the rounded value is zero.
+#[must_use]
 pub fn format_contact_value(magnitude_mm: f64) -> String {
     if !magnitude_mm.is_finite() {
         return "-- µm".to_owned();
     }
-    if magnitude_mm < 0.9995 {
-        format!("{} µm", (magnitude_mm * 1000.0).round())
+    if magnitude_mm.abs() < 0.9995 {
+        let micros = (magnitude_mm * 1000.0).round();
+        let micros = if micros == 0.0 { 0.0 } else { micros };
+        format!("{micros} µm")
     } else {
         format!("{magnitude_mm:.2} mm")
     }
 }
 
 /// Format `magnitude_mm` in `unit`; `Inches` uses four decimals, non-finite reads
-/// `-- µm` or `-- in`, and negative input keeps its sign.
+/// `-- µm` or `-- in`, and negative input keeps its sign unless the rounded value is zero.
 #[must_use]
 pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> String {
     match unit {
@@ -23,7 +27,12 @@ pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> St
             if !magnitude_mm.is_finite() {
                 return "-- in".to_owned();
             }
-            format!("{:.4} in", magnitude_mm / 25.4)
+            let rendered = format!("{:.4} in", magnitude_mm / 25.4);
+            if rendered == "-0.0000 in" {
+                "0.0000 in".to_owned()
+            } else {
+                rendered
+            }
         }
     }
 }

@@ -7,21 +7,12 @@ use glam::Vec3;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 
 use crate::app::workspace::id::SceneKey;
-use crate::desktop::app_paths::TEST_STATE_DIR_ENV;
 use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
 
 use super::{OccluViewApp, SceneContext};
 
 pub(super) fn test_app(_name: &str) -> OccluViewApp {
-    std::env::set_var("OCCLUVIEW_NO_UPDATE_CHECK", "1");
-    std::env::set_var(TEST_STATE_DIR_ENV, test_state_dir());
     OccluViewApp::new_for_tests(egui::Context::default())
-}
-
-fn test_state_dir() -> PathBuf {
-    let root = std::env::temp_dir().join(format!("occluview-app-tests-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&root);
-    root
 }
 
 fn named_mesh(name: &str, x_offset: f32) -> Mesh {

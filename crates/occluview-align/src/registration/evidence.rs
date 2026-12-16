@@ -294,8 +294,14 @@ pub(super) fn combine_readings(
     }
     let mut evidence = CandidateEvidence {
         eligible_area_mm2: Metric::Measured(areas),
-        coverage_02: Metric::Measured([forward.seated / areas[0], backward.seated / areas[1]]),
-        coverage_05: Metric::Measured([forward.common / areas[0], backward.common / areas[1]]),
+        coverage_02: Metric::Measured([
+            (forward.seated / areas[0]).min(1.),
+            (backward.seated / areas[1]).min(1.),
+        ]),
+        coverage_05: Metric::Measured([
+            (forward.common / areas[0]).min(1.),
+            (backward.common / areas[1]).min(1.),
+        ]),
         score: Metric::Measured(forward.score + backward.score),
         ..CandidateEvidence::default()
     };
@@ -330,13 +336,13 @@ pub(super) fn combine_readings(
         evidence.holdout_ratio = Metric::Measured(holdout / training.max(0.02));
         evidence.holdout_complete = true;
     }
-    match hold(&forward.correspondences) {
-        Some(held) => {
-            evidence.info_eigenvalues = Metric::Measured(held.values);
-            evidence.info_eigenvectors = Metric::Measured(held.vectors);
-            evidence.weak_twists = held.weak_twists;
-        }
-        None => evidence.info_eigenvalues = Metric::Missing(MissingReason::Degenerate),
+    if let Some(held) = hold(&forward.correspondences) {
+        evidence.info_eigenvalues = Metric::Measured(held.values);
+        evidence.info_eigenvectors = Metric::Measured(held.vectors);
+        evidence.weak_twists = held.weak_twists;
+    } else {
+        evidence.info_eigenvalues = Metric::Missing(MissingReason::Degenerate);
+        evidence.info_eigenvectors = Metric::Missing(MissingReason::Degenerate);
     }
     evidence
 }
@@ -471,6 +477,31 @@ mod tests {
         assert_eq!(
             left_out_drift(&[], &flat, Rigid::IDENTITY, DVec3::ZERO, &schedule),
             None
+        );
+    }
+
+    #[test]
+    fn coverage_shares_are_capped_even_when_probe_area_overestimates() {
+        let forward = Reading {
+            seated: 120.,
+            common: 150.,
+            ..Reading::default()
+        };
+        let backward = Reading {
+            seated: 25.,
+            common: 50.,
+            ..Reading::default()
+        };
+        let evidence = combine_readings(&forward, &backward, [100., 100.]);
+        assert_eq!(
+            evidence.coverage_02,
+            Metric::Measured([1., 0.25]),
+            "shares cannot exceed one"
+        );
+        assert_eq!(
+            evidence.coverage_05,
+            Metric::Measured([1., 0.5]),
+            "shares cannot exceed one"
         );
     }
 }

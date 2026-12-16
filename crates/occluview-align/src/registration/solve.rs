@@ -36,6 +36,13 @@ pub(super) fn rigid_from_pairs(
         let (left, right) = ((from - moving) * weight, to - fixed);
         covariance += DMat3::from_cols(left * right.x, left * right.y, left * right.z);
     }
+    if covariance
+        .to_cols_array()
+        .iter()
+        .any(|value| !value.is_finite())
+    {
+        return None;
+    }
     let rotation = super::horn::horn_quaternion(&covariance);
     let pose = Rigid::new(rotation, fixed - rotation * moving);
     pose.is_finite().then_some(pose)
@@ -314,6 +321,16 @@ mod tests {
                 .map(|&point| (point, DVec3::new(bad, 0., 0.), 1.));
             assert!(rigid_from_pairs(pairs).is_none(), "bad {bad}");
         }
+    }
+
+    #[test]
+    fn overflowing_covariance_gives_no_pose() {
+        let moving = points();
+        let pairs = moving
+            .iter()
+            .take(4)
+            .map(|&point| (point * 1e200, point * 1e200, 1.));
+        assert!(rigid_from_pairs(pairs).is_none());
     }
 
     #[test]

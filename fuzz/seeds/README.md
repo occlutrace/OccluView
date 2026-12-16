@@ -1,7 +1,7 @@
 # Fuzz seeds
 
 The ordinary seeds are at least one minimal valid file for each seeded reader
-(STL, PLY, OBJ, and GLB), small enough that libFuzzer can mutate every byte
+(STL, PLY, OBJ, GLB, and OFF), small enough that libFuzzer can mutate every byte
 and structured enough to start past the header check.
 
 Without seeds, sixty seconds of mutation from random bytes spends its whole

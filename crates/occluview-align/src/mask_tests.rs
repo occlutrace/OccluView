@@ -66,6 +66,23 @@ fn a_second_identical_dab_changes_nothing() {
 }
 
 #[test]
+fn painting_an_already_excluded_nonzero_vertex_reports_no_change() {
+    let positions = line(3);
+    let mut mask = vec![2, INCLUDED, INCLUDED];
+    let mut touched = Vec::new();
+    let changed = apply_brush(
+        &mut mask,
+        &positions,
+        Rigid::IDENTITY,
+        &dab(0.0, 0.5, false),
+        &mut touched,
+    );
+    assert_eq!(changed, 0, "a nonzero byte already excludes the vertex");
+    assert!(touched.is_empty());
+    assert_eq!(mask, vec![2, INCLUDED, INCLUDED]);
+}
+
+#[test]
 fn erasing_undoes_painting() {
     let positions = line(10);
     let mut mask = vec![INCLUDED; 10];

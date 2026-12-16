@@ -140,6 +140,11 @@ fn a_blend_that_overflows_reports_nothing() {
         None,
         "a non-finite blend must not reach a readout"
     );
+    assert_eq!(
+        interpolate_field_at_triangle(&[f32::MAX, 0.0, 0.0], &[0, 1, 2], 0, [2.0, -1.0, 0.0]),
+        None,
+        "a blend that narrows past the f32 range must not reach a readout"
+    );
 }
 
 #[test]
