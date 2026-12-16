@@ -251,12 +251,14 @@ impl SceneContext<'_> {
             );
         }
         self.maybe_render_bridge_split_section(ctx);
+        let unit_display = self.persistence.settings.unit_display;
         let panel = self.tools.bridge_split_section.show(
             ui,
             frame_context.viewport_rect,
             section.as_deref(),
             &color_for,
             &self.ui.locale,
+            unit_display,
         );
         if matches!(
             panel.command,

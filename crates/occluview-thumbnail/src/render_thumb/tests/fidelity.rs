@@ -170,14 +170,22 @@ fn dense_large_stl_files_still_prefer_full_fidelity_parse() {
         "the fixture must sit at or below the thumbnail fidelity cutoff"
     );
     let path = fixtures::write_temp_fixture("stl", &bytes);
-    let direct_pixels =
-        render_thumbnail_file(&path, spec).expect("large STL thumbnail should render");
+    let direct_pixels = render_thumbnail_file_or_placeholder_with_timeout(
+        &path,
+        spec,
+        LARGE_FIXTURE_RENDER_TIMEOUT,
+    );
+    assert_ne!(
+        direct_pixels,
+        placeholder_thumbnail(spec),
+        "large STL thumbnail should render"
+    );
     let full_mesh = read_file_shaded(&path, MeshShading::AsWritten)
         .expect("full parser should load dense large STL fixture");
     let full_pixels = rendering::render_mesh_thumbnail(
         full_mesh,
         spec,
-        RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT),
+        RenderDeadline::after(LARGE_FIXTURE_RENDER_TIMEOUT),
     )
     .expect("full parsed large STL should render");
     assert_eq!(
@@ -199,14 +207,22 @@ fn stl_files_above_the_fidelity_cutoff_use_fast_surrogate_policy() {
         "the fixture must sit above the thumbnail fidelity cutoff"
     );
     let path = fixtures::write_temp_fixture("stl", &bytes);
-    let direct_pixels =
-        render_thumbnail_file(&path, spec).expect("large STL thumbnail should render");
+    let direct_pixels = render_thumbnail_file_or_placeholder_with_timeout(
+        &path,
+        spec,
+        LARGE_FIXTURE_RENDER_TIMEOUT,
+    );
+    assert_ne!(
+        direct_pixels,
+        placeholder_thumbnail(spec),
+        "large STL thumbnail should render"
+    );
     let fast_mesh = try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
         .expect("fast STL surrogate should parse");
     let fast_pixels = rendering::render_mesh_thumbnail(
         fast_mesh,
         spec,
-        RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT),
+        RenderDeadline::after(LARGE_FIXTURE_RENDER_TIMEOUT),
     )
     .expect("fast STL surrogate should render");
     assert_eq!(

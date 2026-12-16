@@ -204,7 +204,7 @@ impl CutTool {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "Panel entry takes UI, viewport, section, color map, and locale."
+        reason = "Panel entry takes UI, viewport, section, color map, locale, and unit display."
     )]
     pub(crate) fn show_section_panel<F>(
         &mut self,
@@ -213,12 +213,13 @@ impl CutTool {
         section: Option<&SceneSection>,
         color_for: F,
         locale: &crate::i18n::LocaleManager,
+        unit: crate::app_settings::UnitDisplay,
     ) -> CutToolUiOutcome
     where
         F: Fn(SceneMeshId) -> egui::Color32,
     {
         self.section
-            .show(ui, viewport_rect, section, color_for, locale)
+            .show(ui, viewport_rect, section, color_for, locale, unit)
     }
 
     fn section_frame(&self) -> Option<SectionViewFrame> {

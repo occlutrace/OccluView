@@ -6,6 +6,7 @@ use occluview_core::{Aabb, Camera, SceneMeshId};
 use occluview_mesh_edit::scene::{SceneSection, SectionPlane};
 use occluview_render::ClipPlane;
 
+use crate::app_settings::UnitDisplay;
 use crate::cut::cut_manipulator::{pose_moved, DiscPose};
 use crate::cut::cut_ruler::{
     CutRuler, SectionDisplay, SectionPanelCommand, SectionRender, SliceBasis, SliceCam,
@@ -307,7 +308,7 @@ impl SectionView {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "Panel entry takes UI, viewport, section, color map, and locale."
+        reason = "Panel entry takes UI, viewport, section, color map, locale, and unit."
     )]
     pub(crate) fn show<F>(
         &mut self,
@@ -316,6 +317,7 @@ impl SectionView {
         section: Option<&SceneSection>,
         color_for: F,
         locale: &crate::i18n::LocaleManager,
+        unit: UnitDisplay,
     ) -> SectionViewUiOutcome
     where
         F: Fn(SceneMeshId) -> egui::Color32,
@@ -346,6 +348,7 @@ impl SectionView {
             &mut self.ruler,
             render,
             locale,
+            unit,
         );
         if self.apply_display_mode(out.mode) {
             outcome.viewport_needs_render = true;

@@ -73,6 +73,7 @@ fn run_panel_frame(
             ruler,
             render,
             &locale,
+            UnitDisplay::Millimeters,
         ));
     })
     .drop_without_applying_deltas();

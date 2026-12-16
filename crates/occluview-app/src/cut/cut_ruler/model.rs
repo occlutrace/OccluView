@@ -4,7 +4,7 @@ use eframe::egui;
 use glam::Vec3;
 
 use crate::{
-    cut::probe_section::SliceProbe, measure::draw as measure_draw,
+    app_settings::UnitDisplay, cut::probe_section::SliceProbe, measure::draw as measure_draw,
     measure::format as measure_format, ui::theme,
 };
 
@@ -283,6 +283,7 @@ impl CutRuler {
         painter: &egui::Painter,
         map: &SlicePlaneMap,
         locale: &crate::i18n::LocaleManager,
+        unit: UnitDisplay,
     ) {
         if let Some(mark) = self.thickness {
             let entry = map.world_to_panel(mark.entry);
@@ -291,7 +292,7 @@ impl CutRuler {
                 painter,
                 entry,
                 exit,
-                &measure_format::format_mm(f64::from(mark.thickness_mm), locale),
+                &measure_format::format_length(f64::from(mark.thickness_mm), unit, locale),
             );
             return;
         }
@@ -317,7 +318,7 @@ impl CutRuler {
                     measure_draw::label_chip(
                         painter,
                         mid,
-                        &measure_format::format_mm(distance, locale),
+                        &measure_format::format_length(distance, unit, locale),
                         theme::ThemeTokens::from_painter(painter).text(),
                     );
                 }

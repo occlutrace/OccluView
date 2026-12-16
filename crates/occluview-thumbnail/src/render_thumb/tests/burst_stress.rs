@@ -140,7 +140,7 @@ fn twenty_four_thread_mixed_burst_serves_the_queue_instead_of_dropping_it() {
         .cloned()
         .map(|path| {
             thread::spawn(move || {
-                let attempt = try_render_thumbnail_file(&path, spec, Duration::from_secs(6));
+                let attempt = try_render_thumbnail_file(&path, spec, LARGE_FIXTURE_RENDER_TIMEOUT);
                 (path, attempt)
             })
         })

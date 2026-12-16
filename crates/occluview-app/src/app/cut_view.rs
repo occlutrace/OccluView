@@ -239,12 +239,14 @@ impl SceneContext<'_> {
         self.paint_cut_overlay(ui, &camera, viewport_rect, section.as_deref(), &color_for);
 
         self.maybe_render_cut_view(ctx);
+        let unit_display = self.persistence.settings.unit_display;
         let panel = self.tools.cut_view.show_section_panel(
             ui,
             viewport_rect,
             section.as_deref(),
             &color_for,
             &self.ui.locale,
+            unit_display,
         );
         let panel_consumed = panel.consumed_pointer;
         self.apply_cut_section_outcome(panel, ctx);

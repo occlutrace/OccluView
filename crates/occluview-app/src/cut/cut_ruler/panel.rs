@@ -4,6 +4,7 @@ use occluview_core::SceneMeshId;
 use occluview_mesh_edit::scene::SceneSection;
 
 use super::model::{CutRuler, SliceBasis, SliceCam, SlicePlaneMap};
+use crate::app_settings::UnitDisplay;
 use crate::cut::cut_geometry::snap_to_contour;
 use crate::{cut::probe_section, ui::theme};
 
@@ -140,7 +141,7 @@ fn section_image_rect(panel_rect: egui::Rect) -> egui::Rect {
 #[cfg(test)]
 #[expect(
     clippy::too_many_arguments,
-    reason = "Panel entry takes UI, viewport, camera, ruler, render config, and locale."
+    reason = "Panel entry takes UI, viewport, camera, ruler, render config, locale, and unit."
 )]
 pub(crate) fn show_section_panel<F>(
     ui: &mut egui::Ui,
@@ -149,6 +150,7 @@ pub(crate) fn show_section_panel<F>(
     ruler: &mut CutRuler,
     render: SectionRender<'_, F>,
     locale: &crate::i18n::LocaleManager,
+    unit: UnitDisplay,
 ) -> SectionPanelOut
 where
     F: Fn(SceneMeshId) -> egui::Color32,
@@ -161,13 +163,14 @@ where
         ruler,
         render,
         locale,
+        unit,
     )
 }
 
 /// Draw the panel using the viewport's in-plane orientation.
 #[expect(
     clippy::too_many_arguments,
-    reason = "Panel entry takes UI, viewport, camera, basis, ruler, render config, and locale."
+    reason = "Panel entry takes UI, viewport, camera, basis, ruler, render config, locale, and unit."
 )]
 pub(crate) fn show_section_panel_with_basis<F>(
     ui: &mut egui::Ui,
@@ -177,6 +180,7 @@ pub(crate) fn show_section_panel_with_basis<F>(
     ruler: &mut CutRuler,
     render: SectionRender<'_, F>,
     locale: &crate::i18n::LocaleManager,
+    unit: UnitDisplay,
 ) -> SectionPanelOut
 where
     F: Fn(SceneMeshId) -> egui::Color32,
@@ -235,7 +239,7 @@ where
     if !has_content {
         draw_empty_state(ui.painter(), image_rect, locale);
     }
-    ruler.draw(&ui.painter_at(image_rect), &draw_map, locale);
+    ruler.draw(&ui.painter_at(image_rect), &draw_map, locale, unit);
     draw_section_footer(ui.painter(), panel_rect, render.measure_mode, locale);
 
     out.consumed =
