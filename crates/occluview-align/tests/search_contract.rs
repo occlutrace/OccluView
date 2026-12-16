@@ -1,0 +1,576 @@
+//! Result-contract gates for the align search.
+#![allow(clippy::unwrap_used, reason = "test bodies unwrap the search result")]
+mod support;
+
+use std::time::Duration;
+
+use glam::{DAffine3, DQuat, DVec3};
+
+use occluview_align::{
+    AlignmentInput, AlignmentInputError, AlignmentSearchResult, CancelFlag, Completion, Confidence,
+    EvidenceReason, FitRejection, InputCheck, InputField, Metric, PointPair, Rigid, SearchControl,
+    SearchProfile, SearchSettings, SeedOrigin, Soup, search_alignment,
+};
+
+use support::{TEST_SEARCH_SAFETY_ALLOWANCE, alignment_input as input, arch, metrics, operators};
+
+fn search(i: &AlignmentInput<'_>) -> AlignmentSearchResult {
+    search_alignment(
+        i,
+        &SearchSettings {
+            profile: SearchProfile::Local,
+            wall_limit: TEST_SEARCH_SAFETY_ALLOWANCE,
+            ..SearchSettings::default()
+        },
+        &SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE),
+    )
+    .unwrap()
+}
+
+#[test]
+fn finite_empty_or_masked_returns_weak() {
+    let empty = Soup {
+        positions: &[],
+        indices: &[],
+        mask: None,
+    };
+    let coincident = Soup {
+        positions: &[0.; 9],
+        indices: &[0, 1, 2],
+        mask: None,
+    };
+    let collinear = Soup {
+        positions: &[0., 0., 0., 1., 0., 0., 2., 0., 0.],
+        indices: &[0, 1, 2],
+        mask: None,
+    };
+    let invalid = Soup {
+        positions: &[0., 0., 0., 1., 0., 0., 0., 1., 0.],
+        indices: &[0, u32::MAX, 2],
+        mask: None,
+    };
+    let masked = Soup {
+        positions: &[0., 0., 0., 1., 0., 0., 0., 1., 0.],
+        indices: &[0, 1, 2],
+        mask: Some(&[1, 1, 1]),
+    };
+    for soup in [empty, coincident, collinear, invalid, masked] {
+        let r = search(&input(soup, soup));
+        metrics::assert_well_formed(&r);
+        assert_eq!(r.candidates[0].confidence, Confidence::Weak);
+        assert_eq!(r.candidates[0].pose, Rigid::IDENTITY);
+        assert!(matches!(
+            r.candidates[0].evidence.euclidean_mm,
+            Metric::Missing(_)
+        ));
+        assert!(matches!(r.candidates[0].evidence.score, Metric::Missing(_)));
+        assert_eq!(r.completion, Completion::NoUsableSurface);
+    }
+}
+
+/// Every numeric field is checked before any surface query; a partial pass is
+/// explicit.
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    clippy::cast_possible_truncation,
+    reason = "exhaustive scalar-field mutation table includes NaN and infinity conversion"
+)]
+fn nonfinite_input_is_the_only_numeric_error() {
+    let empty = Soup {
+        positions: &[],
+        indices: &[],
+        mask: None,
+    };
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        for side in 0..2 {
+            for scalar in 0..4 {
+                let mut positions = [0f32; 4];
+                positions[scalar] = bad as f32;
+                let soup = Soup {
+                    positions: &positions,
+                    indices: &[],
+                    mask: Some(&[1]),
+                };
+                let i = if side == 0 {
+                    input(soup, empty)
+                } else {
+                    input(empty, soup)
+                };
+                assert_eq!(
+                    search_alignment(&i, &SearchSettings::default(), &SearchControl::default()),
+                    Err(AlignmentInputError::NonFinite {
+                        field: if side == 0 {
+                            InputField::MovingPositions
+                        } else {
+                            InputField::FixedPositions
+                        },
+                        index: scalar
+                    })
+                );
+            }
+        }
+        for side in 0..2 {
+            for scalar in 0..12 {
+                let mut a = DAffine3::IDENTITY.to_cols_array();
+                a[scalar] = bad;
+                let mut i = input(empty, empty);
+                if side == 0 {
+                    i.moving.world_from_local = DAffine3::from_cols_array(&a);
+                } else {
+                    i.fixed.world_from_local = DAffine3::from_cols_array(&a);
+                }
+                assert_eq!(
+                    search_alignment(&i, &SearchSettings::default(), &SearchControl::default()),
+                    Err(AlignmentInputError::NonFinite {
+                        field: if side == 0 {
+                            InputField::MovingAffine
+                        } else {
+                            InputField::FixedAffine
+                        },
+                        index: scalar
+                    })
+                );
+            }
+        }
+        for scalar in 0..7 {
+            let mut seed = Rigid::IDENTITY;
+            if scalar < 4 {
+                let mut q = [0., 0., 0., 1.];
+                q[scalar] = bad;
+                seed.rotation = DQuat::from_array(q);
+            } else {
+                seed.translation[scalar - 4] = bad;
+            }
+            let seeds = [seed];
+            let mut i = input(empty, empty);
+            i.seeds = &seeds;
+            assert_eq!(
+                search_alignment(&i, &SearchSettings::default(), &SearchControl::default()),
+                Err(AlignmentInputError::NonFinite {
+                    field: if scalar < 4 {
+                        InputField::SeedRotation
+                    } else {
+                        InputField::SeedTranslation
+                    },
+                    index: if scalar < 4 { scalar } else { scalar - 4 }
+                })
+            );
+        }
+        for scalar in 0..12 {
+            let mut pair = PointPair {
+                moving_local: DVec3::ZERO,
+                fixed_local: DVec3::ZERO,
+                normals_local: Some([DVec3::Z; 2]),
+            };
+            let field = match scalar {
+                0..=2 => {
+                    pair.moving_local[scalar] = bad;
+                    InputField::LandmarkMoving
+                }
+                3..=5 => {
+                    pair.fixed_local[scalar - 3] = bad;
+                    InputField::LandmarkFixed
+                }
+                _ => {
+                    let mut n = [DVec3::Z; 2];
+                    n[(scalar - 6) / 3][(scalar - 6) % 3] = bad;
+                    pair.normals_local = Some(n);
+                    InputField::LandmarkNormals
+                }
+            };
+            let pairs = [pair];
+            let mut i = input(empty, empty);
+            i.landmarks = &pairs;
+            assert_eq!(
+                search_alignment(&i, &SearchSettings::default(), &SearchControl::default()),
+                Err(AlignmentInputError::NonFinite {
+                    field,
+                    index: if scalar < 3 {
+                        scalar
+                    } else if scalar < 6 {
+                        scalar - 3
+                    } else {
+                        scalar - 6
+                    }
+                })
+            );
+        }
+    }
+    let c = SearchControl::default();
+    c.cancel();
+    let r = search_alignment(&input(empty, empty), &SearchSettings::default(), &c).unwrap();
+    assert_eq!(r.completion, Completion::Cancelled);
+    assert!(matches!(
+        r.input_check,
+        InputCheck::Partial { checked: 0, .. }
+    ));
+    metrics::assert_well_formed(&r);
+    for q in [
+        DQuat::from_array([0.; 4]),
+        DQuat::from_xyzw(f64::MAX, 0., 0., f64::MAX),
+        DQuat::from_xyzw(1e-300, 0., 0., 1e-300),
+    ] {
+        let seeds = [Rigid {
+            rotation: q,
+            translation: DVec3::ZERO,
+        }];
+        let mut i = input(empty, empty);
+        i.seeds = &seeds;
+        metrics::assert_well_formed(&search(&i));
+    }
+}
+
+#[test]
+fn seed_limit_returns_partial_without_scanning_extra_seeds() {
+    let empty = Soup {
+        positions: &[],
+        indices: &[],
+        mask: None,
+    };
+    let mut seeds = vec![Rigid::IDENTITY; 33];
+    seeds[0] = Rigid::new(DQuat::from_rotation_y(0.5), DVec3::new(1.25, -2.0, 3.0));
+    seeds[32].translation.x = f64::NAN;
+    let mut request = input(empty, empty);
+    request.seeds = &seeds;
+
+    let result = search(&request);
+    assert_eq!(result.completion, Completion::ResourceLimit);
+    assert_eq!(result.candidates[0].confidence, Confidence::Weak);
+    assert!(matches!(
+        result.input_check,
+        InputCheck::Partial { checked: 0, .. }
+    ));
+    assert_eq!(result.candidates[0].pose.translation, seeds[0].translation);
+    assert!(
+        result.candidates[0]
+            .reasons
+            .contains(&EvidenceReason::UnvalidatedInput)
+    );
+    metrics::assert_well_formed(&result);
+    assert_eq!(result.work.examined_poses, 0);
+    assert_eq!(result.work.iterations, 0);
+    assert!(result.work.families.is_empty());
+}
+
+#[test]
+fn nonfinite_first_seed_uses_finite_partial_pose_when_seed_limit_is_hit() {
+    let empty = Soup {
+        positions: &[],
+        indices: &[],
+        mask: None,
+    };
+    let mut seeds = vec![Rigid::IDENTITY; 33];
+    seeds[0].translation.x = f64::NAN;
+    let mut request = input(empty, empty);
+    request.seeds = &seeds;
+
+    let result = search(&request);
+    assert_eq!(result.completion, Completion::ResourceLimit);
+    assert_eq!(result.candidates[0].confidence, Confidence::Weak);
+    assert!(matches!(
+        result.input_check,
+        InputCheck::Partial { checked: 0, .. }
+    ));
+    assert_eq!(result.candidates[0].pose, Rigid::IDENTITY);
+    assert!(
+        result.candidates[0]
+            .reasons
+            .contains(&EvidenceReason::UnvalidatedInput)
+    );
+    metrics::assert_well_formed(&result);
+}
+
+#[test]
+fn landmark_limit_returns_partial_without_scanning_extra_landmarks() {
+    let empty = Soup {
+        positions: &[],
+        indices: &[],
+        mask: None,
+    };
+    let pair = PointPair {
+        moving_local: DVec3::ZERO,
+        fixed_local: DVec3::ZERO,
+        normals_local: None,
+    };
+    let landmarks = vec![pair; 129];
+    let mut request = input(empty, empty);
+    request.landmarks = &landmarks;
+
+    let result = search(&request);
+    assert_eq!(result.completion, Completion::ResourceLimit);
+    assert_eq!(result.candidates[0].confidence, Confidence::Weak);
+    assert!(matches!(
+        result.input_check,
+        InputCheck::Partial { checked: 0, .. }
+    ));
+    assert_eq!(result.candidates[0].pose, Rigid::IDENTITY);
+    assert!(
+        result.candidates[0]
+            .reasons
+            .contains(&EvidenceReason::UnvalidatedInput)
+    );
+    metrics::assert_well_formed(&result);
+}
+
+#[test]
+fn unsupported_poses_are_not_certified_and_say_why() {
+    let plane = arch::plane();
+    let fixed = arch::sphere();
+    let result = search(&input(plane.soup(), fixed.soup()));
+    assert_eq!(result.completion, Completion::Complete);
+    metrics::assert_well_formed(&result);
+    assert_ne!(result.candidates[0].confidence, Confidence::Verified);
+    assert_ne!(result.candidates[0].confidence, Confidence::Probable);
+    assert!(!result.candidates[0].reasons.is_empty());
+    let far = operators::rigid_offset(
+        &plane,
+        Rigid::new(DQuat::IDENTITY, DVec3::new(100., 0., 0.)),
+    );
+    let result = search(&input(far.soup(), plane.soup()));
+    assert_eq!(result.completion, Completion::Complete);
+    assert!(
+        result
+            .candidates
+            .iter()
+            .all(|c| c.confidence == Confidence::Weak)
+    );
+    assert!(
+        result.candidates[0]
+            .reasons
+            .contains(&EvidenceReason::InsufficientSupport)
+    );
+    metrics::assert_well_formed(&result);
+}
+
+/// Negative controls: every ordered pair of mismatched primitive shapes, and
+/// asymmetric arch pairs under `Local` and `Standard`, stay below `Probable`.
+#[test]
+fn negative_controls_remain_uncertified() {
+    let shapes = [arch::plane(), arch::cylinder(), arch::sphere()];
+    for a in 0..3 {
+        for b in 0..3 {
+            if a != b {
+                let r = search(&input(shapes[a].soup(), shapes[b].soup()));
+                assert_eq!(r.completion, Completion::Complete);
+                metrics::assert_well_formed(&r);
+                assert!(
+                    r.candidates.iter().all(|c| !matches!(
+                        c.confidence,
+                        Confidence::Verified | Confidence::Probable
+                    ))
+                );
+            }
+        }
+    }
+    for seed in 0..10 {
+        let (a, b) = arch::negative_arch_pair(seed);
+        for profile in [SearchProfile::Local, SearchProfile::Standard] {
+            let settings = SearchSettings {
+                wall_limit: TEST_SEARCH_SAFETY_ALLOWANCE,
+                ..SearchSettings::for_profile(profile)
+            };
+            let r = search_alignment(
+                &input(a.soup(), b.soup()),
+                &settings,
+                &SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE),
+            )
+            .unwrap();
+            metrics::assert_well_formed(&r);
+            assert_eq!(r.completion, Completion::Complete);
+            assert!(
+                r.candidates
+                    .iter()
+                    .all(|c| !matches!(c.confidence, Confidence::Verified | Confidence::Probable)),
+                "seed {seed} {profile:?}: {:?}",
+                r.candidates
+                    .iter()
+                    .map(|c| (
+                        c.confidence,
+                        c.evidence.overlap_smaller,
+                        c.evidence.common_area_mm2,
+                        c.evidence.inlier_ratio,
+                        c.evidence.euclidean_mm,
+                        c.evidence.rival_gap,
+                        c.evidence.size_trend,
+                        c.evidence.jackknife_mm_deg,
+                        c.evidence.reciprocal_fraction,
+                        c.evidence.orientation_fraction,
+                    ))
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+}
+
+#[test]
+fn equal_requests_give_equal_results() {
+    let fixed = arch::dental_arch(&arch::ArchSpec::default());
+    let crop = operators::crop_by_area(
+        &operators::resample_density(&fixed, 1.),
+        0.5,
+        operators::CropWindow::OneSided,
+    );
+    let moving = operators::rigid_offset(
+        &crop,
+        Rigid::new(
+            DQuat::from_axis_angle(DVec3::new(0.2, 0.9, -0.4).normalize(), 1.9),
+            DVec3::new(14., -9., 6.),
+        ),
+    );
+    let request = input(moving.soup(), fixed.soup());
+    let settings = SearchSettings {
+        top_k: usize::MAX,
+        wall_limit: TEST_SEARCH_SAFETY_ALLOWANCE,
+        ..SearchSettings::default()
+    };
+    let mut previous: Option<AlignmentSearchResult> = None;
+    for _ in 0..3 {
+        let mut result = search_alignment(
+            &request,
+            &settings,
+            &SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE),
+        )
+        .unwrap();
+        metrics::assert_well_formed(&result);
+        assert_eq!(result.completion, Completion::Complete);
+        assert_eq!(result.provenance.settings.top_k, 5);
+        assert_eq!(result.provenance.input_revisions, [1, 2]);
+        assert_eq!(result.provenance.algorithm_version, 40);
+        assert_eq!(result.work.retained_poses as usize, result.candidates.len());
+        for family in &result.work.families {
+            assert!(family.retained <= family.examined);
+        }
+        // Wall time is the only field excluded from the comparison.
+        result.work.elapsed = Duration::ZERO;
+        if let Some(previous) = &previous {
+            assert_eq!(previous, &result);
+        }
+        previous = Some(result);
+    }
+}
+
+/// An ended search returns finite poses, says why, and certifies nothing.
+#[test]
+fn an_ended_search_returns_what_it_has() {
+    let fixed = arch::dental_arch(&arch::ArchSpec::default());
+    let moving = operators::rigid_offset(
+        &operators::resample_density(&fixed, 1.),
+        Rigid::new(DQuat::from_rotation_x(0.6), DVec3::new(5., 2., -3.)),
+    );
+    let request = input(moving.soup(), fixed.soup());
+    let expired = SearchSettings {
+        wall_limit: Duration::ZERO,
+        ..SearchSettings::default()
+    };
+    let result = search_alignment(&request, &expired, &SearchControl::default()).unwrap();
+    metrics::assert_well_formed(&result);
+    assert_eq!(result.completion, Completion::Deadline);
+    assert!(
+        result.candidates[0]
+            .reasons
+            .contains(&EvidenceReason::BudgetExhausted)
+    );
+    assert!(
+        result
+            .candidates
+            .iter()
+            .all(|c| c.confidence != Confidence::Verified)
+    );
+    assert!(result.work.elapsed < Duration::from_secs(2));
+
+    let control = SearchControl::default();
+    control.cancel();
+    let result = search_alignment(&request, &SearchSettings::default(), &control).unwrap();
+    metrics::assert_well_formed(&result);
+    assert_eq!(result.completion, Completion::Cancelled);
+    assert!(
+        result.candidates[0]
+            .reasons
+            .contains(&EvidenceReason::BudgetExhausted)
+    );
+    assert!(
+        result
+            .candidates
+            .iter()
+            .all(|c| c.confidence != Confidence::Verified)
+    );
+}
+
+/// Landmarks supply a motion of their own; refusals are reported and the search
+/// goes on.
+#[test]
+fn landmarks_are_used_or_their_refusal_is_reported() {
+    let fixed = arch::dental_arch(&arch::ArchSpec::default());
+    let truth = Rigid::new(
+        DQuat::from_axis_angle(DVec3::new(0.5, -0.3, 0.8).normalize(), 2.2),
+        DVec3::new(20., 8., -11.),
+    );
+    let moving = operators::rigid_offset(&operators::resample_density(&fixed, 1.), truth);
+    // Three clicked places of the moving scan, with the outer two a fraction of a millimeter off.
+    let count = moving.positions.len() / 3;
+    let pairs: Vec<PointPair> = [count / 7, count / 2, count * 6 / 7]
+        .into_iter()
+        .enumerate()
+        .map(|(k, vertex)| {
+            let moved = moving.point(vertex);
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "k is a landmark index below three"
+            )]
+            let slip = DVec3::new(0.2, -0.15, 0.1) * (k as f64 - 1.);
+            PointPair {
+                moving_local: moved,
+                fixed_local: truth.apply(moved) + slip,
+                normals_local: None,
+            }
+        })
+        .collect();
+    let mut request = input(moving.soup(), fixed.soup());
+    request.landmarks = &pairs;
+    let result = search(&request);
+    metrics::assert_well_formed(&result);
+    assert_eq!(result.completion, Completion::Complete);
+    assert!(
+        result
+            .work
+            .families
+            .iter()
+            .any(|family| { family.family == SeedOrigin::Landmarks && family.examined == 1 })
+    );
+    let probes: Vec<DVec3> = (0..count).step_by(97).map(|i| moving.point(i)).collect();
+    let error = metrics::probe_error(result.candidates[0].pose, truth, &probes);
+    assert!(
+        error[0] < 0.05,
+        "landmarks lead the local search home: {error:?}"
+    );
+    assert!(matches!(
+        result.candidates[0].evidence.score,
+        Metric::Measured(_)
+    ));
+
+    // Three clicks on one line leave the turn about that line undetermined,
+    // so the landmark fit is rejected as degenerate.
+    let line: Vec<PointPair> = (0..3)
+        .map(|k| PointPair {
+            moving_local: DVec3::new(f64::from(k) * 5., 0., 0.),
+            fixed_local: DVec3::new(f64::from(k) * 5., 1., 0.),
+            normals_local: None,
+        })
+        .collect();
+    request.landmarks = &line;
+    let result = search(&request);
+    metrics::assert_well_formed(&result);
+    assert_eq!(result.completion, Completion::Complete);
+    assert!(result.candidates[0].reasons.iter().any(|reason| matches!(
+        reason,
+        EvidenceReason::LandmarkRejected(FitRejection::Degenerate { .. })
+    )));
+    assert!(
+        result
+            .work
+            .families
+            .iter()
+            .all(|family| family.family != SeedOrigin::Landmarks || family.examined == 0)
+    );
+}

@@ -1,0 +1,45 @@
+//! Scan-to-scan registration and deviation metrology for dental meshes; geometry is borrowed
+//! and only the exclusion mask is written.
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    test,
+    expect(clippy::float_cmp, reason = "unit tests compare exact values")
+)]
+
+mod confidence;
+mod deviation;
+mod deviation_display;
+mod mask;
+mod observability;
+mod pairs;
+mod registration;
+mod rigid;
+mod sample;
+mod search;
+mod search_control;
+mod search_input;
+mod search_result;
+
+pub use deviation::{
+    DeviationMap, DeviationSettings, DeviationStats, DeviationSummary, MIN_MEASURED, NO_DATA_COLOR,
+    Orientation, RampMode, RampSettings, Unmeasured, Validity, deviation, deviation_colors,
+    deviation_stats, ramp_color, suggested_scale_mm,
+};
+pub use deviation_display::{DISPLAY_PASSES, display_map, display_map_cancellable};
+pub use mask::{EXCLUDED, INCLUDED, MaskEdit, apply_brush, invert, set_all};
+pub use observability::{Observability, observability};
+pub use occluview_geometry::surface::{CancelFlag, Soup, SurfaceHit, SurfaceIndex};
+pub use pairs::{FitBounds, FitRejection, MAX_PAIRS, PairFit, fit_pairs};
+pub use rigid::Rigid;
+pub use sample::bounds_of;
+pub use search::search_alignment;
+pub use search_control::SearchControl;
+pub use search_input::{
+    AlignmentInput, AlignmentInputError, InputField, MeshInput, NormalPolicy, PointPair,
+    RegionPolicy, SearchProfile, SearchSettings,
+};
+pub use search_result::{
+    AlignmentCandidate, AlignmentSearchResult, CandidateEvidence, CandidateId, Completion,
+    Confidence, EvidenceReason, FamilyEvidence, InputCheck, Metric, MissingReason, PassStatus,
+    RefinementTermination, ResidualSummary, SearchProvenance, SearchWork, SeedOrigin,
+};

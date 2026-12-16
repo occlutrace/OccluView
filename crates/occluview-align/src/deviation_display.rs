@@ -1,0 +1,247 @@
+//! Deviation-map display smoothing: neighbor-averaged copy for rendering, validity unchanged.
+
+use rayon::prelude::*;
+
+use occluview_geometry::coincident_position_key;
+use occluview_geometry::surface::{CancelFlag, Soup};
+
+use crate::{DeviationMap, Validity};
+
+/// Neighbor-averaging passes; each pass reaches one triangle-edge ring farther.
+pub const DISPLAY_PASSES: usize = 3;
+
+/// Softened copy of `map` for display; a vertex-count mismatch returns a clone, and
+/// `validity` is copied unchanged.
+#[must_use]
+pub fn display_map(map: &DeviationMap, moving: Soup<'_>) -> DeviationMap {
+    display_map_cancellable(map, moving, &CancelFlag::new()).unwrap_or_else(|| map.clone())
+}
+
+/// Softened copy of `map`, or `None` when `cancel` fires; a vertex-count mismatch
+/// returns a clone and `validity` is copied unchanged.
+#[must_use]
+pub fn display_map_cancellable(
+    map: &DeviationMap,
+    moving: Soup<'_>,
+    cancel: &CancelFlag,
+) -> Option<DeviationMap> {
+    if cancel.is_cancelled() {
+        return None;
+    }
+    let count = moving.vertex_count();
+    if map.signed_mm.len() != count || map.validity.len() != count || count == 0 {
+        let copy = map.clone();
+        return (!cancel.is_cancelled()).then_some(copy);
+    }
+    let sites = PositionSites::build(moving, map, cancel)?;
+    let mut shown = sites.values.clone();
+    let mut next = shown.clone();
+    for _ in 0..DISPLAY_PASSES {
+        next.par_iter_mut().enumerate().for_each(|(site, out)| {
+            if cancel.is_cancelled() || !sites.measured[site] {
+                return;
+            }
+            let mut sum = f64::from(shown[site]);
+            let mut members = 1.0_f64;
+            for &other in sites.neighbour_sites(site) {
+                let other = other as usize;
+                if sites.measured[other] {
+                    sum += f64::from(shown[other]);
+                    members += 1.0;
+                }
+            }
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a mean of finite f32 values stays in the f32 range"
+            )]
+            {
+                *out = (sum / members) as f32;
+            }
+        });
+        if cancel.is_cancelled() {
+            return None;
+        }
+        std::mem::swap(&mut shown, &mut next);
+    }
+    let displayed = DeviationMap {
+        signed_mm: map
+            .signed_mm
+            .iter()
+            .zip(&sites.vertex_site)
+            .zip(&map.validity)
+            .map(|((raw, &site), state)| {
+                if *state == Validity::Measured && raw.is_finite() {
+                    shown[site as usize]
+                } else {
+                    *raw
+                }
+            })
+            .collect(),
+        validity: map.validity.clone(),
+    };
+    (!cancel.is_cancelled()).then_some(displayed)
+}
+
+struct PositionSites {
+    vertex_site: Vec<u32>,
+    values: Vec<f32>,
+    measured: Vec<bool>,
+    offsets: Vec<usize>,
+    edges: Vec<u32>,
+}
+
+impl PositionSites {
+    fn build(moving: Soup<'_>, map: &DeviationMap, cancel: &CancelFlag) -> Option<Self> {
+        let (vertex_site, values, measured) = Self::welded_sites(moving, map, cancel)?;
+        let sites = values.len();
+        let pairs = Self::edge_pairs(moving, &vertex_site, cancel)?;
+        let (offsets, edges) = Self::adjacency(&pairs, sites, cancel)?;
+        Some(Self {
+            vertex_site,
+            values,
+            measured,
+            offsets,
+            edges,
+        })
+    }
+
+    fn welded_sites(
+        moving: Soup<'_>,
+        map: &DeviationMap,
+        cancel: &CancelFlag,
+    ) -> Option<(Vec<u32>, Vec<f32>, Vec<bool>)> {
+        let count = moving.vertex_count();
+        let position = |vertex: usize| {
+            let at = vertex * 3;
+            [
+                moving.positions[at],
+                moving.positions[at + 1],
+                moving.positions[at + 2],
+            ]
+        };
+        let mut order: Vec<([i32; 3], u32)> = (0..count)
+            .into_par_iter()
+            .map(|vertex| {
+                if cancel.is_cancelled() {
+                    return ([i32::MIN; 3], u32::MAX);
+                }
+                (
+                    coincident_position_key(position(vertex)),
+                    u32::try_from(vertex).unwrap_or(u32::MAX),
+                )
+            })
+            .collect();
+        if cancel.is_cancelled() {
+            return None;
+        }
+        order.par_sort_unstable();
+        if cancel.is_cancelled() {
+            return None;
+        }
+
+        let mut site_of = vec![0_u32; count];
+        let mut values: Vec<f32> = Vec::new();
+        let mut live: Vec<bool> = Vec::new();
+        let mut previous: Option<[i32; 3]> = None;
+        for (ordinal, (key, vertex)) in order.iter().enumerate() {
+            if ordinal.is_multiple_of(1024) && cancel.is_cancelled() {
+                return None;
+            }
+            if previous != Some(*key) {
+                values.push(0.0);
+                live.push(false);
+                previous = Some(*key);
+            }
+            let site = values.len() - 1;
+            site_of[*vertex as usize] = u32::try_from(site).unwrap_or(u32::MAX);
+            if !live[site] && map.validity[*vertex as usize] == Validity::Measured {
+                let value = map.signed_mm[*vertex as usize];
+                if value.is_finite() {
+                    live[site] = true;
+                    values[site] = value;
+                }
+            }
+        }
+
+        Some((site_of, values, live))
+    }
+
+    fn edge_pairs(moving: Soup<'_>, site_of: &[u32], cancel: &CancelFlag) -> Option<Vec<u64>> {
+        let mut pairs: Vec<u64> = moving
+            .indices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .flat_map(|triangle| {
+                if cancel.is_cancelled() {
+                    return [(None, None), (None, None), (None, None)];
+                }
+                let corner = |slot: usize| {
+                    usize::try_from(triangle[slot])
+                        .ok()
+                        .and_then(|vertex| site_of.get(vertex).copied())
+                };
+                let (a, b, c) = (corner(0), corner(1), corner(2));
+                [(a, b), (b, c), (c, a)]
+            })
+            .filter_map(|(from, to)| {
+                let (from, to) = (from?, to?);
+                (from != to).then(|| (u64::from(from.min(to)) << 32) | u64::from(from.max(to)))
+            })
+            .collect();
+        if cancel.is_cancelled() {
+            return None;
+        }
+        pairs.par_sort_unstable();
+        if cancel.is_cancelled() {
+            return None;
+        }
+        pairs.dedup();
+        Some(pairs)
+    }
+
+    fn adjacency(
+        pairs: &[u64],
+        sites: usize,
+        cancel: &CancelFlag,
+    ) -> Option<(Vec<usize>, Vec<u32>)> {
+        let mut degree = vec![0_usize; sites + 1];
+        for (ordinal, pair) in pairs.iter().enumerate() {
+            if ordinal.is_multiple_of(1024) && cancel.is_cancelled() {
+                return None;
+            }
+            degree[(pair >> 32) as usize] += 1;
+            degree[(pair & 0xFFFF_FFFF) as usize] += 1;
+        }
+        let mut offsets = vec![0_usize; sites + 1];
+        for site in 0..sites {
+            if site.is_multiple_of(1024) && cancel.is_cancelled() {
+                return None;
+            }
+            offsets[site + 1] = offsets[site] + degree[site];
+        }
+        if cancel.is_cancelled() {
+            return None;
+        }
+        let mut cursor = offsets.clone();
+        let mut edges = vec![0_u32; offsets[sites]];
+        for (ordinal, pair) in pairs.iter().enumerate() {
+            if ordinal.is_multiple_of(1024) && cancel.is_cancelled() {
+                return None;
+            }
+            let (low, high) = ((pair >> 32) as usize, (pair & 0xFFFF_FFFF) as usize);
+            edges[cursor[low]] = u32::try_from(high).unwrap_or(u32::MAX);
+            cursor[low] += 1;
+            edges[cursor[high]] = u32::try_from(low).unwrap_or(u32::MAX);
+            cursor[high] += 1;
+        }
+        Some((offsets, edges))
+    }
+
+    fn neighbour_sites(&self, site: usize) -> &[u32] {
+        &self.edges[self.offsets[site]..self.offsets[site + 1]]
+    }
+}
+
+#[cfg(test)]
+mod tests;

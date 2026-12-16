@@ -1,0 +1,44 @@
+//! A physically scaled scan stays below `Probable` confidence.
+mod support;
+
+use occluview_align::{
+    CancelFlag, Completion, Confidence, EvidenceReason, SearchControl, SearchSettings,
+    search_alignment,
+};
+
+use support::{TEST_SEARCH_SAFETY_ALLOWANCE, alignment_input, arch, operators};
+
+#[test]
+fn incomplete_scale_conflict_cannot_publish_probable() {
+    let spec = arch::ArchSpec {
+        grid: [40, 10],
+        asymmetry_seed: 1,
+        ..arch::ArchSpec::default()
+    };
+    let fixed = arch::dental_arch(&spec);
+    // A uniform 10% scale difference is the suspected unit conflict.
+    let moving = operators::scale_geometry(&operators::resample_density(&fixed, 1.), 1.1);
+    let result = search_alignment(
+        &alignment_input(moving.soup(), fixed.soup()),
+        &SearchSettings {
+            wall_limit: TEST_SEARCH_SAFETY_ALLOWANCE,
+            ..SearchSettings::default()
+        },
+        &SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE),
+    )
+    .unwrap();
+    assert!(!result.candidates.is_empty());
+    assert_eq!(result.completion, Completion::Complete);
+    assert!(
+        result.candidates[0]
+            .reasons
+            .contains(&EvidenceReason::SuspectedUnitsOrDeformation)
+    );
+    assert!(result.candidates.iter().all(|candidate| {
+        candidate.pose.is_finite()
+            && matches!(
+                candidate.confidence,
+                Confidence::Weak | Confidence::Ambiguous
+            )
+    }));
+}
