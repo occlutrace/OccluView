@@ -9,6 +9,9 @@ use crate::ui::theme;
 
 const ANCHOR_HALO_PX: f32 = 4.5;
 
+/// Default upward normal when two label anchors coincide.
+const FALLBACK_NORMAL_Y: f32 = -1.0;
+
 const ANCHOR_DOT_PX: f32 = 2.75;
 
 const SEGMENT_STROKE_PX: f32 = 1.4;
@@ -135,7 +138,9 @@ fn label_center_beside(
 ) -> egui::Pos2 {
     let mid = a.lerp(b, 0.5);
     let mut normal = normalized_direction(b - a)
-        .map_or(egui::vec2(0.0, -1.0), |along| egui::vec2(-along.y, along.x));
+        .map_or(egui::vec2(0.0, FALLBACK_NORMAL_Y), |along| {
+            egui::vec2(-along.y, along.x)
+        });
     let flip = match away_from {
         Some(other) => (other - mid).dot(normal) > 0.0,
         // Horizontal segment: label above.

@@ -13,8 +13,9 @@ Rank: 5
   `occluview-align`, `occluview-contact`, `occluview-sculpt`,
   `occluview-render`, `occluview-ui`, and `occluview-update`, plus `eframe`,
   `egui`, `glam`, `rayon`, `serde`, `serde_json`, `anyhow`, and `tracing`.
-  Platform crates for Linux, macOS, and Windows are target-specific
-  dependencies.
+  `raw-window-handle` is a runtime dependency for the single-instance handoff;
+  `tracing-subscriber` is an optional `test-support` dependency. Platform
+  crates for Linux, macOS, and Windows are target-specific dependencies.
 - Belongs here: tool controllers and overlays for align, bridge split, contact,
   cut, measure, mesh editing, sculpt, layer overlays, viewer math, desktop
   integration, and the scene identity types shared with the workspace.

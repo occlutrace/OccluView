@@ -17,6 +17,10 @@ workspace = true
 name = "occluview_ui"
 path = "src/lib.rs"
 
+[features]
+# Exposes test-only locale constructors to workspace test builds.
+test-support = []
+
 [dependencies]
 occluview-core    = { workspace = true }
 occluview-formats = { workspace = true }

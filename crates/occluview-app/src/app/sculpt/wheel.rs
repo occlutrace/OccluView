@@ -10,6 +10,13 @@ const WHEEL_NOTCH_POINTS: f32 = 40.0;
 
 const WHEEL_GESTURE_GAP_SEC: f64 = 0.3;
 
+/// Negative scroll direction step.
+const WHEEL_NEGATIVE_STEP: f32 = -1.0;
+
+fn wheel_direction(sign: f32) -> f32 {
+    if sign > 0.0 { 1.0 } else { WHEEL_NEGATIVE_STEP }
+}
+
 pub(super) fn claim_modified_sculpt_wheel(ctx: &egui::Context, scene_key: SceneKey) -> bool {
     collect_sculpt_wheel_notches(ctx, scene_key).0
 }
@@ -96,7 +103,7 @@ fn collect_sculpt_wheel_notches(
                     if scroll.abs() >= WHEEL_NOTCH_POINTS {
                         accumulator.travel = 0.0;
                         accumulator.last_at = None;
-                        Some(if scroll > 0.0 { 1.0 } else { -1.0 })
+                        Some(wheel_direction(scroll))
                     } else {
                         if accumulator
                             .last_at
@@ -112,14 +119,14 @@ fn collect_sculpt_wheel_notches(
                         } else {
                             let travel_direction = accumulator.travel.signum();
                             accumulator.travel -= travel_direction * WHEEL_NOTCH_POINTS;
-                            Some(if travel_direction > 0.0 { 1.0 } else { -1.0 })
+                            Some(wheel_direction(travel_direction))
                         }
                     }
                 }
                 egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => {
                     accumulator.travel = 0.0;
                     accumulator.last_at = None;
-                    Some(if scroll > 0.0 { 1.0 } else { -1.0 })
+                    Some(wheel_direction(scroll))
                 }
             };
             if let Some(direction) = direction {

@@ -19,6 +19,9 @@ pub(super) const RADIUS_WHEEL_STEP: f32 = 1.1;
 
 const NORMAL_SMOOTH_BLEND: f32 = 0.68;
 
+/// Clip plane sign when the kept side faces the opposite normal.
+const CLIP_KEEP_NEGATIVE_SIGN: f32 = -1.0;
+
 pub(super) const CENTER_GRAB_RADIUS_PX: f32 = 14.0;
 
 pub(super) const RIM_GRAB_RADIUS_PX: f32 = 11.0;
@@ -366,7 +369,11 @@ impl CutManipulator {
             } => (*pose, camera_keep_side(pose, eye)),
             _ => return None,
         };
-        let sign = if keep_positive { 1.0 } else { -1.0 };
+        let sign = if keep_positive {
+            1.0
+        } else {
+            CLIP_KEEP_NEGATIVE_SIGN
+        };
         let normal = (pose.plane_normal * sign).normalize_or_zero();
         if normal.length_squared() <= f32::EPSILON {
             return None;

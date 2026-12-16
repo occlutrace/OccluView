@@ -20,6 +20,12 @@ use crate::viewer::project_world_to_viewport;
 
 const MARKER_RADIUS_PX: f32 = 6.0;
 
+/// Sign of the opposite barb side on the second arrow stroke.
+const OPPOSITE_SIDE_SIGN: f32 = -1.0;
+
+/// Lower bound of the signed legend value ramp.
+const SIGNED_RAMP_MIN: f64 = -1.0;
+
 /// Stroke width of pair lines, pending lines, and the turn ball outline.
 const OVERLAY_STROKE_PX: f32 = 1.1;
 
@@ -152,7 +158,7 @@ fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: 
     let direction = along / length;
     let tip = to - direction * (MARKER_RADIUS_PX + 1.0);
     let (sin, cos) = SPREAD.sin_cos();
-    for side in [1.0_f32, -1.0] {
+    for side in [1.0_f32, OPPOSITE_SIDE_SIGN] {
         let barb = egui::vec2(
             direction.x.mul_add(cos, direction.y * sin * side),
             direction.y.mul_add(cos, -direction.x * sin * side),
@@ -199,7 +205,7 @@ pub(in crate::align) fn legend_value_mm(
     let fraction = step as f64 / (steps.max(2) - 1) as f64;
     match mode {
         RampMode::Magnitude => fraction * scale_mm,
-        RampMode::Signed => fraction.mul_add(2.0, -1.0) * scale_mm,
+        RampMode::Signed => fraction.mul_add(2.0, SIGNED_RAMP_MIN) * scale_mm,
     }
 }
 

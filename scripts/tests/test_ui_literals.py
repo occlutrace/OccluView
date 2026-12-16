@@ -42,6 +42,19 @@ class UiLiteralTests(unittest.TestCase):
             self.assertEqual(len(problems), 1)
             self.assertIn("0x10", problems[0])
 
+    def test_octal_and_negative_literals_are_checked(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "panel.rs"
+            source.write_text(
+                "//! Panel.\nfn draw() { let _ = 0o700; let _ = -1.0; }\n",
+                encoding="utf-8",
+            )
+            problems = literals.check(root)
+            self.assertEqual(len(problems), 2)
+            self.assertTrue(any("0o700" in problem for problem in problems))
+            self.assertTrue(any("-1.0" in problem for problem in problems))
+
     def test_theme_and_test_files_are_exempt(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

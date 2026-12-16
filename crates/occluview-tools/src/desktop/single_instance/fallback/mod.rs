@@ -32,6 +32,14 @@ const ORPHAN_FILE_MAX_AGE: Duration = Duration::from_secs(120);
 
 const MAX_ORPHAN_FILES_SCANNED_PER_POLL: usize = 32;
 
+#[cfg(unix)]
+/// Private permission mode for the handoff queue directory.
+const PRIVATE_DIR_MODE: u32 = 0o700;
+
+#[cfg(unix)]
+/// Private permission mode for handoff request files.
+const PRIVATE_FILE_MODE: u32 = 0o600;
+
 static NEXT_REQUEST_NONCE: AtomicU64 = AtomicU64::new(0);
 
 static NEXT_ORPHAN_SCAN_START: AtomicU64 = AtomicU64::new(0);
@@ -69,7 +77,7 @@ fn ensure_private_dir(dir: &Path) -> io::Result<()> {
     builder.recursive(true);
     #[cfg(unix)]
     {
-        builder.mode(0o700);
+        builder.mode(PRIVATE_DIR_MODE);
     }
     builder.create(dir)?;
     #[cfg(unix)]
@@ -81,7 +89,7 @@ fn ensure_private_dir(dir: &Path) -> io::Result<()> {
                 "single-instance queue directory is not a directory",
             ));
         }
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(PRIVATE_DIR_MODE))?;
     }
     Ok(())
 }
@@ -92,7 +100,7 @@ fn write_private_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
+        options.mode(PRIVATE_FILE_MODE);
     }
     let mut file = options.open(path)?;
     file.write_all(bytes)

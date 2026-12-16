@@ -286,11 +286,13 @@ impl LocaleManager {
     }
 
     /// English manager without a state directory.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn for_tests() -> Self {
         Self::startup(None, &FixedLocaleSource(Vec::new())).0
     }
 
     /// Manager for a fixed preferred language list without a state directory.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn for_tests_in(languages: &[&'static str]) -> Self {
         Self::startup(None, &FixedLocaleSource(languages.to_vec())).0
     }

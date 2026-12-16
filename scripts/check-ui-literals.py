@@ -19,7 +19,8 @@ EXEMPT_FILES = {"ui/theme.rs", "ui/palette.rs"}
 UI_CRATES = {"occluview-app", "occluview-ui", "occluview-tools"}
 CRATE_SOURCE_DEPTH = 3
 NUMBER = re.compile(
-    r"(?<![\w.])(0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)"
+    r"(?<![\w.])(-?(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|"
+    r"\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?))"
     r"(?:[a-zA-Z_][a-zA-Z0-9_]*)?"
 )
 CONST_START = re.compile(r"\b(?:const|static)\s+[A-Za-z_][A-Za-z0-9_]*\s*:")
@@ -159,7 +160,7 @@ def numeric_value(token: str) -> float | None:
     """Return the numeric value of a literal token, or None if unparseable."""
     cleaned = token.replace("_", "")
     try:
-        if cleaned.lower().startswith(("0x", "0b")):
+        if cleaned.lstrip("-").lower().startswith(("0x", "0b", "0o")):
             return float(int(cleaned, 0))
         return float(cleaned)
     except ValueError:

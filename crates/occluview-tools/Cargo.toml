@@ -20,7 +20,7 @@ path = "src/lib.rs"
 
 [features]
 # Enables app-side test helpers and test-only state-directory redirection.
-test-support = ["dep:tracing-subscriber"]
+test-support = ["dep:tracing-subscriber", "occluview-ui/test-support"]
 
 [dependencies]
 occluview-align = { workspace = true }
@@ -49,6 +49,7 @@ raw-window-handle = "0.6.2"
 # Test-only: shared core fixtures and the optional tracing subscriber helper.
 [dev-dependencies]
 occluview-core      = { workspace = true, features = ["test-support"] }
+occluview-ui        = { workspace = true, features = ["test-support"] }
 tracing-subscriber  = { workspace = true }
 
 # Linux window raise for the file handoff; see activation.rs.

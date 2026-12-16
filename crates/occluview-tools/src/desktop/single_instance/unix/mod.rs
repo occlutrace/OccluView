@@ -22,6 +22,12 @@ const SOCKET_NAME: &str = "open-requests.sock";
 
 const LOCK_FILE_NAME: &str = "single-instance.lock";
 
+/// Private permission mode for the socket parent directory.
+const PRIVATE_DIR_MODE: u32 = 0o700;
+
+/// Private permission mode for the socket file.
+const PRIVATE_FILE_MODE: u32 = 0o600;
+
 /// Timeout for one socket read, so a peer that sends nothing times out.
 const SOCKET_READ_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -194,11 +200,11 @@ fn bind_socket_listener() -> std::io::Result<UnixListener> {
 fn bind_listener_at(path: &Path) -> std::io::Result<UnixListener> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
-        std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))?;
+        std::fs::set_permissions(parent, std::fs::Permissions::from_mode(PRIVATE_DIR_MODE))?;
     }
     occluview_formats::remove_best_effort(path);
     let listener = UnixListener::bind(path)?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(PRIVATE_FILE_MODE))?;
     Ok(listener)
 }
 

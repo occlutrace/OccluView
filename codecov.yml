@@ -22,6 +22,11 @@ ignore:
   - "crates/**/*_tests.rs"
   - "crates/**/primary_ui_tests/**"
   - "crates/**/tool_cross_tests/**"
+  - "crates/**/input_ownership_tests/**"
+  - "crates/**/app_test_support.rs"
+  - "crates/**/test_fixtures.rs"
+  - "crates/**/test_api.rs"
+  - "crates/**/test_support/**"
   - "crates/**/dev/**"
 
 comment:

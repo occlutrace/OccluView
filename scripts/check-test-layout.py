@@ -34,7 +34,17 @@ def source_files(root: Path) -> list[Path]:
 
 def is_test_file(relative: Path) -> bool:
     """Return whether a path holds tests, fixtures, or test support code."""
-    if any(part in {"tests", "primary_ui_tests", "test_support"} for part in relative.parts):
+    if any(
+        part
+        in {
+            "tests",
+            "primary_ui_tests",
+            "tool_cross_tests",
+            "input_ownership_tests",
+            "test_support",
+        }
+        for part in relative.parts
+    ):
         return True
     name = relative.name
     return (

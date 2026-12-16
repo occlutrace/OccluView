@@ -30,6 +30,9 @@ python3 scripts/check-ui-literals.py
 python3 scripts/check-commit-messages.py
 python3 scripts/check-changelog.py
 cargo machete
+ruff check scripts
+ruff format --check scripts
+mypy
 typos
 reuse lint
 lychee --no-progress --accept 200,204,206,301,302,403,429 \
