@@ -1,0 +1,323 @@
+//! Close-Holes tests.
+
+use std::collections::BTreeMap;
+use std::f32::consts::TAU;
+use std::sync::Arc;
+
+use glam::Vec3;
+
+use occluview_core::{CoreError, Mesh, Scene, SceneMesh, ScenePickHit};
+use occluview_mesh_edit::{FaceSelection, MeshEditReport};
+
+use crate::app::layer_edits::{
+    apply_visible_selected_face_mesh_edit_action_for_test,
+    apply_visible_selected_face_mesh_edit_action_with_limit,
+};
+use crate::edit_mode::{EditModeController, StructuralHistoryStep};
+use crate::i18n::LocaleManager;
+use crate::layer_actions::LayerContextAction;
+
+use super::super::whole_mesh::{apply_layer_mesh_edit, close_holes_in_mesh, close_holes_status};
+use super::{request, vertex};
+
+fn scene_with_a_tube() -> Option<Scene> {
+    let mut vertices = Vec::new();
+    for ring in 0..2 {
+        let (radius, z) = if ring == 0 { (4.0, 0.0) } else { (0.5, 2.0) };
+        for step in 0..8 {
+            let angle = TAU * f32::from(u8::try_from(step).unwrap_or(0)) / 8.0;
+            vertices.push(vertex(radius * angle.cos(), radius * angle.sin(), z));
+        }
+    }
+    let mut indices = Vec::new();
+    for step in 0..8u32 {
+        let next = (step + 1) % 8;
+        let (a, b, c, d) = (step, next, 8 + step, 8 + next);
+        indices.extend_from_slice(&[a, b, c, b, d, c]);
+    }
+    let mesh = Mesh::new(Some("tube".into()), vertices, indices).ok()?;
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    Some(scene)
+}
+
+fn bottom_rim_selection() -> FaceSelection {
+    FaceSelection::new((0..16).map(|face| face % 2 == 0).collect())
+}
+
+fn boundary_edge_count(indices: &[u32]) -> usize {
+    let mut edges = BTreeMap::<(u32, u32), usize>::new();
+    for triangle in indices.as_chunks::<3>().0 {
+        for [first, second] in [
+            [triangle[0], triangle[1]],
+            [triangle[1], triangle[2]],
+            [triangle[2], triangle[0]],
+        ] {
+            let edge = if first < second {
+                (first, second)
+            } else {
+                (second, first)
+            };
+            *edges.entry(edge).or_default() += 1;
+        }
+    }
+    edges.values().filter(|count| **count == 1).count()
+}
+
+#[test]
+fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
+    let Some(mut scene) = scene_with_a_tube() else {
+        panic!("the tube fixture must build; a test that returns here asserts nothing");
+    };
+    let request = request(&scene, 0, LayerContextAction::CloseHoles);
+    let before = scene.meshes()[0].mesh.triangle_count();
+
+    let no_selection = apply_layer_mesh_edit(&mut scene, request, None);
+    assert!(no_selection.is_ok());
+    let Ok((no_selection_apply, no_selection_report)) = no_selection else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        !no_selection_apply.scene_changed,
+        "Close Holes must not widen an empty selection to the whole mesh"
+    );
+    assert!(no_selection_report.is_none());
+    assert_eq!(scene.meshes()[0].mesh.triangle_count(), before);
+
+    let selection = bottom_rim_selection();
+    let selected = apply_layer_mesh_edit(&mut scene, request, Some(&selection));
+    assert!(selected.is_ok());
+    let Ok((selected_apply, selected_report)) = selected else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(selected_apply.scene_changed);
+    let Some(report) = selected_report else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert_eq!(report.filled_holes, 1);
+    assert_eq!(boundary_edge_count(scene.meshes()[0].mesh.indices()), 8);
+    assert!(scene.meshes()[0].mesh.triangle_count() > before);
+}
+
+#[test]
+fn close_holes_without_selection_is_a_noop() {
+    let Some(mut scene) = scene_with_a_tube() else {
+        panic!("the tube fixture must build; a test that returns here asserts nothing");
+    };
+    let request = request(&scene, 0, LayerContextAction::CloseHoles);
+    let before = scene.meshes()[0].mesh.indices().to_vec();
+    let result = apply_layer_mesh_edit(&mut scene, request, None);
+    assert!(result.is_ok());
+    let Ok((apply, report)) = result else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(!apply.scene_changed);
+    assert!(report.is_none());
+    assert_eq!(scene.meshes()[0].mesh.indices(), before.as_slice());
+}
+
+#[test]
+fn mesh_editor_close_holes_requires_face_selection() {
+    let Some(mut scene) = scene_with_a_tube() else {
+        panic!("the tube fixture must build; a test that returns here asserts nothing");
+    };
+    scene.add(SceneMesh::new(scene.meshes()[0].mesh.clone()));
+    let before = scene.clone();
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+
+    let result = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::CloseHoles,
+    );
+    assert!(result.is_ok(), "mesh-editor close holes failed: {result:?}");
+    let Ok(apply) = result else {
+        panic!("close holes must return an outcome");
+    };
+
+    assert!(
+        !apply.apply.scene_changed,
+        "empty selection must be a no-op"
+    );
+    assert_eq!(
+        scene.meshes()[0].mesh.indices(),
+        before.meshes()[0].mesh.indices()
+    );
+    assert_eq!(
+        scene.meshes()[1].mesh.indices(),
+        before.meshes()[1].mesh.indices()
+    );
+    assert_eq!(edit_mode.undo_layer_id(), None);
+}
+
+#[test]
+fn mesh_editor_close_holes_scopes_to_selected_visible_layers() {
+    let Some(mut scene) = scene_with_a_tube() else {
+        panic!("the tube fixture must build; a test that returns here asserts nothing");
+    };
+    let mut hidden_layer = SceneMesh::new(scene.meshes()[0].mesh.clone());
+    hidden_layer.visible = false;
+    scene.add(hidden_layer);
+    let hidden_before = scene.meshes()[1].clone();
+    let visible_before = scene.meshes()[0].mesh.triangle_count();
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    let visible = scene.meshes()[0].clone();
+    assert!(edit_mode.begin_face_selection(&visible, &scene));
+    for triangle_index in [0, 2, 4, 6] {
+        assert!(edit_mode.select_face_hit(
+            &scene,
+            ScenePickHit {
+                layer_index: 0,
+                layer_id: visible.id(),
+                triangle_index,
+                point: Vec3::ZERO,
+                distance: 1.0,
+            },
+        ));
+    }
+
+    let result = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::CloseHoles,
+    );
+    assert!(result.is_ok(), "mesh-editor close holes failed: {result:?}");
+    let Ok(apply) = result else {
+        panic!("close holes must return an outcome");
+    };
+
+    assert!(apply.apply.scene_changed);
+    assert!(scene.meshes()[0].mesh.triangle_count() > visible_before);
+    assert_eq!(boundary_edge_count(scene.meshes()[0].mesh.indices()), 8);
+    assert!(!scene.meshes()[1].visible);
+    assert_eq!(scene.meshes()[1].id(), hidden_before.id());
+    assert!(
+        Arc::ptr_eq(&hidden_before.mesh, &scene.meshes()[1].mesh),
+        "hidden layer mesh must not be replaced"
+    );
+    assert_eq!(
+        scene.meshes()[1].mesh.indices(),
+        hidden_before.mesh.indices()
+    );
+}
+
+#[test]
+fn close_holes_applies_healing_only_changes_in_menu_and_batch() -> Result<(), CoreError> {
+    for batch in [false, true] {
+        let mesh = Mesh::new(
+            Some("damaged rim".into()),
+            vec![
+                vertex(0.0, 0.0, 0.0),
+                vertex(1.0, 1.0, 0.0),
+                vertex(1.0, 0.0, 0.0),
+                vertex(0.0, 1.0, 0.0),
+                vertex(0.5, 0.5, -1.0),
+                vertex(5.0, 0.0, 0.0),
+                vertex(6.0, 0.0, 0.0),
+                vertex(5.0, 1.0, 0.0),
+            ],
+            vec![4, 0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 5, 6, 7],
+        )?;
+        let mut scene = Scene::new();
+        scene.add(SceneMesh::new(mesh));
+        let request = request(&scene, 0, LayerContextAction::CloseHoles);
+        let selection = FaceSelection::new(vec![true; 5]);
+        let close_result = close_holes_in_mesh(&scene.meshes()[0].mesh, &selection, None)?;
+        assert_eq!(close_result.report.filled_holes, 0);
+        assert_eq!(close_result.report.removed_triangles, 1);
+        assert!(close_result.report.skipped_damaged_rims > 0);
+        if batch {
+            let mut controller = EditModeController::new(4, 1_000_000);
+            let entry = scene.meshes()[0].clone();
+            assert!(controller.begin_face_selection(&entry, &scene));
+            assert!(controller.select_all_faces());
+            let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+                &mut scene,
+                &mut controller,
+                LayerContextAction::CloseHoles,
+            )?;
+            assert!(
+                outcome.apply.scene_changed,
+                "healing is a real undoable edit without a cap"
+            );
+            assert_eq!(controller.undo_len(), 1);
+            let restored = controller.undo_last_scene_edit(&scene, request.layer_id);
+            let StructuralHistoryStep::Restored(restored) = restored else {
+                panic!("a single undo restores the original surface");
+            };
+            assert_eq!(restored.meshes()[0].mesh.triangle_count(), 5);
+        } else {
+            let (apply, _) = apply_layer_mesh_edit(&mut scene, request, Some(&selection))?;
+            assert!(
+                apply.scene_changed,
+                "healing cannot be discarded because no hole closed"
+            );
+        }
+        assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
+    }
+    Ok(())
+}
+
+#[test]
+fn close_holes_status_shows_a_fractional_rim_limit() {
+    let report = MeshEditReport {
+        input_vertices: 3,
+        input_triangles: 1,
+        output_vertices: 3,
+        output_triangles: 1,
+        removed_triangles: 0,
+        filled_holes: 0,
+        skipped_border_rims: 0,
+        skipped_oversize_rims: 1,
+        skipped_damaged_rims: 0,
+        skipped_partial_rims: 0,
+        healed_rims: 0,
+        warnings: Vec::new(),
+    };
+    let status = close_holes_status(
+        "scan",
+        Some(&report),
+        Some(12.5),
+        false,
+        &LocaleManager::for_tests(),
+    );
+    assert!(
+        status.contains("\u{2068}12.5\u{2069} mm limit"),
+        "status was {status:?}"
+    );
+}
+
+#[test]
+fn mesh_editor_close_holes_applies_the_rim_perimeter_limit() {
+    let Some(mut scene) = scene_with_a_tube() else {
+        panic!("the tube fixture must build; a test that returns here asserts nothing");
+    };
+    let before = scene.meshes()[0].mesh.indices().to_vec();
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    let entry = scene.meshes()[0].clone();
+    assert!(edit_mode.begin_face_selection(&entry, &scene));
+    assert!(edit_mode.select_all_faces());
+
+    let result = apply_visible_selected_face_mesh_edit_action_with_limit(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::CloseHoles,
+        Some(1.0),
+    );
+    assert!(
+        result.is_ok(),
+        "close holes with a limit failed: {result:?}"
+    );
+    let Ok(outcome) = result else {
+        panic!("close holes with a limit must return an outcome");
+    };
+    assert!(!outcome.apply.scene_changed);
+    assert_eq!(scene.meshes()[0].mesh.indices(), before.as_slice());
+    assert!(
+        outcome
+            .holes
+            .iter()
+            .any(|(_, report)| report.skipped_oversize_rims > 0),
+        "a 1.0 mm rim limit must skip the oversize tube rims"
+    );
+}
