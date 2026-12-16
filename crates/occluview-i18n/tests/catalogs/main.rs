@@ -1,0 +1,123 @@
+#![expect(
+    clippy::expect_used,
+    reason = "test lookups panic when an embedded catalog or message is missing"
+)]
+
+//! Copy checks for the embedded Fluent catalogs.
+
+use occluview_i18n::Catalog;
+
+use self::german::german_catalog;
+
+mod brazilian;
+
+mod english;
+
+mod french;
+
+mod german;
+
+mod italian;
+
+mod italian_brazilian;
+
+mod russian;
+
+mod spanish;
+
+mod spanish_french;
+
+fn mentions_word(text: &str, word: &str) -> bool {
+    text.split(|c: char| !c.is_alphabetic())
+        .any(|token| token == word)
+}
+
+fn assert_off_state_is_translated(tag: &'static str, translated: &str) {
+    let catalog = Catalog::build(tag).expect("catalog builds");
+    for id in [
+        "meshedit-limit-drag-hint",
+        "sculpt-off",
+        "sculpt-object-off",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        let lower = text.to_lowercase();
+        assert!(!mentions_word(&lower, "off"), "{tag} {id}: {text}");
+        assert!(lower.contains(translated), "{tag} {id}: {text}");
+    }
+}
+
+fn strip_bidi_isolation(text: String) -> String {
+    text.replace(['\u{2068}', '\u{2069}'], "")
+}
+
+fn assert_no_ascii_apostrophes(source: &str) {
+    for line in source.lines() {
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
+        assert!(!line.contains('\''), "{line}");
+    }
+}
+
+#[test]
+fn contact_copy_describes_depth_not_force() {
+    let english = Catalog::build("en").expect("en catalog builds");
+    let german = german_catalog();
+
+    let marks = english
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(marks.contains("contact depth"), "{marks}");
+    assert!(!marks.contains("how hard"), "{marks}");
+
+    let flatten = english
+        .text("contact-flatten-hint")
+        .expect("message is present");
+    assert!(flatten.contains("depth distribution"), "{flatten}");
+    assert!(!flatten.contains("force"), "{flatten}");
+
+    let marks = german
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(marks.contains("Kontakttiefe"), "{marks}");
+    assert!(!marks.contains("Stärke"), "{marks}");
+
+    let flatten = german
+        .text("contact-flatten-hint")
+        .expect("message is present");
+    assert!(flatten.contains("Tiefenverteilung"), "{flatten}");
+    assert!(!flatten.contains("Kraft"), "{flatten}");
+}
+
+#[test]
+fn english_and_german_contact_copy_avoid_physical_load_terms() {
+    for (tag, label, readout, hint_fragment) in [
+        ("en", "red at", "depth", "reaches red"),
+        ("de", "rot bei", "Tiefe", "Rot erreicht"),
+    ] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        let load_label = catalog
+            .text("contact-load-label")
+            .expect("message is present");
+        assert_eq!(load_label, label, "{tag}");
+        let load_readout = catalog
+            .text("contact-readout-load")
+            .expect("message is present");
+        assert_eq!(load_readout, readout, "{tag}");
+        let load_hint = catalog
+            .text("contact-load-hint")
+            .expect("message is present");
+        assert!(load_hint.contains(hint_fragment), "{tag}: {load_hint}");
+        for id in [
+            "contact-mode-approach-hint",
+            "contact-load-hint",
+            "help-hintline-contacts",
+            "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
+        ] {
+            let text = catalog.text(id).expect("message is present").to_lowercase();
+            for banned in ["load", "heavy", "belast"] {
+                assert!(!text.contains(banned), "{tag} {id}: {text}");
+            }
+        }
+    }
+}
