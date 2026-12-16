@@ -1,0 +1,126 @@
+//! Installer verification and handoff to the OS: `msiexec`, `xdg-open` or `open`.
+
+use std::path::Path;
+
+use super::download::{read_artifact, sha256_hex};
+use super::signature::verify_signature;
+use super::{AvailableUpdate, MAX_ARTIFACT_BYTES, UPDATE_PUBKEYS, UpdateError};
+
+/// Verify an installer on disk against the signed manifest.
+///
+/// # Errors
+/// [`UpdateError`] for a missing platform asset, an unreadable or oversized
+/// file, or a hash or signature mismatch.
+pub fn verify_installer(update: &AvailableUpdate, installer: &Path) -> Result<(), UpdateError> {
+    verify_installer_with(update, UPDATE_PUBKEYS, installer)
+}
+
+/// Verify an installer against an explicit key list instead of [`UPDATE_PUBKEYS`].
+///
+/// # Errors
+/// Same as [`verify_installer`].
+pub fn verify_installer_with(
+    update: &AvailableUpdate,
+    pubkeys: &[&str],
+    installer: &Path,
+) -> Result<(), UpdateError> {
+    let artifact = update
+        .artifact
+        .as_ref()
+        .ok_or(UpdateError::NoPlatformAsset)?;
+    let payload = read_artifact(installer, MAX_ARTIFACT_BYTES)?;
+
+    if sha256_hex(&payload) != artifact.sha256 {
+        return Err(UpdateError::BadHash);
+    }
+    verify_signature(pubkeys, &payload, artifact.signature.as_bytes())
+}
+
+/// Verify the installer, then hand it to the OS.
+///
+/// # Errors
+/// Verification failures, spawn failures, or an unsupported installer.
+pub fn verify_and_launch_installer(
+    update: &AvailableUpdate,
+    installer: &Path,
+) -> Result<(), UpdateError> {
+    verify_installer(update, installer)?;
+    launch_installer(installer)
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn macos_installer_command(
+    installer: &Path,
+) -> Result<std::process::Command, UpdateError> {
+    let is_package = installer
+        .extension()
+        .and_then(std::ffi::OsStr::to_str)
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("pkg"));
+    if !is_package {
+        return Err(UpdateError::UnsupportedInstallerFormat);
+    }
+
+    let mut command = std::process::Command::new("/usr/bin/open");
+    command.arg(installer);
+    Ok(command)
+}
+
+fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
+    #[cfg(target_os = "windows")]
+    {
+        windows_installer_command(installer)?
+            .spawn()
+            .map_err(UpdateError::Io)?;
+        Ok(())
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(installer)
+            .spawn()
+            .map_err(UpdateError::Io)?;
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        macos_installer_command(installer)?
+            .spawn()
+            .map_err(UpdateError::Io)?;
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+    {
+        let _ = installer; // The installer path is unused on unsupported platforms.
+        Err(UpdateError::Unsupported)
+    }
+}
+
+/// Build the installer command from `%SystemRoot%\System32`, not a `PATH` lookup;
+/// a relative, traversing or incomplete system root is refused.
+#[cfg(target_os = "windows")]
+pub(super) fn windows_installer_command(
+    installer: &Path,
+) -> Result<std::process::Command, UpdateError> {
+    let system_root = std::env::var_os("SystemRoot").ok_or(UpdateError::Unsupported)?;
+    let system_root = Path::new(&system_root);
+    if !valid_windows_system_root(system_root) {
+        return Err(UpdateError::Unsupported);
+    }
+    let mut command = std::process::Command::new(system_root.join("System32").join("msiexec.exe"));
+    command.arg("/i").arg(installer);
+    Ok(command)
+}
+
+#[cfg(target_os = "windows")]
+pub(super) fn valid_windows_system_root(root: &Path) -> bool {
+    use std::path::Component;
+
+    root.is_absolute()
+        && root.components().all(|component| {
+            matches!(
+                component,
+                Component::Prefix(_) | Component::RootDir | Component::Normal(_)
+            )
+        })
+        && root.join("System32").join("msiexec.exe").is_file()
+}
