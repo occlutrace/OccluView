@@ -1,0 +1,69 @@
+//! macOS single-instance ownership: an advisory file lock in the app state directory.
+
+use std::path::PathBuf;
+
+use anyhow::{Context, Result};
+
+use super::SingleInstance;
+
+const LOCK_FILE_NAME: &str = "single-instance.lock";
+
+pub(super) fn acquire() -> Result<SingleInstance> {
+    let lock_path = lock_file_path().context("locating single-instance lock file")?;
+    acquire_lock_file(lock_path)
+}
+
+fn lock_file_path() -> Option<PathBuf> {
+    crate::desktop::app_paths::app_state_dir().map(|base| base.join(LOCK_FILE_NAME))
+}
+
+fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {
+    super::lock::ensure_lock_directory(&lock_path).context("creating single-instance directory")?;
+
+    let lock_file = super::lock::open_lock_file(&lock_path)
+        .with_context(|| format!("opening single-instance lock {}", lock_path.display()))?;
+
+    let Some(lock_file) = super::lock::try_lock_file(lock_file)? else {
+        return Ok(SingleInstance {
+            lock_file: None,
+            secondary: true,
+        });
+    };
+    Ok(SingleInstance {
+        lock_file: Some(lock_file),
+        secondary: false,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use super::*;
+
+    #[test]
+    fn kernel_lock_selects_secondary_and_releases_with_file_handle() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system time follows the Unix epoch")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "occluview-single-instance-{}-{nonce}.lock",
+            std::process::id()
+        ));
+
+        let primary = acquire_lock_file(path.clone()).expect("first process acquires lock");
+        assert!(!primary.is_secondary());
+
+        let secondary = acquire_lock_file(path.clone()).expect("a duplicate is not an error");
+        assert!(secondary.is_secondary());
+        drop(secondary);
+
+        drop(primary);
+        let restarted = acquire_lock_file(path.clone()).expect("lock is released on drop");
+        assert!(!restarted.is_secondary());
+        drop(restarted);
+
+        assert!(std::fs::remove_file(path).is_ok());
+    }
+}
