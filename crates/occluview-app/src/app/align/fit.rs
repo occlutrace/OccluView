@@ -1,0 +1,65 @@
+use occluview_align::Rigid;
+
+use crate::align::state::FitKey;
+use crate::app::SceneContext;
+use crate::i18n::message_id;
+
+const UNIT_QUATERNION_TOLERANCE: f64 = 2e-12;
+
+impl SceneContext<'_> {
+    pub(in crate::app::align) fn current_fit_key(&self) -> Option<FitKey> {
+        let scene = self.document.scene.as_ref()?;
+        let roles = [
+            self.tools.align.tool.moving_layer()?,
+            self.tools.align.tool.fixed_layer()?,
+        ];
+        if roles[0] == roles[1] {
+            return None;
+        }
+        let moving = super::layer_of(scene, roles[0])?;
+        let fixed = super::layer_of(scene, roles[1])?;
+        Some(FitKey {
+            content_revision: self.document.content_revision,
+            roles,
+            geometry: [moving.mesh.geometry_id(), fixed.mesh.geometry_id()],
+            transforms: [moving.transform, fixed.transform],
+            visible: [moving.visible, fixed.visible],
+            mask_revision: self.tools.align.markings.revision(),
+            influence_radius_bits: self.tools.align.settings.influence_radius_mm.to_bits(),
+            orientation: self.tools.align.settings.orientation,
+        })
+    }
+
+    /// Apply the pending fit's correction as one undo step; false when missing, stale,
+    /// non-finite, non-rigid, or refused.
+    pub(in crate::app::align) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
+        let Some(key) = self.tools.align.pending_fit.take() else {
+            return false;
+        };
+        let rigid_motion = correction.is_finite()
+            && (correction.rotation.length_squared() - 1.).abs() <= UNIT_QUATERNION_TOLERANCE;
+        let absolute = correction.to_affine() * key.transforms[0];
+        let refusal = if self.current_fit_key().as_ref() != Some(&key) {
+            Some(message_id!("align-fit-outdated"))
+        } else if !rigid_motion || !absolute.is_finite() {
+            Some(message_id!("align-reject-nonfinite"))
+        } else if !self.commit_align_affine(absolute) {
+            Some(message_id!("align-status-pose-refused"))
+        } else {
+            None
+        };
+        if let Some(refusal) = refusal {
+            self.tools.align.status = Some(self.ui.locale.tr(refusal));
+        }
+        refusal.is_none()
+    }
+
+    /// True when the landed fit's key still matches the scene.
+    pub(in crate::app::align) fn alignment_measurement_ready(&self) -> bool {
+        self.tools
+            .align
+            .fitted
+            .as_ref()
+            .is_some_and(|fitted| self.current_fit_key().as_ref() == Some(&fitted.key))
+    }
+}

@@ -1,0 +1,488 @@
+//! Exclusion marks on either scan: brush input, its footprint, and whole-mesh mask commands.
+
+use glam::DVec3;
+
+use occluview_align::{EXCLUDED, MaskEdit, Rigid};
+use occluview_core::{SceneMesh, SceneMeshId, Vertex};
+
+use super::{layer_of, mask_identity};
+use crate::align::brush::AlignBrush;
+use crate::align::drag::mm_per_pixel;
+use crate::align::markings::{
+    AlignSide, AutomaticKeep, MARKED_OUT_COLOR, MarkedMesh, MaskCommand, MaskCommandOutcome,
+};
+use crate::align::state::AlignOverlay;
+use crate::app::SceneContext;
+use crate::i18n::message_id;
+use crate::viewer::pick_layer_hit;
+
+fn resize_align_brush_from_wheel(brush: &mut AlignBrush, ctx: &egui::Context) -> bool {
+    // Shifted wheels arrive as horizontal scroll on some platforms.
+    let raw = crate::app::wheel_input::raw_wheel_delta(ctx);
+    let scroll = if raw.y.abs() >= raw.x.abs() {
+        raw.y
+    } else {
+        raw.x
+    };
+    let shift = ctx.input(|input| input.modifiers.shift);
+    if !shift || scroll.abs() < f32::EPSILON {
+        return false;
+    }
+    brush.nudge_radius(scroll.signum());
+    true
+}
+
+fn marked_mesh<'a>(entry: &SceneMesh, positions: &'a [f32], pose: Rigid) -> MarkedMesh<'a> {
+    MarkedMesh {
+        positions,
+        pose,
+        vertex_count: entry.mesh.vertices().len(),
+        geometry: entry.mesh.geometry_id(),
+    }
+}
+
+struct AlignBrushDab<'a> {
+    camera: &'a occluview_core::Camera,
+    scene: &'a occluview_core::Scene,
+    viewport_rect: egui::Rect,
+    pointer: egui::Pos2,
+    radius_mm: f64,
+    erases: bool,
+}
+
+impl SceneContext<'_> {
+    /// Paint or clear under the pointer; returns whether the brush owns the pointer.
+    pub(super) fn handle_align_brush(
+        &mut self,
+        response: &egui::Response,
+        ctx: &egui::Context,
+    ) -> bool {
+        if !self.input_allowed || !self.tools.align.brush.is_armed() {
+            return false;
+        }
+        let primary_down =
+            ctx.input(|input| input.pointer.button_down(egui::PointerButton::Primary));
+        if !primary_down {
+            // Markings changed what would be matched; drop the stale map.
+            if self.tools.align.markings.close_stroke() {
+                self.invalidate_deviation_map(
+                    &self
+                        .ui
+                        .locale
+                        .tr(message_id!("align-status-markings-changed")),
+                );
+                // An armed brush owns the release click, or a dab would also drop an arrow.
+                return true;
+            }
+            if !response.clicked_by(egui::PointerButton::Primary) {
+                return false;
+            }
+        }
+        let Some(pointer) = response
+            .interact_pointer_pos()
+            .or_else(|| ctx.input(|input| input.pointer.hover_pos()))
+        else {
+            return false;
+        };
+        if !self.pointer_on_bare_viewport(ctx, response.rect, pointer) {
+            return false;
+        }
+        let erases = self
+            .tools
+            .align
+            .brush
+            .erases(ctx.input(|input| input.modifiers.shift));
+        let radius_mm = f64::from(self.tools.align.brush.radius_mm());
+        let painted_layers = {
+            let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) else {
+                return false;
+            };
+            self.apply_align_brush_dabs(AlignBrushDab {
+                camera: &camera,
+                scene: &scene,
+                viewport_rect: response.rect,
+                pointer,
+                radius_mm,
+                erases,
+            })
+        };
+        let Some(painted_layers) = painted_layers else {
+            return true;
+        };
+        if !primary_down {
+            self.tools.align.markings.close_stroke();
+        }
+        if painted_layers.is_empty() {
+            return true;
+        }
+        let reason = self
+            .ui
+            .locale
+            .tr(message_id!("align-status-markings-changed"));
+        self.forget_align_fit(&reason);
+        self.tools.align.status = Some(reason);
+        for (layer_id, side) in painted_layers {
+            self.patch_marks_overlay(layer_id, side);
+        }
+        ctx.request_repaint();
+        true
+    }
+
+    fn apply_align_brush_dabs(
+        &mut self,
+        dab: AlignBrushDab<'_>,
+    ) -> Option<Vec<(SceneMeshId, AlignSide)>> {
+        let target = self.tools.align.brush.target();
+        let named: Vec<(AlignSide, SceneMeshId)> = target
+            .sides()
+            .iter()
+            .filter_map(|side| self.side_layer(*side).map(|layer| (*side, layer)))
+            .collect();
+        if named.is_empty() {
+            self.tools.align.status = Some(self.ui.locale.tr(message_id!("brush-no-mesh")));
+            return None;
+        }
+        let mut painted_layers = Vec::new();
+        for (side, layer_id) in named {
+            let Some(hit) = pick_layer_hit(
+                dab.camera,
+                dab.viewport_rect,
+                dab.pointer,
+                dab.scene,
+                layer_id,
+            ) else {
+                continue;
+            };
+            let Some(entry) = layer_of(dab.scene, layer_id) else {
+                continue;
+            };
+            let Some(pose) = Rigid::from_affine(&entry.transform) else {
+                continue;
+            };
+            let center = DVec3::new(
+                f64::from(hit.point.x),
+                f64::from(hit.point.y),
+                f64::from(hit.point.z),
+            );
+            let positions = self.tools.align.geometry.local_positions(entry);
+            let mesh = marked_mesh(entry, &positions, pose);
+            let changed = self.tools.align.markings.dab(
+                side,
+                &mesh,
+                &MaskEdit {
+                    center,
+                    radius_mm: dab.radius_mm,
+                    erase: dab.erases,
+                },
+            );
+            if changed > 0 {
+                painted_layers.push((layer_id, side));
+            }
+        }
+        Some(painted_layers)
+    }
+
+    /// Resize the armed brush by a Shift wheel notch; returns whether the wheel was consumed.
+    pub(super) fn handle_align_brush_wheel(
+        &mut self,
+        response: &egui::Response,
+        ctx: &egui::Context,
+    ) -> bool {
+        if !self.input_allowed || !self.tools.align.brush.is_armed() {
+            return false;
+        }
+        let over_viewport = ctx
+            .pointer_hover_pos()
+            .is_some_and(|pointer| self.pointer_on_bare_viewport(ctx, response.rect, pointer));
+        if !over_viewport {
+            return false;
+        }
+        if !resize_align_brush_from_wheel(&mut self.tools.align.brush, ctx) {
+            return false;
+        }
+        let radius_mm = f64::from(self.tools.align.brush.radius_mm());
+        self.tools.align.status = Some(self.ui.locale.tr_with(
+            message_id!("align-brush-size-status"),
+            &[(
+                "size",
+                &self.ui.locale.number_format().decimal(radius_mm, 1),
+            )],
+        ));
+        ctx.request_repaint();
+        true
+    }
+
+    /// Draw the brush footprint at the pointer; nothing while it is off the bare viewport.
+    pub(super) fn paint_align_brush_cursor(
+        &self,
+        ui: &egui::Ui,
+        viewport_rect: egui::Rect,
+        ctx: &egui::Context,
+    ) {
+        if !self.input_allowed || !self.tools.align.brush.is_armed() {
+            return;
+        }
+        let (Some(camera), Some(pointer)) = (self.render.camera.as_ref(), ctx.pointer_hover_pos())
+        else {
+            return;
+        };
+        if !self.pointer_on_bare_viewport(ctx, viewport_rect, pointer) {
+            return;
+        }
+        let mm_per_pixel = mm_per_pixel(camera.orthographic_height, viewport_rect.height());
+        let radius_px = self.tools.align.brush.radius_mm() / mm_per_pixel;
+        if !radius_px.is_finite() || radius_px < 2.0 {
+            return;
+        }
+        let shift = ctx.input(|input| input.modifiers.shift);
+        let ink = if self.tools.align.brush.erases(shift) {
+            egui::Color32::from_rgb(196, 82, 72)
+        } else {
+            egui::Color32::from_rgb(72, 158, 108)
+        };
+        let canvas = ui.painter();
+        canvas.circle_filled(pointer, radius_px, ink.gamma_multiply(0.10));
+        canvas.circle_stroke(pointer, radius_px, egui::Stroke::new(1.2_f32, ink));
+        canvas.circle_filled(pointer, 1.5, ink.gamma_multiply(0.7));
+    }
+
+    /// Apply one whole-mesh command to every side the target covers, repainting the mark overlay.
+    pub(super) fn apply_align_mask_command(&mut self, command: MaskCommand) {
+        let sides = self.tools.align.brush.target().sides();
+        let mut reached_sides = Vec::new();
+        for side in sides {
+            let taken = {
+                let Some(scene) = self.document.scene.clone() else {
+                    return;
+                };
+                self.side_layer(*side)
+                    .and_then(|layer| layer_of(&scene, layer).map(|entry| (layer, entry.clone())))
+            };
+            let Some((layer, entry)) = taken else {
+                continue;
+            };
+            if let Some(outcome) = self.apply_mask_command_to_side(command, *side, &entry) {
+                self.repaint_marks_overlay(layer, *side);
+                reached_sides.push((*side, outcome));
+            }
+        }
+        if reached_sides.is_empty() {
+            self.tools.align.status = Some(if command == MaskCommand::MarkAutomatic {
+                self.ui
+                    .locale
+                    .tr(message_id!("align-status-place-arrow-first"))
+            } else {
+                self.ui.locale.tr(message_id!("brush-no-mesh"))
+            });
+            return;
+        }
+        let emptied = command == MaskCommand::MarkAutomatic
+            && reached_sides
+                .iter()
+                .any(|(_, outcome)| outcome.marked == 0 && outcome.vertex_count > 0);
+        if emptied {
+            let reason = self.ui.locale.tr(message_id!("align-mask-automatic-empty"));
+            self.tools.align.status = Some(reason.clone());
+            self.forget_align_fit(&reason);
+            return;
+        }
+        let reached: Vec<AlignSide> = reached_sides.iter().map(|(side, _)| *side).collect();
+        self.tools.align.status = Some(self.mask_command_report(command, &reached));
+        self.forget_align_fit(&self.ui.locale.tr(command.report_key()));
+    }
+
+    fn mask_command_report(&self, command: MaskCommand, reached: &[AlignSide]) -> String {
+        let report = self.ui.locale.tr(command.report_key());
+        if reached.len() == AlignSide::BOTH.len() {
+            return report;
+        }
+        let Some(side) = reached.first() else {
+            return report;
+        };
+        let name = self.align_roles().map_or_else(
+            || match side {
+                AlignSide::Moving => self.ui.locale.tr(message_id!("align-brush-moving")),
+                AlignSide::Fixed => self.ui.locale.tr(message_id!("align-brush-fixed")),
+            },
+            |roles| roles.side_name(*side),
+        );
+        self.ui
+            .locale
+            .tr_with(command.report_side_key(), &[("name", &name)])
+    }
+
+    fn apply_mask_command_to_side(
+        &mut self,
+        command: MaskCommand,
+        side: AlignSide,
+        entry: &SceneMesh,
+    ) -> Option<MaskCommandOutcome> {
+        let pose = Rigid::from_affine(&entry.transform)?;
+        let keep: Vec<DVec3> = if command == MaskCommand::MarkAutomatic {
+            self.side_arrow_points(side, entry)
+        } else {
+            Vec::new()
+        };
+        let positions = self.tools.align.geometry.local_positions(entry);
+        let mesh = marked_mesh(entry, &positions, pose);
+        let keep = AutomaticKeep {
+            centres: &keep,
+            radius_mm: f64::from(self.tools.align.brush.auto_radius_mm()),
+        };
+        self.tools
+            .align
+            .markings
+            .apply_command(side, command, &mesh, &keep)
+    }
+
+    fn side_arrow_points(&self, side: AlignSide, entry: &SceneMesh) -> Vec<DVec3> {
+        self.tools
+            .align
+            .tool
+            .pairs()
+            .iter()
+            .map(|pair| match side {
+                AlignSide::Moving => pair.moving.local,
+                AlignSide::Fixed => pair.fixed.local,
+            })
+            .map(|local| {
+                let world = entry.transform.transform_point3(local);
+                DVec3::new(f64::from(world.x), f64::from(world.y), f64::from(world.z))
+            })
+            .collect()
+    }
+
+    fn side_layer(&self, side: AlignSide) -> Option<SceneMeshId> {
+        match side {
+            AlignSide::Moving => self.tools.align.tool.moving_layer(),
+            AlignSide::Fixed => self.tools.align.tool.fixed_layer(),
+        }
+    }
+
+    /// Clear every exclusion mark; a mark overlay is dropped with them.
+    pub(super) fn clear_align_mask(&mut self) {
+        self.tools.align.markings.clear();
+        if self.tools.align.overlay == AlignOverlay::Marks {
+            self.clear_align_overlay();
+        }
+    }
+
+    /// Repaint the mark overlay for the current brush state.
+    pub(super) fn refresh_marks_overlay(&mut self) {
+        if !self.tools.align.brush.is_armed() {
+            if self.tools.align.overlay == AlignOverlay::Marks {
+                self.clear_align_overlay();
+            }
+            self.measure_if_shown();
+            return;
+        }
+        if self.tools.align.overlay == AlignOverlay::Map {
+            self.clear_align_overlay();
+        }
+        if let Some(worker) = self.tools.align.worker.as_ref() {
+            worker.bump_generation();
+        }
+        let mut reached = false;
+        for side in AlignSide::BOTH {
+            if let Some(layer) = self.side_layer(side) {
+                reached |= self.repaint_marks_overlay(layer, side);
+            }
+        }
+        if !reached {
+            self.tools.align.status = Some(self.ui.locale.tr(message_id!("brush-no-mesh")));
+        }
+    }
+
+    fn layer_has_marks(&self, layer: SceneMeshId, side: AlignSide) -> bool {
+        self.document
+            .scene
+            .as_ref()
+            .and_then(|scene| layer_of(scene, layer))
+            .is_some_and(|entry| {
+                self.tools
+                    .align
+                    .markings
+                    .has_marks(side, mask_identity(entry))
+            })
+    }
+
+    fn repaint_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) -> bool {
+        if !self.layer_has_marks(layer, side) {
+            self.detach_overlay(layer);
+            return true;
+        }
+        let Some(colors) = self.colors_for_layer(layer, side) else {
+            return false;
+        };
+        self.attach_overlay_colors(layer, colors, AlignOverlay::Marks)
+    }
+
+    fn patch_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) {
+        if !self.layer_has_marks(layer, side) {
+            self.detach_overlay(layer);
+            return;
+        }
+        let touched = self.tools.align.markings.touched(side).to_vec();
+        let Some(patched) = self.colors_for_touched(layer, side, &touched) else {
+            self.repaint_marks_overlay(layer, side);
+            return;
+        };
+        if !self.patch_overlay_colors(layer, &touched, &patched) {
+            self.repaint_marks_overlay(layer, side);
+        }
+    }
+
+    fn colors_for_touched(
+        &mut self,
+        layer: SceneMeshId,
+        side: AlignSide,
+        touched: &[u32],
+    ) -> Option<Vec<[u8; 4]>> {
+        let scene = self.document.scene.clone()?;
+        let entry = layer_of(&scene, layer)?;
+        let mask = self
+            .tools
+            .align
+            .markings
+            .mask_for(side, mask_identity(entry))?;
+        let vertices = entry.mesh.vertices();
+        Some(
+            touched
+                .iter()
+                .map(|vertex| region_color(vertices, Some(&mask), *vertex as usize))
+                .collect(),
+        )
+    }
+
+    fn colors_for_layer(&self, layer: SceneMeshId, side: AlignSide) -> Option<Vec<[u8; 4]>> {
+        let scene = self.document.scene.as_ref()?;
+        let entry = layer_of(scene, layer)?;
+        let vertices = entry.mesh.vertices();
+        let count = vertices.len();
+        let mask = self
+            .tools
+            .align
+            .markings
+            .mask_for(side, mask_identity(entry));
+        let mask = mask.as_ref().map(|mask| mask.as_slice());
+        Some(
+            (0..count)
+                .map(|vertex| region_color(vertices, mask, vertex))
+                .collect(),
+        )
+    }
+}
+
+fn region_color(vertices: &[Vertex], mask: Option<&[u8]>, vertex: usize) -> [u8; 4] {
+    if mask.and_then(|mask| mask.get(vertex).copied()) == Some(EXCLUDED) {
+        return MARKED_OUT_COLOR;
+    }
+    let mut color = vertices
+        .get(vertex)
+        .map_or([255, 255, 255, 255], |vertex| vertex.color);
+    color[3] = 0;
+    color
+}
+
+#[cfg(test)]
+mod brush_tests;

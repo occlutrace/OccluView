@@ -1,0 +1,176 @@
+//! Sculpt hit testing, target resolution, and tool orientation.
+
+use eframe::egui;
+use glam::{Quat, Vec3};
+use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
+
+use crate::sculpt::tool::{is_sculptable, uniform_scale_factor};
+use crate::sculpt::worker::SculptSurfaceQueryError;
+use crate::viewer::viewport_ray;
+
+use super::super::SceneContext;
+use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
+
+impl SceneContext<'_> {
+    /// World-space pointer hit with local normal; `Err` when the worker is busy or unavailable.
+    pub(super) fn sculpt_surface_query(
+        &self,
+        viewport_rect: egui::Rect,
+        pointer: egui::Pos2,
+    ) -> Result<Option<(ScenePickHit, Option<Vec3>)>, SculptSurfaceQueryError> {
+        let resolve =
+            || -> Option<Result<(ScenePickHit, Option<Vec3>), SculptSurfaceQueryError>> {
+                let mut camera = self.render.camera?;
+                let scene = self.document.scene.as_ref()?;
+                let bounds = self.effective_scene_bbox(scene);
+                camera.fit_clip_planes_to_bbox(bounds);
+                let (layer_index, layer_id) =
+                    sculpt_target(scene, self.document.edit_mode.session_layer_id())?;
+                let entry = scene.meshes().get(layer_index)?;
+                let (ray_origin, direction) = viewport_ray(&camera, viewport_rect, pointer)?;
+                let direction = direction.normalize_or_zero();
+                if direction.length_squared() <= f32::EPSILON {
+                    return None;
+                }
+                let origin = ray_origin + direction * camera.near;
+                let inverse = entry.transform.inverse();
+                let local_origin = inverse.transform_point3(origin);
+                let local_direction = inverse.transform_vector3(direction).normalize_or_zero();
+                let worker = self.tools.sculpt.worker.as_ref().filter(|worker| {
+                    worker.layer_id == layer_id && worker.topology_id == entry.mesh.topology_id()
+                });
+                let local_per_world = worker.map_or_else(
+                    || Some(1.0 / uniform_scale_factor(&entry.transform)?),
+                    |w| Some(w.local_per_world),
+                )?;
+                let far_mm = (camera.far - camera.near) * local_per_world;
+                let clip_plane = local_clip_plane(inverse, self.active_viewport_clip_plane(bounds));
+                let in_visible_range = |point| {
+                    local_ray_hit_is_visible(
+                        point,
+                        local_origin,
+                        local_direction,
+                        far_mm,
+                        clip_plane,
+                    )
+                };
+                // Avoid building the BVH on the frame thread.
+                if worker.is_none() && !entry.mesh.bvh_is_ready() {
+                    return None;
+                }
+                let (triangle_index, local_point, normal) = if let Some(worker) = worker {
+                    match worker.pick_local_surface(local_origin, local_direction, in_visible_range)
+                    {
+                        Ok(Some((triangle, point, normal))) => (triangle, point, Some(normal)),
+                        Ok(None) => return None,
+                        Err(error) => return Some(Err(error)),
+                    }
+                } else {
+                    let (triangle, point) = entry.mesh.pick_ray_local(
+                        local_origin,
+                        local_direction,
+                        in_visible_range,
+                    )?;
+                    (triangle, point, None)
+                };
+                let point = entry.transform.transform_point3(local_point);
+                let distance = (point - origin).dot(direction);
+                (distance.is_finite() && distance >= 0.0 && distance <= camera.far - camera.near)
+                    .then_some(Ok((
+                        ScenePickHit {
+                            layer_index,
+                            layer_id,
+                            triangle_index,
+                            point,
+                            distance,
+                        },
+                        normal,
+                    )))
+            };
+        resolve().transpose()
+    }
+
+    pub(super) fn sculpt_target_layer_id(&self, scene: &Scene) -> Option<SceneMeshId> {
+        sculpt_target(scene, self.document.edit_mode.session_layer_id())
+            .map(|(_, layer_id)| layer_id)
+    }
+}
+
+/// Rotates `base` so `+Y` follows `requested_axis`; degenerate input returns `base`.
+pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis: Vec3) -> Quat {
+    if !surface_normal.is_finite() || surface_normal.length_squared() <= f32::EPSILON {
+        return base;
+    }
+    let surface_normal = surface_normal.normalize();
+    if !surface_normal.is_finite() || surface_normal.length_squared() <= f32::EPSILON {
+        return base;
+    }
+    let target =
+        (requested_axis - surface_normal * requested_axis.dot(surface_normal)).normalize_or_zero();
+    let current = (base * Vec3::Y).normalize_or_zero();
+    if !target.is_finite()
+        || target.length_squared() <= f32::EPSILON
+        || current.length_squared() <= f32::EPSILON
+    {
+        return base;
+    }
+    let angle = surface_normal
+        .dot(current.cross(target))
+        .atan2(current.dot(target));
+    Quat::from_axis_angle(surface_normal, angle) * base
+}
+
+pub(super) fn sculpt_face_normal(
+    scene: &Scene,
+    hit: &ScenePickHit,
+    camera: &Camera,
+    worker_local_normal: Option<Vec3>,
+) -> Option<Vec3> {
+    let entry = scene.meshes().get(hit.layer_index)?;
+    if entry.id() != hit.layer_id {
+        return None;
+    }
+    let local = match worker_local_normal {
+        Some(normal) => normal,
+        None => entry
+            .mesh
+            .triangle_normal_local_with_vertices(entry.mesh.vertices(), hit.triangle_index)?,
+    };
+    if !local.is_finite() || local.length_squared() <= f32::EPSILON {
+        return None;
+    }
+    let determinant = entry.transform.matrix3.determinant();
+    if !determinant.is_finite() || determinant.abs() <= f32::MIN_POSITIVE {
+        return None;
+    }
+    let normal = entry
+        .transform
+        .matrix3
+        .inverse()
+        .transpose()
+        .mul_vec3(local)
+        .normalize_or_zero();
+    if !normal.is_finite() || normal.length_squared() <= f32::EPSILON {
+        return None;
+    }
+    let toward_camera = (camera.eye() - hit.point).normalize_or_zero();
+    if toward_camera.length_squared() > f32::EPSILON && normal.dot(toward_camera) < 0.0 {
+        Some(-normal)
+    } else {
+        Some(normal)
+    }
+}
+
+pub(super) fn sculpt_target(
+    scene: &Scene,
+    preferred: Option<SceneMeshId>,
+) -> Option<(usize, SceneMeshId)> {
+    scene
+        .meshes()
+        .iter()
+        .enumerate()
+        .find(|(_, entry)| {
+            preferred.is_none_or(|layer_id| entry.id() == layer_id) && is_sculptable(entry)
+        })
+        .map(|(index, entry)| (index, entry.id()))
+}

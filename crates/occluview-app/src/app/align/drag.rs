@@ -1,0 +1,403 @@
+//! Moving a scan by hand while Align Scans is armed.
+
+use eframe::egui;
+use glam::{Affine3A, Vec3};
+use occluview_core::SceneMeshId;
+
+use crate::align::drag::{
+    TurnFrame, constrain_translation, mm_per_pixel, rotation_about_pivot, screen_delta_to_world,
+    turn_following_grab,
+};
+use crate::align::state::AlignDrag;
+use crate::edit_mode::EditModeCommand;
+use crate::i18n::message_id;
+use crate::viewer::pick_scene_hit;
+
+use super::super::SceneContext;
+use super::layer_of;
+
+mod replay;
+
+#[cfg(test)]
+mod tests;
+
+#[derive(Clone, Copy)]
+struct DragFrame {
+    viewport: egui::Rect,
+    motion: egui::Vec2,
+    turning: bool,
+}
+
+struct AlignDragInput {
+    events: Vec<egui::Event>,
+    primary_down: bool,
+    pointer_pos: Option<egui::Pos2>,
+    pointer_delta: egui::Vec2,
+    modifiers: egui::Modifiers,
+}
+
+struct DragReplayState {
+    had_drag: bool,
+    modifiers: egui::Modifiers,
+    fallback_previous: Option<egui::Pos2>,
+    owned: bool,
+    saw_pointer_move: bool,
+}
+
+impl DragReplayState {
+    fn new(
+        had_drag: bool,
+        last_modifiers: Option<egui::Modifiers>,
+        input: &AlignDragInput,
+    ) -> Self {
+        Self {
+            had_drag,
+            modifiers: if had_drag {
+                last_modifiers.unwrap_or(input.modifiers)
+            } else {
+                input.modifiers
+            },
+            fallback_previous: input
+                .pointer_pos
+                .map(|position| position - input.pointer_delta),
+            owned: had_drag,
+            saw_pointer_move: false,
+        }
+    }
+}
+
+impl SceneContext<'_> {
+    /// Drop the open drag and its per-frame state; the drawn pose stays.
+    pub(in crate::app) fn discard_align_drag(&mut self) {
+        self.tools.align.drag = None;
+        self.tools.align.drag_last_pointer_pos = None;
+        self.tools.align.drag_modifiers = None;
+        self.tools.align.drag_pose_changed = false;
+        self.document.unsaved_drag_pose = false;
+    }
+
+    /// Begin, continue, or finish a hand drag; returns whether it consumed viewport input.
+    pub(super) fn handle_align_drag(
+        &mut self,
+        response: &egui::Response,
+        ctx: &egui::Context,
+    ) -> bool {
+        // Manually tab only: in Automatically a press is a landmark and egui would turn a
+        // click into a drag.
+        if self.tools.align.tab != crate::align::panel::AlignTab::Manually {
+            return self.finish_align_drag();
+        }
+        let mut input = ctx.input(|input| AlignDragInput {
+            events: input.events.clone(),
+            primary_down: input.pointer.button_down(egui::PointerButton::Primary),
+            pointer_pos: input.pointer.hover_pos(),
+            pointer_delta: input.pointer.delta(),
+            modifiers: input.modifiers,
+        });
+        let had_drag = self.tools.align.drag.is_some();
+        let mut replay = DragReplayState::new(had_drag, self.tools.align.drag_modifiers, &input);
+
+        self.replay_align_drag_events(
+            response,
+            ctx,
+            std::mem::take(&mut input.events),
+            &mut replay,
+        );
+        self.apply_aggregate_drag_motion(response, ctx, &input, &mut replay);
+
+        if self.tools.align.drag.is_some() && !input.primary_down {
+            self.finish_align_drag();
+            replay.owned = true;
+        }
+        replay.owned
+    }
+
+    fn begin_align_drag_at(&mut self, response: &egui::Response, grab: egui::Pos2) -> bool {
+        let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) else {
+            return false;
+        };
+        let hit = self
+            .tools
+            .align
+            .tool
+            .moving_layer()
+            .and_then(|moving| {
+                crate::viewer::pick_layer_hit(&camera, response.rect, grab, &scene, moving)
+            })
+            .or_else(|| pick_scene_hit(&camera, response.rect, grab, &scene));
+        let Some(hit) = hit else {
+            return false;
+        };
+        let Some(entry) = scene.meshes().get(hit.layer_index) else {
+            return false;
+        };
+        let inverse = entry.transform.inverse();
+        let mapped = if inverse.is_finite() {
+            inverse.transform_point3(hit.point)
+        } else {
+            entry.mesh.bbox().center()
+        };
+        self.tools.align.drag = Some(AlignDrag {
+            layer: hit.layer_id,
+            start: entry.transform,
+            grab_local: mapped,
+        });
+        self.tools.align.drag_pose_changed = false;
+        true
+    }
+
+    fn apply_align_drag_motion(
+        &mut self,
+        response: &egui::Response,
+        ctx: &egui::Context,
+        motion: egui::Vec2,
+        turning: bool,
+    ) -> bool {
+        let Some(drag) = self.tools.align.drag else {
+            return false;
+        };
+        if motion.length_sq() <= f32::EPSILON {
+            return true;
+        }
+        let Some(camera) = self.render.camera else {
+            return true;
+        };
+        let frame = DragFrame {
+            viewport: response.rect,
+            motion,
+            turning,
+        };
+        let Some(step) = self.align_drag_step(drag, &camera, frame) else {
+            // The scene or layer went away mid-gesture; keep owning the drag so release closes it.
+            return true;
+        };
+        let current_pose = self
+            .document
+            .scene
+            .as_ref()
+            .and_then(|scene| layer_of(scene, drag.layer))
+            .map(|entry| entry.transform);
+        let Some(current_pose) = current_pose else {
+            return true;
+        };
+        if step * current_pose == current_pose {
+            return true;
+        }
+        if !self.tools.align.drag_pose_changed {
+            // The first segment that changes the pose starts the edit and clears the stale fit.
+            self.forget_align_fit(&self.ui.locale.tr(message_id!("align-status-moving-hand")));
+            if let Some(name) = self.layer_display_name(drag.layer) {
+                self.tools.align.status = Some(
+                    self.ui
+                        .locale
+                        .tr_with(message_id!("align-drag-moving"), &[("name", &name)]),
+                );
+            }
+            self.tools.align.drag_pose_changed = true;
+        }
+        self.nudge_align_layer(drag.layer, step);
+        ctx.request_repaint();
+        true
+    }
+
+    fn align_drag_step(
+        &self,
+        drag: AlignDrag,
+        camera: &occluview_core::Camera,
+        frame: DragFrame,
+    ) -> Option<Affine3A> {
+        let DragFrame {
+            viewport,
+            motion,
+            turning,
+        } = frame;
+        if !turning {
+            let right = camera
+                .view_direction()
+                .cross(camera.view_up())
+                .normalize_or_zero();
+            let world_per_pixel = mm_per_pixel(camera.orthographic_height, viewport.height());
+            let moved = screen_delta_to_world(motion, right, camera.view_up(), world_per_pixel);
+            return Some(Affine3A::from_translation(constrain_translation(
+                moved,
+                self.tools.align.constraint,
+                -camera.view_direction(),
+            )));
+        }
+        let (grabbed, turn_frame) = self.align_turn_frame(drag, camera)?;
+        let travel = screen_delta_to_world(
+            motion,
+            turn_frame.camera_right,
+            turn_frame.camera_up,
+            mm_per_pixel(camera.orthographic_height, viewport.height()),
+        );
+        Some(rotation_about_pivot(
+            turn_following_grab(grabbed, travel, turn_frame),
+            turn_frame.centre,
+        ))
+    }
+
+    fn align_turn_frame(
+        &self,
+        drag: AlignDrag,
+        camera: &occluview_core::Camera,
+    ) -> Option<(Vec3, TurnFrame)> {
+        let scene = self.document.scene.as_ref()?;
+        let entry = layer_of(scene, drag.layer)?;
+        let bounds = entry.mesh.bbox();
+        let pose_scale = entry
+            .transform
+            .matrix3
+            .x_axis
+            .length()
+            .max(entry.transform.matrix3.y_axis.length())
+            .max(entry.transform.matrix3.z_axis.length());
+        let view = camera.view_direction();
+        Some((
+            entry.transform.transform_point3(drag.grab_local),
+            TurnFrame {
+                toward_viewer: -view,
+                camera_right: view.cross(camera.view_up()).normalize_or_zero(),
+                camera_up: camera.view_up(),
+                centre: entry.transform.transform_point3(bounds.center()),
+                radius: bounds.size().length() * 0.5 * pose_scale,
+            },
+        ))
+    }
+
+    /// Draw the turn ball while a Ctrl or Command drag is open; nothing otherwise.
+    pub(super) fn paint_align_turn_ball(&self, painter: &egui::Painter, viewport: egui::Rect) {
+        let turning = self
+            .tools
+            .align
+            .drag_modifiers
+            .is_some_and(|modifiers| modifiers.ctrl || modifiers.command);
+        let (Some(drag), Some(camera), true) = (self.tools.align.drag, self.render.camera, turning)
+        else {
+            return;
+        };
+        let Some((_, turn_frame)) = self.align_turn_frame(drag, &camera) else {
+            return;
+        };
+        let Some((centre, _)) =
+            crate::viewer::project_world_to_viewport(&camera, viewport, turn_frame.centre)
+        else {
+            return;
+        };
+        let world_per_pixel = mm_per_pixel(camera.orthographic_height, viewport.height());
+        crate::align::overlay::paint_turn_ball(
+            painter,
+            centre,
+            turn_frame.radius / world_per_pixel,
+        );
+    }
+
+    /// Apply one drag step to the live scene without touching history.
+    pub(in crate::app) fn nudge_align_layer(&mut self, layer: SceneMeshId, step: Affine3A) {
+        let started_at = self.tools.align.drag.map(|drag| drag.start);
+        let Some(live) = self.document.live_scene_mut() else {
+            return;
+        };
+        let mut pose = None;
+        if let Some(entry) = live
+            .meshes_mut()
+            .iter_mut()
+            .find(|entry| entry.id() == layer)
+        {
+            entry.transform = step * entry.transform;
+            pose = Some(entry.transform);
+        }
+        self.mark_scene_materials_changed();
+        let Some(pose) = pose else {
+            return;
+        };
+        self.document.unsaved_drag_pose = Some(pose) != started_at;
+    }
+
+    /// Commit the open drag as one history step; false if nothing changed or history refused.
+    pub(in crate::app) fn finish_align_drag(&mut self) -> bool {
+        self.document.unsaved_drag_pose = false;
+        self.tools.align.drag_last_pointer_pos = None;
+        self.tools.align.drag_modifiers = None;
+        self.tools.align.drag_pose_changed = false;
+        let Some(drag) = self.tools.align.drag.take() else {
+            return false;
+        };
+        let Some(scene) = self.document.scene.clone() else {
+            return false;
+        };
+        let Some(current) = layer_of(&scene, drag.layer).map(|entry| entry.transform) else {
+            return false;
+        };
+        if current == drag.start {
+            return false;
+        }
+        let mut before = scene.as_ref().clone();
+        if let Some(entry) = before
+            .meshes_mut()
+            .iter_mut()
+            .find(|entry| entry.id() == drag.layer)
+        {
+            entry.transform = drag.start;
+        }
+        self.document.mark_mesh_edits_unsaved(drag.layer);
+        let Some(token) = self.document.edit_mode.begin_scene_edit(
+            &before,
+            drag.layer,
+            EditModeCommand::MoveLayer,
+        ) else {
+            self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-drag-unrecorded")));
+            return false;
+        };
+        let mut after = before;
+        if let Some(entry) = after
+            .meshes_mut()
+            .iter_mut()
+            .find(|entry| entry.id() == drag.layer)
+        {
+            entry.transform = current;
+        }
+        self.document
+            .edit_mode
+            .finish_scene_edit_success(token, &after);
+        self.set_scene(after, false);
+        let moved_mm = f64::from((current.translation - drag.start.translation).length());
+        let number_format = self.ui.locale.number_format();
+        let name = self
+            .layer_display_name(drag.layer)
+            .unwrap_or_else(|| self.ui.locale.tr(message_id!("align-status-one-scan")));
+        self.forget_align_fit(&self.ui.locale.tr(message_id!("align-status-moved-hand")));
+        self.tools.align.status = Some(self.ui.locale.tr_with(
+            message_id!("align-drag-moved"),
+            &[
+                ("name", &name),
+                ("moved", &number_format.decimal(moved_mm, 2)),
+            ],
+        ));
+        true
+    }
+
+    /// Roll the in-progress drag back when focus leaves the window.
+    pub(in crate::app) fn rollback_align_drag(&mut self) {
+        let drag = self.tools.align.drag.take();
+        self.discard_align_drag();
+        let Some(drag) = drag else {
+            return;
+        };
+        let changed = self.document.live_scene_mut().is_some_and(|live| {
+            let Some(entry) = live
+                .meshes_mut()
+                .iter_mut()
+                .find(|entry| entry.id() == drag.layer)
+            else {
+                return false;
+            };
+            let changed = entry.transform != drag.start;
+            entry.transform = drag.start;
+            changed
+        });
+        if changed {
+            self.mark_scene_materials_changed();
+        }
+    }
+}
