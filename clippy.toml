@@ -1,0 +1,37 @@
+# clippy configuration.
+# Checked by the pull-request and manual verification workflows:
+# `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`.
+
+# Max function arguments.
+too-many-arguments-threshold = 5
+
+# Tests may use expect/unwrap/panic; production code stays denied by
+# [workspace.lints.clippy].
+allow-expect-in-tests = true
+allow-unwrap-in-tests = true
+allow-panic-in-tests = true
+
+# Function length: `too_many_lines` keeps its default of 100; longer functions
+# carry a local allow. No file-length limit.
+
+# Enum variant size: warn on large variants (helps keep types cache-friendly).
+enum-variant-size-threshold = 256
+
+# Prefer MSRV-aware lints. Matches rust-toolchain.toml.
+msrv = "1.98"
+
+# Identifiers clippy's `doc_markdown` flags incorrectly in this domain.
+doc-valid-idents = [
+    "OccluView",
+    "OccluTrace",
+    "WebGPU",
+    "OpenXR",
+    "Win32",
+    "Direct3D",
+    "D3D11",
+    "D3D12",
+    "WARP",
+    "..",
+]
+
+# Lint levels live in [workspace.lints.clippy] in Cargo.toml.

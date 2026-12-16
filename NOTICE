@@ -1,0 +1,18 @@
+OccluView
+Copyright 2026 Dental Cloud Technologies and individual contributors.
+
+This product includes software developed as part of the OccluView project
+(https://github.com/occlutrace/OccluView).
+
+Third-party components are distributed under their own licenses. See
+docs/legal/THIRD-PARTY-NOTICES.md in the source tree, shipped alongside this
+file as THIRD-PARTY-NOTICES.md, for the complete list of crates, copyright
+notices, and license texts, including the bundled Hack, Ubuntu, Noto Emoji,
+and emoji-icon-font faces.
+
+That file is generated from Cargo metadata and therefore covers the Rust
+dependency graph only. The statically linked C++ geometry kernel and its own
+dependencies -- Manifold, oneTBB and Clipper2 -- are listed with their
+notices in docs/legal/THIRD-PARTY-NOTICES-NATIVE.md, shipped alongside this
+file as THIRD-PARTY-NOTICES-NATIVE.md. That file also carries the Open3D FPFH
+attribution and the vendored Lucide icon notices.

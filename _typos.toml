@@ -1,0 +1,21 @@
+[files]
+extend-exclude = [
+  "docs/legal/**",
+  "crates/occluview-i18n/i18n/**",
+  "crates/occluview-i18n/tests/catalogs/**",
+  "install/test-thumbnail-provider.ps1",
+  "**/*.pub",
+]
+
+[default.extend-identifiers]
+ba = "ba"
+fo = "fo"
+iy = "iy"
+nd = "nd"
+Ot = "Ot"
+Paeth = "Paeth"
+parm = "parm"
+
+[default.extend-words]
+Ot = "Ot"
+unparseable = "unparseable"
