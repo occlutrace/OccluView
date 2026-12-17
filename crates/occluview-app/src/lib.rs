@@ -50,10 +50,13 @@ pub(crate) use occluview_tools::APP_USER_MODEL_ID;
 const LINUX_DESKTOP_APP_ID: &str = "ai.occlutrace.OccluView";
 
 #[cfg(test)]
+#[path = "tests/dev/mod.rs"]
 mod dev;
 
 #[cfg(test)]
-mod primary_ui_tests;
+#[path = "tests/primary_ui_contract/mod.rs"]
+mod primary_ui_contract;
 
 #[cfg(test)]
-mod tool_cross_tests;
+#[path = "tests/tool_cross/mod.rs"]
+mod tool_cross;

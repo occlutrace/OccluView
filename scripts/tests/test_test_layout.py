@@ -46,9 +46,67 @@ class TestLayoutTests(unittest.TestCase):
             root = Path(directory)
             path = root / "crates" / "demo" / "src" / "tests.rs"
             path.parent.mkdir(parents=True)
-            path.write_text("// line\n" * 601, encoding="utf-8")
+            path.write_text("// line\n" * 551, encoding="utf-8")
             problems = layout.check(root)
-            self.assertTrue(any("601 lines" in problem for problem in problems))
+            self.assertTrue(any("551 lines" in problem for problem in problems))
+
+    def test_inline_test_module_in_production_file_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "crates" / "demo" / "src" / "lib.rs"
+            path.parent.mkdir(parents=True)
+            path.write_text(
+                '#[cfg(all(test, target_os = "linux"))]\nmod tests {\n'
+                "    #[test]\n    fn case() {}\n}\n",
+                encoding="utf-8",
+            )
+            problems = layout.check(root)
+            self.assertTrue(any("inline test module" in problem for problem in problems))
+
+    def test_test_attribute_in_production_file_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "crates" / "demo" / "src" / "lib.rs"
+            path.parent.mkdir(parents=True)
+            path.write_text("#[test]\nfn case() {}\n", encoding="utf-8")
+            problems = layout.check(root)
+            self.assertTrue(any("#[test] in a production file" in problem for problem in problems))
+
+    def test_visible_inline_test_module_in_production_file_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "crates" / "demo" / "src" / "lib.rs"
+            path.parent.mkdir(parents=True)
+            path.write_text(
+                "#[cfg(test)]\npub(crate) mod tests {\n    #[test]\n    fn case() {}\n}\n",
+                encoding="utf-8",
+            )
+            problems = layout.check(root)
+            self.assertTrue(any("inline test module" in problem for problem in problems))
+
+    def test_timed_polling_in_test_file_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "crates" / "demo" / "src" / "tests.rs"
+            path.parent.mkdir(parents=True)
+            path.write_text(
+                "#[test]\nfn case() {\n    std::thread::park_timeout(ms);\n}\n",
+                encoding="utf-8",
+            )
+            problems = layout.check(root)
+            self.assertTrue(any("timed wait/poll" in problem for problem in problems))
+
+    def test_imported_unqualified_timed_wait_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "crates" / "demo" / "src" / "tests.rs"
+            path.parent.mkdir(parents=True)
+            path.write_text(
+                "use std::thread::sleep;\n\n#[test]\nfn case() {\n    sleep(ms);\n}\n",
+                encoding="utf-8",
+            )
+            problems = layout.check(root)
+            self.assertTrue(any("timed wait/poll" in problem for problem in problems))
 
 
 if __name__ == "__main__":

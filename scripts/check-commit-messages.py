@@ -26,7 +26,10 @@ TYPES = {
     "revert",
 }
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)(?:\([a-z0-9._/-]+\))?!?: .+$")
-FORBIDDEN = re.compile(r"(?:\bround\s+\d+\b|\bbatch\b|\bp8\.)", re.IGNORECASE)
+FORBIDDEN = re.compile(
+    r"(?:\bround\s+\d+\b|\bbatch\b|\bp8\.|\baudit(?:s|ed|ing)?\b|\bfindings?\b)",
+    re.IGNORECASE,
+)
 
 
 def violations(message: str) -> list[str]:

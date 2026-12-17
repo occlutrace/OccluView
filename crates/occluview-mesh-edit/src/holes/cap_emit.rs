@@ -4,19 +4,19 @@ use std::collections::HashSet;
 
 use glam::{DVec3, Vec3};
 
-use crate::cap_fair::{Continuity, RimSupport, shape_cap};
-use crate::cap_guard::{
+use crate::cap::fair::{Continuity, RimSupport, shape_cap};
+use crate::cap::guard::{
     CapCandidate, candidate_pierces, cap_duplicates_surface, piercing_cap_triangles,
 };
-use crate::cap_minweight::{min_weight_triangulation_hierarchical, rim_is_simple_3d};
-use crate::cap_refine::{CapDomain, refine_cap};
-use crate::cap_support::{
+use crate::cap::minweight::{min_weight_triangulation_hierarchical, rim_is_simple_3d};
+use crate::cap::refine::{CapDomain, refine_cap};
+use crate::cap::support::{
     TakenTriangles, VertexTriangleIncidence, rim_neighbourhood, rim_outside_support,
     rim_taken_triangles,
 };
-use crate::holes_earclip::ear_clip_cap;
-use crate::holes_walk::vertex_position;
-use crate::numeric::count_as_f32;
+use crate::holes::earclip::ear_clip_cap;
+use crate::holes::walk::vertex_position;
+use crate::model::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 
 /// Rims at least this long try shaped caps first; shorter rims try only a plain cap.

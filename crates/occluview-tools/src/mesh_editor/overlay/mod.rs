@@ -33,43 +33,66 @@ const WINDOW_ANIMATION_S: f32 = 0.05;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum EditorTab {
     #[default]
+    /// Selection and structural editing tools.
     EditMesh,
+    /// Freeform sculpting tools.
     Sculpt,
 }
 
 /// Command emitted by one click in the panel, at most one per frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MeshEditorAction {
+    /// Activate the given tab.
     SwitchTab(EditorTab),
+    /// Select every face.
     SelectAll,
+    /// Invert the current face selection.
     InvertSelection,
+    /// Clear the face selection.
     ClearSelection,
+    /// Toggle lasso selection mode.
     ToggleLasso,
+    /// Toggle whole-object selection mode.
     ToggleObject,
+    /// Toggle through-mesh lasso selection.
     ToggleThroughMesh,
+    /// Arm or disarm the given sculpt tool.
     ToggleSculpt(SculptToolKind),
+    /// Commit pending edits and close the window.
     Done,
+    /// Discard pending edits and close the window.
     Cancel,
+    /// Delete the selected faces.
     Delete,
+    /// Keep only the selected faces.
     Crop,
+    /// Cut the mesh along the current cut.
     Cut,
+    /// Move the selection into a separate layer.
     Separate,
+    /// Close holes within the configured size limit.
     CloseHoles,
+    /// Undo the last edit.
     Undo,
+    /// Redo the last undone edit.
     Redo,
 }
 
 /// Undo and redo availability for the editor panel.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MeshEditorHistoryState {
+    /// Whether undo is available.
     pub undo: bool,
+    /// Whether redo is available.
     pub redo: bool,
 }
 
 /// Selection mode toggles for the editor panel.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MeshEditorSelectionState {
+    /// Whether lasso selection mode is active.
     pub lasso: bool,
+    /// Whether whole-object selection mode is active.
     pub object: bool,
     /// Lasso mode: false = surface, true = through-mesh.
     pub through_mesh: bool,
@@ -78,7 +101,9 @@ pub struct MeshEditorSelectionState {
 /// Session status flags for the editor panel.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MeshEditorStatusState {
+    /// Whether the working mesh differs from the committed scene.
     pub dirty: bool,
+    /// Whether a structural operation is running.
     pub busy: bool,
     /// Whether Sculpt has an in-flight drag or worker output; structural operations wait for it.
     pub sculpt_pending: bool,
@@ -87,11 +112,17 @@ pub struct MeshEditorStatusState {
 /// Per-frame snapshot of the editor's controller state.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MeshEditorPanelState {
+    /// Number of currently selected faces.
     pub selected_face_count: usize,
+    /// Undo and redo availability.
     pub history: MeshEditorHistoryState,
+    /// Selection mode toggles.
     pub selection: MeshEditorSelectionState,
+    /// Sculpt tool currently armed, if any.
     pub sculpt_armed: Option<SculptToolKind>,
+    /// Session status flags.
     pub status: MeshEditorStatusState,
+    /// Tab currently shown.
     pub active_tab: EditorTab,
 }
 

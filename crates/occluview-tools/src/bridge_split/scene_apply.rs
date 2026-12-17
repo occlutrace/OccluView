@@ -9,16 +9,22 @@ use crate::layer_actions::clone_layer_with_mesh;
 /// Why an accepted preview cannot be applied to the scene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BridgeSplitSceneApplyError {
+    /// The target layer is missing, hidden, or a point cloud.
     TargetUnavailable,
+    /// The live target layer no longer matches the captured target.
     TargetChanged,
+    /// One of the preview's split parts has no triangles.
     InvalidPreview,
 }
 
 /// The split scene, the id of the layer that became part A, and the id of the inserted
 /// part B layer.
 pub struct BridgeSplitSceneResult {
+    /// Scene with part A replacing the target layer and part B inserted after it.
     pub scene: Scene,
+    /// Id of the target layer, which now holds part A.
     pub source_layer_id: SceneMeshId,
+    /// Id of the newly inserted part B layer.
     pub part_b_layer_id: SceneMeshId,
 }
 

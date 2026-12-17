@@ -107,11 +107,6 @@ impl CloudBuilder {
         self.area += area;
     }
 
-    #[cfg(test)]
-    pub(super) fn add_triangle(&mut self, corners: [DVec3; 3]) {
-        self.add_triangle_with_normal(corners, None);
-    }
-
     /// Add one triangle split into at most [`MAX_SPLIT`] steps per edge; `authored_normal`
     /// must be a finite unit normal.
     #[allow(
@@ -259,11 +254,6 @@ impl Cloud {
 
     pub(super) fn bounds(&self) -> (DVec3, DVec3) {
         (self.min, self.max)
-    }
-
-    #[cfg(test)]
-    pub(super) fn area(&self) -> f64 {
-        self.points.iter().map(|point| point.area).sum()
     }
 
     #[allow(
@@ -440,5 +430,7 @@ impl Cloud {
     }
 }
 
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod tests;

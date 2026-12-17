@@ -9,7 +9,7 @@
 use std::hint::black_box;
 use std::time::Duration;
 
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use glam::{DAffine3, DQuat, DVec3};
 use occluview_align::{
     AlignmentInput, CancelFlag, MeshInput, Rigid, SearchControl, SearchProfile, SearchSettings,
@@ -98,16 +98,19 @@ fn bench_registration(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(10));
-    group.bench_function("local_registration_80x32_surface", |b| {
-        b.iter(|| {
-            let control = SearchControl::new(CancelFlag::new(), Duration::from_secs(5));
-            drop(black_box(search_alignment(
-                black_box(&input),
-                black_box(&settings),
-                &control,
-            )));
-        });
-    });
+    group.bench_function(
+        BenchmarkId::new("registration", "local_80x32_surface"),
+        |b| {
+            b.iter(|| {
+                let control = SearchControl::new(CancelFlag::new(), Duration::from_secs(5));
+                drop(black_box(search_alignment(
+                    black_box(&input),
+                    black_box(&settings),
+                    &control,
+                )));
+            });
+        },
+    );
     group.finish();
 }
 

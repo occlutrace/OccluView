@@ -11,6 +11,10 @@ use occluview_render::ContactFieldTexels;
 use crate::align::geometry_cache::AlignGeometry;
 use crate::contact::worker::{ContactFailure, ContactJobKeys, ContactWorker};
 
+#[cfg(any(test, feature = "test-support"))]
+mod test_support;
+
+/// Reading style: articulating-paper marks or the wider proximity approach band.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ContactMode {
     #[default]
@@ -21,6 +25,7 @@ pub enum ContactMode {
 }
 
 impl ContactMode {
+    /// Contact law that classifies and scales readings for this mode.
     pub fn law(self) -> &'static ContactLaw {
         match self {
             Self::Marks => &TIGHTNESS,
@@ -28,6 +33,7 @@ impl ContactMode {
         }
     }
 
+    /// Localization key for the mode name.
     pub fn label_key(self) -> crate::i18n::MessageId {
         match self {
             Self::Marks => crate::i18n::message_id!("contact-mode-marks"),
@@ -35,6 +41,7 @@ impl ContactMode {
         }
     }
 
+    /// Localization key for the mode's explanatory hint.
     pub fn hint_key(self) -> crate::i18n::MessageId {
         match self {
             Self::Marks => crate::i18n::message_id!("contact-mode-marks-hint"),
@@ -42,26 +49,38 @@ impl ContactMode {
         }
     }
 
+    /// Every contact mode in menu order.
     pub const ALL: [Self; 2] = [Self::Marks, Self::Approach];
 }
 
+/// The subject and antagonist layers of a contact reading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContactPair {
+    /// Layer that wears the contact marks and is painted as the subject.
     pub subject: SceneMeshId,
+    /// Opposing layer the subject is measured against.
     pub antagonist: SceneMeshId,
 }
 
+/// Measurement job in flight, including the caller-visible identifiers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContactRequest {
+    /// Unique identifier assigned by the worker on submission.
     pub request_id: u64,
+    /// Geometry, pose, and option identity of the requested measurement.
     pub keys: ContactJobKeys,
+    /// Pair of layers being measured.
     pub pair: ContactPair,
 }
 
+/// Lifecycle and usability state of the open contact reading.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactStatus {
+    /// A measurement job has been submitted for the current pair.
     Measuring,
+    /// Previous field was dropped and a replacement measurement is owed.
     Remeasuring,
+    /// No usable opposing scan was found to measure against.
     NeedsAntagonist,
     /// The scan wearing the marks is hidden or is not a surface.
     SubjectUnusable,
@@ -69,10 +88,12 @@ pub enum ContactStatus {
     AntagonistUnusable,
     /// Neither layer found the other within reach.
     NoOverlap,
+    /// The job failed with the given reason.
     Failed(ContactFailure),
 }
 
 impl ContactStatus {
+    /// Localization key describing this status.
     pub fn key(self) -> crate::i18n::MessageId {
         match self {
             Self::Measuring => crate::i18n::message_id!("contact-status-measuring"),
@@ -93,11 +114,15 @@ impl ContactStatus {
     }
 }
 
+/// Packed contact field and paint metadata for one layer of the pair.
 pub struct ContactLayerField {
+    /// Scene layer this field is painted on.
     pub layer: SceneMeshId,
     /// Signed millimeters per vertex: negative penetration, positive gap, infinite unmeasured.
     pub signed_mm: Arc<Vec<f32>>,
+    /// Packed field texels uploaded when painting this layer.
     pub texels: Arc<ContactFieldTexels>,
+    /// Revision tag passed with the painted field to detect changes.
     pub revision: u64,
 }
 
@@ -135,6 +160,7 @@ impl ContactFlags {
     }
 }
 
+/// Per-scene contact reading state, including the active pair and worker.
 pub struct ContactState {
     pair: Option<ContactPair>,
     mode: ContactMode,
@@ -174,14 +200,17 @@ impl Default for ContactState {
 }
 
 impl ContactState {
+    /// Subject and antagonist of the open reading, if any.
     pub fn pair(&self) -> Option<ContactPair> {
         self.pair
     }
 
+    /// Whether a contact reading is currently open.
     pub fn is_open(&self) -> bool {
         self.pair.is_some()
     }
 
+    /// Active contact display and classification mode.
     pub fn mode(&self) -> ContactMode {
         self.mode
     }
@@ -191,30 +220,37 @@ impl ContactState {
         self.load_mm
     }
 
+    /// Whether each contact patch is flattened to its deepest point.
     pub fn flatten_patches(&self) -> bool {
         self.flags.contains(ContactFlags::FLATTEN_PATCHES)
     }
 
+    /// Current status shown to the operator, if any.
     pub fn status(&self) -> Option<ContactStatus> {
         self.status
     }
 
+    /// Aggregate statistics for the stored fields, if measured.
     pub fn stats(&self) -> Option<ContactStats> {
         self.stats
     }
 
+    /// Color scale derived from the active mode and load depth stop.
     pub fn scale(&self) -> ContactScale {
         ContactScale::new(self.mode.law(), self.load_mm)
     }
 
+    /// Stored field painted on `layer`, if this pair measured it.
     pub fn field_for(&self, layer: SceneMeshId) -> Option<&ContactLayerField> {
         self.fields.iter().find(|field| field.layer == layer)
     }
 
+    /// Stored fields for the measured subject and antagonist layers.
     pub fn fields(&self) -> &[ContactLayerField] {
         &self.fields
     }
 
+    /// Mutable access to the cached geometry used to build measurement inputs.
     pub fn geometry_mut(&mut self) -> &mut AlignGeometry {
         &mut self.geometry
     }
@@ -232,6 +268,7 @@ impl ContactState {
         self.flags.remove(ContactFlags::OVERRIDE_ACTIVE);
     }
 
+    /// Close the reading, clear its transient state, and return the pair.
     pub fn close(&mut self) -> Option<ContactPair> {
         self.drop_fields();
         self.in_flight = None;
@@ -244,6 +281,7 @@ impl ContactState {
         self.pair.take()
     }
 
+    /// Set an externally driven status, such as a hidden layer, until cleared.
     pub fn status_override(&mut self, status: ContactStatus) {
         self.status = Some(status);
         self.flags.insert(ContactFlags::OVERRIDE_ACTIVE);
@@ -275,11 +313,6 @@ impl ContactState {
         true
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn has_status_override(&self) -> bool {
-        self.flags.contains(ContactFlags::OVERRIDE_ACTIVE)
-    }
-
     /// Clamp a requested penetration depth to `LOAD_MIN_MM..=LOAD_MAX_MM`; true if moved.
     pub fn set_load_mm(&mut self, load_mm: f64) -> bool {
         if !load_mm.is_finite() {
@@ -291,6 +324,7 @@ impl ContactState {
         moved
     }
 
+    /// Switch contact mode and reset the depth stop to the new law; true if changed.
     pub fn set_mode(&mut self, mode: ContactMode) -> bool {
         if self.mode == mode {
             return false;
@@ -300,6 +334,7 @@ impl ContactState {
         true
     }
 
+    /// Replace the antagonist, dropping the old field; true when the pair changed.
     pub fn set_antagonist(&mut self, antagonist: SceneMeshId) -> bool {
         let Some(pair) = self.pair.as_mut() else {
             return false;
@@ -316,6 +351,7 @@ impl ContactState {
         true
     }
 
+    /// Set patch flattening and clear a prior failure; true when the setting changed.
     pub fn set_flatten_patches(&mut self, flatten: bool) -> bool {
         if self.flatten_patches() == flatten {
             return false;
@@ -325,17 +361,14 @@ impl ContactState {
         true
     }
 
+    /// Record the submitted request and the status to show while it runs.
     pub fn mark_submitted(&mut self, request: ContactRequest, status: ContactStatus) {
         self.in_flight = Some(request);
         self.status = Some(status);
         self.flags.remove(ContactFlags::OVERRIDE_ACTIVE);
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn pending_request(&self) -> Option<ContactRequest> {
-        self.in_flight
-    }
-
+    /// The in-flight request when identifier and keys both match.
     pub fn matching_request(
         &self,
         request_id: u64,
@@ -345,6 +378,7 @@ impl ContactState {
             .filter(|request| request.request_id == request_id && request.keys == keys)
     }
 
+    /// True when no hold, stored measurement, running request, or failure covers `keys`.
     pub fn needs_measurement(&self, keys: ContactJobKeys) -> bool {
         !self.flags.contains(ContactFlags::HELD)
             && self.measured != Some(keys)
@@ -392,6 +426,8 @@ impl ContactState {
         }
     }
 
+    /// Record a failure for the matching in-flight request, drop fields, and return
+    /// whether the request matched.
     pub fn mark_failed(
         &mut self,
         request_id: u64,
@@ -410,6 +446,7 @@ impl ContactState {
         true
     }
 
+    /// Record `WorkerFailed` for `keys`, dropping the pending request and fields.
     pub fn mark_unavailable(&mut self, keys: ContactJobKeys) {
         self.in_flight = None;
         self.drop_fields();
@@ -419,27 +456,33 @@ impl ContactState {
         self.flags.remove(ContactFlags::OVERRIDE_ACTIVE);
     }
 
+    /// Allocate the next render revision for a freshly packed field.
     pub fn take_revision(&mut self) -> u64 {
         self.next_revision = self.next_revision.wrapping_add(1);
         self.next_revision
     }
 
+    /// Keys of the stored successful measurement, if any.
     pub fn measured_keys(&self) -> Option<ContactJobKeys> {
         self.measured
     }
 
+    /// Keys of the request currently in flight, if any.
     pub fn in_flight_keys(&self) -> Option<ContactJobKeys> {
         self.in_flight.as_ref().map(|request| request.keys)
     }
 
+    /// Whether a request is pending or the worker is still running a job.
     pub fn is_busy(&self) -> bool {
         self.in_flight.is_some() || self.worker.as_ref().is_some_and(ContactWorker::is_busy)
     }
 
+    /// Whether the contact details panel is open.
     pub fn details_open(&self) -> bool {
         self.flags.contains(ContactFlags::DETAILS_OPEN)
     }
 
+    /// Open or close the contact details panel.
     pub fn toggle_details(&mut self) {
         self.flags.toggle(ContactFlags::DETAILS_OPEN);
     }
@@ -452,21 +495,19 @@ impl ContactState {
         self.worker.get_or_insert_with(ContactWorker::spawn)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn install_worker_for_tests(&mut self, worker: ContactWorker) {
-        self.worker = Some(worker);
-    }
-
+    /// The measurement worker after it has been started.
     pub fn worker(&self) -> Option<&ContactWorker> {
         self.worker.as_ref()
     }
 
+    /// Discard stored fields, measured keys, and statistics.
     pub fn drop_fields(&mut self) {
         self.fields.clear();
         self.measured = None;
         self.stats = None;
     }
 
+    /// Whether a worker failure is recorded as the current status.
     pub fn refused(&self) -> bool {
         matches!(self.status, Some(ContactStatus::Failed(_)))
     }
@@ -484,10 +525,12 @@ impl ContactState {
         }
     }
 
+    /// Clear the hand-drag hold so measurement can resume.
     pub fn resume_after_drag(&mut self) {
         self.flags.remove(ContactFlags::HELD);
     }
 
+    /// Clear the recorded failure keys and reason so a retry is allowed.
     pub fn forget_failure(&mut self) {
         self.failed = None;
         self.failure = None;

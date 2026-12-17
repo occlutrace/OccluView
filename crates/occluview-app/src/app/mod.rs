@@ -46,8 +46,8 @@ pub(crate) mod layer_edits;
 mod measure;
 
 #[cfg(test)]
-#[path = "tests/app_provenance.rs"]
-mod app_provenance_tests;
+#[path = "tests/provenance.rs"]
+mod provenance_tests;
 
 mod recent_popup;
 
@@ -56,25 +56,25 @@ mod ruler_options;
 mod scale_bar;
 
 #[cfg(test)]
-mod app_test_support;
+mod test_support;
 
 mod third_party;
 
 #[cfg(test)]
-#[path = "tests/app_toolbar.rs"]
-mod app_toolbar_tests;
+#[path = "tests/toolbar.rs"]
+mod toolbar_tests;
 
 mod viewport;
 
 #[cfg(test)]
-#[path = "tests/app_wheel_routing.rs"]
-mod app_wheel_routing_tests;
+#[path = "tests/wheel_routing.rs"]
+mod wheel_routing_tests;
 
 mod workspace_commands;
 
 #[cfg(test)]
-#[path = "tests/app_workspace_ui.rs"]
-mod app_workspace_ui_tests;
+#[path = "tests/workspace_ui.rs"]
+mod workspace_ui_tests;
 
 mod bridge_split;
 
@@ -93,7 +93,8 @@ mod help;
 mod information_dialog;
 
 #[cfg(test)]
-mod input_ownership_tests;
+#[path = "tests/input_ownership/mod.rs"]
+mod input_ownership;
 
 mod layer_export;
 

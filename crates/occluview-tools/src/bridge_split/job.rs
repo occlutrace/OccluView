@@ -2,9 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-#[cfg(not(any(test, feature = "test-support")))]
-use std::sync::OnceLock;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::thread;
 
 use glam::Affine3A;
@@ -161,23 +159,10 @@ struct BridgeSplitScheduler {
     state: Mutex<SchedulerState>,
 }
 
-#[cfg(not(any(test, feature = "test-support")))]
 static BRIDGE_SPLIT_SCHEDULER: OnceLock<Arc<BridgeSplitScheduler>> = OnceLock::new();
 
-#[cfg(not(any(test, feature = "test-support")))]
 fn shared_scheduler() -> Arc<BridgeSplitScheduler> {
     Arc::clone(BRIDGE_SPLIT_SCHEDULER.get_or_init(|| Arc::new(BridgeSplitScheduler::default())))
-}
-
-fn worker_scheduler() -> Arc<BridgeSplitScheduler> {
-    #[cfg(any(test, feature = "test-support"))]
-    {
-        Arc::new(BridgeSplitScheduler::default())
-    }
-    #[cfg(not(any(test, feature = "test-support")))]
-    {
-        shared_scheduler()
-    }
 }
 
 fn lock_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -210,11 +195,19 @@ impl BridgeSplitWorker {
             bridge_split_prepared_mesh_in_world(&prepared, input.transform, input.request)
                 .map_err(BridgeSplitToolError::from)
         };
-        Self::spawn_with_compute(compute)
+        Self::spawn_on_scheduler(compute, shared_scheduler())
     }
 
-    /// Worker with a caller-supplied preview step.
+    /// Worker with a caller-supplied preview step and an isolated scheduler.
+    #[cfg(test)]
     pub(super) fn spawn_with_compute<F>(compute: F) -> Self
+    where
+        F: Fn(BridgeSplitJobInput) -> BridgeSplitJobResult + Send + Sync + 'static,
+    {
+        Self::spawn_on_scheduler(compute, Arc::new(BridgeSplitScheduler::default()))
+    }
+
+    fn spawn_on_scheduler<F>(compute: F, scheduler: Arc<BridgeSplitScheduler>) -> Self
     where
         F: Fn(BridgeSplitJobInput) -> BridgeSplitJobResult + Send + Sync + 'static,
     {
@@ -224,7 +217,7 @@ impl BridgeSplitWorker {
                 mesh.warm_bvh();
                 Ok(())
             }),
-            worker_scheduler(),
+            scheduler,
         )
     }
 
@@ -316,7 +309,7 @@ impl BridgeSplitWorker {
     }
 
     #[cfg(test)]
-    fn set_wake(&self, wake: Arc<dyn Fn() + Send + Sync>) {
+    pub(super) fn set_wake(&self, wake: Arc<dyn Fn() + Send + Sync>) {
         let _scheduler = lock_recover(&self.scheduler.state);
         lock_recover(&self.mailbox.state).wake = Some(wake);
     }

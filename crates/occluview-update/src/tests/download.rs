@@ -2,8 +2,8 @@
 
 use super::support::{serve_once, sign, test_keypair};
 use crate::download::{
-    ArtifactVerification, artifact_agent, artifact_file_name, check_with, download_with,
-    metadata_agent, read_artifact, sha256_hex, stream_and_verify,
+    ArtifactVerification, artifact_agent, artifact_file_name, check_with_plain_http,
+    download_with_plain_http, metadata_agent, read_artifact, sha256_hex, stream_and_verify,
 };
 use crate::{AvailableUpdate, MAX_ARTIFACT_BYTES, METADATA_TIMEOUT, PlatformArtifact, UpdateError};
 
@@ -22,6 +22,10 @@ fn artifact_download_is_not_capped_by_the_manifest_timeout() {
         metadata_agent().config().timeouts().global,
         Some(METADATA_TIMEOUT),
         "the manifest agent keeps its metadata bound"
+    );
+    assert!(
+        artifact_agent().config().https_only() && metadata_agent().config().https_only(),
+        "production updater agents reject plain HTTP"
     );
 }
 
@@ -92,13 +96,13 @@ fn check_announces_release_without_platform_artifact() {
     let manifest_url = serve_once(manifest, "/latest.json");
     let sig_url = serve_once(signature, "/latest.json.minisig");
 
-    let update = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0")
+    let update = check_with_plain_http(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0")
         .expect("check succeeds")
         .expect("newer version must be announced even without a platform asset");
     assert!(!update.downloadable());
     assert!(update.url().is_none());
     assert!(matches!(
-        download_with(
+        download_with_plain_http(
             &update,
             &[pubkey.as_str()],
             &std::env::temp_dir(),
@@ -124,7 +128,7 @@ fn download_verifies_hash_and_signature_end_to_end() {
     let dir = std::env::temp_dir().join(format!("occluview-update-test-{}", std::process::id()));
 
     let mut last_progress = 0;
-    let installer = download_with(&update, &[pubkey.as_str()], &dir, &mut |done, _| {
+    let installer = download_with_plain_http(&update, &[pubkey.as_str()], &dir, &mut |done, _| {
         last_progress = done;
     })
     .expect("verified download succeeds");
@@ -154,7 +158,7 @@ fn a_download_replaces_an_existing_artifact_of_the_same_name() {
         }),
     };
 
-    let installer = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {})
+    let installer = download_with_plain_http(&update, &[pubkey.as_str()], &dir, &mut |_, _| {})
         .expect("download over the stale artifact");
     assert_eq!(
         std::fs::read(&installer).expect("read the artifact"),
@@ -178,7 +182,7 @@ fn download_rejects_hash_mismatch_and_removes_partial() {
     };
     let dir = std::env::temp_dir().join(format!("occluview-update-badhash-{}", std::process::id()));
 
-    let result = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
+    let result = download_with_plain_http(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
     assert!(matches!(result, Err(UpdateError::BadHash)));
     assert!(!dir.join("OccluView-9.9.9.msi.partial").exists());
     drop(std::fs::remove_dir_all(&dir));
@@ -200,7 +204,7 @@ fn download_rejects_bad_signature_and_removes_partial() {
     };
     let dir = std::env::temp_dir().join(format!("occluview-update-badsig-{}", std::process::id()));
 
-    let result = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
+    let result = download_with_plain_http(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
     assert!(matches!(result, Err(UpdateError::BadSignature)));
     assert!(!dir.join("OccluView-9.9.9.msi.partial").exists());
     drop(std::fs::remove_dir_all(&dir));
@@ -224,7 +228,7 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
                 sha256: sha256_hex(&payload),
             }),
         };
-        let result = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
+        let result = download_with_plain_http(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
         assert!(
             matches!(result, Err(UpdateError::BadManifest(_))),
             "artifact path {path:?} should be rejected, got {result:?}"
@@ -277,7 +281,7 @@ fn an_invalid_artifact_name_is_rejected_before_the_transfer_starts() {
         std::process::id()
     ));
 
-    let result = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
+    let result = download_with_plain_http(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
     assert!(
         matches!(result, Err(UpdateError::BadManifest(_))),
         "the name is rejected before a connection is attempted, got {result:?}"
@@ -383,7 +387,7 @@ fn an_unsafe_download_directory_is_refused_before_the_transfer() {
     let link = base.join("link");
     std::os::unix::fs::symlink(base.join("real"), &link).expect("create the symlink");
 
-    let result = download_with(&update, &[pubkey.as_str()], &link, &mut |_, _| {});
+    let result = download_with_plain_http(&update, &[pubkey.as_str()], &link, &mut |_, _| {});
     assert!(
         matches!(&result, Err(UpdateError::UnsafeDownloadDir(_))),
         "the destination must be validated before the transfer, got {result:?}"

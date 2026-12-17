@@ -7,7 +7,7 @@ use glam::DVec3;
 use super::attributes::{VertexAttributeKey, interpolate_vertex};
 use super::lineage::{ClipProvenance, SourceLineage, VertexLineage, build_source_lineage};
 use super::validate::{NormalizedBridgeSplitRequest, normalize_request, prepare_bridge_split};
-use crate::numeric::finite_f64_to_f32;
+use crate::model::numeric::finite_f64_to_f32;
 use crate::topology::{CanonicalTopology, TopologyWeldPolicy, canonical_topology};
 use crate::{
     BridgeSplitError, BridgeSplitReport, BridgeSplitRequest, EditVertex, MeshEditBuffers,

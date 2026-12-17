@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 use eframe::App;
 
 use crate::app::OccluViewApp;
-use crate::app::app_test_support::test_app;
 use crate::app::state_render::RenderedFrame;
+use crate::app::test_support::test_app;
 
 pub(super) fn input_app(ctx: &egui::Context) -> OccluViewApp {
     let mut app = test_app("scene-input");
@@ -191,12 +191,16 @@ pub(super) fn rest_editor_control(
             return Ok(());
         }
         at = next;
+        let remaining = Duration::from_secs(10).saturating_sub(waiting.elapsed());
         anyhow::ensure!(
-            waiting.elapsed() < Duration::from_secs(10),
+            remaining > Duration::ZERO,
             "the editor never came to rest for {label}"
         );
-        if pending {
-            std::thread::sleep(Duration::from_millis(1));
+        if pending && let Some(worker) = app.workspace.scenes[0].tools.sculpt.worker.as_ref() {
+            anyhow::ensure!(
+                worker.wait_until_idle(remaining),
+                "the editor never came to rest for {label}"
+            );
         }
     }
 }

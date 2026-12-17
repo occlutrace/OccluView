@@ -6,12 +6,12 @@
 use glam::DVec3;
 
 use super::holes::fill_holes_with_outcome;
-use super::topology_analysis::{
-    Components, EdgeIncidence, connected_components, edge_faces, edge_incidence,
-};
 use super::{
     MeshEditAttributePolicy, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshEditWarning,
     recompute_all_normals, validate_face_edit_buffers, validate_triangle_mesh_data,
+};
+use crate::topology::analysis::{
+    Components, EdgeIncidence, connected_components, edge_faces, edge_incidence,
 };
 
 mod debris;
@@ -168,7 +168,7 @@ pub fn repair_mesh(
 ) -> Result<RepairResult, MeshEditError> {
     let options = options.validate()?;
     validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
-    super::validate::validate_finite_positions(&mesh.vertices)?;
+    crate::model::validate::validate_finite_positions(&mesh.vertices)?;
 
     let mut report = RepairReport {
         input_vertices: mesh.vertices.len(),
@@ -179,7 +179,7 @@ pub fn repair_mesh(
 
     run_repair_passes(&mut work, &options, &mut report)?;
     run_fill_pass(&mut work, &options, &mut report)?;
-    let removed = super::attributes::remove_unreferenced_vertices(&mut work)?;
+    let removed = crate::model::attributes::remove_unreferenced_vertices(&mut work)?;
     report.removed_unreferenced_vertices += removed;
 
     if !report.changed_content() {

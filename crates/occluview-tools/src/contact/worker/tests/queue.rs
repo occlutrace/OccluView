@@ -1,5 +1,6 @@
 //! Contact worker queue, measurement outcomes and generation tests.
 
+use super::super::test_support::{WorkerShared, run_worker_with_hooks};
 use super::*;
 
 /// The worker's core contract: a value per vertex on both sides, plus counters.
@@ -151,6 +152,7 @@ fn a_completion_from_a_previous_generation_is_not_drained() {
 fn a_generation_bump_discards_in_flight_work() {
     let (started_tx, started_rx) = mpsc::channel::<()>();
     let (release_tx, release_rx) = mpsc::channel::<()>();
+    let (job_done_tx, job_done_rx) = mpsc::channel::<()>();
     let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
         thread::Builder::new()
             .name("occluview-contacts-bump-test".into())
@@ -169,6 +171,9 @@ fn a_generation_bump_discards_in_flight_work() {
                             let _ignored = started_tx.send(());
                             let _ignored = release_rx.recv();
                         },
+                        move || {
+                            let _ignored = job_done_tx.send(());
+                        },
                     );
                 });
                 signal_waiters(&queue);
@@ -182,10 +187,11 @@ fn a_generation_bump_discards_in_flight_work() {
     );
     worker.bump_generation();
     assert!(release_tx.send(()).is_ok());
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while worker.is_busy() && Instant::now() < deadline {
-        thread::sleep(Duration::from_millis(5));
-    }
+    assert_eq!(
+        job_done_rx.recv_timeout(Duration::from_secs(5)),
+        Ok(()),
+        "the cancelled job must finish"
+    );
     assert!(!worker.is_busy(), "the cancelled job must finish");
     assert!(
         worker

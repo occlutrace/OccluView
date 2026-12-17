@@ -7,7 +7,7 @@ use super::guard_dialog::{GuardDialogAction, GuardDialogSpec, show_guard_dialog}
 use super::layer_export::SaveEditedLayersOutcome;
 use super::state_ui::AppErrorAction;
 use super::{OPEN_DIALOG_EXTENSIONS, SceneContext};
-use crate::ui::app_chrome::load_app_logo_color_image;
+use crate::ui::chrome::load_app_logo_color_image;
 use crate::ui::icons::AppIcon;
 use crate::ui::theme;
 

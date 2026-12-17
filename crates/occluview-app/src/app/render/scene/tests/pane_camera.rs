@@ -3,7 +3,7 @@
 use occluview_core::Camera;
 
 use crate::app::OccluViewApp;
-use crate::app::app_test_support::{delivered_load, named_scene};
+use crate::app::test_support::{delivered_load, named_scene};
 use crate::app::workspace::commands::{SplitSide, WorkspaceCommand};
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::scene_loading::SceneLoadMode;

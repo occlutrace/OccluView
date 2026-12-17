@@ -3,6 +3,9 @@
 
 mod job;
 
+#[cfg(any(test, feature = "test-support"))]
+mod test_support;
+
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -28,9 +31,13 @@ use self::job::{surface_index, surface_outcome};
 /// One correspondence: moving point and normal in the layer's local frame, fixed in world.
 #[derive(Clone, Copy, Debug)]
 pub struct WorldPair {
+    /// Moving point in its layer's local frame, in millimeters.
     pub moving: DVec3,
+    /// Moving surface normal in the layer's local frame.
     pub moving_normal: DVec3,
+    /// Fixed point in world coordinates, in millimeters.
     pub fixed: DVec3,
+    /// Fixed surface normal in world coordinates.
     pub fixed_normal: DVec3,
 }
 
@@ -38,55 +45,81 @@ pub struct WorldPair {
 /// `influence_radius_bits` and `orientation`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MeasureKey {
+    /// Geometry id and pose key of the moving scan.
     pub moving: (u64, u64),
+    /// Surface key of the fixed scan.
     pub fixed: SurfaceKey,
+    /// Markings revision used for the measurement.
     pub mask: u64,
     /// The influence radius, in raw bits so the key compares exactly.
     pub influence_radius_bits: u64,
+    /// Normal policy and measured-deviation sign convention.
     pub orientation: Orientation,
 }
 
+/// Content key of a fixed surface for measurement caching.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SurfaceKey {
+    /// Geometry id of the fixed mesh.
     pub geometry: u64,
+    /// Pose key of the fixed mesh.
     pub pose: u64,
+    /// Markings revision of the fixed mask.
     pub markings: u64,
 }
 
+/// Kind of background alignment job.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AlignJobKind {
+    /// Fit clicked point pairs.
     Align,
+    /// Search the surfaces for a better placement.
     Refine,
+    /// Measure deviation at the submitted placement.
     Measure,
 }
 
 /// One unit of work; moving geometry is local, fixed geometry is world, and `pose` is
 /// the placement a deviation measures from.
 pub struct AlignJob {
+    /// Generation the result belongs to; stale results are dropped.
     pub generation: u64,
     /// Assigned by [`AlignWorker::submit`]; a caller's value is ignored.
     pub request_id: u64,
+    /// Which computation the job runs.
     pub kind: AlignJobKind,
+    /// Flat xyz positions of the moving mesh in local millimeters.
     pub moving_positions: Arc<Vec<f32>>,
+    /// Triangle indices of the moving mesh.
     pub moving_indices: Arc<Vec<u32>>,
+    /// Flat xyz positions of the fixed mesh in world millimeters.
     pub fixed_world_positions: Arc<Vec<f32>>,
+    /// Triangle indices of the fixed mesh.
     pub fixed_indices: Arc<Vec<u32>>,
+    /// Inputs a measurement depends on.
     pub measure_key: MeasureKey,
+    /// Placement a deviation measurement measures from.
     pub pose: Rigid,
     /// Authored affine, kept out of the rigid fit so its scale survives.
     pub authored_pose: Affine3A,
+    /// Correspondences used by the pair fit.
     pub pairs: Vec<WorldPair>,
+    /// Moving-scan exclusion mask, when one is painted.
     pub mask: Option<Arc<Vec<u8>>>,
     /// Masked fixed triangles are left out of the surface index entirely.
     pub fixed_mask: Option<Arc<Vec<u8>>>,
+    /// Alignment settings the job runs with.
     pub settings: AlignSettings,
 }
 
 /// Why a job produced nothing trustworthy; the panel renders the copy.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum AlignFailure {
+    /// Pair fitting failed with the given rejection.
     Fit(FitRejection),
+    /// The fixed scan has no usable surface.
     FixedSurfaceMissing,
+    /// The moving scan has no usable surface.
     MovingSurfaceMissing,
     /// No map to show: partial build, canceled job, or no cached map.
     MeasurementUnavailable,
@@ -94,31 +127,44 @@ pub enum AlignFailure {
     MeasurementUnobservable,
 }
 
+/// Outcome of a finished alignment, refinement or measurement job.
 pub enum AlignOutcome {
     /// The clicked pairs were fitted; the pose corrects the submitted placement.
     Aligned {
+        /// Rigid correction to apply to the submitted placement.
         correction: Rigid,
+        /// Zero-based indices of pairs the fit rejected.
         rejected: Vec<u32>,
     },
     /// A surface search finished, best pose first, each correcting the submitted placement.
     Candidates(AlignmentSearchResult),
+    /// The job inputs failed validation.
     InvalidInput(AlignmentInputError),
+    /// A deviation measurement finished.
     Measured {
         /// sRGB RGBA per moving vertex, in submitted position order.
         colors: Vec<[u8; RGBA_CHANNELS]>,
+        /// Deviation statistics for the measured pair.
         stats: DeviationStats,
+        /// Observability of the rigid motion, when computed.
         seen: Option<Observability>,
         /// Display scale the colors were painted at, in mm.
         scale_mm: f64,
     },
+    /// The job failed.
     Failed {
+        /// Why the job produced no trustworthy result.
         rejection: AlignFailure,
     },
 }
 
+/// Finished job result tagged with its generation and request id.
 pub struct AlignCompletion {
+    /// Generation the job was submitted under.
     pub generation: u64,
+    /// Worker-assigned id of the submitted job.
     pub request_id: u64,
+    /// What the job produced.
     pub outcome: AlignOutcome,
 }
 
@@ -142,6 +188,7 @@ struct WorkerThread {
     repaint_ctx: Option<egui::Context>,
 }
 
+/// Handle to the background alignment worker thread.
 pub struct AlignWorker {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<AlignCompletion>>>,
@@ -154,11 +201,7 @@ pub struct AlignWorker {
 }
 
 impl AlignWorker {
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn spawn() -> Self {
-        Self::spawn_inner(None)
-    }
-
+    /// Start a worker that repaints `repaint_ctx` when results land or it fails.
     pub fn spawn_with_repaint(repaint_ctx: egui::Context) -> Self {
         Self::spawn_inner(Some(repaint_ctx))
     }
@@ -227,46 +270,7 @@ impl AlignWorker {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn publish_for_tests(&self, generation: u64, outcome: AlignOutcome) {
-        let request_id = self.request_sequence.load(Ordering::SeqCst);
-        if let Ok(mut published) = self.completions.lock() {
-            published.push(AlignCompletion {
-                generation,
-                request_id,
-                outcome,
-            });
-        }
-    }
-
-    /// Test-only helper: poison the align worker's queue lock.
-    ///
-    /// # Panics
-    ///
-    /// A helper thread deliberately panics to poison the queue lock; this method
-    /// joins it and does not propagate the panic.
-    #[cfg(any(test, feature = "test-support"))]
-    #[allow(
-        clippy::expect_used,
-        clippy::panic,
-        clippy::unwrap_used,
-        reason = "Test-support helper compiled for workspace tests."
-    )]
-    pub fn poison_queue_for_tests(&mut self) {
-        let queue = Arc::clone(&self.queue);
-        drop(
-            thread::spawn(move || {
-                let _guard = queue.state.lock().expect("queue lock before poisoning");
-                panic!("poison the align worker queue");
-            })
-            .join(),
-        );
-        self.queue.wake.notify_one();
-        if let Some(handle) = self.handle.take() {
-            drop(handle.join());
-        }
-    }
-
+    /// Whether the worker thread stopped and cannot take jobs.
     pub fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
@@ -306,10 +310,12 @@ impl AlignWorker {
         }
     }
 
+    /// Current generation counter used to reject results from older jobs.
     pub fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
     }
 
+    /// Whether a job is queued or running; false once the worker has failed.
     pub fn is_busy(&self) -> bool {
         if self.has_failed() {
             return false;
@@ -334,6 +340,7 @@ impl AlignWorker {
         }
     }
 
+    /// Replace queued work with `job` and cancel the running job; false once failed.
     pub fn submit(&self, mut job: AlignJob) -> bool {
         if self.has_failed() {
             return false;
@@ -358,6 +365,7 @@ impl AlignWorker {
         true
     }
 
+    /// Take completions for the current generation and newest request, dropping others.
     pub fn drain(&self) -> Vec<AlignCompletion> {
         let current = self.generation();
         let newest_request = self.request_sequence.load(Ordering::SeqCst);
@@ -405,14 +413,16 @@ impl Drop for AlignWorker {
 fn run_worker(worker: &WorkerThread) {
     let mut cached = WorkerCache::default();
     loop {
-        let (job, cancel, _busy) = {
+        let (job, cancel, busy_guard) = {
             let Ok(mut state) = worker.queue.state.lock() else {
                 mark_failed(&worker.failed, "queue lock poisoned", None);
+                worker.queue.wake.notify_all();
                 return;
             };
             while state.jobs.is_empty() && !state.shutdown {
                 let Ok(next) = worker.queue.wake.wait(state) else {
                     mark_failed(&worker.failed, "queue wait poisoned", None);
+                    worker.queue.wake.notify_all();
                     return;
                 };
                 state = next;
@@ -426,6 +436,7 @@ fn run_worker(worker: &WorkerThread) {
             let cancel = CancelFlag::new();
             let Ok(mut slot) = worker.running.lock() else {
                 mark_failed(&worker.failed, "running-job lock poisoned", None);
+                worker.queue.wake.notify_all();
                 return;
             };
             *slot = Some(cancel.clone());
@@ -438,15 +449,18 @@ fn run_worker(worker: &WorkerThread) {
 
         let Ok(mut slot) = worker.running.lock() else {
             mark_failed(&worker.failed, "running-job lock poisoned", None);
+            finish_busy(worker, busy_guard);
             return;
         };
         *slot = None;
         drop(slot);
         if abandoned {
+            finish_busy(worker, busy_guard);
             continue;
         }
         let Ok(mut published) = worker.completions.lock() else {
             mark_failed(&worker.failed, "completion lock poisoned", None);
+            finish_busy(worker, busy_guard);
             return;
         };
         published.push(AlignCompletion {
@@ -455,10 +469,17 @@ fn run_worker(worker: &WorkerThread) {
             outcome,
         });
         drop(published);
+        finish_busy(worker, busy_guard);
         if let Some(ctx) = worker.repaint_ctx.as_ref() {
             ctx.request_repaint();
         }
     }
+}
+
+fn finish_busy(worker: &WorkerThread, busy_guard: BusyGuard) {
+    let _state = worker.queue.state.lock().ok();
+    drop(busy_guard);
+    worker.queue.wake.notify_all();
 }
 
 fn mark_failed(failed: &AtomicBool, reason: &'static str, detail: Option<String>) {

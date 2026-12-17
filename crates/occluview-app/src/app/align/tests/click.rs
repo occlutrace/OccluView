@@ -11,7 +11,7 @@ use occluview_align::Rigid;
 use occluview_core::{Camera, Mesh, Scene, SceneMesh, Vertex};
 
 use crate::align::tool::AlignPoint;
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::test_support::{named_scene, push_named_layer, test_app};
 use crate::contact::state::ContactPair;
 use crate::viewer::pick_scene_hit;
 

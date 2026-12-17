@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
-use crate::desktop::app_paths;
+use crate::desktop::paths;
 use crate::ui::format::push_text;
 
 pub(super) const CRASH_LOG_CAPACITY: usize = 50;
@@ -75,15 +75,17 @@ pub(super) fn report_file_name(kind: &str, stamp_nanos: u128, pid: u32, attempt:
 }
 
 fn startup_journal_path() -> Option<PathBuf> {
-    app_paths::app_state_dir().map(|base| base.join(STARTUP_JOURNAL_FILE))
+    paths::app_state_dir().map(|base| base.join(STARTUP_JOURNAL_FILE))
+}
+
+fn fallback_state_path(file_name: &str) -> PathBuf {
+    std::env::temp_dir().join("OccluView").join(file_name)
 }
 
 fn startup_journal_paths() -> Vec<PathBuf> {
     startup_journal_paths_from(
         startup_journal_path(),
-        std::env::temp_dir()
-            .join("OccluView")
-            .join(STARTUP_JOURNAL_FILE),
+        fallback_state_path(STARTUP_JOURNAL_FILE),
     )
 }
 
@@ -91,6 +93,10 @@ pub(super) fn startup_journal_paths_from(
     primary: Option<PathBuf>,
     fallback: PathBuf,
 ) -> Vec<PathBuf> {
+    state_paths_from(primary, fallback)
+}
+
+fn state_paths_from(primary: Option<PathBuf>, fallback: PathBuf) -> Vec<PathBuf> {
     let mut paths = Vec::with_capacity(2);
     if let Some(primary) = primary {
         paths.push(primary);
@@ -361,17 +367,9 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for SceneLoadLogLayer 
 }
 
 fn crash_report_dir() -> Option<PathBuf> {
-    app_paths::app_state_dir().map(|base| base.join("crashes"))
+    paths::app_state_dir().map(|base| base.join("crashes"))
 }
 
 fn crash_report_dirs() -> Vec<PathBuf> {
-    let mut dirs = Vec::with_capacity(2);
-    if let Some(primary) = crash_report_dir() {
-        dirs.push(primary);
-    }
-    let fallback = std::env::temp_dir().join("OccluView").join("crashes");
-    if !dirs.contains(&fallback) {
-        dirs.push(fallback);
-    }
-    dirs
+    state_paths_from(crash_report_dir(), fallback_state_path("crashes"))
 }

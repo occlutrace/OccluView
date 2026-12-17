@@ -7,11 +7,11 @@ Small, focused changes are easiest to review.
 Pull requests run the checks in `.github/workflows/pr.yml`: formatting for the
 workspace and the fuzz crate, clippy with all features, the workspace and doc
 tests, documentation with warnings denied, the script tests, dependency policy,
-and the layer-rank check. The pull-request workflow also runs clippy on Windows
-and macOS, collects coverage with `cargo-llvm-cov` and uploads it to Codecov,
-checks Rust comment width and module docs, checks commit message format and
-process narration, runs `typos`, checks documentation links with `lychee`, and
-checks for unused dependencies with `cargo-machete`.
+and the layer-rank and root-module limit checks. The pull-request workflow also
+runs clippy on Windows and macOS, collects coverage with `cargo-llvm-cov` and
+uploads it to Codecov, checks Rust comment width and module docs, checks
+commit message format and process narration, runs `typos`, checks documentation
+links with `lychee`, and checks for unused dependencies with `cargo-machete`.
 
 The same commands are available for a local verification run:
 
@@ -24,9 +24,11 @@ cargo test --workspace --doc --all-features --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked
 cargo deny --all-features check
 python3 scripts/check-layer-ranks.py
+python3 scripts/check-module-limits.py
 python3 scripts/check-comment-hygiene.py
 python3 scripts/check-test-layout.py
 python3 scripts/check-ui-literals.py
+git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
 python3 scripts/check-commit-messages.py
 python3 scripts/check-changelog.py
 cargo machete
@@ -53,9 +55,11 @@ python3 scripts/render-benchmarks.py --markdown docs/benchmarks.md
 
 Measured numbers and machine details live in [docs/benchmarks.md](docs/benchmarks.md).
 The pull-request coverage job writes `lcov.info` and `coverage.json` artifacts
-and uploads the same report to Codecov. The unit-test baseline measured with
-`cargo llvm-cov --workspace --lib --locked --lcov --output-path lcov.info` is
-87.3% production line coverage (82,973 of 95,061 instrumented lines).
+and uploads the same report to Codecov. The baseline is measured with
+`cargo llvm-cov --workspace --lib --locked --lcov --output-path lcov.info`:
+85.5% production line coverage (67,663 of 79,153 instrumented lines after the
+`codecov.yml` test-path ignores). All-target coverage runs the integration
+suites under instrumentation and exceeds the job timeout.
 `codecov.yml` keeps the project status within 1% of the 85% target and requires
 80% patch coverage within a 5% threshold.
 

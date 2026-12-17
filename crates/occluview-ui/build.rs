@@ -73,7 +73,7 @@ fn render_macro(ids: &BTreeSet<String>) -> String {
             .to_owned(),
     );
     format!(
-        "#[macro_export]\nmacro_rules! message_id {{\n{}\n}}\npub use message_id;\n",
+        "/// Expands to the localized message identifier for a Fluent message key.\n#[macro_export]\nmacro_rules! message_id {{\n{}\n}}\npub use message_id;\n",
         arms.join("\n")
     )
 }

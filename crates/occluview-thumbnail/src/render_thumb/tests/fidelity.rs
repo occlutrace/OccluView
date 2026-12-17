@@ -38,7 +38,7 @@ fn moderate_surface_files_match_full_fidelity_file_parse() {
         assert_ne!(direct_pixels, placeholder_thumbnail(spec));
         let full_mesh = read_file_shaded(&path, MeshShading::AsWritten)
             .expect("full parser should load moderate surface fixture");
-        let full_pixels = rendering::render_mesh_thumbnail(
+        let full_pixels = render_mesh_thumbnail(
             full_mesh,
             spec,
             RenderDeadline::after(LARGE_FIXTURE_RENDER_TIMEOUT),
@@ -56,7 +56,7 @@ fn moderate_surface_files_match_full_fidelity_file_parse() {
 fn valid_obj_file_inside_full_fidelity_budget_uses_canonical_mesh_not_sparse_surrogate() {
     let bytes = fixtures::large_colored_obj_tiles(2 * 1024 * 1024);
     let path = fixtures::write_temp_fixture("obj", &bytes);
-    let metadata = cache::thumbnail_file_metadata(&path).expect("temp OBJ metadata");
+    let metadata = cache::test_support::thumbnail_file_metadata(&path).expect("temp OBJ metadata");
     let full_mesh = read_file(&path).expect("canonical OBJ parser should load valid fixture");
     let thumb_mesh = load_thumbnail_mesh_from_file(&path, metadata).expect("OBJ thumbnail mesh");
 
@@ -88,7 +88,7 @@ fn file_backed_obj_around_800kb_falls_back_to_fast_surrogate_after_parser_failur
     let bytes = fixtures::obj_with_early_faces(800 * 1024);
     let path = fixtures::write_temp_fixture("obj", &bytes);
     assert!(read_file(&path).is_err());
-    let metadata = cache::thumbnail_file_metadata(&path).expect("temp OBJ metadata");
+    let metadata = cache::test_support::thumbnail_file_metadata(&path).expect("temp OBJ metadata");
     let mesh = load_thumbnail_mesh_from_file(&path, metadata)
         .expect("file-backed OBJ thumbnail should recover through the fast surrogate");
     assert!(mesh.triangle_count() > 0);
@@ -145,7 +145,7 @@ fn a_thirty_two_megabyte_obj_is_read_in_full_not_decimated() {
     assert_ne!(direct_pixels, placeholder_thumbnail(spec));
     let full_mesh = dispatch_by_kind_shaded(FormatKind::Obj, &bytes, MeshShading::AsWritten)
         .expect("the canonical reader should load the OBJ fixture");
-    let full_pixels = rendering::render_mesh_thumbnail(
+    let full_pixels = render_mesh_thumbnail(
         full_mesh,
         spec,
         RenderDeadline::after(LARGE_FIXTURE_RENDER_TIMEOUT),
@@ -182,7 +182,7 @@ fn dense_large_stl_files_still_prefer_full_fidelity_parse() {
     );
     let full_mesh = read_file_shaded(&path, MeshShading::AsWritten)
         .expect("full parser should load dense large STL fixture");
-    let full_pixels = rendering::render_mesh_thumbnail(
+    let full_pixels = render_mesh_thumbnail(
         full_mesh,
         spec,
         RenderDeadline::after(LARGE_FIXTURE_RENDER_TIMEOUT),
@@ -219,7 +219,7 @@ fn stl_files_above_the_fidelity_cutoff_use_fast_surrogate_policy() {
     );
     let fast_mesh = try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
         .expect("fast STL surrogate should parse");
-    let fast_pixels = rendering::render_mesh_thumbnail(
+    let fast_pixels = render_mesh_thumbnail(
         fast_mesh,
         spec,
         RenderDeadline::after(LARGE_FIXTURE_RENDER_TIMEOUT),
@@ -319,7 +319,7 @@ fn fast_path_dense_surface_thumbnail_has_no_see_through_holes() {
         let fast_mesh = try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
             .expect("dense STL sphere should parse through the fast path");
         assert!(!fast_mesh.is_point_cloud(), "a dense STL stays a surface");
-        let pixels = rendering::render_mesh_thumbnail(
+        let pixels = render_mesh_thumbnail(
             fast_mesh,
             spec,
             RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT),
@@ -371,7 +371,7 @@ end_header\n\
 0 1 0\n\
 1 1 0\n";
     let path = fixtures::write_temp_fixture("ply", ply);
-    let metadata = cache::thumbnail_file_metadata(&path).expect("temp PLY metadata");
+    let metadata = cache::test_support::thumbnail_file_metadata(&path).expect("temp PLY metadata");
     let mesh = load_thumbnail_mesh_from_file(&path, metadata).expect("faceless PLY thumbnail mesh");
     assert!(
         mesh.is_point_cloud(),

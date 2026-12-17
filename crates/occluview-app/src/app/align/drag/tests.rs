@@ -9,7 +9,7 @@ use occluview_core::{Camera, Scene, SceneMeshId};
 use crate::align::drag::DragConstraint;
 use crate::align::state::AlignDrag;
 use crate::app::OccluViewApp;
-use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::test_support::{named_scene, test_app};
 use crate::viewer::project_world_to_viewport;
 
 use super::*;

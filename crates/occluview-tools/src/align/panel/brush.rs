@@ -28,16 +28,23 @@ const CLOSE_BUTTON_HEIGHT_PX: f32 = 20.0;
 /// What the operator asked for in the Brush window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BrushPanelAction {
+    /// Apply a whole-mesh exclusion command.
     Mask(MaskCommand),
+    /// Close the Brush window.
     Close,
 }
 
 /// One frame of Brush window state; the brush is edited in place.
 pub struct BrushPanelView<'a> {
+    /// Viewport rectangle used to place and constrain the window.
     pub viewport_rect: egui::Rect,
+    /// Mutable brush settings edited by the window.
     pub brush: &'a mut AlignBrush,
+    /// Role names shown beside the moving and fixed targets, when known.
     pub roles: Option<&'a AlignRoles>,
+    /// Whether the controls accept operator input.
     pub enabled: bool,
+    /// Locale for the window's labels.
     pub locale: &'a crate::i18n::LocaleManager,
 }
 

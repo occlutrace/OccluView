@@ -5,6 +5,7 @@
 )]
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use eframe::egui;
 
@@ -218,7 +219,7 @@ fn harvest_one(
     worker: &AlignWorker,
     repaint_rx: &std::sync::mpsc::Receiver<()>,
 ) -> Vec<AlignCompletion> {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(6);
+    let deadline = std::time::Instant::now() + Duration::from_secs(6);
     loop {
         let batch = worker.drain();
         if !batch.is_empty() {
@@ -232,14 +233,10 @@ fn harvest_one(
 }
 
 fn wait_until_worker_idle(worker: &AlignWorker) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(6);
-    while worker.is_busy() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the align worker did not become idle"
-        );
-        thread::sleep(std::time::Duration::from_millis(1));
-    }
+    assert!(
+        worker.wait_until_idle(Duration::from_secs(6)),
+        "the align worker did not become idle"
+    );
 }
 
 fn cylinder_positions(radius: f32, length: f32, around: usize, along: usize) -> Vec<f32> {

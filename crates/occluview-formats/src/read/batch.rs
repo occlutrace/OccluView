@@ -12,8 +12,10 @@ use super::{
 };
 use crate::dispatch::{LoadedMesh, dispatch_by_kind_loaded_admitted, probe_kind};
 use crate::error::FormatError;
-use crate::memory::{SCENE_IMPORT_MEMORY_BUDGET_BYTES, check_estimate, estimate_file_peak_bytes};
 use crate::probe::FormatKind;
+use crate::support::memory::{
+    SCENE_IMPORT_MEMORY_BUDGET_BYTES, check_estimate, estimate_file_peak_bytes,
+};
 
 type PathResult<T> = Result<T, (PathBuf, FormatError)>;
 
@@ -181,7 +183,7 @@ fn admit_batch(
             current_scene_bytes.saturating_add(raw_batch_bytes.saturating_sub(input_bytes));
         let estimate = estimate_file_peak_bytes(kind, bytes.as_slice(), reserved_bytes)
             .map_err(|error| (path.clone(), error))?
-            .saturating_add(crate::memory::estimate_companion_peak_bytes(
+            .saturating_add(crate::support::memory::estimate_companion_peak_bytes(
                 kind,
                 bytes.as_slice(),
             ));
@@ -197,9 +199,9 @@ fn parse_batch(admitted: Vec<AdmittedInput>) -> Vec<PathResult<LoadedMesh>> {
     admitted
         .into_par_iter()
         .map(|input| {
-            let atlas = crate::companions::find(
+            let atlas = crate::support::companions::find(
                 &input.path,
-                crate::companions::LocateKind::for_kind(input.kind),
+                crate::support::companions::LocateKind::for_kind(input.kind),
                 input.bytes.as_slice(),
             )
             .map_err(|error| (input.path.clone(), error))?;
@@ -210,7 +212,7 @@ fn parse_batch(admitted: Vec<AdmittedInput>) -> Vec<PathResult<LoadedMesh>> {
                 atlas.is_some(),
             )
             .map_err(|error| (input.path.clone(), error))?;
-            crate::companions::attach(&mut loaded.mesh, atlas);
+            crate::support::companions::attach(&mut loaded.mesh, atlas);
             Ok(loaded)
         })
         .collect()
@@ -224,18 +226,4 @@ fn memory_budget_error(estimated_bytes: u64) -> FormatError {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::import_batches;
-
-    #[test]
-    fn files_are_batched_by_byte_budget_and_parallelism() {
-        assert_eq!(import_batches(&[1, 1, 1], 1024, 2), vec![0..2, 2..3]);
-        assert_eq!(import_batches(&[600, 600, 1], 1024, 4), vec![0..1, 1..3]);
-        assert_eq!(import_batches(&[4096, 1], 1024, 4), vec![0..1, 1..2]);
-        assert_eq!(import_batches(&[512, 512], 1024, 4), vec![0..2]);
-        assert_eq!(import_batches(&[512, 513], 1024, 4), vec![0..1, 1..2]);
-        assert!(import_batches(&[], 1024, 2).is_empty());
-        assert_eq!(import_batches(&[1], 1024, 2), vec![0..1]);
-        assert_eq!(import_batches(&[1, 1], 1024, 0), vec![0..1, 1..2]);
-    }
-}
+mod tests;

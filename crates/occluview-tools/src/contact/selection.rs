@@ -45,6 +45,7 @@ pub fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<SceneMesh
     candidates.into_iter().map(|(_, id)| id).collect()
 }
 
+/// Nearest candidate layer to measure `layer` against, if any.
 pub fn antagonist_for(scene: &Scene, layer: SceneMeshId) -> Option<SceneMeshId> {
     antagonist_candidates(scene, layer).into_iter().next()
 }
@@ -75,6 +76,8 @@ fn world_center(entry: &SceneMesh) -> Vec3 {
     (min + max) * 0.5
 }
 
+/// Whether `layer` is a visible non-point mesh with a finite transform and at
+/// least one triangle.
 pub fn is_measurable_surface(scene: &Scene, layer: SceneMeshId) -> bool {
     scene
         .meshes()

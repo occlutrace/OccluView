@@ -18,20 +18,11 @@ SPDX-License-Identifier = "Apache-2.0 AND MIT AND Unicode-3.0 AND ISC AND BSD-2-
 [[annotations]]
 path = [
     "crates/occluview-ui/assets/icons/LICENSE-LUCIDE.txt",
-    "crates/occluview-ui/assets/icons/box.svg", "crates/occluview-ui/assets/icons/brush.svg", "crates/occluview-ui/assets/icons/check.svg", "crates/occluview-ui/assets/icons/chevron-down.svg",
-    "crates/occluview-ui/assets/icons/circle-alert.svg", "crates/occluview-ui/assets/icons/circle-dashed.svg", "crates/occluview-ui/assets/icons/circle-dot-dashed.svg", "crates/occluview-ui/assets/icons/circle-plus.svg",
-    "crates/occluview-ui/assets/icons/combine.svg", "crates/occluview-ui/assets/icons/contrast.svg", "crates/occluview-ui/assets/icons/crop.svg", "crates/occluview-ui/assets/icons/droplet-off.svg",
-    "crates/occluview-ui/assets/icons/droplet.svg", "crates/occluview-ui/assets/icons/eye-off.svg", "crates/occluview-ui/assets/icons/eye.svg", "crates/occluview-ui/assets/icons/file-plus-2.svg",
-    "crates/occluview-ui/assets/icons/folder-open.svg", "crates/occluview-ui/assets/icons/github.svg", "crates/occluview-ui/assets/icons/globe.svg", "crates/occluview-ui/assets/icons/hard-drive-download.svg",
-    "crates/occluview-ui/assets/icons/image-off.svg", "crates/occluview-ui/assets/icons/image.svg", "crates/occluview-ui/assets/icons/lasso.svg", "crates/occluview-ui/assets/icons/layers-3.svg",
-    "crates/occluview-ui/assets/icons/layers.svg", "crates/occluview-ui/assets/icons/magnet.svg", "crates/occluview-ui/assets/icons/maximize-2.svg", "crates/occluview-ui/assets/icons/move-3d.svg",
-    "crates/occluview-ui/assets/icons/move-vertical.svg", "crates/occluview-ui/assets/icons/move.svg", "crates/occluview-ui/assets/icons/palette.svg", "crates/occluview-ui/assets/icons/pencil.svg",
-    "crates/occluview-ui/assets/icons/proportions.svg", "crates/occluview-ui/assets/icons/redo-2.svg", "crates/occluview-ui/assets/icons/refresh-ccw.svg", "crates/occluview-ui/assets/icons/ruler.svg",
-    "crates/occluview-ui/assets/icons/scissors.svg", "crates/occluview-ui/assets/icons/scroll-text.svg", "crates/occluview-ui/assets/icons/settings.svg", "crates/occluview-ui/assets/icons/spline.svg",
-    "crates/occluview-ui/assets/icons/split-view.svg", "crates/occluview-ui/assets/icons/split.svg", "crates/occluview-ui/assets/icons/square-check-big.svg", "crates/occluview-ui/assets/icons/square-dashed.svg",
-    "crates/occluview-ui/assets/icons/square-mouse-pointer.svg", "crates/occluview-ui/assets/icons/thermometer.svg", "crates/occluview-ui/assets/icons/trash-2.svg", "crates/occluview-ui/assets/icons/triangle-alert.svg",
-    "crates/occluview-ui/assets/icons/undo-2.svg", "crates/occluview-ui/assets/icons/unplug.svg", "crates/occluview-ui/assets/icons/upload.svg", "crates/occluview-ui/assets/icons/waves.svg",
-    "crates/occluview-ui/assets/icons/wrench.svg", "crates/occluview-ui/assets/icons/x.svg",
+    "crates/occluview-ui/assets/icons/[b-rt-z]*.svg",
+    "crates/occluview-ui/assets/icons/sc[ir]*.svg",
+    "crates/occluview-ui/assets/icons/se*.svg",
+    "crates/occluview-ui/assets/icons/sp*.svg",
+    "crates/occluview-ui/assets/icons/sq*.svg",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "Lucide Contributors and Cole Bemis"

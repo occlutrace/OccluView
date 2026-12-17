@@ -111,7 +111,7 @@ fn write_vertices<W: Write>(
             write_f32_le(writer, vertex.uv[0])?;
             write_f32_le(
                 writer,
-                crate::texture_coordinates::flip_vertical(vertex.uv)[1],
+                crate::support::texture_coordinates::flip_vertical(vertex.uv)[1],
             )?;
         }
     }

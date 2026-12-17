@@ -10,7 +10,7 @@ use std::hint::black_box;
 use std::sync::Arc;
 use std::time::Duration;
 
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use glam::Vec3;
 use occluview_contact::{CLINICAL, ContactScale};
 use occluview_core::{Aabb, Camera, Mesh, MeshBuilder, Vertex};
@@ -77,24 +77,27 @@ fn bench_mesh_uniform_pack(c: &mut Criterion) {
     let stops = &table.stops[..count];
     let far = table.ramp[2];
     let fade = table.ramp[3];
-    let mut group = c.benchmark_group("render_cpu");
+    let mut group = c.benchmark_group("render");
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("render_mesh_uniform_contact_pack_64_layers", |b| {
-        b.iter(|| {
-            let mut stored = 0_usize;
-            let mut checksum = 0.0_f32;
-            for _ in 0..64 {
-                let mut uniform = GpuMeshUniform::identity();
-                uniform.opacity = 0.85;
-                stored += uniform.set_contact_paint(128, far, fade, black_box(stops));
-                checksum += uniform.contact_field_width + uniform.contact_gap[0];
-                checksum += uniform.contact_stop_count as f32;
-            }
-            black_box((stored, checksum))
-        });
-    });
+    group.bench_function(
+        BenchmarkId::new("uniforms", "mesh_contact_pack_64_layers"),
+        |b| {
+            b.iter(|| {
+                let mut stored = 0_usize;
+                let mut checksum = 0.0_f32;
+                for _ in 0..64 {
+                    let mut uniform = GpuMeshUniform::identity();
+                    uniform.opacity = 0.85;
+                    stored += uniform.set_contact_paint(128, far, fade, black_box(stops));
+                    checksum += uniform.contact_field_width + uniform.contact_gap[0];
+                    checksum += uniform.contact_stop_count as f32;
+                }
+                black_box((stored, checksum))
+            });
+        },
+    );
     group.finish();
 }
 
@@ -113,30 +116,33 @@ fn bench_prepared_scene_sources(c: &mut Criterion) {
     let stops = &table.stops[..count];
     let far = table.ramp[2];
     let fade = table.ramp[3];
-    let mut group = c.benchmark_group("render_cpu");
+    let mut group = c.benchmark_group("render");
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("render_prepared_scene_sources_32_layers", |b| {
-        b.iter(|| {
-            let mut sources = Vec::with_capacity(LAYER_COUNT);
-            for layer in 0..LAYER_COUNT {
-                let mut uniform = GpuMeshUniform::identity();
-                uniform.set_contact_paint(128, far, fade, stops);
-                sources.push(PreparedSceneSource {
-                    mesh: black_box(&mesh),
-                    uniform,
-                    visible: true,
-                    wireframe: false,
-                    contact: Some(ContactPaintSource::new(
-                        Arc::clone(&field),
-                        u64::try_from(layer).unwrap_or(u64::MAX),
-                    )),
-                });
-            }
-            drop(black_box(sources));
-        });
-    });
+    group.bench_function(
+        BenchmarkId::new("scene", "prepared_sources_32_layers"),
+        |b| {
+            b.iter(|| {
+                let mut sources = Vec::with_capacity(LAYER_COUNT);
+                for layer in 0..LAYER_COUNT {
+                    let mut uniform = GpuMeshUniform::identity();
+                    uniform.set_contact_paint(128, far, fade, stops);
+                    sources.push(PreparedSceneSource {
+                        mesh: black_box(&mesh),
+                        uniform,
+                        visible: true,
+                        wireframe: false,
+                        contact: Some(ContactPaintSource::new(
+                            Arc::clone(&field),
+                            u64::try_from(layer).unwrap_or(u64::MAX),
+                        )),
+                    });
+                }
+                drop(black_box(sources));
+            });
+        },
+    );
     group.finish();
 }
 
@@ -155,11 +161,11 @@ fn bench_prepared_scene_updates(c: &mut Criterion) {
     let stops = &table.stops[..count];
     let far = table.ramp[2];
     let fade = table.ramp[3];
-    let mut group = c.benchmark_group("render_cpu");
+    let mut group = c.benchmark_group("render");
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("render_scene_updates_pack_32_layers", |b| {
+    group.bench_function(BenchmarkId::new("scene", "updates_pack_32_layers"), |b| {
         b.iter(|| {
             let topology = PreparedSceneTopology::from_mesh(black_box(&mesh));
             let mut updates = Vec::with_capacity(LAYER_COUNT);
@@ -197,11 +203,11 @@ fn bench_camera_uniform_pack(c: &mut Criterion) {
         ..Camera::default()
     };
     let bbox = Aabb::from_min_max(Vec3::new(-8.0, -6.0, -4.0), Vec3::new(8.0, 6.0, 4.0));
-    let mut group = c.benchmark_group("render_cpu");
+    let mut group = c.benchmark_group("render");
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("render_camera_and_cut_uniform_pack", |b| {
+    group.bench_function(BenchmarkId::new("uniforms", "camera_and_cut_pack"), |b| {
         b.iter(|| {
             let view = camera_view_matrix(black_box(&camera));
             let projection = camera_ortho_proj_matrix(black_box(&camera), 16.0 / 9.0);
@@ -218,18 +224,21 @@ fn bench_camera_uniform_pack(c: &mut Criterion) {
 
 fn bench_contact_field_pack(c: &mut Criterion) {
     let values = field_values(SCENE_SIDE * SCENE_SIDE);
-    let mut group = c.benchmark_group("render_cpu");
+    let mut group = c.benchmark_group("render");
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("render_contact_field_texels_pack_9k", |b| {
-        b.iter(|| {
-            drop(black_box(ContactFieldTexels::from_values(
-                black_box(&values),
-                FIELD_MAX_WIDTH,
-            )));
-        });
-    });
+    group.bench_function(
+        BenchmarkId::new("uniforms", "contact_field_texels_pack_9k"),
+        |b| {
+            b.iter(|| {
+                drop(black_box(ContactFieldTexels::from_values(
+                    black_box(&values),
+                    FIELD_MAX_WIDTH,
+                )));
+            });
+        },
+    );
     group.finish();
 }
 

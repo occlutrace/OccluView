@@ -46,7 +46,7 @@ use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID, own_unpinne
 use crate::{APP_EXE_NAME, SUPPORTED_EXTENSIONS, owns_extension};
 
 /// Register the shell DLL; returns `E_FAIL` if any write fails.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn DllRegisterServer() -> HRESULT {
     crate::com::com_entry(
         "DllRegisterServer",
@@ -62,7 +62,7 @@ pub extern "system" fn DllRegisterServer() -> HRESULT {
 }
 
 /// Unregister the shell DLL; returns `E_FAIL` when a CLSID removal fails.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn DllUnregisterServer() -> HRESULT {
     crate::com::com_entry(
         "DllUnregisterServer",

@@ -53,11 +53,6 @@ where
         }
     }
 
-    #[cfg(test)]
-    pub(in crate::render_thumb) fn get(&mut self, key: &K, size_px: u16) -> Option<Vec<u8>> {
-        self.get_with_background(key, size_px, [0; 4])
-    }
-
     /// Exact hit, else the smallest larger cached size that divides evenly, downsampled.
     pub(in crate::render_thumb) fn get_with_background(
         &mut self,
@@ -87,11 +82,6 @@ where
         })?;
         self.touch(key.clone());
         Some(pixels)
-    }
-
-    #[cfg(test)]
-    pub(in crate::render_thumb) fn insert(&mut self, key: K, size_px: u16, pixels: &[u8]) {
-        self.insert_with_background(key, size_px, [0; 4], pixels);
     }
 
     /// Store `pixels` as `size_px` square RGBA8, replacing the same size and background.

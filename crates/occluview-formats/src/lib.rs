@@ -16,24 +16,16 @@
     )
 )]
 
-mod companions;
 pub mod dispatch;
 pub mod error;
-pub mod glb_writer;
-pub mod gltf;
-#[cfg(test)]
-mod load_perf;
-mod memory;
-pub mod obj;
-pub mod off;
-pub mod ply;
 pub mod probe;
 mod read;
-pub mod stl;
-mod texture_coordinates;
-mod texture_decode;
+mod support;
 pub mod units;
 pub mod write;
+
+pub use read::{gltf, obj, off, ply, stl};
+pub use write::glb as glb_writer;
 
 /// File extensions the v1 open surfaces accept: lowercase, without a leading dot.
 pub const V1_OPEN_EXTENSIONS: &[&str] = &["stl", "ply", "obj", "glb", "off"];
@@ -63,9 +55,9 @@ impl MeshShading {
 }
 
 pub use error::FormatError;
-pub use glb_writer::write_textured_glb;
-pub use memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
 pub use probe::{FormatKind, probe};
+pub use support::memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
+pub use write::glb::write_textured_glb;
 pub use write::{
     MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, remove_best_effort,
     resolve_overwrite_destination, write_mesh, write_mesh_overwrite, write_mesh_to_new_file,
@@ -76,22 +68,29 @@ pub use write::{
 pub mod fuzz {
     /// Exercise OBJ companion directives and material property validation in memory.
     pub fn companions(obj: &[u8], material: &[u8]) {
-        drop(super::companions::used_face_material(obj));
-        let _ignored = super::companions::directive_values(obj, "mtllib")
-            .take(super::companions::MAX_MATERIAL_LIBRARIES)
+        drop(super::support::companions::used_face_material(obj));
+        let _ignored = super::support::companions::directive_values(obj, "mtllib")
+            .take(super::support::companions::MAX_MATERIAL_LIBRARIES)
             .count();
         if let Ok(text) = std::str::from_utf8(material) {
             let lines: Vec<&str> = text.lines().collect();
-            drop(super::companions::validate_material_properties(&lines));
+            drop(super::support::companions::validate_material_properties(
+                &lines,
+            ));
             for line in &lines {
-                drop(super::companions::directives(line.as_bytes(), "map_Kd"));
+                drop(super::support::companions::directives(
+                    line.as_bytes(),
+                    "map_Kd",
+                ));
             }
         }
     }
 
     /// Decode untrusted PNG or JPEG texture bytes through the bounded decoder.
     pub fn texture(bytes: &[u8]) {
-        drop(super::texture_decode::decode_embedded_raster(bytes, "fuzz"));
+        drop(super::support::texture_decode::decode_embedded_raster(
+            bytes, "fuzz",
+        ));
     }
 }
 
@@ -118,24 +117,4 @@ pub(crate) fn strip_utf8_bom(bytes: &[u8]) -> &[u8] {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::V1_OPEN_EXTENSIONS;
-
-    #[test]
-    fn v1_open_extensions_match_product_contract() {
-        for extension in V1_OPEN_EXTENSIONS {
-            assert!(
-                crate::probe::by_extension(extension).is_some(),
-                "{extension}"
-            );
-        }
-        let mut unique = V1_OPEN_EXTENSIONS.to_vec();
-        unique.sort_unstable();
-        unique.dedup();
-        assert_eq!(
-            unique.len(),
-            V1_OPEN_EXTENSIONS.len(),
-            "duplicate extension"
-        );
-    }
-}
+mod tests;

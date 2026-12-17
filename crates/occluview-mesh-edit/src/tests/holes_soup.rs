@@ -162,7 +162,7 @@ fn soup_weld_recovers_topology_and_is_idempotent() {
         weld_soup_topology(&welded).expect("weld ok").is_none(),
         "a welded mesh must pass through unchanged (no double-weld)"
     );
-    let recompacted = crate::delete_crop::crop_to_selected_faces(
+    let recompacted = crate::ops::delete_crop::crop_to_selected_faces(
         &recovered,
         &crate::FaceSelection::new(vec![true; recovered.triangle_count()]),
         MeshEditOptions {

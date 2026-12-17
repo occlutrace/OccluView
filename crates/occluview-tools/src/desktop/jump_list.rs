@@ -24,8 +24,8 @@ use windows::Win32::UI::Shell::{
 use windows::core::{BSTR, HSTRING, Interface};
 
 use crate::APP_USER_MODEL_ID;
-use crate::desktop::app_paths::app_state_dir;
 use crate::desktop::jump_list_model::{JumpListItem, recent_scans_category};
+use crate::desktop::paths::app_state_dir;
 use crate::desktop::recent_files::RecentFiles;
 use crate::i18n::LocaleManager;
 use crate::i18n::os::SystemLocaleSource;
@@ -158,26 +158,4 @@ impl Drop for ComApartment {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::ffi::OsString;
-    use std::os::windows::ffi::OsStringExt;
-    use std::path::PathBuf;
-
-    use super::hstring_from_path;
-
-    #[test]
-    fn executable_path_hstring_preserves_native_utf16_units() {
-        let native_path = [
-            0xD800,
-            u16::from(b'.'),
-            u16::from(b'e'),
-            u16::from(b'x'),
-            u16::from(b'e'),
-        ];
-        let path = PathBuf::from(OsString::from_wide(&native_path));
-
-        let shell_path = hstring_from_path(&path);
-
-        assert_eq!(&*shell_path, native_path.as_slice());
-    }
-}
+mod tests;

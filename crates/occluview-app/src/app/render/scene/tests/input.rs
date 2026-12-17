@@ -6,9 +6,9 @@ use occluview_core::Scene;
 
 use crate::align::state::AlignOverlay;
 use crate::app::OccluViewApp;
-use crate::app::app_test_support::named_scene;
 use crate::app::information_dialog::InformationDialog;
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog, PendingReplaceOpen};
+use crate::app::test_support::named_scene;
 use crate::app::workspace::commands::{SplitSide, WorkspaceCommand};
 use crate::app::workspace::state::CloseRequest;
 use crate::bridge_split::BridgeSplitMode;

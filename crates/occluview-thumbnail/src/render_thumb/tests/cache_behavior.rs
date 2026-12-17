@@ -30,7 +30,7 @@ fn file_content_key_from_path(path: &Path) -> ThumbnailFileContentKey {
 
 #[test]
 fn file_thumbnail_cache_hits_exact_size_without_rerender() {
-    let mut cache = cache::ThumbnailFileCache::default();
+    let mut cache = cache::test_support::ThumbnailFileCache::default();
     let key = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/a.stl"),
         byte_len: 123,
@@ -43,7 +43,7 @@ fn file_thumbnail_cache_hits_exact_size_without_rerender() {
 
 #[test]
 fn file_thumbnail_cache_downscales_divisible_larger_size() {
-    let mut cache = cache::ThumbnailFileCache::default();
+    let mut cache = cache::test_support::ThumbnailFileCache::default();
     let key = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/a.stl"),
         byte_len: 123,
@@ -56,7 +56,7 @@ fn file_thumbnail_cache_downscales_divisible_larger_size() {
 
 #[test]
 fn file_thumbnail_cache_downscales_the_smallest_divisible_larger_size() {
-    let mut cache = cache::ThumbnailFileCache::default();
+    let mut cache = cache::test_support::ThumbnailFileCache::default();
     let key = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/a.stl"),
         byte_len: 123,
@@ -71,7 +71,7 @@ fn file_thumbnail_cache_downscales_the_smallest_divisible_larger_size() {
 
 #[test]
 fn thumbnail_cache_get_refreshes_recency_before_eviction() {
-    let mut cache = cache::ThumbnailFileCache::new(2, 4 * 1024 * 1024);
+    let mut cache = cache::test_support::ThumbnailFileCache::new(2, 4 * 1024 * 1024);
     let first = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/lru-first.stl"),
         byte_len: 10,
@@ -98,7 +98,7 @@ fn thumbnail_cache_get_refreshes_recency_before_eviction() {
 
 #[test]
 fn thumbnail_cache_keeps_background_variants_isolated() {
-    let mut cache = cache::ThumbnailFileCache::default();
+    let mut cache = cache::test_support::ThumbnailFileCache::default();
     let key = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/background.stl"),
         byte_len: 123,
@@ -119,7 +119,7 @@ fn thumbnail_cache_keeps_background_variants_isolated() {
 
 #[test]
 fn thumbnail_cache_skips_larger_sizes_that_do_not_divide_evenly() {
-    let mut cache = cache::ThumbnailFileCache::default();
+    let mut cache = cache::test_support::ThumbnailFileCache::default();
     let key = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/nondivisible.stl"),
         byte_len: 123,
@@ -132,7 +132,7 @@ fn thumbnail_cache_skips_larger_sizes_that_do_not_divide_evenly() {
 
 #[test]
 fn file_thumbnail_cache_evicts_oldest_files_to_stay_bounded() {
-    let mut cache = cache::ThumbnailFileCache::new(1, 4 * 1024 * 1024);
+    let mut cache = cache::test_support::ThumbnailFileCache::new(1, 4 * 1024 * 1024);
     let first = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/first.stl"),
         byte_len: 10,
@@ -152,7 +152,7 @@ fn file_thumbnail_cache_evicts_oldest_files_to_stay_bounded() {
 
 #[test]
 fn thumbnail_cache_evicts_oldest_entry_when_byte_budget_is_exceeded() {
-    let mut cache = cache::ThumbnailFileCache::new(4, 96);
+    let mut cache = cache::test_support::ThumbnailFileCache::new(4, 96);
     let first = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/byte-exceeded-first.stl"),
         byte_len: 10,
@@ -198,7 +198,7 @@ fn large_streams_with_different_interior_bytes_have_distinct_cache_keys() {
 #[test]
 fn an_unchanged_path_serves_cached_pixels_without_reading_the_file() {
     let path = fixtures::write_temp_fixture("seeded-path-cache.stl", &fixtures::binary_stl_cube());
-    let metadata = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
+    let metadata = cache::test_support::thumbnail_file_metadata(&path).expect("fixture metadata");
     let spec = ThumbnailSpec {
         size_px: 64,
         ..Default::default()
@@ -348,7 +348,7 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
     );
     let obj_path_key_before = ThumbnailFileCacheKey::new(
         &obj_a_path,
-        &cache::thumbnail_file_metadata(&obj_a_path).expect("OBJ primary metadata"),
+        &cache::test_support::thumbnail_file_metadata(&obj_a_path).expect("OBJ primary metadata"),
     );
     let obj_content_key_before = thumbnail_file_content_key(&obj_a_path, obj_primary);
     fs::write(obj_a.join("image.png"), b"updated companion image")
@@ -357,7 +357,8 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
         obj_path_key_before,
         ThumbnailFileCacheKey::new(
             &obj_a_path,
-            &cache::thumbnail_file_metadata(&obj_a_path).expect("unchanged OBJ metadata"),
+            &cache::test_support::thumbnail_file_metadata(&obj_a_path)
+                .expect("unchanged OBJ metadata"),
         )
     );
     assert_eq!(
@@ -367,7 +368,7 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
 
     let ply_path_key_before = ThumbnailFileCacheKey::new(
         &ply_a_path,
-        &cache::thumbnail_file_metadata(&ply_a_path).expect("PLY primary metadata"),
+        &cache::test_support::thumbnail_file_metadata(&ply_a_path).expect("PLY primary metadata"),
     );
     let ply_content_key_before = thumbnail_file_content_key(&ply_a_path, ply_primary);
     fs::write(ply_a.join("atlas.png"), b"updated companion atlas")
@@ -376,7 +377,8 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
         ply_path_key_before,
         ThumbnailFileCacheKey::new(
             &ply_a_path,
-            &cache::thumbnail_file_metadata(&ply_a_path).expect("unchanged PLY metadata"),
+            &cache::test_support::thumbnail_file_metadata(&ply_a_path)
+                .expect("unchanged PLY metadata"),
         )
     );
     assert_eq!(
@@ -409,7 +411,7 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
 
 #[test]
 fn stream_thumbnail_cache_hits_exact_size_and_downscales_reuse() {
-    let mut cache = cache::ThumbnailStreamCache::default();
+    let mut cache = cache::test_support::ThumbnailStreamCache::default();
     let key = cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 0\nf 1 1 1\n");
     let pixels = transparent_edge_pixels_2x2();
     cache.insert(key.clone(), 2, &pixels);
@@ -419,7 +421,7 @@ fn stream_thumbnail_cache_hits_exact_size_and_downscales_reuse() {
 
 #[test]
 fn stream_thumbnail_cache_evicts_oldest_entries_to_stay_bounded() {
-    let mut cache = cache::ThumbnailStreamCache::new(1, 4 * 1024 * 1024);
+    let mut cache = cache::test_support::ThumbnailStreamCache::new(1, 4 * 1024 * 1024);
     let first = cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 0\nf 1 1 1\n");
     let second = cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, b"v 0 0 1\nf 1 1 1\n");
     let pixels = vec![1_u8; 16 * 16 * 4];
@@ -514,7 +516,7 @@ fn large_content_keys_track_geometry_across_moments_and_copies() {
 
 #[test]
 fn thumbnail_cache_insert_replaces_the_same_size_and_background() {
-    let mut cache = cache::ThumbnailFileCache::new(4, 4 * 4 * 4);
+    let mut cache = cache::test_support::ThumbnailFileCache::new(4, 4 * 4 * 4);
     let key = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/replacement.stl"),
         byte_len: 123,

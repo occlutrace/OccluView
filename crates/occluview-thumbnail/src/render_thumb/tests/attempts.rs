@@ -457,19 +457,22 @@ fn transient_failure_still_heals_from_the_background_render_on_retry() {
     let mut bytes = fixtures::large_binary_stl_tessellated_plane(4 * 1024 * 1024);
     fixtures::tag_stl_header(&mut bytes, b"heal0001");
     let path = fixtures::write_temp_fixture("verdict-heals.stl", &bytes);
-    let metadata = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
+    let metadata = cache::test_support::thumbnail_file_metadata(&path).expect("fixture metadata");
     let key = ThumbnailFileCacheKey::new(&path, &metadata);
 
-    let _early = render_file_worker_with_private_gate(&path, spec, Duration::from_millis(20));
+    let (_early, gate) =
+        render_file_worker_with_private_gate_and_gate(&path, spec, Duration::from_millis(20));
+    let permit = gate
+        .acquire_timeout(Duration::from_secs(30))
+        .expect("the background render must finish and release its lane");
+    drop(permit);
     assert!(
-        wait_for_thumbnail_file_cache(Duration::from_secs(30), || {
-            thumbnail_file_cache()
-                .lock()
-                .ok()
-                .and_then(|mut cache| cache.get(&key, spec.size_px))
-                .is_some()
-        }),
-        "the background render must eventually populate the file cache"
+        thumbnail_file_cache()
+            .lock()
+            .ok()
+            .and_then(|mut cache| cache.get(&key, spec.size_px))
+            .is_some(),
+        "the background render must populate the file cache"
     );
     let healed = render_file_worker_with_private_gate(&path, spec, Duration::from_secs(5));
     assert!(
@@ -509,7 +512,7 @@ fn inflight_followers_inherit_the_leaders_transient_failure() {
         .expect("leader should enter its render closure");
     let (follower_waiting_tx, follower_waiting_rx) = mpsc::channel::<()>();
     let follower = thread::spawn(move || {
-        concurrency::render_coalesced_thumbnail_with_follower_notice(
+        concurrency::test_support::render_coalesced_thumbnail_with_follower_notice(
             key,
             Duration::from_millis(500),
             || ThumbnailAttempt::Bitmap(vec![7, 7, 7, 7]),

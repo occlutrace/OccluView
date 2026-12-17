@@ -18,6 +18,7 @@ const KEY_ROTATE_BITS: u32 = 7;
 /// Multiplier that mixes each affine column into the geometry cache key.
 const KEY_HASH_MULTIPLIER: u64 = 0x9E37_79B9_7F4A_7C15;
 
+/// Stable hash key for an affine transform's columns.
 pub fn transform_key(transform: Affine3A) -> u64 {
     let mut key = 0u64;
     for value in transform.to_cols_array() {
@@ -31,6 +32,7 @@ pub fn transform_key(transform: Affine3A) -> u64 {
 
 type Entries<K, T> = Vec<(K, Arc<T>)>;
 
+/// Per-geometry caches of flat vertex positions and triangle indices.
 #[derive(Default)]
 pub struct AlignGeometry {
     local: Entries<u64, Vec<f32>>,
@@ -70,11 +72,13 @@ impl AlignGeometry {
         })
     }
 
+    /// Triangle indices for the mesh geometry.
     pub fn indices(&mut self, entry: &SceneMesh) -> Arc<Vec<u32>> {
         let key = entry.mesh.geometry_id();
         remember_keyed(&mut self.indices, key, || entry.mesh.indices().to_vec())
     }
 
+    /// Drop every cached array.
     pub fn clear(&mut self) {
         self.local.clear();
         self.world.clear();
@@ -177,6 +181,7 @@ impl PaintedVertexCache {
         Some(&slot.vertices)
     }
 
+    /// Whether a painted slot already holds this mesh at `count` vertices.
     pub fn has_slot_for(&self, mesh: &Mesh, count: usize) -> bool {
         let id = mesh.geometry_id();
         self.slots
@@ -184,6 +189,7 @@ impl PaintedVertexCache {
             .any(|slot| slot.geometry == Some(id) && slot.vertices.len() == count)
     }
 
+    /// Drop all painted slots.
     pub fn clear(&mut self) {
         self.slots = Default::default();
     }

@@ -12,7 +12,7 @@ use occluview_render::RenderError;
 use super::super::device::OFFSCREEN_RETRY_DELAY;
 use super::super::offscreen::OFFSCREEN_RENDER_TIMEOUT;
 use crate::app::OccluViewApp;
-use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::test_support::{named_scene, test_app};
 
 const MEASURED: [u8; 4] = [220, 30, 30, 255];
 

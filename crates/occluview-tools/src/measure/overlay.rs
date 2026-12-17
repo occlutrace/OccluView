@@ -35,14 +35,23 @@ pub const fn ruler_line_angle_key(angle: RulerLineAngle) -> MessageId {
     }
 }
 
+/// Everything the measurement overlay needs for one frame.
 pub struct MeasurementOverlay<'a> {
+    /// Painter for the viewport overlay.
     pub painter: &'a egui::Painter,
+    /// Camera used to project world anchors.
     pub camera: &'a Camera,
+    /// Viewport rect anchors are projected into.
     pub viewport_rect: egui::Rect,
+    /// Measure tool holding the rulers and probe.
     pub tool: &'a MeasureTool,
+    /// Length unit for displayed readings.
     pub unit: UnitDisplay,
+    /// Current pointer position, when inside the viewport.
     pub hover: Option<egui::Pos2>,
+    /// Line angle policy for rulers ending on a line.
     pub line_angle: RulerLineAngle,
+    /// Locale used for labels and messages.
     pub locale: &'a LocaleManager,
 }
 

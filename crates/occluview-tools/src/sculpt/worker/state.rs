@@ -7,8 +7,6 @@ use std::sync::{Arc, Condvar, Mutex, RwLock, TryLockError};
 use occluview_core::{Mesh, Vertex};
 use occluview_render::SculptTopologyDelta;
 
-#[cfg(any(test, feature = "test-support"))]
-use super::SculptWorkerInput;
 use super::{
     MAX_DYNAMIC_PICK_TRIANGLES, MAX_PENDING_COMPLETIONS, MAX_PENDING_TOUCHED_VERTICES,
     SculptCompletion, SculptFailure, SculptOutputError, SculptUpdate, record_failure,
@@ -40,10 +38,6 @@ pub(super) struct WorkerState {
     pub(super) completion_wake: Condvar,
     pub(super) stopping: AtomicBool,
     pub(super) error: Arc<Mutex<Option<SculptFailure>>>,
-    #[cfg(any(test, feature = "test-support"))]
-    pub(super) panic_on_next_command: AtomicBool,
-    #[cfg(any(test, feature = "test-support"))]
-    pub(super) input_trace: Mutex<Vec<SculptWorkerInput>>,
 }
 
 /// Drained topology deltas, completions and the pending update, in that order.
@@ -91,13 +85,6 @@ impl WorkerState {
 
     pub(super) fn finish_geometry_update(&self) {
         self.geometry_revision.fetch_add(1, Ordering::Release);
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(super) fn record_input(&self, input: SculptWorkerInput) {
-        if let Ok(mut trace) = self.input_trace.lock() {
-            trace.push(input);
-        }
     }
 
     pub(super) fn reset_pick_geometry(&self, mesh: Arc<Mesh>, indices: Vec<u32>) {
@@ -293,7 +280,6 @@ impl WorkerState {
             return false;
         }
         completions.push_back(completion);
-        #[cfg(any(test, feature = "test-support"))]
         self.completion_wake.notify_all();
         true
     }

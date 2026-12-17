@@ -110,10 +110,6 @@ struct ControlState {
     peak: AtomicU64,
     clock_ticks: AtomicU64,
     stopped: AtomicU8,
-    #[cfg(test)]
-    checkpoints: AtomicU64,
-    #[cfg(test)]
-    cancel_at_checkpoint: AtomicU64,
 }
 
 /// Cloneable admission handle: clones share counters, the recorded stop reason,
@@ -166,10 +162,6 @@ impl GeometryControl {
                 peak: AtomicU64::new(0),
                 clock_ticks: AtomicU64::new(0),
                 stopped: AtomicU8::new(0),
-                #[cfg(test)]
-                checkpoints: AtomicU64::new(0),
-                #[cfg(test)]
-                cancel_at_checkpoint: AtomicU64::new(0),
             }),
             None,
             None,
@@ -213,7 +205,7 @@ impl GeometryControl {
     /// or a spent local allowance.
     pub fn checkpoint(&self) -> Option<GeometryStop> {
         #[cfg(test)]
-        self.note_checkpoint();
+        test_support::note_checkpoint(self);
         if self.0.cancel.is_cancelled() {
             return Some(GeometryStop::Cancelled);
         }
@@ -381,7 +373,7 @@ impl GeometryControl {
             ignore_point_spent,
         } = request;
         #[cfg(test)]
-        self.note_checkpoint();
+        test_support::note_checkpoint(self);
         if self.0.cancel.is_cancelled() {
             return Err(GeometryStop::Cancelled);
         }
@@ -437,33 +429,6 @@ impl GeometryControl {
                 .stopped
                 .compare_exchange(0, encoded, Ordering::Relaxed, Ordering::Relaxed);
         self.recorded_stop().unwrap_or(reason)
-    }
-
-    /// Count a control checkpoint and apply a test cancellation target when it is reached.
-    #[cfg(test)]
-    fn note_checkpoint(&self) {
-        let visit = self
-            .0
-            .checkpoints
-            .fetch_add(1, Ordering::Relaxed)
-            .saturating_add(1);
-        let target = self.0.cancel_at_checkpoint.load(Ordering::Relaxed);
-        if target != 0 && visit >= target {
-            self.0.cancel.cancel();
-        }
-    }
-
-    /// Cancel this control at the `target`-th checkpoint for deterministic tests.
-    #[cfg(test)]
-    pub(crate) fn test_cancel_at_checkpoint(&self, target: u64) {
-        assert!(target > 0, "checkpoint target must be positive");
-        self.0.cancel_at_checkpoint.store(target, Ordering::Relaxed);
-    }
-
-    /// Number of checkpoints visited by this control in test builds.
-    #[cfg(test)]
-    pub(crate) fn test_checkpoint_count(&self) -> u64 {
-        self.0.checkpoints.load(Ordering::Relaxed)
     }
 
     fn recorded_stop(&self) -> Option<GeometryStop> {
@@ -618,143 +583,6 @@ impl CancelFlag {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{CancelFlag, GeometryControl, GeometryLimits, GeometryStop};
-
-    #[test]
-    fn local_operation_exhaustion_preserves_remaining_global_work() {
-        let parent = GeometryControl::new(
-            CancelFlag::new(),
-            std::time::Duration::from_secs(10),
-            GeometryLimits {
-                operations: 10,
-                ..GeometryLimits::default()
-            },
-        );
-        let local = parent.with_operation_allowance(2);
-        let nested = local.with_point_pair_allowance(1);
-        assert!(nested.charge_operations(2).is_ok());
-        assert_eq!(local.checkpoint(), Some(GeometryStop::WorkLimit));
-        assert_eq!(nested.charge_operations(1), Err(GeometryStop::WorkLimit));
-        assert_eq!(local.checkpoint(), Some(GeometryStop::WorkLimit));
-        assert_eq!(nested.begin_query(), Err(GeometryStop::WorkLimit));
-        assert_eq!(
-            nested.stop(GeometryStop::WorkLimit),
-            GeometryStop::WorkLimit
-        );
-        assert_eq!(parent.checkpoint(), None);
-        assert!(parent.charge_operations(8).is_ok());
-        assert_eq!(parent.counters().operations, 10);
-        assert_eq!(parent.charge_operations(1), Err(GeometryStop::WorkLimit));
-    }
-
-    #[test]
-    fn local_point_pair_exhaustion_preserves_global_work() {
-        let parent = GeometryControl::new(
-            CancelFlag::new(),
-            std::time::Duration::from_secs(10),
-            GeometryLimits::default(),
-        );
-        let local = parent.with_point_pair_allowance(2);
-        assert!(local.charge_point_pairs(2).is_ok());
-        assert_eq!(local.checkpoint(), Some(GeometryStop::WorkLimit));
-        assert_eq!(local.charge_point_pairs(1), Err(GeometryStop::WorkLimit));
-        assert_eq!(local.checkpoint(), Some(GeometryStop::WorkLimit));
-        assert_eq!(parent.checkpoint(), None);
-        assert!(parent.charge_point_pairs(1).is_ok());
-        assert_eq!(parent.counters().point_pair_tests, 3);
-        parent.0.cancel.cancel();
-        assert_eq!(local.checkpoint(), Some(GeometryStop::Cancelled));
-    }
-
-    #[test]
-    fn nested_point_pair_allowance_counts_against_the_parent_budget() {
-        let parent = GeometryControl::unlimited();
-        let outer = parent.with_point_pair_allowance(2);
-        let inner = outer.with_point_pair_allowance(2);
-        assert!(inner.charge_point_pairs(2).is_ok());
-        assert_eq!(outer.charge_point_pairs(1), Err(GeometryStop::WorkLimit));
-        assert_eq!(parent.counters().point_pair_tests, 2);
-    }
-
-    #[test]
-    fn nested_operation_allowance_is_capped_by_the_enclosing_allowance() {
-        let parent = GeometryControl::unlimited();
-        let outer = parent.with_operation_allowance(5);
-        let inner = outer.with_operation_allowance(10);
-        assert!(inner.charge_operations(5).is_ok());
-        assert_eq!(inner.charge_operations(1), Err(GeometryStop::WorkLimit));
-        assert_eq!(parent.counters().operations, 5);
-        assert_eq!(parent.checkpoint(), None);
-        assert!(parent.charge_operations(1).is_ok());
-    }
-
-    #[test]
-    fn parallel_operation_charges_stay_within_the_shared_allowance() {
-        for _ in 0..32 {
-            let parent = GeometryControl::unlimited();
-            let local = parent.with_operation_allowance(10_000);
-            let barrier = std::sync::Barrier::new(8);
-            std::thread::scope(|scope| {
-                for _ in 0..8 {
-                    scope.spawn(|| {
-                        barrier.wait();
-                        let _ignored = local.clone().charge_operations(10_000);
-                    });
-                }
-            });
-            assert!(parent.counters().operations <= 10_000);
-        }
-    }
-
-    #[test]
-    fn refused_point_pair_charge_restores_inner_allowances() {
-        let parent = GeometryControl::unlimited();
-        let outer = parent.with_point_pair_allowance(5);
-        let inner = outer.with_point_pair_allowance(5);
-        assert!(outer.charge_point_pairs(1).is_ok());
-        assert_eq!(inner.charge_point_pairs(5), Err(GeometryStop::WorkLimit));
-        assert!(inner.charge_point_pairs(1).is_ok());
-        assert_eq!(parent.counters().point_pair_tests, 2);
-    }
-
-    #[test]
-    fn cloned_flags_share_cancellation() {
-        let flag = CancelFlag::new();
-        let echo = flag.clone();
-        assert!(!flag.is_cancelled());
-        echo.cancel();
-        assert!(flag.is_cancelled(), "cancellation reaches every clone");
-    }
-
-    #[test]
-    fn zero_allowances_are_spent_from_the_start() {
-        let parent = GeometryControl::unlimited();
-        assert_eq!(
-            parent.with_operation_allowance(0).checkpoint(),
-            Some(GeometryStop::WorkLimit)
-        );
-        assert_eq!(
-            parent.with_point_pair_allowance(0).checkpoint(),
-            Some(GeometryStop::WorkLimit)
-        );
-        assert_eq!(parent.checkpoint(), None);
-    }
-
-    #[test]
-    fn global_point_pair_limit_records_the_stop_after_a_local_allowance_is_spent() {
-        let parent = GeometryControl::new(
-            CancelFlag::new(),
-            std::time::Duration::from_secs(10),
-            GeometryLimits {
-                point_pair_tests: 5,
-                ..GeometryLimits::default()
-            },
-        );
-        let local = parent.with_point_pair_allowance(6);
-        assert_eq!(local.charge_point_pairs(6), Err(GeometryStop::WorkLimit));
-        assert_eq!(parent.checkpoint(), Some(GeometryStop::WorkLimit));
-        assert_eq!(local.charge_point_pairs(1), Err(GeometryStop::WorkLimit));
-        assert_eq!(parent.counters().point_pair_tests, 0);
-    }
-}
+mod test_support;
+#[cfg(test)]
+mod tests;

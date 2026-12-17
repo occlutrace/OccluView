@@ -3,9 +3,6 @@
 
 pub mod catalog;
 
-#[cfg(test)]
-mod font_coverage;
-
 pub mod os;
 
 pub mod preference;
@@ -67,10 +64,12 @@ fn render_tag_in(
 pub struct MessageId(&'static str);
 
 impl MessageId {
+    /// Create a message id from its Fluent lookup key.
     pub const fn new(id: &'static str) -> Self {
         Self(id)
     }
 
+    /// The Fluent lookup key for this message.
     pub const fn as_str(self) -> &'static str {
         self.0
     }
@@ -224,14 +223,7 @@ pub struct LocaleManager {
 }
 
 #[cfg(any(test, feature = "test-support"))]
-struct FixedLocaleSource(Vec<&'static str>);
-
-#[cfg(any(test, feature = "test-support"))]
-impl os::OsLocaleSource for FixedLocaleSource {
-    fn preferred_languages(&self) -> Vec<String> {
-        self.0.iter().map(|item| (*item).to_owned()).collect()
-    }
-}
+mod test_support;
 
 impl LocaleManager {
     /// Builds embedded catalogs; an invalid catalog falls back at runtime.
@@ -287,18 +279,7 @@ impl LocaleManager {
         )
     }
 
-    /// English manager without a state directory.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn for_tests() -> Self {
-        Self::startup(None, &FixedLocaleSource(Vec::new())).0
-    }
-
-    /// Manager for a fixed preferred language list without a state directory.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn for_tests_in(languages: &[&'static str]) -> Self {
-        Self::startup(None, &FixedLocaleSource(languages.to_vec())).0
-    }
-
+    /// Language state resolved at startup, including the saved preference and diagnostic.
     pub fn snapshot(&self) -> &StartupSnapshot {
         &self.snapshot
     }
@@ -314,10 +295,12 @@ impl LocaleManager {
         self.active_catalog().number_format()
     }
 
+    /// Localized native window title for the application.
     pub fn window_title(&self) -> String {
         self.tr(NATIVE_TITLE_KEY)
     }
 
+    /// Select a saved or automatic preference and switch the active catalog.
     pub fn set_preference(&mut self, preference: UiLanguagePreference) {
         let active_tag = preference.effective_tag(self.snapshot.auto_resolved);
         self.snapshot.preference = preference;
@@ -342,14 +325,17 @@ impl LocaleManager {
             .unwrap_or(&self.fallback)
     }
 
+    /// Render a message in the active catalog, falling back to English.
     pub fn tr(&self, id: MessageId) -> String {
         self.text_with(id, None)
     }
 
+    /// Render a message with string arguments for Fluent interpolation.
     pub fn tr_with(&self, id: MessageId, pairs: &[(&str, &str)]) -> String {
         self.text_with(id, Some(&catalog::args(pairs)))
     }
 
+    /// Render a pluralized message with string values and numeric selector arguments.
     pub fn tr_plural(
         &self,
         id: MessageId,
@@ -359,6 +345,7 @@ impl LocaleManager {
         self.text_with(id, Some(&catalog::plural_args(strings, numbers)))
     }
 
+    /// Format a message with optional arguments, masking shortcut words during lookup.
     pub fn text_with(&self, id: MessageId, args: Option<&FluentArgs<'_>>) -> String {
         let id = id.as_str();
         let protected = args.and_then(protect_shortcut_arguments);

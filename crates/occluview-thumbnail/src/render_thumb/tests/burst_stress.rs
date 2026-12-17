@@ -216,18 +216,21 @@ fn render_that_outran_the_callers_deadline_still_populates_the_cache() {
     let mut bytes = fixtures::large_binary_stl_tessellated_plane(4 * 1024 * 1024);
     fixtures::tag_stl_header(&mut bytes, b"progr001");
     let path = write_mixed_folder_fixture("progressive.stl", &bytes);
-    let metadata = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
+    let metadata = cache::test_support::thumbnail_file_metadata(&path).expect("fixture metadata");
     let key = ThumbnailFileCacheKey::new(&path, &metadata);
 
-    let _early = render_file_worker_with_private_gate(&path, spec, Duration::from_millis(20));
+    let (_early, gate) =
+        render_file_worker_with_private_gate_and_gate(&path, spec, Duration::from_millis(20));
+    let permit = gate
+        .acquire_timeout(Duration::from_secs(30))
+        .expect("the timed-out background render must release its lane");
+    drop(permit);
     assert!(
-        wait_for_thumbnail_file_cache(Duration::from_secs(30), || {
-            thumbnail_file_cache()
-                .lock()
-                .ok()
-                .and_then(|mut cache| cache.get(&key, spec.size_px))
-                .is_some()
-        }),
+        thumbnail_file_cache()
+            .lock()
+            .ok()
+            .and_then(|mut cache| cache.get(&key, spec.size_px))
+            .is_some(),
         "a timed-out render must still populate the cache for the repaint"
     );
     let cached = thumbnail_file_cache()

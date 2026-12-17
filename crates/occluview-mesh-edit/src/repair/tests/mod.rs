@@ -3,7 +3,7 @@
 use glam::DVec3;
 
 use super::*;
-use crate::topology_analysis::{connected_components, edge_incidence};
+use crate::topology::analysis::{connected_components, edge_incidence};
 use crate::{EditVertex, MeshEditBuffers, MeshTopology};
 
 mod debris;

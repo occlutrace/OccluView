@@ -162,9 +162,7 @@ fn socket_path() -> Option<PathBuf> {
 fn lock_file_path() -> Option<PathBuf> {
     xdg_runtime_dir()
         .map(|base| base.join("occluview").join(LOCK_FILE_NAME))
-        .or_else(|| {
-            crate::desktop::app_paths::app_state_dir().map(|base| base.join(LOCK_FILE_NAME))
-        })
+        .or_else(|| crate::desktop::paths::app_state_dir().map(|base| base.join(LOCK_FILE_NAME)))
 }
 
 fn acquire_lock_file(lock_path: PathBuf) -> Result<SingleInstance> {

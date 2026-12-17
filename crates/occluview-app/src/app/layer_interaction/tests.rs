@@ -1,0 +1,147 @@
+#![allow(
+    clippy::expect_used,
+    reason = "Layer interaction tests assert fixture setup and expected scene state."
+)]
+
+use eframe::egui;
+use occluview_core::Scene;
+
+use super::{MeshSelectionDrag, discard_lasso_outline};
+use crate::layers_overlay::{LayerOverlayChanges, LayerRowChange};
+
+/// Horizontal offset of the antagonist layer in the reading fixture.
+const ANTAGONIST_X_OFFSET: f32 = 0.1;
+/// Horizontal offset of the bystander layer in the reading fixture.
+const BYSTANDER_X_OFFSET: f32 = 5.0;
+/// Number of layers in the reading fixture.
+const READING_LAYER_COUNT: usize = 3;
+/// Horizontal coordinate of the lasso fixture point.
+const LASSO_POINT_X: f32 = 10.0;
+/// Vertical coordinate of the lasso fixture point.
+const LASSO_POINT_Y: f32 = 20.0;
+/// Number of RGBA channels in a layer tint.
+const TINT_CHANNELS: usize = 4;
+
+#[test]
+fn a_reading_marks_both_of_its_arches() {
+    use crate::app::test_support::{push_named_layer, test_app};
+    use crate::contact::state::ContactPair;
+
+    let mut app = test_app("reading-marks-both-arches");
+    let mut scene = Scene::new();
+    let subject = push_named_layer(&mut scene, "lower", 0.0);
+    let antagonist = push_named_layer(&mut scene, "upper", ANTAGONIST_X_OFFSET);
+    let _bystander = push_named_layer(&mut scene, "wax", BYSTANDER_X_OFFSET);
+    let scene = super::Arc::new(scene);
+    app.workspace.scenes[0].document.scene = Some(super::Arc::clone(&scene));
+    app.workspace.scenes[0].tools.contacts.open(ContactPair {
+        subject,
+        antagonist,
+    });
+
+    let (marked, readable) = app
+        .active_context()
+        .expect("live test scene")
+        .contact_rows(scene.as_ref());
+
+    assert_eq!(marked.len(), READING_LAYER_COUNT, "one row per layer");
+    assert!(
+        marked[0] && marked[1],
+        "both scans of the reading wear the marks: {marked:?}"
+    );
+    assert!(
+        !marked[2],
+        "a layer outside the pair is not a participant: {marked:?}"
+    );
+    assert_eq!(
+        readable,
+        vec![true, true, true],
+        "every layer here has a visible antagonist to read against"
+    );
+}
+
+#[test]
+fn context_menu_drops_only_an_in_progress_lasso() {
+    let mut lasso = Some(MeshSelectionDrag::Lasso {
+        points: vec![egui::pos2(LASSO_POINT_X, LASSO_POINT_Y)],
+    });
+    assert!(discard_lasso_outline(&mut lasso));
+    assert!(lasso.is_none());
+
+    let mut marquee = Some(MeshSelectionDrag::Rect {
+        origin: egui::pos2(1.0, 1.0),
+        current: egui::pos2(2.0, 2.0),
+    });
+    assert!(!discard_lasso_outline(&mut marquee));
+    assert!(matches!(marquee, Some(MeshSelectionDrag::Rect { .. })));
+}
+
+#[test]
+fn showing_a_layer_from_the_panel_clears_its_hidden_stack_entry() {
+    use crate::app::test_support::{named_scene, test_app};
+
+    let mut app = test_app("hidden-stack-show-panel");
+    let scene = named_scene("scan", 0.0);
+    let layer_id = scene.meshes()[0].id();
+    app.workspace.scenes[0].document.scene = Some(super::Arc::new(scene));
+    let ctx = egui::Context::default();
+    let edit = |visible| LayerRowChange {
+        index: 0,
+        visible,
+        opacity: 1.0,
+        tint: [0.0; TINT_CHANNELS],
+        tint_clicked: false,
+    };
+
+    for visible in [false, true] {
+        let scene = app.workspace.scenes[0]
+            .document
+            .scene
+            .clone()
+            .expect("scene");
+        let mut context = app.active_context().expect("live test scene");
+        context.apply_layer_overlay_changes(
+            scene,
+            &[],
+            LayerOverlayChanges {
+                layer_edits: vec![edit(visible)],
+                ..LayerOverlayChanges::default()
+            },
+            &ctx,
+        );
+    }
+
+    let document = &app.workspace.scenes[0].document;
+    assert!(document.scene.as_ref().expect("scene").meshes()[0].visible);
+    assert!(
+        !document.hidden_layer_stack.contains(&layer_id),
+        "a layer shown again must not stay queued as hidden"
+    );
+}
+
+#[test]
+fn restoring_a_hidden_layer_marks_the_scene_as_used() {
+    use crate::app::test_support::{named_scene, test_app};
+
+    let mut app = test_app("restore-hidden-preserves-undo");
+    let mut scene = named_scene("scan", 0.0);
+    let layer_id = scene.meshes()[0].id();
+    scene.meshes_mut()[0].visible = false;
+    app.workspace.scenes[0].document.scene = Some(super::Arc::new(scene));
+    app.workspace.scenes[0].document.hidden_layer_stack = vec![layer_id];
+
+    app.active_context()
+        .expect("live test scene")
+        .restore_last_hidden_layer(&egui::Context::default());
+
+    let scene = app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("scene");
+    assert!(scene.meshes()[0].visible);
+    assert!(
+        app.workspace.scenes[0].preserve_on_transfer_undo,
+        "restoring a layer is user activity that transfer undo must keep"
+    );
+}

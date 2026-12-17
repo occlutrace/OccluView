@@ -36,9 +36,24 @@ pub fn check_with(
     pubkeys: &[&str],
     current_version: &str,
 ) -> Result<Option<AvailableUpdate>, UpdateError> {
-    let agent = metadata_agent();
-    let manifest_bytes = fetch_bytes(&agent, manifest_url, MAX_MANIFEST_BYTES)?;
-    let signature = fetch_bytes(&agent, manifest_sig_url, MAX_SIGNATURE_BYTES)?;
+    check_with_agent(
+        &metadata_agent(),
+        manifest_url,
+        manifest_sig_url,
+        pubkeys,
+        current_version,
+    )
+}
+
+fn check_with_agent(
+    agent: &ureq::Agent,
+    manifest_url: &str,
+    manifest_sig_url: &str,
+    pubkeys: &[&str],
+    current_version: &str,
+) -> Result<Option<AvailableUpdate>, UpdateError> {
+    let manifest_bytes = fetch_bytes(agent, manifest_url, MAX_MANIFEST_BYTES)?;
+    let signature = fetch_bytes(agent, manifest_sig_url, MAX_SIGNATURE_BYTES)?;
     verify_signature(pubkeys, &manifest_bytes, &signature)?;
 
     let manifest: Manifest = serde_json::from_slice(&manifest_bytes)
@@ -92,6 +107,16 @@ pub fn download_with(
     dest_dir: &Path,
     progress: &mut dyn FnMut(u64, Option<u64>),
 ) -> Result<PathBuf, UpdateError> {
+    download_with_agent(&artifact_agent(), update, pubkeys, dest_dir, progress)
+}
+
+fn download_with_agent(
+    agent: &ureq::Agent,
+    update: &AvailableUpdate,
+    pubkeys: &[&str],
+    dest_dir: &Path,
+    progress: &mut dyn FnMut(u64, Option<u64>),
+) -> Result<PathBuf, UpdateError> {
     let artifact = update
         .artifact
         .as_ref()
@@ -100,8 +125,7 @@ pub fn download_with(
     let file_name = artifact_file_name(&artifact.url)
         .ok_or_else(|| UpdateError::BadManifest("artifact URL has no file name".to_string()))?;
     prepare_download_dir(dest_dir)?;
-    let agent = artifact_agent();
-    let response = call_get(&agent, &artifact.url)?;
+    let response = call_get(agent, &artifact.url)?;
 
     let final_path = dest_dir.join(file_name);
     let temp_path = dest_dir.join(format!("{file_name}.partial"));
@@ -251,13 +275,17 @@ pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
 }
 
 fn agent_with_timeout(timeout: Duration) -> ureq::Agent {
+    agent_with_policy(timeout, true)
+}
+
+fn agent_with_policy(timeout: Duration, https_only: bool) -> ureq::Agent {
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
         .timeout_resolve(Some(METADATA_TIMEOUT))
         .timeout_connect(Some(METADATA_TIMEOUT))
         .timeout_recv_response(Some(METADATA_TIMEOUT))
         .max_redirects(5)
-        .https_only(!cfg!(test))
+        .https_only(https_only)
         .user_agent(concat!("occluview-update/", env!("CARGO_PKG_VERSION")))
         .build();
     ureq::Agent::new_with_config(config)
@@ -269,6 +297,53 @@ pub(super) fn metadata_agent() -> ureq::Agent {
 
 pub(super) fn artifact_agent() -> ureq::Agent {
     agent_with_timeout(ARTIFACT_TIMEOUT)
+}
+
+#[cfg(test)]
+pub(super) fn plain_http_metadata_agent() -> ureq::Agent {
+    plain_http_agent_with_timeout(METADATA_TIMEOUT)
+}
+
+#[cfg(test)]
+fn plain_http_artifact_agent() -> ureq::Agent {
+    plain_http_agent_with_timeout(ARTIFACT_TIMEOUT)
+}
+
+#[cfg(test)]
+fn plain_http_agent_with_timeout(timeout: Duration) -> ureq::Agent {
+    agent_with_policy(timeout, false)
+}
+
+#[cfg(test)]
+pub(super) fn check_with_plain_http(
+    manifest_url: &str,
+    manifest_sig_url: &str,
+    pubkeys: &[&str],
+    current_version: &str,
+) -> Result<Option<AvailableUpdate>, UpdateError> {
+    check_with_agent(
+        &plain_http_metadata_agent(),
+        manifest_url,
+        manifest_sig_url,
+        pubkeys,
+        current_version,
+    )
+}
+
+#[cfg(test)]
+pub(super) fn download_with_plain_http(
+    update: &AvailableUpdate,
+    pubkeys: &[&str],
+    dest_dir: &Path,
+    progress: &mut dyn FnMut(u64, Option<u64>),
+) -> Result<PathBuf, UpdateError> {
+    download_with_agent(
+        &plain_http_artifact_agent(),
+        update,
+        pubkeys,
+        dest_dir,
+        progress,
+    )
 }
 
 fn call_get(

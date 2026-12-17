@@ -47,8 +47,7 @@ class UiLiteralTests(unittest.TestCase):
             root = Path(directory)
             source = root / "panel.rs"
             source.write_text(
-                "//! Panel.\n/// Brush radius in millimeters.\n"
-                "const RADIUS_MM: f32 = 4.0_f32;\n",
+                "//! Panel.\n/// Brush radius in millimeters.\nconst RADIUS_MM: f32 = 4.0_f32;\n",
                 encoding="utf-8",
             )
             self.assertEqual(literals.check(root), [])

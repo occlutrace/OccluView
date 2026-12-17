@@ -10,8 +10,8 @@ use super::{
 };
 
 use crate::bridge_split::clip::clip_bridge_surface_open;
+use crate::topology::analysis::{connected_components, edge_incidence, topology_defects};
 use crate::topology::{TopologyWeldPolicy, canonical_topology};
-use crate::topology_analysis::{connected_components, edge_incidence, topology_defects};
 use crate::{
     BridgeSplitRequest, BridgeSplitResult, EditVertex, MeshEditBuffers, MeshTopology, split_bridge,
     split_bridge_surface, validate_bridge_split_part,

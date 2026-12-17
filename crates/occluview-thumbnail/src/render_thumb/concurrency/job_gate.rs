@@ -1,11 +1,8 @@
 //! Lane-limited gate for concurrent thumbnail render jobs.
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Instant;
-
-#[cfg(test)]
-use std::time::Duration;
 
 use super::lock_recover;
 
@@ -13,20 +10,20 @@ use super::lock_recover;
 const MAX_THUMBNAIL_JOB_LANES: usize = 12;
 
 pub(in crate::render_thumb) struct ThumbnailJobGate {
-    pub(super) inner: Arc<ThumbnailJobGateInner>,
+    inner: Arc<ThumbnailJobGateInner>,
 }
 
-pub(super) struct ThumbnailJobGateInner {
-    pub(super) state: Mutex<ThumbnailJobGateState>,
+struct ThumbnailJobGateInner {
+    state: Mutex<ThumbnailJobGateState>,
     ready: Condvar,
     max_jobs: usize,
 }
 
 #[derive(Default)]
-pub(super) struct ThumbnailJobGateState {
+struct ThumbnailJobGateState {
     active_jobs: usize,
     next_ticket: u64,
-    pub(super) waiters: VecDeque<u64>,
+    waiters: VecDeque<u64>,
 }
 
 impl ThumbnailJobGateState {
@@ -59,30 +56,29 @@ impl ThumbnailJobGate {
         }
     }
 
-    #[cfg(test)]
-    pub(in crate::render_thumb) fn active_jobs(&self) -> usize {
-        lock_recover(&self.inner.state).active_jobs
-    }
-
-    #[cfg(test)]
-    pub(in crate::render_thumb) fn acquire_timeout(
-        &self,
-        timeout: Duration,
-    ) -> Option<ThumbnailJobPermit> {
-        let now = Instant::now();
-        self.acquire_by(now.checked_add(timeout).unwrap_or(now))
-    }
-
     /// Waits for a lane until `deadline`; `None` if it expires first.
     pub(in crate::render_thumb) fn acquire_by(
         &self,
         deadline: Instant,
     ) -> Option<ThumbnailJobPermit> {
         let mut state = lock_recover(&self.inner.state);
+        let ticket = Self::enqueue_waiter(&mut state);
+        self.wait_for_turn(state, ticket, deadline)
+    }
+
+    fn enqueue_waiter(state: &mut ThumbnailJobGateState) -> u64 {
         let ticket = state.next_ticket;
         state.next_ticket = state.next_ticket.wrapping_add(1);
         state.waiters.push_back(ticket);
+        ticket
+    }
 
+    fn wait_for_turn(
+        &self,
+        mut state: MutexGuard<'_, ThumbnailJobGateState>,
+        ticket: u64,
+        deadline: Instant,
+    ) -> Option<ThumbnailJobPermit> {
         loop {
             if Instant::now() >= deadline {
                 state.remove_waiter(ticket);
@@ -134,3 +130,6 @@ impl Drop for ThumbnailJobPermit {
 pub(super) const fn default_thumbnail_job_capacity() -> usize {
     MAX_THUMBNAIL_JOB_LANES
 }
+
+#[cfg(test)]
+mod test_support;

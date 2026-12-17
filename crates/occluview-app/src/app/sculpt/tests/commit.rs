@@ -10,8 +10,9 @@ use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 use crate::align::state::AlignOverlay;
 use crate::app::OccluViewApp;
-use crate::app::app_test_support::test_app;
-use crate::sculpt::kernel::{BrushMode, BrushRayStep, BrushStroke};
+use crate::app::test_support::test_app;
+use crate::sculpt::kernel::test_support::BrushStroke;
+use crate::sculpt::kernel::{BrushMode, BrushRayStep};
 use crate::sculpt::tool::{PendingSculptPress, SculptTip, SculptToolKind};
 
 use super::super::test_support::{densifying_stroke, layer_mesh, worker_for};
@@ -69,11 +70,18 @@ fn pump_worker_until_quiescent(app: &mut OccluViewApp) {
                 .poll_sculpt_worker(&ctx);
             return;
         }
+        let remaining = deadline.saturating_duration_since(Instant::now());
         assert!(
-            Instant::now() < deadline,
+            remaining > Duration::ZERO,
             "the sculpt worker never settled on its stroke"
         );
-        std::thread::sleep(Duration::from_millis(1));
+        let idle = app.workspace.scenes[0]
+            .tools
+            .sculpt
+            .worker
+            .as_ref()
+            .is_some_and(|worker| worker.wait_until_idle(remaining));
+        assert!(idle, "the sculpt worker never settled on its stroke");
     }
 }
 
@@ -110,15 +118,28 @@ fn queued_ray_press(layer_id: SceneMeshId, topology_id: u64, pointer_x: f32) -> 
 fn pump_until_failure_is_shown(app: &mut OccluViewApp) {
     let ctx = app.ui.repaint_ctx.clone();
     let deadline = Instant::now() + Duration::from_secs(30);
-    while app.ui.app_error.is_none() {
+    loop {
         app.active_context()
             .expect("live test scene")
             .poll_sculpt_worker(&ctx);
+        if app.ui.app_error.is_some() {
+            return;
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
         assert!(
-            Instant::now() < deadline,
+            remaining > Duration::ZERO,
             "a terminal worker failure never reached the operator"
         );
-        std::thread::sleep(Duration::from_millis(1));
+        let failed = app.workspace.scenes[0]
+            .tools
+            .sculpt
+            .worker
+            .as_ref()
+            .is_some_and(|worker| worker.wait_for_error(remaining));
+        assert!(
+            failed || app.ui.app_error.is_some(),
+            "a terminal worker failure never reached the operator"
+        );
     }
 }
 

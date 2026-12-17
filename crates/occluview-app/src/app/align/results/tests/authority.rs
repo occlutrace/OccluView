@@ -18,7 +18,7 @@ use crate::align::tool::AlignPoint;
 use crate::align::worker::{AlignOutcome, AlignWorker};
 use crate::app::OccluViewApp;
 use crate::app::align::test_support::{app_with_a_landed_fit, candidate_result};
-use crate::app::app_test_support::test_app;
+use crate::app::test_support::test_app;
 use crate::i18n::message_id;
 
 fn place_two_pairs(app: &mut OccluViewApp, moving_id: SceneMeshId, fixed_id: SceneMeshId) {
@@ -438,19 +438,12 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
 
 pub(super) fn wait_until_idle(app: &OccluViewApp) -> bool {
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
-    loop {
-        let worker = app.workspace.scenes[0]
-            .tools
-            .align
-            .worker
-            .as_ref()
-            .expect("worker");
-        if !worker.is_busy() {
-            return true;
-        }
-        if std::time::Instant::now() >= deadline {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    let worker = app.workspace.scenes[0]
+        .tools
+        .align
+        .worker
+        .as_ref()
+        .expect("worker");
+    let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+    worker.wait_until_idle(remaining)
 }

@@ -9,6 +9,8 @@ use super::catalog::args;
 use super::os::OsLocaleSource;
 use super::*;
 
+mod font_coverage;
+
 pub(super) struct Fixed(pub(super) Vec<&'static str>);
 
 impl OsLocaleSource for Fixed {

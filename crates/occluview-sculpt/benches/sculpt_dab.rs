@@ -8,7 +8,7 @@
 
 use std::hint::black_box;
 
-use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
+use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
 use glam::DVec3;
 use occluview_sculpt::{
     BrushMode, BrushStep, DWELL_FULL_DOSE_MS, SculptRayConstraints, SculptSession,
@@ -59,7 +59,7 @@ fn bench_dab(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(std::time::Duration::from_secs(1));
     group.measurement_time(std::time::Duration::from_secs(10));
-    group.bench_function("one_deposit_dab_28k_triangles", |b| {
+    group.bench_function(BenchmarkId::new("dab", "one_deposit_28k_triangles"), |b| {
         b.iter_batched(
             || SculptSession::new(verts.clone(), tris.clone()).ok(),
             |session| {

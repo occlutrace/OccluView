@@ -3,9 +3,8 @@
 
 Numeric literals, including hex and binary forms, are allowed only for the
 values 0, 0.5, 1, and 2, or inside const/static declarations. Local ``f32``
-constants must reference the shared spacing scale, or carry a ``///``
-explanation and express a domain value with an explicit ``_f32`` suffix.
-Theme tokens and palettes are exempt files.
+constants must carry a ``///`` explanation of their origin and may not repeat
+a shared spacing-scale value. Theme tokens and palettes are exempt files.
 """
 
 from __future__ import annotations
@@ -14,6 +13,8 @@ import argparse
 import re
 import sys
 from pathlib import Path
+
+from checker_common import mask_comments_and_strings
 
 ALLOWED_VALUES = {0.0, 0.5, 1.0, 2.0}
 SPACING_SCALE = {2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 40.0}
@@ -27,90 +28,8 @@ NUMBER = re.compile(
     r"(?:[a-zA-Z_][a-zA-Z0-9_]*)?"
 )
 CONST_START = re.compile(r"\b(?:const|static)\s+[A-Za-z_][A-Za-z0-9_]*\s*:")
-F32_CONSTANT = re.compile(
-    r"\bconst\s+([A-Z][A-Z0-9_]*)\s*:\s*f32\s*=\s*"
-    r"(-?(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|"
-    r"\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?))(_f32)?\s*;"
-)
+F32_CONSTANT = re.compile(r"\bconst\s+([A-Z][A-Z0-9_]*)\s*:\s*f32\s*=\s*([^;]+);")
 CONFIG_TEST = re.compile(r"#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]")
-
-
-def mask_comments_and_strings(text: str) -> str:  # noqa: PLR0912, PLR0915
-    """Replace comments and string literals with spaces, preserving newlines."""
-    out = list(text)
-    length = len(text)
-
-    def blank(start: int, end: int) -> None:
-        for index in range(start, min(end, length)):
-            if out[index] != "\n":
-                out[index] = " "
-
-    index = 0
-    while index < length:
-        char = text[index]
-        if char == "/" and index + 1 < length and text[index + 1] == "/":
-            end = text.find("\n", index)
-            end = length if end == -1 else end
-            blank(index, end)
-            index = end
-            continue
-        if char == "/" and index + 1 < length and text[index + 1] == "*":
-            depth = 1
-            end = index + 2
-            while end < length and depth:
-                if text.startswith("/*", end):
-                    depth += 1
-                    end += 2
-                elif text.startswith("*/", end):
-                    depth -= 1
-                    end += 2
-                else:
-                    end += 1
-            blank(index, end)
-            index = end
-            continue
-        if char == "r" or (char == "b" and index + 1 < length and text[index + 1] == "r"):
-            cursor = index + 1 if char == "r" else index + 2
-            hashes = 0
-            while cursor < length and text[cursor] == "#":
-                hashes += 1
-                cursor += 1
-            if cursor < length and text[cursor] == '"':
-                terminator = '"' + "#" * hashes
-                end = text.find(terminator, cursor + 1)
-                end = length if end == -1 else end + len(terminator)
-                blank(index, end)
-                index = end
-                continue
-        if char == '"':
-            end = index + 1
-            while end < length:
-                if text[end] == "\\":
-                    end += 2
-                    continue
-                if text[end] == '"':
-                    end += 1
-                    break
-                end += 1
-            blank(index, end)
-            index = end
-            continue
-        if char == "'":
-            end = index + 1
-            if end < length and text[end] == "\\":
-                if end + 1 < length and text[end + 1] == "u":
-                    closing = text.find("}", end + 2)
-                    end = length if closing == -1 else closing + 1
-                else:
-                    end += 2
-            else:
-                end += 1
-            if end < length and text[end] == "'":
-                blank(index, end + 1)
-                index = end + 1
-                continue
-        index += 1
-    return "".join(out)
 
 
 def strip_cfg_test_spans(masked: str) -> str:
@@ -196,7 +115,14 @@ def violations_in_file(path: Path, root: Path) -> list[str]:
         rel_text in EXEMPT_FILES
         or rel_text.endswith(tuple(f"/{exempt}" for exempt in EXEMPT_FILES))
         or any(
-            part in {"tests", "tests.rs", "test_support", "test_support.rs", "dev"}
+            part
+            in {
+                "tests",
+                "tests.rs",
+                "test_support",
+                "test_support.rs",
+                "dev",
+            }
             or part.endswith("_tests")
             or part.endswith("_tests.rs")
             or part.startswith("test_")
@@ -211,12 +137,9 @@ def violations_in_file(path: Path, root: Path) -> list[str]:
     lines = text.splitlines()
     for match in F32_CONSTANT.finditer(masked):
         line = masked.count("\n", 0, match.start()) + 1
-        value = numeric_value(match.group(2))
-        if value is None:
-            continue
-        typed_domain = match.group(3) is not None
+        value = numeric_value(match.group(2).strip())
         documented = preceding_doc_comment(lines, line)
-        if not typed_domain and value in SPACING_SCALE:
+        if value in SPACING_SCALE:
             problems.append(
                 f"{relative}:{line}: local f32 constant {match.group(1)} duplicates "
                 f"spacing scale value {value:g}; use a theme token"

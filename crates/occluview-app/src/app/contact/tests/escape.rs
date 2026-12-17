@@ -5,7 +5,7 @@ use std::sync::Arc;
 use eframe::egui;
 
 use crate::app::OccluViewApp;
-use crate::app::app_test_support::test_app;
+use crate::app::test_support::test_app;
 
 use super::{open_contacts_on, three_layer_scene};
 

@@ -12,15 +12,36 @@ use super::{DabDispatchClock, SculptCommand, SculptCompletion, SculptFailure};
 
 /// Run queued commands until the queue closes, the worker stops or a command latches a failure.
 pub(super) fn run_worker(
-    mut session: SculptSession,
+    session: SculptSession,
     queue: Arc<SculptCommandQueue>,
     state: Arc<WorkerState>,
     pool: rayon::ThreadPool,
 ) {
+    run_worker_with(
+        session,
+        queue,
+        state,
+        pool,
+        SculptCommandQueue::next_command,
+        || {},
+    );
+}
+
+/// Run queued commands with `next_command` supplying each command; `None` stops the loop.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the worker loop shares its command and geometry callbacks with test workers"
+)]
+pub(super) fn run_worker_with(
+    mut session: SculptSession,
+    queue: Arc<SculptCommandQueue>,
+    state: Arc<WorkerState>,
+    pool: rayon::ThreadPool,
+    mut next_command: impl FnMut(&SculptCommandQueue) -> Option<SculptCommand>,
+    mut on_geometry_update: impl FnMut(),
+) {
     let mut dose_clock = DabDispatchClock::default();
-    while let Some(command) = queue.next_command() {
-        #[cfg(any(test, feature = "test-support"))]
-        maybe_panic_for_tests(&state);
+    while let Some(command) = next_command(&queue) {
         if state.stopping.load(Ordering::Acquire) {
             queue.mark_idle();
             break;
@@ -28,14 +49,8 @@ pub(super) fn run_worker(
         match command {
             SculptCommand::RayStep { step, .. } => {
                 state.begin_geometry_update();
+                on_geometry_update();
                 let elapsed_ms = dose_clock.next_elapsed_ms(Instant::now());
-                #[cfg(any(test, feature = "test-support"))]
-                state.record_input(super::SculptWorkerInput::Ray {
-                    mode: step.mode,
-                    hold: step.hold,
-                    preserve_skirt: step.preserve_skirt,
-                    elapsed_ms,
-                });
                 let outcome = pool.install(|| {
                     session.apply_ray_step_cancellable(&step, elapsed_ms, &state.stopping)
                 });
@@ -44,8 +59,6 @@ pub(super) fn run_worker(
                 }
             }
             SculptCommand::BreakPath { .. } => {
-                #[cfg(any(test, feature = "test-support"))]
-                state.record_input(super::SculptWorkerInput::BreakPath);
                 session.session.break_ray_path();
             }
             SculptCommand::PrimeWallRegion {
@@ -55,31 +68,7 @@ pub(super) fn run_worker(
             } => {
                 session.session.prime_wall_region(center, radius_mm, budget);
             }
-            #[cfg(any(test, feature = "test-support"))]
-            SculptCommand::Apply {
-                stroke_id: _,
-                stroke,
-                mode,
-                tip,
-                axis,
-                dose,
-            } => {
-                state.begin_geometry_update();
-                let outcome = pool.install(|| {
-                    session.apply_dab_cancellable(stroke, mode, &state.stopping, tip, axis, dose)
-                });
-                if state.stopping.load(Ordering::Acquire) {
-                    state.finish_geometry_update();
-                    queue.mark_idle();
-                    break;
-                }
-                if !publish_outcome(outcome, &state, &queue) {
-                    break;
-                }
-            }
             SculptCommand::Finish => {
-                #[cfg(any(test, feature = "test-support"))]
-                state.record_input(super::SculptWorkerInput::Finish);
                 if !finish_stroke(&mut session, &state, &queue) {
                     break;
                 }
@@ -214,14 +203,6 @@ fn publish_outcome(
         return false;
     }
     true
-}
-
-#[cfg(any(test, feature = "test-support"))]
-fn maybe_panic_for_tests(state: &WorkerState) {
-    assert!(
-        !state.panic_on_next_command.swap(false, Ordering::AcqRel),
-        "sculpt worker body panicked for the test"
-    );
 }
 
 /// Extract the text from a panic payload; non-string payloads yield a placeholder.

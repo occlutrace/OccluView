@@ -1,5 +1,6 @@
 //! Contact worker dequeue-handoff cancellation test.
 
+use super::super::test_support::{WorkerShared, run_worker_with_hooks};
 use super::*;
 
 struct HandoffFixture {
@@ -50,6 +51,7 @@ fn spawn_handoff_fixture() -> HandoffFixture {
                                 let _ignored = release_execution_rx.recv();
                             }
                         },
+                        || {},
                     );
                 });
                 signal_waiters(&queue);

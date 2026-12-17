@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use eframe::egui;
 
-use crate::desktop::app_paths::app_state_dir;
+use crate::desktop::paths::app_state_dir;
 
 use super::protocol::{
     CAPABILITY_ACK, CAPABILITY_PROBE, MAX_REQUEST_BYTES, OPEN_REQUEST_ACK, is_capability_probe,

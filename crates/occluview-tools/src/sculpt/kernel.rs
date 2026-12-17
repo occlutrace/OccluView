@@ -20,28 +20,45 @@ const VECTOR3_COMPONENTS: usize = 3;
 /// Number of vertex indices in one triangle.
 const TRIANGLE_VERTICES: usize = 3;
 
+/// Brush behavior applied by one sculpt dab.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum BrushMode {
+    /// Smooth the surface without adding or removing volume.
     Smooth,
+    /// Deposit material along the brush normal.
     Add,
+    /// Erode material along the brush normal.
     Remove,
+    /// Relax vertices toward their neighbors.
     Relax,
 }
 
 /// One pointer sample in the sculpt layer's local millimeter space.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BrushRayStep {
+    /// Ray origin in the layer's local millimeter space.
     pub origin: [f32; VECTOR3_COMPONENTS],
+    /// Ray direction in local space.
     pub direction: [f32; VECTOR3_COMPONENTS],
+    /// Start of the accepted ray range in millimeters.
     pub near_mm: f32,
+    /// End of the accepted ray range in millimeters.
     pub far_mm: f32,
+    /// Optional clip plane `[a, b, c, d]` that restricts the dab.
     pub clip_plane: Option<[f64; RGBA_CHANNELS]>,
+    /// Brush radius in millimeters.
     pub radius_mm: f32,
+    /// Brush strength passed to the kernel.
     pub strength: f32,
+    /// Brush behavior for this sample.
     pub mode: BrushMode,
+    /// Tip shape used for the dab.
     pub tip: SculptTip,
+    /// Optional axis for directional tips.
     pub axis: Option<[f32; VECTOR3_COMPONENTS]>,
+    /// Whether the pointer is held without travel.
     pub hold: bool,
+    /// Whether boundary vertices are protected from the dab.
     pub preserve_skirt: bool,
 }
 
@@ -454,10 +471,7 @@ fn blend_channel(a: u8, b: u8) -> u8 {
 }
 
 #[cfg(any(test, feature = "test-support"))]
-mod dev;
-
-#[cfg(any(test, feature = "test-support"))]
-pub use self::dev::{BrushStroke, DabDose};
+pub mod test_support;
 
 #[cfg(test)]
 mod tests;

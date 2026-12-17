@@ -24,9 +24,6 @@ mod rows;
 
 mod update;
 
-#[cfg(test)]
-mod language_shots;
-
 const PANEL_MARGIN: i8 = 12;
 
 /// Preferred width of the settings popup in points.
@@ -527,15 +524,4 @@ fn scroll_behavior_key(option: ScrollBehavior) -> MessageId {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::i18n::preference::UiLanguagePreference;
-
-    #[test]
-    fn unit_option_labels_follow_the_active_catalog() {
-        let mut locale = LocaleManager::for_tests();
-        locale.set_preference(UiLanguagePreference::Explicit("ru"));
-        assert_eq!(locale.tr(unit_key(UnitDisplay::Millimeters)), "мм");
-        assert_eq!(locale.tr(unit_key(UnitDisplay::Inches)), "дюйм");
-    }
-}
+mod tests;

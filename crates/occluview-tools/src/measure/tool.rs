@@ -7,6 +7,7 @@ use glam::Vec3;
 
 use crate::measure::ruler::{self, LinePlacement, Ruler, RulerEnd, RulerSegment};
 
+/// Active measuring mode of the measure tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MeasureMode {
     /// Two clicks on the surface; a click on a drawn ruler line ends it on that line.
@@ -15,31 +16,44 @@ pub enum MeasureMode {
     Thickness,
 }
 
+/// Which end of a ruler segment is referenced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RulerEndpoint {
+    /// Start point of the ruler.
     A,
+    /// End point of the ruler.
     B,
 }
 
+/// Reference to one draggable end of a completed ruler.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RulerAnchorRef {
+    /// Index of the ruler in the tool's ruler list.
     pub ruler_index: usize,
+    /// Which end of that ruler is referenced.
     pub endpoint: RulerEndpoint,
 }
 
+/// Result of the wall-thickness probe along the inward normal.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ThicknessReading {
     /// The inward ray crossed the opposite wall: the normal chord.
     Wall {
+        /// Exit point on the opposite wall, in world space.
         exit: Vec3,
+        /// Measured wall thickness in millimeters.
         thickness_mm: f32,
     },
+    /// The inward ray did not cross an opposite wall.
     Open,
 }
 
+/// A placed wall-thickness probe: entry point and reading.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ThicknessProbe {
+    /// Surface point where the probe was placed.
     pub entry: Vec3,
+    /// Wall chord or open result of the probe.
     pub reading: ThicknessReading,
 }
 
@@ -56,10 +70,12 @@ pub struct MeasureTool {
 }
 
 impl MeasureTool {
+    /// Whether a measuring mode is armed.
     pub fn is_active(&self) -> bool {
         self.mode.is_some()
     }
 
+    /// Currently armed measuring mode, if any.
     pub fn mode(&self) -> Option<MeasureMode> {
         self.mode
     }
@@ -135,10 +151,12 @@ impl MeasureTool {
         ruler::resolve_rulers(&self.rulers)
     }
 
+    /// Number of completed rulers.
     pub fn ruler_count(&self) -> usize {
         self.rulers.len()
     }
 
+    /// Resolved segment of the ruler at `ruler_index`, if present.
     pub fn ruler_segment(&self, ruler_index: usize) -> Option<RulerSegment> {
         self.ruler_segments().get(ruler_index).copied()
     }
@@ -149,6 +167,7 @@ impl MeasureTool {
             .map(RulerSegment::distance_mm)
     }
 
+    /// Store a valid thickness probe; invalid or non-finite probes are ignored.
     pub fn set_probe(&mut self, probe: ThicknessProbe) {
         let valid = probe.entry.is_finite()
             && match probe.reading {
@@ -163,6 +182,7 @@ impl MeasureTool {
         self.probe = Some(probe);
     }
 
+    /// Drop the stored thickness probe.
     pub fn clear_probe(&mut self) {
         self.probe = None;
     }
@@ -184,6 +204,7 @@ impl MeasureTool {
         self.drag_moved
     }
 
+    /// Anchor currently being dragged, if any.
     pub fn dragged_ruler_anchor(&self) -> Option<RulerAnchorRef> {
         self.dragged_anchor
     }
@@ -224,6 +245,7 @@ impl MeasureTool {
         self.ruler_distance_mm(anchor.ruler_index)
     }
 
+    /// Finish the live ruler end drag without reverting changes.
     pub fn end_ruler_drag(&mut self) {
         self.dragged_anchor = None;
         self.drag_start_measurement = None;
@@ -256,6 +278,7 @@ impl MeasureTool {
         had
     }
 
+    /// First point of a half-made ruler pair, if any.
     pub fn pending_anchor(&self) -> Option<Vec3> {
         self.pending
     }
@@ -287,6 +310,7 @@ pub fn apply_menu_toggle(
     (next, next.is_some() && cut_active)
 }
 
+/// Whether the measure menu can be used: a pickable layer and no edit session.
 pub fn measure_menu_enabled(has_pickable_layer: bool, edit_session_active: bool) -> bool {
     has_pickable_layer && !edit_session_active
 }

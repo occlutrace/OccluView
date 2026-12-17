@@ -4,15 +4,11 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 
 use crate::ThumbnailError;
 
-#[cfg(test)]
-use cache::thumbnail_stream_cache;
 use cache::{
     ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata, ThumbnailRequestKey,
     thumbnail_background_key, thumbnail_file_cache, thumbnail_file_content_cache,
     thumbnail_file_content_key,
 };
-#[cfg(test)]
-use concurrency::{ThumbnailJobOutcome, run_thumbnail_job_with_permit};
 use concurrency::{
     ThumbnailJobProgress, render_coalesced_thumbnail_by, run_thumbnail_job_by_deadline,
 };

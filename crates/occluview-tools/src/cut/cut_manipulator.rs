@@ -9,6 +9,9 @@ use crate::cut::cut_geometry::{
     smooth_normal,
 };
 
+#[cfg(any(test, feature = "test-support"))]
+mod test_support;
+
 /// Default separator disc radius in millimeters; a domain value, not a layout step.
 pub const DEFAULT_DISC_RADIUS_MM: f32 = 8.0_f32;
 
@@ -50,24 +53,32 @@ pub fn radius_after_slice_zoom(radius_mm: f32, zoom_before: f32, zoom_after: f32
     wanted.clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM)
 }
 
+/// World pose of the separator disc: center, plane normal and radius.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DiscPose {
+    /// Disc center in world space.
     pub center: Vec3,
     /// Unit plane normal (world).
     pub plane_normal: Vec3,
+    /// Disc radius in millimeters.
     pub radius_mm: f32,
 }
 
+/// Principal-axis frame of the hit mesh's arch, in world space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ArchFrame {
+    /// Arch centroid in world space.
     pub centroid: Vec3,
     /// Greatest-variance axis, world space, unit length.
     pub axis0: Vec3,
+    /// Second in-plane axis, world space, unit length.
     pub axis1: Vec3,
 }
 
+/// Surface hit under the pointer, with the raw triangle normal and optional arch frame.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfaceSample {
+    /// Hit point in world space.
     pub point: Vec3,
     /// Raw (unsmoothed) averaged world surface normal at the hit triangle.
     pub normal: Vec3,
@@ -75,28 +86,40 @@ pub struct SurfaceSample {
     pub arch_frame: Option<ArchFrame>,
 }
 
+/// Pointer cursor style for the cut disc interaction.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CutCursor {
+    /// Default arrow, no grabbable disc part under the pointer.
     #[default]
     Default,
+    /// Open-hand cursor while the pointer is over a grabbable disc part.
     Grab,
+    /// Closed-hand cursor while a disc drag is in progress.
     Grabbing,
 }
 
+/// Active pointer drag on a planted disc.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum DiscDrag {
     /// Center handle: translate the disc within the screen plane.
     Translate {
+        /// Disc center when the drag began.
         center0: Vec3,
+        /// Pointer ray origin when the drag began.
         ray_origin0: Vec3,
     },
+    /// Rim handle: move the disc along its plane normal.
     PushPull {
+        /// Disc center when the drag began.
         center0: Vec3,
+        /// Pointer ray origin when the drag began.
         ray_origin0: Vec3,
     },
     /// Ctrl+drag: arcball-tilt the disc plane about its center.
     Tilt {
+        /// Plane normal when the drag began.
         normal0: Vec3,
+        /// Pointer position when the drag began.
         pointer0: Pos2,
     },
 }
@@ -117,16 +140,19 @@ enum CutMode {
     },
 }
 
+/// Modifier key flags for a cut frame update.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CutKeys(u8);
 
 impl CutKeys {
-    #[cfg(any(test, feature = "test-support"))]
-    pub const NONE: Self = Self(0);
+    /// Ctrl held, which selects disc tilting on a press.
     pub const CTRL: Self = Self(1 << 0);
+    /// Escape pressed, which steps the cut mode back.
     pub const ESCAPE: Self = Self(1 << 1);
+    /// Flip pressed, which swaps the kept side of a planted disc.
     pub const FLIP: Self = Self(1 << 2);
 
+    /// Build the flags from individual key booleans.
     pub const fn new(ctrl: bool, escape: bool, flip: bool) -> Self {
         let mut bits = 0u8;
         if ctrl {
@@ -141,41 +167,58 @@ impl CutKeys {
         Self(bits)
     }
 
+    /// Whether Ctrl was held.
     pub const fn ctrl(self) -> bool {
         self.0 & Self::CTRL.0 != 0
     }
 
+    /// Whether Escape was pressed.
     pub const fn escape(self) -> bool {
         self.0 & Self::ESCAPE.0 != 0
     }
 
+    /// Whether the flip key was pressed.
     pub const fn flip(self) -> bool {
         self.0 & Self::FLIP.0 != 0
     }
 
+    /// Return the flags with `flag` cleared.
     #[must_use]
     pub const fn without(self, flag: Self) -> Self {
         Self(self.0 & !flag.0)
     }
 }
 
+/// One frame of pointer, key and camera input for the cut manipulator.
 #[derive(Clone, Copy, Debug)]
 pub struct CutFrameInput {
+    /// Pointer position in screen points.
     pub pointer: Option<Pos2>,
+    /// Whether the pointer is over the viewport.
     pub over_viewport: bool,
+    /// Primary button pressed this frame.
     pub primary_pressed: bool,
+    /// Primary button held down.
     pub primary_down: bool,
+    /// Modifier key flags active this frame.
     pub keys: CutKeys,
     /// Wheel travel in notches (`+` = scroll away).
     pub wheel_notches: f32,
+    /// Camera eye position in world space.
     pub eye: Vec3,
+    /// Camera viewing direction in world space.
     pub view_dir: Vec3,
+    /// Camera right axis in world space.
     pub camera_right: Vec3,
+    /// Camera up axis in world space.
     pub camera_up: Vec3,
     /// Pointer world-ray origin; in the orthographic viewer this tracks the cursor.
     pub ray_origin: Vec3,
+    /// Surface sample under the pointer, when the pointer hits a mesh.
     pub surface_hit: Option<SurfaceSample>,
+    /// Projected disc center in screen points, when visible.
     pub disc_center_screen: Option<Pos2>,
+    /// Projected disc radius in screen points.
     pub disc_radius_screen: f32,
 }
 
@@ -198,13 +241,16 @@ impl CutUpdateFlags {
     }
 }
 
+/// Per-frame result flags and cursor reported by the cut manipulator.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CutUpdate {
     flags: CutUpdateFlags,
+    /// Cursor style requested for this frame.
     pub cursor: CutCursor,
 }
 
 impl CutUpdate {
+    /// Whether the disc pose changed this frame.
     pub fn pose_changed(self) -> bool {
         self.flags.contains(CutUpdateFlags::POSE_CHANGED)
     }
@@ -214,14 +260,17 @@ impl CutUpdate {
         self.flags.contains(CutUpdateFlags::CONSUMED_POINTER)
     }
 
+    /// Whether the disc was planted this frame.
     pub fn planted(self) -> bool {
         self.flags.contains(CutUpdateFlags::PLANTED)
     }
 
+    /// Whether a planted disc returned to follow mode this frame.
     pub fn unplanted(self) -> bool {
         self.flags.contains(CutUpdateFlags::UNPLANTED)
     }
 
+    /// Whether the cut tool left the follow mode this frame.
     pub fn exited(self) -> bool {
         self.flags.contains(CutUpdateFlags::EXITED)
     }
@@ -230,6 +279,7 @@ impl CutUpdate {
         self.flags.insert(CutUpdateFlags::POSE_CHANGED);
     }
 
+    /// Set or clear the pose-changed flag.
     pub fn set_pose_changed(&mut self, value: bool) {
         if value {
             self.flags.insert(CutUpdateFlags::POSE_CHANGED);
@@ -255,6 +305,7 @@ impl CutUpdate {
     }
 }
 
+/// Cut disc state machine: armed follow mode, planted disc and radius.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CutManipulator {
     mode: CutMode,
@@ -277,6 +328,7 @@ impl Default for CutManipulator {
 }
 
 impl CutManipulator {
+    /// Arm the tool in follow mode with no pose.
     pub fn arm(&mut self) {
         self.mode = CutMode::Follow {
             pose: None,
@@ -284,6 +336,7 @@ impl CutManipulator {
         };
     }
 
+    /// Clamp `radius_mm` if finite, then arm the tool in follow mode.
     pub fn arm_with_radius(&mut self, radius_mm: f32) {
         if radius_mm.is_finite() {
             self.radius_mm = radius_mm.clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM);
@@ -291,10 +344,12 @@ impl CutManipulator {
         self.arm();
     }
 
+    /// Turn the cut tool off and drop its pose.
     pub fn disarm(&mut self) {
         self.mode = CutMode::Off;
     }
 
+    /// Cancel an active drag, restoring the pose from before it; reports whether one was canceled.
     pub fn cancel_pointer_gesture(&mut self) -> bool {
         let CutMode::Planted { pose, drag, .. } = &mut self.mode else {
             return false;
@@ -311,6 +366,7 @@ impl CutManipulator {
         true
     }
 
+    /// Plant the disc at `pose` with the given kept side; invalid poses are ignored.
     pub fn plant_pose(&mut self, pose: DiscPose, keep_positive: bool) {
         if !pose_is_valid(&pose) {
             return;
@@ -323,6 +379,7 @@ impl CutManipulator {
         };
     }
 
+    /// Set the disc radius while active; reports whether the radius changed.
     pub fn set_radius_mm(&mut self, radius_mm: f32) -> bool {
         if !self.is_active()
             || !radius_mm.is_finite()
@@ -343,14 +400,17 @@ impl CutManipulator {
         true
     }
 
+    /// Whether the tool is armed in follow or planted mode.
     pub fn is_active(&self) -> bool {
         !matches!(self.mode, CutMode::Off)
     }
 
+    /// Whether the disc is planted at a fixed world pose.
     pub fn is_planted(&self) -> bool {
         matches!(self.mode, CutMode::Planted { .. })
     }
 
+    /// Current disc pose, or `None` when inactive or off the mesh.
     pub fn pose(&self) -> Option<DiscPose> {
         match &self.mode {
             CutMode::Planted { pose, .. } => Some(*pose),
@@ -359,6 +419,7 @@ impl CutManipulator {
         }
     }
 
+    /// Current disc radius in millimeters.
     pub fn radius_mm(&self) -> f32 {
         self.radius_mm
     }
@@ -388,6 +449,7 @@ impl CutManipulator {
         Some((normal, normal.dot(pose.center)))
     }
 
+    /// Advance the state machine by one input frame and return its result flags.
     pub fn update(&mut self, input: &CutFrameInput) -> CutUpdate {
         let mut out = CutUpdate::default();
         let mode = std::mem::replace(&mut self.mode, CutMode::Off);
@@ -551,6 +613,7 @@ pub fn pose_is_valid(pose: &DiscPose) -> bool {
         && pose.radius_mm > 0.0
 }
 
+/// Whether two poses differ beyond the position, normal and radius tolerances.
 pub fn pose_moved(a: &DiscPose, b: &DiscPose) -> bool {
     /// Position tolerance for treating two posed discs as equal, in millimeters.
     const POS_EPS: f32 = 1.0e-4;
@@ -568,309 +631,4 @@ pub fn pose_moved(a: &DiscPose, b: &DiscPose) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    #![allow(
-        clippy::expect_used,
-        clippy::unnecessary_wraps,
-        reason = "test helpers unwrap expected poses and return results uniformly"
-    )]
-    use super::*;
-
-    #[test]
-    fn magnifying_the_section_narrows_the_disc() {
-        let into = radius_after_slice_zoom(8.0, 1.0, 1.15);
-        assert!(into < 8.0, "magnifying must narrow the disc, got {into}");
-        let out = radius_after_slice_zoom(8.0, 1.0, 1.0 / 1.15);
-        assert!(out > 8.0, "pulling back must open it out, got {out}");
-    }
-
-    #[test]
-    fn the_window_and_the_disc_split_the_step_between_them() {
-        let step = 1.15_f32;
-        let radius = radius_after_slice_zoom(8.0, 1.0, step);
-        assert!(
-            (radius - 8.0 / step.sqrt()).abs() < 1e-4,
-            "expected the radius divided by the square root of the step, got {radius}"
-        );
-        let framed_before = 1.6 * 8.0 / 1.0;
-        let framed_after = 1.6 * radius / step;
-        assert!(
-            framed_after < framed_before,
-            "magnifying has to show less of the plane: {framed_before} then {framed_after}"
-        );
-        assert!(
-            framed_after > framed_before / (step * step),
-            "one notch must not swing the framing by the square of the step: that \
-             is the lurch the square root is here to avoid: {framed_after}"
-        );
-    }
-
-    #[test]
-    fn the_disc_returns_to_where_it_was() {
-        let there = radius_after_slice_zoom(8.0, 1.0, 1.15);
-        let back = radius_after_slice_zoom(there, 1.15, 1.0);
-        assert!((back - 8.0).abs() < 1e-4, "came back to {back}, not 8");
-    }
-
-    #[test]
-    fn the_disc_stays_inside_its_own_limits() {
-        assert!(
-            (radius_after_slice_zoom(MAX_DISC_RADIUS_MM, 1.0, 0.001) - MAX_DISC_RADIUS_MM).abs()
-                < 1e-3
-        );
-        assert!(
-            (radius_after_slice_zoom(MIN_DISC_RADIUS_MM, 1.0, 100.0) - MIN_DISC_RADIUS_MM).abs()
-                < 1e-3
-        );
-        for (radius, before, after) in [
-            (8.0, 0.0, 1.0),
-            (8.0, 1.0, 0.0),
-            (8.0, 1.0, -1.0),
-            (8.0, f32::INFINITY, 1.0),
-            (8.0, 1.0, f32::INFINITY),
-            (8.0, f32::NEG_INFINITY, 1.0),
-            (8.0, 1.0, f32::NEG_INFINITY),
-            (f32::NAN, 1.0, 2.0),
-            (8.0, f32::NAN, 2.0),
-        ] {
-            let held = radius_after_slice_zoom(radius, before, after);
-            assert_eq!(
-                held.to_bits(),
-                radius.to_bits(),
-                "{radius}/{before}/{after} must preserve the radius"
-            );
-            assert!(
-                held.is_nan() == radius.is_nan(),
-                "{radius}/{before}/{after} produced {held}"
-            );
-        }
-    }
-
-    use crate::cut::cut_geometry::scale_radius;
-    use eframe::egui::pos2;
-
-    fn base_input() -> CutFrameInput {
-        CutFrameInput {
-            pointer: Some(pos2(200.0, 200.0)),
-            over_viewport: true,
-            primary_pressed: false,
-            primary_down: false,
-            keys: CutKeys::NONE,
-            wheel_notches: 0.0,
-            eye: Vec3::new(0.0, 0.0, 100.0),
-            view_dir: Vec3::NEG_Z,
-            camera_right: Vec3::X,
-            camera_up: Vec3::Y,
-            ray_origin: Vec3::new(0.0, 0.0, 100.0),
-            surface_hit: None,
-            disc_center_screen: Some(pos2(200.0, 200.0)),
-            disc_radius_screen: 40.0,
-        }
-    }
-
-    fn sample(point: Vec3, normal: Vec3) -> Option<SurfaceSample> {
-        Some(SurfaceSample {
-            point,
-            normal,
-            arch_frame: None,
-        })
-    }
-
-    fn plant(m: &mut CutManipulator) {
-        m.arm();
-        m.update(&CutFrameInput {
-            surface_hit: sample(Vec3::ZERO, Vec3::Y),
-            primary_pressed: true,
-            primary_down: true,
-            ..base_input()
-        });
-    }
-
-    #[test]
-    fn hover_follows_the_surface_and_updates_the_pose() {
-        let mut m = CutManipulator::default();
-        m.arm();
-        let out = m.update(&CutFrameInput {
-            surface_hit: sample(Vec3::new(1.0, 2.0, 3.0), Vec3::Y),
-            ..base_input()
-        });
-        assert!(out.pose_changed());
-        let pose = m.pose().expect("follow pose");
-        assert_eq!(pose.center, Vec3::new(1.0, 2.0, 3.0));
-        assert_eq!(pose.radius_mm, DEFAULT_DISC_RADIUS_MM);
-    }
-
-    #[test]
-    fn leaving_the_mesh_drops_the_follow_disc() {
-        let mut m = CutManipulator::default();
-        m.arm();
-        m.update(&CutFrameInput {
-            surface_hit: sample(Vec3::ZERO, Vec3::Y),
-            ..base_input()
-        });
-        assert!(m.pose().is_some());
-        let out = m.update(&base_input());
-        assert!(out.pose_changed());
-        assert!(m.pose().is_none());
-    }
-
-    #[test]
-    fn primary_press_on_the_mesh_plants_the_disc() {
-        let mut m = CutManipulator::default();
-        m.arm();
-        let out = m.update(&CutFrameInput {
-            surface_hit: sample(Vec3::ZERO, Vec3::Y),
-            primary_pressed: true,
-            primary_down: true,
-            ..base_input()
-        });
-        assert!(out.planted());
-        assert!(out.consumed_pointer());
-        assert!(m.is_planted());
-    }
-
-    #[test]
-    fn drag_on_a_planted_disc_consumes_the_pointer_and_moves_it() {
-        let mut m = CutManipulator::default();
-        plant(&mut m);
-        let before = m.pose().expect("pose").center;
-        m.update(&CutFrameInput {
-            primary_pressed: true,
-            primary_down: true,
-            ..base_input()
-        });
-        let out = m.update(&CutFrameInput {
-            primary_down: true,
-            ray_origin: Vec3::new(5.0, 0.0, 100.0),
-            ..base_input()
-        });
-        assert!(out.consumed_pointer());
-        assert!(out.pose_changed());
-        assert!(m.pose().expect("pose").center.distance(before) > 1.0);
-    }
-
-    #[test]
-    fn focus_loss_cancels_only_the_live_disc_drag() {
-        let mut m = CutManipulator::default();
-        plant(&mut m);
-        let before = m.pose().expect("pose");
-        m.update(&CutFrameInput {
-            primary_pressed: true,
-            primary_down: true,
-            ..base_input()
-        });
-        m.update(&CutFrameInput {
-            primary_down: true,
-            ray_origin: Vec3::new(5.0, 0.0, 100.0),
-            ..base_input()
-        });
-        assert_ne!(m.pose(), Some(before));
-
-        assert!(m.cancel_pointer_gesture());
-        assert_eq!(m.pose(), Some(before));
-        assert!(m.is_active() && m.is_planted());
-        assert!(!m.cancel_pointer_gesture(), "the drag was already canceled");
-    }
-
-    #[test]
-    fn esc_ladder_planted_then_follow_then_off() {
-        let mut m = CutManipulator::default();
-        plant(&mut m);
-        assert!(m.is_planted());
-        let out = m.update(&CutFrameInput {
-            keys: CutKeys::ESCAPE,
-            ..base_input()
-        });
-        assert!(out.unplanted() && !out.exited());
-        assert!(m.is_active() && !m.is_planted());
-        let out = m.update(&CutFrameInput {
-            keys: CutKeys::ESCAPE,
-            ..base_input()
-        });
-        assert!(out.exited());
-        assert!(!m.is_active());
-    }
-
-    #[test]
-    fn f_flips_the_kept_side_when_planted() {
-        let mut m = CutManipulator::default();
-        plant(&mut m);
-        let before = m.clip(Vec3::new(0.0, 0.0, 100.0)).expect("clip");
-        m.update(&CutFrameInput {
-            keys: CutKeys::FLIP,
-            ..base_input()
-        });
-        let after = m.clip(Vec3::new(0.0, 0.0, 100.0)).expect("clip");
-        assert_eq!(after.0, -before.0);
-        assert_eq!(after.1, -before.1);
-    }
-
-    #[test]
-    fn wheel_scales_the_planted_radius() {
-        let mut m = CutManipulator::default();
-        plant(&mut m);
-        let r0 = m.pose().expect("pose").radius_mm;
-        m.update(&CutFrameInput {
-            wheel_notches: 2.0,
-            ..base_input()
-        });
-        let r1 = m.pose().expect("pose").radius_mm;
-        assert!(r1 > r0);
-        assert!((r1 - scale_radius(r0, 2.0)).abs() < 1e-4);
-    }
-
-    #[test]
-    fn explicit_radius_updates_a_planted_disc_without_rearming_or_clamping_to_wheel_minimum() {
-        let mut m = CutManipulator::default();
-        plant(&mut m);
-
-        assert!(m.set_radius_mm(0.75));
-        assert!(m.is_planted());
-        assert_eq!(
-            m.pose().expect("pose").radius_mm.to_bits(),
-            0.75_f32.to_bits()
-        );
-        assert!(!m.set_radius_mm(f32::NAN));
-        assert!(!m.set_radius_mm(0.0));
-    }
-
-    #[test]
-    fn plant_pose_produces_a_world_fixed_planted_disc() {
-        let mut m = CutManipulator::default();
-        m.arm();
-        let pose = DiscPose {
-            center: Vec3::new(4.0, -1.0, 2.0),
-            plane_normal: Vec3::new(0.0, 0.0, 1.0),
-            radius_mm: 5.0,
-        };
-        m.plant_pose(pose, true);
-        assert!(m.is_planted());
-        assert_eq!(m.pose().expect("pose"), pose);
-        let out = m.update(&CutFrameInput {
-            camera_right: Vec3::NEG_Z,
-            view_dir: Vec3::NEG_X,
-            ..base_input()
-        });
-        assert!(
-            !out.pose_changed(),
-            "orbit must not sweep a planted probe disc"
-        );
-        assert_eq!(m.pose().expect("pose"), pose);
-    }
-
-    #[test]
-    fn follow_keeps_the_camera_side() {
-        let mut m = CutManipulator::default();
-        m.arm();
-        m.update(&CutFrameInput {
-            surface_hit: sample(Vec3::ZERO, Vec3::Y),
-            ..base_input()
-        });
-        let clip = m.clip(Vec3::new(50.0, 0.0, 0.0)).expect("clip");
-        assert!(
-            clip.0.x > 0.0,
-            "kept normal should face the camera: {}",
-            clip.0
-        );
-    }
-}
+mod tests;

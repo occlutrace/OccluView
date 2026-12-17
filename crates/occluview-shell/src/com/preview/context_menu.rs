@@ -248,7 +248,7 @@ impl PreviewHandler {
         let Some(path) = self.source.borrow().path().map(PathBuf::from) else {
             return;
         };
-        crate::com::app_launch::launch_in_app(hwnd, &path);
+        crate::com::launch::launch_in_app(hwnd, &path);
     }
 }
 

@@ -44,15 +44,19 @@ const BALL_DEFAULT_RADIUS_MM: f32 = 0.75;
 /// Wheel step for sculpt tip radius, in millimeters.
 const TIP_RADIUS_STEP_MM: f32 = 0.05;
 
+/// Tool kind for freeform sculpting.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SculptToolKind {
     #[default]
+    /// Deposit or erode material.
     AddRemove,
+    /// Smooth and relax the surface.
     Smooth,
 }
 
 impl SculptToolKind {
+    /// Allowed `(min, max)` strength range for the tool.
     pub const fn strength_range(self) -> (f32, f32) {
         match self {
             Self::AddRemove => (ADD_REMOVE_MIN_STRENGTH, 1.0),
@@ -60,6 +64,7 @@ impl SculptToolKind {
         }
     }
 
+    /// Default strength for the tool.
     pub const fn default_strength(self) -> f32 {
         match self {
             Self::AddRemove => ADD_REMOVE_DEFAULT_STRENGTH,
@@ -67,6 +72,7 @@ impl SculptToolKind {
         }
     }
 
+    /// Wheel step for the tool's strength.
     pub const fn strength_step(self) -> f32 {
         match self {
             Self::AddRemove => ADD_REMOVE_STRENGTH_STEP,
@@ -74,6 +80,7 @@ impl SculptToolKind {
         }
     }
 
+    /// Step strength one detent in `direction` and snap to the catalog step.
     pub fn step_strength(self, current: f32, direction: f32) -> f32 {
         let (min, max) = self.strength_range();
         snap_detent_by_ratio(
@@ -89,6 +96,7 @@ impl SculptToolKind {
         )
     }
 
+    /// Brush mode for the tool with the given modifier keys.
     pub fn brush_mode(self, shift: bool, command: bool) -> BrushMode {
         match self {
             Self::AddRemove if shift && command => BrushMode::Relax,
@@ -165,18 +173,24 @@ fn snap_detent_by_ratio(value: f32, catalog: DetentCatalog, direction: f32, rati
     next.clamp(min, max) as f32
 }
 
+/// Tip shape of the sculpt brush.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SculptTip {
     #[default]
+    /// Spherical tip.
     Ball,
+    /// Knife-edge tip.
     Knife,
+    /// Flat cylindrical tip.
     Cylinder,
 }
 
 impl SculptTip {
+    /// All tips in display order.
     pub const ALL: [Self; 3] = [Self::Ball, Self::Knife, Self::Cylinder];
 
+    /// Allowed `(min, max)` radius range for the tip, in millimeters.
     pub const fn radius_range_mm(self) -> (f32, f32) {
         match self {
             Self::Ball => (TIP_MIN_RADIUS_MM, BALL_MAX_RADIUS_MM),
@@ -185,6 +199,7 @@ impl SculptTip {
         }
     }
 
+    /// Default radius for the tip, in millimeters.
     pub const fn default_radius_mm(self) -> f32 {
         match self {
             Self::Ball => BALL_DEFAULT_RADIUS_MM,
@@ -192,10 +207,12 @@ impl SculptTip {
         }
     }
 
+    /// Wheel step for tip radius in millimeters.
     pub const fn radius_step_mm() -> f32 {
         TIP_RADIUS_STEP_MM
     }
 
+    /// Step radius one detent in `direction` and snap to the catalog step.
     pub fn step_radius_mm(self, current: f32, direction: f32) -> f32 {
         let (min, max) = self.radius_range_mm();
         snap_detent_by_ratio(
@@ -220,6 +237,7 @@ impl SculptTip {
         }
     }
 
+    /// Localized label message id for the tip.
     pub fn label_key(self) -> crate::i18n::MessageId {
         match self {
             Self::Ball => crate::i18n::message_id!("meshedit-sculpt-tip-ball"),
@@ -228,6 +246,7 @@ impl SculptTip {
         }
     }
 
+    /// Localized hint message id for the tip.
     pub fn hint_key(self) -> crate::i18n::MessageId {
         match self {
             Self::Ball => crate::i18n::message_id!("meshedit-sculpt-tip-ball-hint"),

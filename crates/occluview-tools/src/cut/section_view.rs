@@ -80,6 +80,7 @@ pub struct SectionMainView {
 }
 
 impl SectionMainView {
+    /// Derive the view's screen right and up axes from `camera`.
     pub fn from_camera(camera: Camera) -> Self {
         let forward = camera.view_direction().normalize_or_zero();
         let up = camera.view_up().normalize_or_zero();
@@ -93,6 +94,7 @@ impl SectionMainView {
 }
 
 impl SectionViewFrame {
+    /// Build a frame from `pose` and clipping `normal`; `None` for degenerate or non-finite input.
     pub fn new(pose: DiscPose, normal: Vec3) -> Option<Self> {
         let normal = normal.normalize_or_zero();
         let pose_finite = pose.center.is_finite()
@@ -111,6 +113,7 @@ impl SectionViewFrame {
         self.normal
     }
 
+    /// Clip plane matching this frame's normal and disc center.
     pub fn clip_plane(self) -> ClipPlane {
         ClipPlane::new(self.normal.to_array(), self.normal.dot(self.pose.center))
     }
@@ -143,24 +146,37 @@ pub struct SectionView {
     slice_basis: SliceBasis,
 }
 
+/// Section content and labels passed to the panel each frame.
 pub struct SectionPanelContent<'a, F> {
+    /// Viewport rect the panel docks inside.
     pub viewport_rect: egui::Rect,
+    /// Section contours for Lines mode.
     pub section: Option<&'a SceneSection>,
+    /// Per-layer contour color lookup.
     pub color_for: F,
+    /// Locale used for panel labels and hints.
     pub locale: &'a crate::i18n::LocaleManager,
+    /// Length unit for ruler readings.
     pub unit: UnitDisplay,
 }
 
+/// What the section panel did this frame for the owning tool.
 #[derive(Default)]
 pub struct SectionViewUiOutcome {
+    /// Whether the viewport should re-render its slice this frame.
     pub viewport_needs_render: bool,
+    /// Whether the panel consumed pointer input this frame.
     pub consumed_pointer: bool,
+    /// Whether the thickness probe changed this frame.
     pub thickness_changed: bool,
+    /// Current thickness probe reading, if a probe is placed.
     pub thickness_probe: Option<SliceProbe>,
+    /// Header action requested by the user this frame.
     pub command: SectionPanelCommand,
 }
 
 impl SectionView {
+    /// Sync to `frame`; reports movement and resets pan/zoom when the plane moved.
     pub fn sync(&mut self, frame: Option<SectionViewFrame>) -> bool {
         let changed = frames_moved(self.current_frame, frame)
             || (self.slice_ready && frames_moved(self.rendered_frame, frame));
@@ -197,6 +213,7 @@ impl SectionView {
         true
     }
 
+    /// Clear texture, ruler, frame and preferences to defaults.
     pub fn reset(&mut self) {
         self.texture = None;
         self.slice_cam = None;
@@ -210,14 +227,17 @@ impl SectionView {
         self.slice_basis = SliceBasis::default();
     }
 
+    /// The active section frame, if any.
     pub fn frame(&self) -> Option<SectionViewFrame> {
         self.current_frame
     }
 
+    /// Active frame as a section plane, if posed.
     pub fn section_plane(&self) -> Option<SectionPlane> {
         self.current_frame.and_then(SectionViewFrame::section_plane)
     }
 
+    /// Whether the chosen display mode has drawable content right now.
     pub fn slice_visible(&self) -> bool {
         match self.prefs.mode {
             SectionDisplay::Lines => self.current_frame.is_some(),
@@ -225,10 +245,12 @@ impl SectionView {
         }
     }
 
+    /// Whether the display mode needs an offscreen slice render.
     pub fn wants_offscreen_slice(&self) -> bool {
         matches!(self.prefs.mode, SectionDisplay::Mesh)
     }
 
+    /// Take and clear the pending offscreen-render request.
     pub fn take_needs_render(&mut self) -> bool {
         let needs_render = self.needs_render;
         self.needs_render = false;
@@ -242,6 +264,7 @@ impl SectionView {
         }
     }
 
+    /// Store a rendered slice texture and camera, marking the slice ready; ignored when unneeded.
     pub fn store_slice(&mut self, ctx: &egui::Context, image: egui::ColorImage, cam: SliceCam) {
         if self.current_frame.is_none() || !self.wants_offscreen_slice() {
             return;
@@ -265,6 +288,7 @@ impl SectionView {
         self.needs_render = false;
     }
 
+    /// Focus point and half-extent framing the posed slice, or `bbox` when unposed.
     pub fn focus(&self, bbox: Aabb) -> (Vec3, f32) {
         self.posed_focus().unwrap_or_else(|| {
             let center = if bbox.is_empty() {
@@ -288,6 +312,7 @@ impl SectionView {
         self.slice_view.zoom
     }
 
+    /// Zoom the slice at `pointer` in `viewport_rect` by wheel `notches`; reports change.
     pub fn zoom_at_cursor(
         &mut self,
         viewport_rect: egui::Rect,
@@ -347,6 +372,7 @@ impl SectionView {
         true
     }
 
+    /// Draw the section panel for `content` and return what changed.
     pub fn show<F>(
         &mut self,
         ui: &mut egui::Ui,
@@ -419,6 +445,7 @@ impl SectionView {
         self.prefs.measure_mode = mode;
     }
 
+    /// In-plane axes of the section image.
     pub fn slice_basis(&self) -> SliceBasis {
         self.slice_basis
     }

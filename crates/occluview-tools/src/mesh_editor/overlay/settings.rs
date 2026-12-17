@@ -29,6 +29,7 @@ fn close_holes_limit_enabled_id(scene_key: SceneKey) -> egui::Id {
     scoped_id("occluview_close_holes_limit_enabled", scene_key)
 }
 
+/// Close Holes rim limit in millimeters when enabled, or `None` when disabled.
 pub fn close_holes_limit_mm(ctx: &egui::Context, scene_key: SceneKey) -> Option<f32> {
     close_holes_limit_enabled(ctx, scene_key).then(|| close_holes_limit_value_mm(ctx, scene_key))
 }
@@ -73,11 +74,13 @@ fn sculpt_tip_id(scene_key: SceneKey) -> egui::Id {
     scoped_id("occluview_sculpt_tip", scene_key)
 }
 
+/// Sculpt tip selected for `scene_key`, or the default tip.
 pub fn sculpt_tip(ctx: &egui::Context, scene_key: SceneKey) -> SculptTip {
     ctx.data(|data| data.get_temp::<SculptTip>(sculpt_tip_id(scene_key)))
         .unwrap_or_default()
 }
 
+/// Store the selected sculpt tip for `scene_key`.
 pub fn set_sculpt_tip(ctx: &egui::Context, scene_key: SceneKey, tip: SculptTip) {
     ctx.data_mut(|data| data.insert_temp(sculpt_tip_id(scene_key), tip));
 }
@@ -116,12 +119,14 @@ fn radius_for_share(tip: SculptTip, share: f32) -> f32 {
     (min + steps * step).clamp(min, max) as f32
 }
 
+/// Brush radius as a 0..=1 share of the tip's range, clamped on read.
 pub fn sculpt_radius_share(ctx: &egui::Context, scene_key: SceneKey) -> f32 {
     ctx.data(|data| data.get_temp::<f32>(sculpt_radius_share_id(scene_key)))
         .filter(|share| share.is_finite())
         .map_or_else(default_radius_share, |share| share.clamp(0.0, 1.0))
 }
 
+/// Store the brush radius share clamped to 0..=1; a non-finite value stores the default.
 pub fn set_sculpt_radius_share(ctx: &egui::Context, scene_key: SceneKey, share: f32) {
     let share = if share.is_finite() {
         share.clamp(0.0, 1.0)
@@ -131,6 +136,7 @@ pub fn set_sculpt_radius_share(ctx: &egui::Context, scene_key: SceneKey, share: 
     ctx.data_mut(|data| data.insert_temp(sculpt_radius_share_id(scene_key), share));
 }
 
+/// Brush radius in millimeters for `tip`, derived from the stored share.
 pub fn sculpt_radius_mm(ctx: &egui::Context, scene_key: SceneKey, tip: SculptTip) -> f32 {
     radius_for_share(tip, sculpt_radius_share(ctx, scene_key))
 }
@@ -155,6 +161,7 @@ pub fn sculpt_strength(ctx: &egui::Context, scene_key: SceneKey, kind: SculptToo
         .clamp(min, max)
 }
 
+/// Store `strength` clamped to the tool's range; a non-finite value stores the default.
 pub fn set_sculpt_strength(
     ctx: &egui::Context,
     scene_key: SceneKey,

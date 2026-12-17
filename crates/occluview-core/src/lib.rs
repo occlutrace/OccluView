@@ -1,8 +1,8 @@
 //! Units, math, mesh, scene and camera logic for OccluView.
 #![doc = include_str!("../README.md")]
 #![cfg_attr(not(test), deny(clippy::panic))]
-#![cfg_attr(not(any(test, feature = "test-support")), forbid(unsafe_code))]
-#![cfg_attr(any(test, feature = "test-support"), deny(unsafe_code))]
+#![cfg_attr(not(any(test, test_support)), forbid(unsafe_code))]
+#![cfg_attr(any(test, test_support), deny(unsafe_code))]
 // Test code may unwrap, panic and cast.
 #![cfg_attr(
     test,

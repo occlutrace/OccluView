@@ -1,4 +1,5 @@
 use super::*;
+use crate::model::attributes::remove_unreferenced_vertices;
 
 #[test]
 
@@ -71,7 +72,7 @@ fn remove_unreferenced_vertices_rejects_out_of_range_indices() {
         topology: MeshTopology::TriangleMesh,
     };
     assert!(matches!(
-        crate::attributes::remove_unreferenced_vertices(&mut mesh),
+        remove_unreferenced_vertices(&mut mesh),
         Err(MeshEditError::MalformedMesh { .. })
     ));
     assert_eq!(mesh.vertices.len(), 2);

@@ -13,9 +13,13 @@ use super::menu_row::menu_item;
 /// Command chosen from the empty-viewport context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SceneContextAction {
+    /// Save the visible layers as one posed scene file.
     SaveScene,
+    /// Save each visible layer to its own file.
     SaveEachLayer,
+    /// Return every layer to the identity pose.
     ResetPositions,
+    /// Frame all visible layers in the viewport.
     FitView,
 }
 

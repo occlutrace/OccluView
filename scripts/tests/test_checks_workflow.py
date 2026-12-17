@@ -28,6 +28,11 @@ class ChecksWorkflowTests(unittest.TestCase):
         self.assertIn("COMMIT_BASE_SHA: ${{ github.event.pull_request.base.sha }}", body)
         self.assertIn("COMMIT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}", body)
 
+    def test_layers_job_checks_root_module_limits(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        body = step_body(workflow, "check root module limits")
+        self.assertIn("python3 scripts/check-module-limits.py", body)
+
 
 if __name__ == "__main__":
     unittest.main()

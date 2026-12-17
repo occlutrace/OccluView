@@ -13,7 +13,6 @@
     clippy::unnecessary_cast,
     clippy::cast_precision_loss,
     clippy::doc_markdown,
-    missing_docs,
     reason = "COM and Win32 glue uses raw ABI pointers, bounded casts and concise internal docs"
 )]
 
@@ -35,8 +34,8 @@ use windows::Win32::System::Registry::{
 use windows::Win32::UI::Shell::{IShellItem, SIGDN_FILESYSPATH};
 use windows::core::{Error, GUID, HRESULT, HSTRING, IUnknown, Interface, PCWSTR};
 
-mod app_launch;
 mod dib;
+mod launch;
 mod module;
 mod preview;
 mod stream;
@@ -205,7 +204,7 @@ pub(crate) fn com_entry<T>(
 
 /// COM class factory entry point for the thumbnail or preview CLSID;
 /// `CLASS_E_CLASSNOTAVAILABLE` otherwise.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn DllGetClassObject(
     rclsid: *const c_void,
     riid: *const c_void,
@@ -243,7 +242,7 @@ pub extern "system" fn DllGetClassObject(
 }
 
 /// Reports whether the DLL may be unloaded: `S_OK` when nothing is outstanding, else `S_FALSE`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "system" fn DllCanUnloadNow() -> HRESULT {
     if ACTIVE_COM_OBJECTS.load(Ordering::Acquire) == 0 && SERVER_LOCKS.load(Ordering::Acquire) == 0
     {

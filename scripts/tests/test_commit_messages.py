@@ -34,6 +34,7 @@ class CommitMessageTests(unittest.TestCase):
             "fix(app): close crash\n\nComplete round 6 audit.\n",
             "chore(ci): test batch p8.23\n",
             "chore(ci): clean p8.\n",
+            "refactor: close audit findings\n",
         ):
             problems = module.violations(message)
             self.assertEqual(len(problems), 1)

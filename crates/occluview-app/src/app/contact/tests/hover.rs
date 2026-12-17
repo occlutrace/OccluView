@@ -8,7 +8,7 @@ use glam::Vec3;
 use occluview_contact::{ContactDiagnostics, ContactStats};
 use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 
-use crate::app::app_test_support::test_app;
+use crate::app::test_support::test_app;
 use crate::app::workspace::id::SceneKey;
 use crate::contact::worker::ContactCompletion;
 use crate::contact::worker::ContactOutcome;

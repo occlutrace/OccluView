@@ -5,7 +5,7 @@
 
 use eframe::egui;
 
-use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::test_support::{named_scene, test_app};
 use crate::app::workspace::commands::SplitSide;
 use crate::measure::tool::MeasureMode;
 

@@ -84,9 +84,7 @@ fn a_published_result_requests_a_ui_frame() {
     assert!(worker.submit(observable_measure_job(generation)));
 
     assert!(
-        receiver
-            .recv_timeout(std::time::Duration::from_secs(5))
-            .is_ok(),
+        receiver.recv_timeout(Duration::from_secs(5)).is_ok(),
         "the completion path must wake the UI after publishing"
     );
     assert!(worker.has_pending_output());
@@ -98,9 +96,7 @@ fn a_worker_lock_failure_is_observable() {
     worker.poison_queue_for_tests();
 
     assert!(
-        receiver
-            .recv_timeout(std::time::Duration::from_secs(1))
-            .is_ok(),
+        receiver.recv_timeout(Duration::from_secs(1)).is_ok(),
         "a terminal worker failure must wake the UI after `busy` clears"
     );
     assert!(

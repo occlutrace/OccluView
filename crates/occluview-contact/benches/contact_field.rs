@@ -9,7 +9,7 @@
 use std::hint::black_box;
 use std::time::Duration;
 
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use occluview_contact::{
     CLINICAL, ContactLengthUnit, ContactScale, ContactSettings, compute_contact_field,
     format_contact_value, format_contact_value_in, pack_field_texels,
@@ -83,7 +83,7 @@ fn bench_compute_contact_field(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("contact_field_plates_96x96", |b| {
+    group.bench_function(BenchmarkId::new("field", "plates_96x96"), |b| {
         b.iter(|| {
             drop(black_box(compute_contact_field(
                 black_box(&subject).soup(),
@@ -105,7 +105,7 @@ fn bench_contact_color_law(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("contact_color_law_color_at_1k_samples", |b| {
+    group.bench_function(BenchmarkId::new("color_law", "color_at_1k_samples"), |b| {
         b.iter(|| {
             let mut alpha_sum = 0_u32;
             for &value in black_box(&samples) {
@@ -131,7 +131,7 @@ fn bench_contact_field_texture_pack(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("contact_field_textures_pack_9k_values", |b| {
+    group.bench_function(BenchmarkId::new("field_textures", "pack_9k_values"), |b| {
         b.iter(|| {
             drop(black_box(pack_field_texels(black_box(&values), 128)));
         });
@@ -144,7 +144,7 @@ fn bench_contact_readout(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("contact_readout_format_samples", |b| {
+    group.bench_function(BenchmarkId::new("readout", "format_samples"), |b| {
         b.iter(|| {
             let mut bytes = 0_usize;
             for &value in black_box(&READOUT_SAMPLES) {

@@ -11,7 +11,7 @@ use occluview_core::Camera;
 use occluview_render::{camera_ortho_proj_matrix, camera_view_matrix};
 
 use crate::app::OccluViewApp;
-use crate::app::app_test_support::named_scene;
+use crate::app::test_support::named_scene;
 use crate::settings::ScrollBehavior;
 use crate::viewer::project_world_to_viewport;
 

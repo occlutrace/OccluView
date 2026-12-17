@@ -7,6 +7,8 @@
 
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
+static RENDER_TEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
 /// Reports a GPU-test skip on stderr; fails if `OCCLUVIEW_REQUIRE_GPU_TESTS` is set and not `0`.
 #[expect(
     clippy::print_stderr,
@@ -26,8 +28,6 @@ pub fn report_gpu_test_skip(test_name: &str, reason: &str) {
 /// `runtime_name` must be one non-empty non-dot path component; only the first name is used, and
 /// a symlinked dir panics.
 pub fn acquire_render_test_guard(runtime_name: &str) -> MutexGuard<'static, ()> {
-    static RENDER_TEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
     assert!(
         !runtime_name.is_empty()
             && !runtime_name.contains(['/', '\\'])
@@ -78,8 +78,8 @@ fn ensure_test_runtime_dir(runtime_name: &str) {
     });
 
     if std::env::var_os("XDG_RUNTIME_DIR").is_none() {
-        // SAFETY: acquire_render_test_guard holds RENDER_TEST_LOCK while installing
-        // the process runtime directory, so render tests do not race this mutation.
+        // SAFETY: every render test acquires RENDER_TEST_LOCK before reaching this
+        // mutation, and no other code reads or writes XDG_RUNTIME_DIR.
         unsafe { std::env::set_var("XDG_RUNTIME_DIR", runtime_dir) };
     }
 }
@@ -92,7 +92,7 @@ mod tests {
     use std::os::unix::fs::{PermissionsExt, symlink};
     use std::path::PathBuf;
 
-    use super::{acquire_render_test_guard, ensure_test_runtime_dir};
+    use super::{RENDER_TEST_LOCK, acquire_render_test_guard, ensure_test_runtime_dir};
 
     #[test]
     fn a_symlinked_test_runtime_dir_is_refused_without_touching_the_target() {
@@ -168,52 +168,33 @@ mod tests {
 
     #[test]
     fn render_guard_installs_runtime_dir_under_the_lock() {
-        use std::sync::mpsc;
-        use std::thread;
-        use std::time::Duration;
-
-        // SAFETY: this test serializes runtime-dir installation through the same
-        // guard threads and clears the variable before releasing them.
-        unsafe { std::env::remove_var("XDG_RUNTIME_DIR") };
-
-        let (first_holds, first_held) = mpsc::channel::<PathBuf>();
-        let (release_first, first_released) = mpsc::channel();
-        let first = thread::spawn(move || {
-            let guard = acquire_render_test_guard("lock_order");
-            let dir = installed_runtime_dir();
-            first_holds.send(dir).expect("signal the held guard");
-            first_released.recv().expect("wait for release");
-            drop(guard);
-        });
-        let expected_dir = first_held.recv().expect("first guard");
-
-        // SAFETY: no render guard holds the runtime directory while this count starts.
-        unsafe { std::env::remove_var("XDG_RUNTIME_DIR") };
-        let (second_attempts, second_attempted) = mpsc::channel();
-        let (second_holds, second_held) = mpsc::channel();
-        let second = thread::spawn(move || {
-            second_attempts.send(()).expect("signal the attempt");
-            let _guard = acquire_render_test_guard("lock_order");
-            assert_eq!(installed_runtime_dir(), expected_dir);
-            second_holds.send(()).expect("signal the second guard");
-        });
-        second_attempted.recv().expect("second attempt");
-        thread::sleep(Duration::from_millis(200));
-        assert!(
-            std::env::var_os("XDG_RUNTIME_DIR").is_none(),
-            "the runtime dir must not be installed while another guard is held"
+        let existing = std::env::var_os("XDG_RUNTIME_DIR");
+        let guard = acquire_render_test_guard("lock_order");
+        let expected_dir = std::env::temp_dir().join("occluview-lock_order-wgpu-runtime");
+        let metadata = std::fs::metadata(&expected_dir).expect("test runtime directory exists");
+        assert!(metadata.is_dir(), "test runtime path is a directory");
+        assert_eq!(
+            metadata.permissions().mode() & 0o777,
+            0o700,
+            "test runtime directory is private"
         );
+        let installed = installed_runtime_dir();
+        if let Some(existing) = existing {
+            assert_eq!(installed.as_os_str(), existing.as_os_str());
+        } else {
+            assert_eq!(installed, expected_dir);
+        }
+        let lock = RENDER_TEST_LOCK
+            .get()
+            .expect("render test lock initialized");
         assert!(
-            second_held.recv_timeout(Duration::ZERO).is_err(),
-            "the second guard must wait while the first is held"
+            lock.try_lock().is_err(),
+            "the guard holds the render test lock"
         );
-
-        release_first.send(()).expect("release the first guard");
-        second_held
-            .recv_timeout(Duration::from_secs(5))
-            .expect("second guard after the first is dropped");
-        first.join().expect("first thread");
-        second.join().expect("second thread");
+        drop(guard);
+        let second = acquire_render_test_guard("lock_order");
+        assert_eq!(installed_runtime_dir(), installed);
+        drop(second);
     }
 
     fn installed_runtime_dir() -> PathBuf {

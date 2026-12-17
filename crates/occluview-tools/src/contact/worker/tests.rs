@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use occluview_align::CancelFlag;
 use occluview_contact::{ContactSettings, SEARCH_RADIUS_MM};
 
+use super::test_support::{WorkerShared, run_worker_with_hooks, signal_waiters};
 use super::*;
 
 mod handoff;
@@ -96,6 +97,7 @@ fn spawn_gated_worker(
                             let _ignored = started_tx.send(());
                             let _ignored = release_rx.recv();
                         },
+                        || {},
                     );
                 });
                 signal_waiters(&queue);

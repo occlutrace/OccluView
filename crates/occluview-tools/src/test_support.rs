@@ -8,6 +8,8 @@
 use std::ffi::{OsStr, OsString};
 use std::sync::{Mutex, MutexGuard, Once};
 
+use crate::sculpt::kernel::BrushMode;
+
 static TRACING_DISPATCH_LOCK: Mutex<()> = Mutex::new(());
 static TRACING_GLOBAL: Once = Once::new();
 static PROCESS_ENV_LOCK: Mutex<()> = Mutex::new(());
@@ -41,6 +43,7 @@ pub struct ProcessEnvGuard {
 }
 
 impl ProcessEnvGuard {
+    /// Sets an environment variable and restores its previous value on drop.
     pub fn set(key: &'static str, value: impl AsRef<OsStr>) -> Self {
         let previous = std::env::var_os(key);
         // SAFETY: callers hold lock_process_env, so process environment mutation is serialized.
@@ -58,4 +61,24 @@ impl Drop for ProcessEnvGuard {
             None => unsafe { std::env::remove_var(self.key) },
         }
     }
+}
+
+/// One worker input observed by tests, with timing and path boundaries in order.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SculptWorkerInput {
+    /// A ray sample handed to the worker.
+    Ray {
+        /// Brush mode for the sample.
+        mode: BrushMode,
+        /// Whether the sample is a held pointer.
+        hold: bool,
+        /// Whether the skirt is preserved.
+        preserve_skirt: bool,
+        /// Milliseconds since the previous dispatch.
+        elapsed_ms: f64,
+    },
+    /// A pointer path break.
+    BreakPath,
+    /// A stroke finish marker.
+    Finish,
 }

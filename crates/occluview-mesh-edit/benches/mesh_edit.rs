@@ -9,7 +9,7 @@
 use std::hint::black_box;
 use std::time::Duration;
 
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use glam::Vec3;
 use occluview_mesh_edit::{
     BridgeSplitRequest, EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology, RepairOptions,
@@ -133,7 +133,7 @@ fn bench_fill_holes(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("mesh_edit_fill_holes_grid_96", |b| {
+    group.bench_function(BenchmarkId::new("fill_holes", "grid_96"), |b| {
         b.iter(|| {
             drop(black_box(fill_holes(
                 black_box(&mesh),
@@ -151,7 +151,7 @@ fn bench_repair_mesh(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("mesh_edit_repair_grid_96_hole", |b| {
+    group.bench_function(BenchmarkId::new("repair", "grid_96_hole"), |b| {
         b.iter(|| {
             drop(black_box(repair_mesh(
                 black_box(&mesh),
@@ -175,7 +175,7 @@ fn bench_bridge_split(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("mesh_edit_split_bridge_torus_48x24", |b| {
+    group.bench_function(BenchmarkId::new("bridge_split", "torus_48x24"), |b| {
         b.iter(|| {
             drop(black_box(split_bridge(
                 black_box(&mesh),
@@ -195,7 +195,7 @@ fn bench_plane_section(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("mesh_edit_plane_section_sphere_80x120", |b| {
+    group.bench_function(BenchmarkId::new("plane_section", "sphere_80x120"), |b| {
         b.iter(|| {
             drop(black_box(plane_section(
                 black_box(&positions),

@@ -103,9 +103,13 @@ pub(super) struct LayerRowSink<'a> {
 /// Edited visibility, opacity, and tint for the mesh at `index`.
 #[derive(Clone, Copy)]
 pub struct LayerRowChange {
+    /// Scene index of the edited mesh.
     pub index: usize,
+    /// Requested visibility of the layer.
     pub visible: bool,
+    /// Requested opacity of the layer.
     pub opacity: f32,
+    /// Requested tint as RGBA channels.
     pub tint: [f32; RGBA_CHANNELS],
     /// Tint came from a swatch click this frame, not an opacity drag or a visibility
     /// toggle. The apply side keys its color overrides on this.

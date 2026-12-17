@@ -6,7 +6,7 @@ use glam::{Affine3A, Vec3};
 use occluview_core::test_support::coarse_ridge_mesh;
 use occluview_core::{Scene, SceneMesh};
 
-use crate::app::app_test_support::test_app;
+use crate::app::test_support::test_app;
 use crate::mesh_editor::overlay;
 use crate::sculpt::tool::SculptToolKind;
 

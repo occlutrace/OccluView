@@ -38,6 +38,7 @@ pub struct ChipState {
 }
 
 impl ChipState {
+    /// Create a chip state with separate enabled and active flags.
     pub const fn new(enabled: bool, active: bool) -> Self {
         Self { enabled, active }
     }

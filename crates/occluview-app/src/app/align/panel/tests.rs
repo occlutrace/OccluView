@@ -11,7 +11,7 @@ use occluview_align::Rigid;
 use crate::align::panel::{AlignPanelAction, AlignTab};
 use crate::align::tool::AlignPoint;
 use crate::align::worker::{AlignFailure, AlignOutcome, AlignWorker};
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::test_support::{named_scene, push_named_layer, test_app};
 
 use super::{action_for_tab, heatmap_is_authorized, worker_needs_poll};
 

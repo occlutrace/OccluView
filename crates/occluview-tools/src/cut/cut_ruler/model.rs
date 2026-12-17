@@ -9,6 +9,9 @@ use crate::{
     measure::format as measure_format, settings::UnitDisplay, ui::theme,
 };
 
+#[cfg(any(test, feature = "test-support"))]
+mod test_support;
+
 /// Normal and offset tolerances for "the same section".
 const PLANE_NORMAL_EPS: f32 = 1.0e-3;
 
@@ -24,7 +27,9 @@ const MIN_SLICE_HALF_EXTENT_MM: f32 = 0.1;
 /// Slice camera framing for mapping panel pixels to section millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SliceCam {
+    /// Section focus point in world space.
     pub focus: Vec3,
+    /// Section plane normal in world space.
     pub normal: Vec3,
     /// Orthographic half-extent (world mm) mapped to half the panel image.
     pub half_extent: f32,
@@ -50,9 +55,12 @@ impl SliceCam {
     }
 }
 
+/// Orthonormal in-plane axes of the section image.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SliceBasis {
+    /// Screen-right axis in the section plane.
     pub right: Vec3,
+    /// Screen-up axis in the section plane.
     pub up: Vec3,
 }
 
@@ -63,11 +71,13 @@ impl Default for SliceBasis {
 }
 
 impl SliceBasis {
+    /// Build a basis from a plane normal using the renderer's slice convention.
     pub fn from_normal(normal: Vec3) -> Self {
         let (right, up) = occluview_render::slice_view_basis(normal);
         Self { right, up }
     }
 
+    /// Build a basis from a normal and view axis hints, projecting hints into the plane.
     pub fn from_view_axes(normal: Vec3, right_hint: Vec3, up_hint: Vec3) -> Self {
         let normal = normal.normalize_or(Vec3::Y);
         let projected_right = right_hint - normal * right_hint.dot(normal);
@@ -105,21 +115,24 @@ pub struct SlicePlaneMap {
     image_rect: egui::Rect,
 }
 
+/// Inputs for a zoom-to-cursor step on the section image.
 pub struct CursorZoom {
+    /// Section focus point before zooming.
     pub focus: Vec3,
+    /// Orthographic half-extent before zooming, in millimeters.
     pub half_extent: f32,
+    /// Screen rect of the section image.
     pub image_rect: egui::Rect,
+    /// Cursor position in screen points.
     pub cursor: egui::Pos2,
+    /// Ratio of new to old half-extent, below one magnifies.
     pub half_ratio: f32,
+    /// In-plane axes of the section image.
     pub basis: SliceBasis,
 }
 
 impl SlicePlaneMap {
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn new(cam: SliceCam, image_rect: egui::Rect) -> Self {
-        Self::new_with_basis(cam, image_rect, SliceBasis::from_normal(cam.normal))
-    }
-
+    /// Build a plane map for `cam`, `image_rect` and `basis`, clamping the half-extent.
     pub fn new_with_basis(cam: SliceCam, image_rect: egui::Rect, basis: SliceBasis) -> Self {
         Self {
             focus: cam.focus,
@@ -130,6 +143,7 @@ impl SlicePlaneMap {
         }
     }
 
+    /// Map a panel pixel to its world point on the section plane.
     #[expect(
         clippy::cast_possible_truncation,
         reason = "World and panel coordinates are f32; f64 intermediates keep the mapping stable."
@@ -144,10 +158,12 @@ impl SlicePlaneMap {
         self.focus + self.right * (a as f32) + self.up * (b as f32)
     }
 
+    /// World pan delta for a pointer drag by `drag_delta` on the panel.
     pub fn pan_delta_for_drag(&self, pointer: egui::Pos2, drag_delta: egui::Vec2) -> Vec3 {
         self.panel_to_world(pointer - drag_delta) - self.panel_to_world(pointer)
     }
 
+    /// Map a world point on the section plane to its panel pixel.
     #[expect(
         clippy::cast_possible_truncation,
         reason = "World and panel coordinates are f32; f64 intermediates keep the mapping stable."
@@ -207,6 +223,7 @@ impl SlicePlaneMap {
         (new_focus, new_half)
     }
 
+    /// Euclidean distance between two world points, in millimeters.
     pub fn distance_mm(a: Vec3, b: Vec3) -> f64 {
         let dx = f64::from(a.x) - f64::from(b.x);
         let dy = f64::from(a.y) - f64::from(b.y);
@@ -261,6 +278,7 @@ impl CutRuler {
         self.plane = Some(plane);
     }
 
+    /// Store a wall-thickness mark; non-finite, negative or off-plane input is ignored.
     pub fn set_thickness(&mut self, entry: Vec3, exit: Vec3, thickness_mm: f32, cam: SliceCam) {
         if !entry.is_finite()
             || !exit.is_finite()
@@ -281,6 +299,7 @@ impl CutRuler {
         self.plane = Some(plane);
     }
 
+    /// Drop all anchors, the thickness mark and the stored plane.
     pub fn clear(&mut self) {
         self.anchors.clear();
         self.thickness = None;
@@ -292,11 +311,7 @@ impl CutRuler {
         &self.anchors
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn thickness_reading_mm(&self) -> Option<f32> {
-        self.thickness.map(|t| t.thickness_mm)
-    }
-
+    /// Length of the placed two-point ruler in millimeters, or `None` without two anchors.
     pub fn distance_mm(&self) -> Option<f64> {
         if let [a, b] = self.anchors.as_slice() {
             Some(SlicePlaneMap::distance_mm(*a, *b))
@@ -305,6 +320,7 @@ impl CutRuler {
         }
     }
 
+    /// The stored wall-thickness mark as a slice probe, if any.
     pub fn thickness_probe(&self) -> Option<SliceProbe> {
         self.thickness.map(|mark| SliceProbe {
             entry: mark.entry,
@@ -313,6 +329,7 @@ impl CutRuler {
         })
     }
 
+    /// Paint the active thickness mark or ruler anchors through `map`.
     pub fn draw(
         &self,
         painter: &egui::Painter,

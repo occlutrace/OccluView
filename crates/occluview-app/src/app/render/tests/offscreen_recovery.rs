@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::test_support::{named_scene, test_app};
 
 use super::offscreen::render_frame;
 

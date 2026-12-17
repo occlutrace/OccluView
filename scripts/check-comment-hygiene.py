@@ -4,7 +4,8 @@
 Rules:
 - Every line comment or doc comment must fit in 100 columns.
 - Every production Rust file starts with a `//!` doc comment; single-line
-  re-export modules are the only exception.
+  re-export modules and the included build-helper fragments under `build/`
+  are the only exceptions.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ MAX_COLUMNS = 100
 MODULE_DOC_LOOKAHEAD = 40
 SKIPPED_DIRECTORIES = {"target", ".git"}
 DOC_HEADINGS = {"/// # Errors", "/// # Panics", "/// # Safety", "//! # Errors"}
-TEST_PATH_PARTS = {"tests", "test_support", "primary_ui_tests"}
+TEST_PATH_PARTS = {"tests", "test_support"}
 INCLUDED_BUILD_HELPERS = {
     "build/windows_resource_helpers.rs",
     "build/windows_versioninfo.rs",

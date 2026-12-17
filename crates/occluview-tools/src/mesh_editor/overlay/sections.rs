@@ -15,6 +15,7 @@ use super::settings::{
 };
 use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 
+/// Height of one mesh editor tab header, in points.
 const TAB_H: f32 = metrics::MESH_EDITOR_TAB_HEIGHT_PX;
 
 /// Opacity of the hovered inactive tab fill.

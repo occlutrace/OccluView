@@ -28,6 +28,9 @@ mod macos_open_files;
 
 mod protocol;
 
+#[cfg(any(test, feature = "test-support"))]
+mod test_support;
+
 #[cfg(all(not(windows), not(target_os = "macos")))]
 mod unix;
 
@@ -50,11 +53,16 @@ pub enum SingleInstanceError {
     HandoffUnconfirmed(String),
     /// A required platform or state path was unavailable.
     #[error("{context}")]
-    Missing { context: String },
+    Missing {
+        /// Name of the missing platform or state path.
+        context: String,
+    },
     /// A platform operation failed.
     #[error("{context}: {source}")]
     External {
+        /// Operation or resource that failed.
         context: String,
+        /// Underlying platform, I/O, or conversion error.
         #[source]
         source: Box<dyn std::error::Error + Send + Sync>,
     },
@@ -161,6 +169,7 @@ pub fn install_open_files_at_launch() {
     macos_open_files::install_when_launching();
 }
 
+/// Install the Finder document-open handler. macOS only.
 pub fn install_open_files() {
     #[cfg(target_os = "macos")]
     macos_open_files::install();
@@ -169,7 +178,9 @@ pub fn install_open_files() {
 /// One file-open handoff: forwarded launch paths and an optional activation token.
 #[derive(Clone, Debug, Default)]
 pub struct OpenRequest {
+    /// File paths to open in the running instance.
     pub paths: Vec<PathBuf>,
+    /// Optional platform activation token for raising the window.
     pub activation_token: Option<String>,
 }
 
@@ -183,6 +194,7 @@ const OPEN_REQUEST_WAKE_BURST_INTERVAL: Duration = Duration::from_millis(25);
 #[cfg(not(windows))]
 const OPEN_REQUEST_WAKE_BURST_STEPS: usize = 48;
 
+/// Guard holding the per-user single-instance lock until dropped.
 pub struct SingleInstance {
     #[cfg(windows)]
     handle: Option<HANDLE>,
@@ -215,6 +227,7 @@ impl SingleInstance {
         }
     }
 
+    /// Whether another instance already held the lock when this one acquired it.
     pub const fn is_secondary(&self) -> bool {
         self.secondary
     }
@@ -294,6 +307,7 @@ fn write_native_path_open_request(
     }
 }
 
+/// Incoming open requests collected from platform listeners and disk fallback.
 pub struct OpenRequestListener {
     receiver: Receiver<OpenRequest>,
     /// Keeps the disk fallback poller alive; it stops when dropped.
@@ -301,16 +315,7 @@ pub struct OpenRequestListener {
 }
 
 impl OpenRequestListener {
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn for_tests() -> Self {
-        let (sender, receiver) = mpsc::channel();
-        drop(sender);
-        Self {
-            receiver,
-            _listener_alive: std::sync::Arc::new(()),
-        }
-    }
-
+    /// Start the platform and disk-fallback listeners; incoming work requests repaint.
     pub fn spawn(repaint_ctx: egui::Context) -> Self {
         let (sender, receiver) = mpsc::channel();
         let listener_alive = std::sync::Arc::new(());
@@ -329,6 +334,7 @@ impl OpenRequestListener {
         }
     }
 
+    /// Drain all open requests received since the previous call.
     pub fn take_requests(&self) -> Vec<OpenRequest> {
         self.receiver.try_iter().collect()
     }

@@ -111,7 +111,8 @@ fn file_preflight_returns_only_file_metadata_and_cache_identity() {
     let path = fixtures::write_temp_fixture("obj", fixtures::triangle_obj());
     let plan = prepare_file_thumbnail_render(&path)
         .expect("supported mesh file should produce a render plan");
-    let expected_metadata = cache::thumbnail_file_metadata(&path).expect("fresh metadata");
+    let expected_metadata =
+        cache::test_support::thumbnail_file_metadata(&path).expect("fresh metadata");
     assert_eq!(plan.metadata, expected_metadata);
     assert_eq!(
         plan.cache_key,
@@ -213,7 +214,7 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
     let follower_key = key;
     let follower_count = run_count.clone();
     let follower = thread::spawn(move || {
-        concurrency::render_coalesced_thumbnail_with_follower_notice(
+        concurrency::test_support::render_coalesced_thumbnail_with_follower_notice(
             follower_key,
             TEST_WAIT,
             move || {
@@ -332,7 +333,7 @@ fn oversize_obj_stream_returns_placeholder_via_size_guard_before_parser() {
 #[test]
 fn opened_file_size_recheck_rejects_a_stale_under_cap_preflight() {
     let path = fixtures::write_temp_fixture("grown-thumbnail.stl", b"old");
-    let old_preflight = cache::thumbnail_file_metadata(&path).expect("old metadata");
+    let old_preflight = cache::test_support::thumbnail_file_metadata(&path).expect("old metadata");
     let file = fs::OpenOptions::new()
         .write(true)
         .open(&path)

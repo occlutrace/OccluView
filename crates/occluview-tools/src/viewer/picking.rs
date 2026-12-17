@@ -4,6 +4,7 @@ use eframe::egui;
 use glam::{Vec2, Vec3};
 use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit, orbit_delta_from_pointer_motion};
 
+/// Orbit delta for pointer motion over a viewport; `None` when degenerate.
 pub fn orbit_delta_from_drag(delta_px: egui::Vec2, viewport_size: egui::Vec2) -> Option<Vec2> {
     orbit_delta_from_pointer_motion(
         Vec2::new(delta_px.x, delta_px.y),
@@ -11,6 +12,7 @@ pub fn orbit_delta_from_drag(delta_px: egui::Vec2, viewport_size: egui::Vec2) ->
     )
 }
 
+/// Whether middle-button drag or held primary and secondary buttons pan the viewport.
 pub fn viewport_pan_drag_active(ctx: &egui::Context, response: &egui::Response) -> bool {
     let primary_secondary_down = ctx.input(|i| {
         i.pointer.button_down(egui::PointerButton::Primary)
@@ -30,6 +32,7 @@ fn viewport_combined_pan_drag_active(
     primary_secondary_down && viewport_press_owned
 }
 
+/// Whether secondary-button drag orbits the view rather than panning.
 pub fn viewport_orbit_drag_active(
     pan_drag_active: bool,
     secondary_down: bool,
@@ -42,6 +45,7 @@ pub fn viewport_orbit_drag_active(
             || secondary_owned_motion.is_some_and(|motion| motion.length_sq() > f32::EPSILON))
 }
 
+/// Picked point under the pointer, or the scene bounds entry when no surface is hit.
 pub fn pick_scene_point(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -55,6 +59,7 @@ pub fn pick_scene_point(
         .or_else(|| scene.bbox().ray_entry(origin, direction))
 }
 
+/// Nearest scene surface hit under the pointer.
 pub fn pick_scene_hit(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -78,6 +83,7 @@ pub fn pick_layer_hit(
     scene.pick_layer_ray_hit(origin, direction, layer)
 }
 
+/// Orthographic camera projector mapping world points to viewport points.
 pub struct OrthoProjector {
     eye: Vec3,
     forward: Vec3,
@@ -156,12 +162,14 @@ impl OrthoProjector {
         screen.is_finite().then_some((screen, depth))
     }
 
+    /// Camera direction pointing from the scene toward the viewer.
     #[inline]
     pub fn toward_viewer(&self) -> Vec3 {
         -self.forward
     }
 }
 
+/// Project a world point to viewport coordinates and depth.
 pub fn project_world_to_viewport(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -188,6 +196,7 @@ fn viewport_ray_for_scene(
     origin.is_finite().then_some((origin, direction))
 }
 
+/// World ray under the pointer along the camera forward axis.
 pub fn viewport_ray(
     camera: &Camera,
     viewport_rect: egui::Rect,

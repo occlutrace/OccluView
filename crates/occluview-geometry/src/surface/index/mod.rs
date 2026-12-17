@@ -78,20 +78,6 @@ impl SurfaceQueryScratch {
         })
     }
 
-    /// Hint recorded by the last query, if any.
-    #[cfg(test)]
-    fn facet_hint(&self) -> Option<(usize, [DVec3; 3])> {
-        self.hint
-    }
-
-    /// Prefer `hint` for the next query; `None` keeps the preceding hint.
-    #[cfg(test)]
-    fn set_facet_hint(&mut self, hint: Option<(usize, [DVec3; 3])>) {
-        if let Some(hint) = hint {
-            self.hint = Some(hint);
-        }
-    }
-
     fn begin(&mut self) -> Result<(), GeometryStop> {
         if let Some(stop) = self.control.checkpoint() {
             return Err(stop);
@@ -652,5 +638,7 @@ pub fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     (normalized.is_finite() && normalized.length_squared() > 0.).then_some(normalized)
 }
 
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod tests;

@@ -113,17 +113,6 @@ impl SculptSession {
         self.raycast_visible_with_normal(origin, dir, constraints, false)
     }
 
-    /// [`Self::raycast_visible`] with the hit normal blended from welded brush normals; test-only.
-    #[cfg(test)]
-    pub(in crate::sculpt_session) fn raycast_visible_for_brush(
-        &mut self,
-        origin: DVec3,
-        dir: DVec3,
-        constraints: SculptRayConstraints<'_>,
-    ) -> Option<(DVec3, DVec3)> {
-        self.raycast_visible_with_normal(origin, dir, constraints, true)
-    }
-
     fn raycast_visible_with_normal(
         &mut self,
         origin: DVec3,
@@ -486,3 +475,6 @@ fn raycast_grid_walk<C: Cancellation>(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod test_support;

@@ -14,7 +14,7 @@ use occluview_core::{Mesh, SceneMesh, UnitInterpretation, Vertex};
 use occluview_formats::units::{GlbScaleRecommendation, recommend_glb_scale};
 use occluview_mesh_edit::{BridgeSplitReport, CoreBridgeSplitResult};
 
-use crate::app::app_test_support::test_app;
+use crate::app::test_support::test_app;
 use crate::bridge_split::{BridgeSplitTarget, apply_preview_to_scene};
 use crate::edit_mode::{EditModeController, StructuralHistoryStep};
 use crate::i18n::LocaleManager;

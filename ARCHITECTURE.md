@@ -46,10 +46,10 @@ mesh-edit, formats, render, and thumbnail.
 
 The ranks are enforced by `scripts/check-layer-ranks.py`, which reads
 `cargo metadata` in the pull-request and manual-verification workflows.
+The twelve-root-module limit is enforced by `scripts/check-module-limits.py`.
 `occluview-shell` builds a COM DLL and is Windows-only. It is absent from
 `default-members`, so `cargo check` and `cargo test` without `--workspace` skip
-it. The leaf libraries `occluview-geometry` and `occluview-i18n` are also
-absent from `default-members`; use `--workspace` to cover every crate.
+it; use `--workspace` to cover every crate.
 
 `occluview-app` owns the desktop shell: composition, workspace state, startup,
 and app-level panels, with at most 12 root modules. Shared presentation

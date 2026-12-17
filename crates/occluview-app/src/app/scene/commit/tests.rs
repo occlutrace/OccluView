@@ -11,7 +11,7 @@ use glam::Vec3;
 use occluview_core::{Mesh, SceneMesh, Vertex};
 
 use super::*;
-use crate::app::app_test_support::test_app;
+use crate::app::test_support::test_app;
 
 fn vertex(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))

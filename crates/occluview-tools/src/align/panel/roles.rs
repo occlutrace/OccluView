@@ -10,10 +10,14 @@ use crate::ui::theme;
 /// Width of the swap-roles button, in points.
 const SWAP_BUTTON_WIDTH_PX: f32 = 62.0;
 
+/// Display names of the moving and fixed scans and how they were chosen.
 #[derive(Clone)]
 pub struct AlignRoles {
+    /// Display name of the moving scan.
     pub moving: String,
+    /// Display name of the fixed scan.
     pub fixed: String,
+    /// Whether the roles were inferred rather than chosen.
     pub implied: bool,
 }
 
@@ -41,6 +45,7 @@ impl AlignRoles {
         )
     }
 
+    /// Display name of the scan on `side`.
     pub fn side_name(&self, side: AlignSide) -> String {
         match side {
             AlignSide::Moving => shorten_tail(&self.moving),

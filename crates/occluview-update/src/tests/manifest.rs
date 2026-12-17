@@ -1,7 +1,9 @@
 //! Manifest schema, version parsing and platform key tests.
 
 use super::support::{serve_once, sign, test_keypair};
-use crate::download::{check_with, fetch_bytes, metadata_agent, parse_version};
+use crate::download::{
+    check_with_plain_http, fetch_bytes, parse_version, plain_http_metadata_agent,
+};
 use crate::{MANIFEST_SCHEMA, Manifest, PLATFORM, PUBLISHED_PLATFORMS, UpdateError};
 
 #[test]
@@ -213,7 +215,7 @@ fn a_manifest_declaring_a_newer_schema_is_refused() {
     let manifest_url = serve_once(manifest, "/latest.json");
     let sig_url = serve_once(signature, "/latest.json.minisig");
 
-    let result = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0");
+    let result = check_with_plain_http(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0");
     assert!(
         matches!(result, Err(UpdateError::BadManifest(_))),
         "a newer schema must be refused, got {result:?}"
@@ -228,7 +230,7 @@ fn a_manifest_declaring_schema_zero_is_refused() {
     let manifest_url = serve_once(manifest, "/latest.json");
     let sig_url = serve_once(signature, "/latest.json.minisig");
 
-    let result = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0");
+    let result = check_with_plain_http(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0");
     assert!(
         matches!(result, Err(UpdateError::BadManifest(_))),
         "schema 0 is not a supported manifest, got {result:?}"
@@ -244,7 +246,8 @@ fn an_untrusted_manifest_signature_is_refused_before_the_body_is_parsed() {
     let manifest_url = serve_once(manifest, "/latest.json");
     let sig_url = serve_once(signature, "/latest.json.minisig");
 
-    let result = check_with(&manifest_url, &sig_url, &[trusted_pubkey.as_str()], "0.1.0");
+    let result =
+        check_with_plain_http(&manifest_url, &sig_url, &[trusted_pubkey.as_str()], "0.1.0");
     assert!(
         matches!(result, Err(UpdateError::BadSignature)),
         "an untrusted manifest signature must be refused before parsing, got {result:?}"
@@ -255,13 +258,13 @@ fn an_untrusted_manifest_signature_is_refused_before_the_body_is_parsed() {
 fn manifest_fetch_accepts_the_limit_and_rejects_larger_bodies() {
     let at_limit = serve_once(b"abc".to_vec(), "/at-limit");
     assert_eq!(
-        fetch_bytes(&metadata_agent(), &at_limit, 3).expect("body at limit"),
+        fetch_bytes(&plain_http_metadata_agent(), &at_limit, 3).expect("body at limit"),
         b"abc"
     );
 
     let over_limit = serve_once(b"abcd".to_vec(), "/over-limit");
     assert!(matches!(
-        fetch_bytes(&metadata_agent(), &over_limit, 3),
+        fetch_bytes(&plain_http_metadata_agent(), &over_limit, 3),
         Err(UpdateError::Http(_))
     ));
 }
@@ -277,7 +280,7 @@ fn check_refuses_to_offer_the_running_version_or_an_older_one() {
         let manifest_url = serve_once(manifest, "/latest.json");
         let sig_url = serve_once(signature, "/latest.json.minisig");
 
-        let outcome = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], current)
+        let outcome = check_with_plain_http(&manifest_url, &sig_url, &[pubkey.as_str()], current)
             .expect("check succeeds");
         assert!(
             outcome.is_none(),
@@ -294,7 +297,7 @@ fn check_still_offers_a_genuinely_newer_version() {
     let manifest_url = serve_once(manifest, "/latest.json");
     let sig_url = serve_once(signature, "/latest.json.minisig");
 
-    let update = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "1.2.3")
+    let update = check_with_plain_http(&manifest_url, &sig_url, &[pubkey.as_str()], "1.2.3")
         .expect("check succeeds")
         .expect("1.2.4 is newer than 1.2.3");
     assert_eq!(update.version, semver::Version::new(1, 2, 4));
@@ -311,7 +314,7 @@ fn check_with_attaches_the_running_platform_artifact_with_a_lowercase_hash() {
     let manifest_url = serve_once(manifest, "/latest.json");
     let sig_url = serve_once(signature, "/latest.json.minisig");
 
-    let update = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0")
+    let update = check_with_plain_http(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0")
         .expect("check succeeds")
         .expect("9.9.9 is newer than 0.1.0");
     assert!(update.downloadable());
@@ -329,7 +332,7 @@ fn build_metadata_does_not_make_the_running_release_an_update() {
     let signature = sign(&keypair, &manifest).into_bytes();
     let manifest_url = serve_once(manifest, "/latest.json");
     let sig_url = serve_once(signature, "/latest.json.minisig");
-    let result = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "1.2.3+a")
+    let result = check_with_plain_http(&manifest_url, &sig_url, &[pubkey.as_str()], "1.2.3+a")
         .expect("signed manifest");
     assert!(
         result.is_none(),

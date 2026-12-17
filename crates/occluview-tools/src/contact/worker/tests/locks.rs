@@ -1,5 +1,6 @@
 //! Contact worker lock failures, panic latching and busy state tests.
 
+use super::super::test_support::{WorkerShared, run_worker_with_hooks};
 use super::*;
 
 #[test]
@@ -90,10 +91,10 @@ fn a_poisoned_completion_lock_marks_the_worker_failed() {
         "the completion lock must be poisoned"
     );
     let _ignored = worker.submit(make_job(&worker, 0, -0.1));
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while !worker.has_failed() && Instant::now() < deadline {
-        thread::sleep(Duration::from_millis(10));
-    }
+    assert!(
+        worker.wait_for_output(Duration::from_secs(2)),
+        "the poisoned completion lock must be reported"
+    );
     assert!(
         worker.has_failed(),
         "a poisoned completion lock must mark the worker failed"
@@ -181,6 +182,7 @@ fn a_busy_worker_with_a_poisoned_queue_lock_is_not_busy() {
 fn publishing_releases_the_completion_lock_before_the_queue_wake() {
     let (started_tx, started_rx) = mpsc::channel();
     let (release_tx, release_rx) = mpsc::channel::<()>();
+    let (job_done_tx, job_done_rx) = mpsc::channel::<()>();
     let worker = ContactWorker::spawn_with(move |queue, completions, running, busy, failed| {
         thread::Builder::new()
             .name("occluview-contacts-publish-lock-test".into())
@@ -199,6 +201,9 @@ fn publishing_releases_the_completion_lock_before_the_queue_wake() {
                             let _ignored = started_tx.send(());
                             let _ignored = release_rx.recv();
                         },
+                        move || {
+                            let _ignored = job_done_tx.send(());
+                        },
                     );
                 });
                 signal_waiters(&queue);
@@ -209,32 +214,19 @@ fn publishing_releases_the_completion_lock_before_the_queue_wake() {
     assert_eq!(started_rx.recv_timeout(Duration::from_secs(5)), Ok(()));
     let queue_guard = worker.queue.state.lock().expect("queue lock");
     let _ignored = release_tx.send(());
-    let mut blocked = false;
-    let mut published = false;
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let lock_deadline = Instant::now() + Duration::from_secs(1);
-    loop {
-        if let Ok(completions) = worker.completions.try_lock() {
-            if !completions.is_empty() {
-                published = true;
-                break;
-            }
-        } else if Instant::now() >= lock_deadline {
-            blocked = true;
-            break;
-        }
-        if Instant::now() >= deadline {
-            break;
-        }
-        thread::sleep(Duration::from_millis(1));
-    }
-    drop(queue_guard);
-    assert!(
-        !blocked,
-        "completion publication must drop the completion lock before taking the queue lock"
+    assert_eq!(
+        job_done_rx.recv_timeout(Duration::from_secs(5)),
+        Ok(()),
+        "the worker must publish its completion while the queue lock is held"
     );
+    let completions = worker
+        .completions
+        .try_lock()
+        .expect("completion lock released before the next queue lock");
     assert!(
-        published,
+        !completions.is_empty(),
         "the worker must publish its completion before waiting on the queue wake"
     );
+    drop(completions);
+    drop(queue_guard);
 }

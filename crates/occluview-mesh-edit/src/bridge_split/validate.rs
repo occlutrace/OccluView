@@ -3,11 +3,11 @@
 use glam::DVec3;
 
 use super::BridgeSplitRequest;
-use crate::numeric::finite_f64_to_f32;
+use crate::model::numeric::finite_f64_to_f32;
+use crate::topology::analysis::{connected_components, edge_incidence, topology_defects};
 use crate::topology::{
     CanonicalTopology, TopologyWeldPolicy, canonical_topology, indexed_topology,
 };
-use crate::topology_analysis::{connected_components, edge_incidence, topology_defects};
 use crate::{BridgeSplitError, MeshEditBuffers, MeshEditError, validate_face_edit_buffers};
 
 #[derive(Copy, Clone, Debug)]

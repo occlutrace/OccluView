@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::app::app_test_support::test_app;
+use crate::app::test_support::test_app;
 
 #[test]
 fn a_batch_export_folder_is_remembered_when_the_setting_is_on() {

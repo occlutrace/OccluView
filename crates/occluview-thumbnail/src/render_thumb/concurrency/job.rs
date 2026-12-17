@@ -6,9 +6,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::Instant;
 
-#[cfg(test)]
-use std::time::Duration;
-
 use super::job_gate::{ThumbnailJobGate, ThumbnailJobPermit};
 
 pub(in crate::render_thumb) enum ThumbnailJobProgress<T> {
@@ -25,21 +22,6 @@ pub(in crate::render_thumb) enum ThumbnailJobOutcome<T> {
     Failed,
 }
 
-#[cfg(test)]
-pub(super) fn run_thumbnail_job_within<T, F>(
-    gate: &ThumbnailJobGate,
-    timeout: Duration,
-    work: F,
-) -> ThumbnailJobOutcome<T>
-where
-    T: Send + 'static,
-    F: FnOnce(mpsc::SyncSender<ThumbnailJobProgress<T>>) + Send + 'static,
-{
-    let now = Instant::now();
-    let deadline = now.checked_add(timeout).unwrap_or(now);
-    run_thumbnail_job_in_gate(gate, deadline, work)
-}
-
 pub(in crate::render_thumb) fn run_thumbnail_job_by_deadline<T, F>(
     deadline: Instant,
     work: F,
@@ -51,7 +33,7 @@ where
     run_thumbnail_job_in_gate(ThumbnailJobGate::shared(), deadline, work)
 }
 
-fn run_thumbnail_job_in_gate<T, F>(
+pub(super) fn run_thumbnail_job_in_gate<T, F>(
     gate: &ThumbnailJobGate,
     deadline: Instant,
     work: F,
@@ -142,36 +124,4 @@ fn finished_message_outcome<T>(
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::{Duration, Instant};
-
-    use crate::render_thumb::ThumbnailAttempt;
-
-    use super::*;
-
-    #[test]
-    fn a_finished_message_received_at_the_deadline_is_not_a_bitmap() {
-        let deadline = Instant::now() + Duration::from_secs(30);
-        let value = ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4]);
-
-        let outcome = finished_message_outcome(deadline, deadline, false, value);
-        assert!(matches!(outcome, ThumbnailJobOutcome::SetupTimedOut));
-    }
-
-    #[test]
-    fn a_finished_message_after_preparation_is_a_render_timeout() {
-        let deadline = Instant::now() + Duration::from_secs(30);
-        let value = ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4]);
-
-        let outcome = finished_message_outcome(deadline, deadline, true, value);
-        assert!(matches!(outcome, ThumbnailJobOutcome::RenderTimedOut));
-    }
-
-    #[test]
-    fn an_unrepresentable_work_timeout_expires_without_panicking() {
-        let gate = ThumbnailJobGate::new(1);
-        let outcome: ThumbnailJobOutcome<()> =
-            run_thumbnail_job_within(&gate, Duration::MAX, |_| {});
-        assert!(matches!(outcome, ThumbnailJobOutcome::SetupTimedOut));
-    }
-}
+mod tests;

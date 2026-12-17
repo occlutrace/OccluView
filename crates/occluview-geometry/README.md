@@ -18,5 +18,4 @@ Rank: 0
 
 ## Tests
 
-Run `cargo test -p occluview-geometry --locked`. The crate is not a default
-member, so select it by name or use `--workspace`.
+Run `cargo test -p occluview-geometry --locked`.

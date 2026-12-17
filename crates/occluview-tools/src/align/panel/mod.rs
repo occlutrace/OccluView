@@ -65,8 +65,10 @@ const MANUAL_CONSTRAINT_COLUMNS: f32 = 3.0;
 /// The tab open in the Align window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AlignTab {
+    /// Fit scans from clicked pairs and inspect the map.
     #[default]
     Automatically,
+    /// Drag a scan with constraints and step through history.
     Manually,
 }
 
@@ -82,67 +84,100 @@ impl AlignTab {
 /// What the operator asked for this frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AlignPanelAction {
+    /// Run the automatic alignment fit.
     Align,
+    /// Search the surface to refine the current placement.
     Refine,
+    /// Remove the pending point or last pair.
     Back,
+    /// Exchange which scan moves and which stays fixed.
     SwapRoles,
+    /// Clear roles, pairs and masks.
     Clear,
+    /// Measure deviation at the current placement.
     Measure,
+    /// Hide the deviation heatmap.
     HideMap,
+    /// Undo the last manual drag step.
     Undo,
+    /// Redo the last undone drag step.
     Redo,
+    /// Close the session and revert its pose changes.
     Cancel,
+    /// Close the session and keep its pose changes.
     Done,
 }
 
 /// One frame of window state; the mutable fields carry the operator's edits back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FitState {
+    /// No authorized fit result exists yet.
     NotReady,
+    /// The landed fit is authorized and leaves no doubt.
     Ready,
+    /// The landed fit is authorized but leaves doubt.
     Unsure,
 }
 
 impl FitState {
+    /// Whether a landed fit authorizes the map.
     pub fn ready(self) -> bool {
         !matches!(self, Self::NotReady)
     }
 }
 
+/// Worker busy and failure flags for the current frame.
 #[derive(Clone, Copy, Debug)]
 pub struct WorkerState {
+    /// Whether a job is queued or running.
     pub busy: bool,
+    /// Whether the worker stopped and cannot take jobs.
     pub worker_failed: bool,
 }
 
 impl WorkerState {
+    /// Whether the worker can accept new jobs.
     pub fn enabled(self) -> bool {
         !self.busy && !self.worker_failed
     }
 }
 
+/// Manual drag history flags.
 #[derive(Clone, Copy, Debug)]
 pub struct HistoryState {
+    /// Whether the session changed any layer pose.
     pub moved: bool,
+    /// Whether an earlier drag step can be restored.
     pub can_undo: bool,
+    /// Whether an undone drag step can be re-applied.
     pub can_redo: bool,
 }
 
+/// Window inputs for one frame; mutable fields carry the operator's edits back.
 pub struct AlignPanelView<'a> {
+    /// Current point-pair selection.
     pub tool: &'a AlignTool,
+    /// Number of layers in the scene, used to place the window.
     pub layer_count: usize,
+    /// Alignment settings edited by the panel.
     pub settings: &'a mut AlignSettings,
+    /// Drag constraint selected for the manual tab.
     pub constraint: &'a mut DragConstraint,
     /// Whether the exclusion brush is armed; the Manual tab turns it off.
     pub excluding: &'a mut bool,
     /// Set when a tab switch discards a pending point.
     pub drop_pending: &'a mut bool,
+    /// Optional status line shown under the controls.
     pub status: Option<&'a str>,
     /// Whether the landed Best fit is authorized and whether it leaves doubt.
     pub fit: FitState,
+    /// Display names of the two scans, when both roles are known.
     pub roles: Option<roles::AlignRoles>,
+    /// Worker state that gates the controls.
     pub worker: WorkerState,
+    /// Manual drag history flags.
     pub history: HistoryState,
+    /// Selected tab, updated when the operator switches.
     pub tab: &'a mut AlignTab,
 }
 

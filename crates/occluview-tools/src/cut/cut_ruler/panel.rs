@@ -40,55 +40,85 @@ const FOOTER_FONT_PX: f32 = 9.5;
 /// Whether the panel draws contours or the shaded slice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum SectionDisplay {
+    /// Section contours drawn as vector lines.
     #[default]
     Lines,
+    /// Shaded slice rendered to an offscreen texture.
     Mesh,
 }
 
 /// Two-point distance or one-click in-slice wall thickness.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum SliceMeasureMode {
+    /// Two-point distance ruler.
     #[default]
     Distance,
+    /// One-click wall thickness through the section.
     Thickness,
 }
 
 /// What the panel draws this frame; `section` also drives magnet snapping.
 pub struct SectionRender<'a, F> {
+    /// How the section image is drawn.
     pub mode: SectionDisplay,
+    /// Active measuring mode of the panel.
     pub measure_mode: SliceMeasureMode,
+    /// Whether clicks snap to section contours.
     pub magnet: bool,
+    /// Offscreen slice texture for Mesh mode.
     pub texture: Option<&'a egui::TextureHandle>,
+    /// Section contours and their mesh ids for this frame.
     pub section: Option<&'a SceneSection>,
+    /// Per-layer contour color lookup.
     pub color_for: F,
 }
 
+/// State and callbacks needed to draw one section panel frame.
 pub struct SectionPanelInput<'a, 'b, F> {
+    /// Parent UI and painter.
     pub ui: &'a mut egui::Ui,
+    /// Viewport rect the panel docks inside.
     pub viewport_rect: egui::Rect,
+    /// Slice camera framing for this frame.
     pub cam: SliceCam,
+    /// In-plane axes of the section image.
     pub basis: SliceBasis,
+    /// Measuring ruler modified by panel clicks and drags.
     pub ruler: &'a mut CutRuler,
+    /// Display and content inputs for the panel body.
     pub render: SectionRender<'b, F>,
+    /// Locale used for panel labels and hints.
     pub locale: &'b crate::i18n::LocaleManager,
+    /// Length unit for ruler readings.
     pub unit: UnitDisplay,
 }
 
+/// Result of one section panel frame: consumed input, selected modes and header action.
 #[derive(Clone, Copy, Debug)]
 pub struct SectionPanelOut {
+    /// Whether the panel consumed pointer input this frame.
     pub consumed: bool,
+    /// Section display mode selected in the panel.
     pub mode: SectionDisplay,
+    /// Slice measurement mode selected in the panel.
     pub measure_mode: SliceMeasureMode,
+    /// Whether the slice plane snaps to the magnet plane.
     pub magnet: bool,
+    /// Pan delta requested by dragging the panel.
     pub pan_delta: Vec3,
+    /// Whether the panel panned this frame.
     pub panned: bool,
+    /// Header action requested this frame.
     pub command: SectionPanelCommand,
 }
 
+/// Header action requested by the user this frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SectionPanelCommand {
+    /// No header action.
     #[default]
     None,
+    /// Close the section panel.
     Close,
 }
 

@@ -17,6 +17,7 @@ pub const MIN_BRIDGE_SPLIT_KERF_MM: f32 = 0.01;
 /// Maximum Bridge Split kerf in millimeters.
 pub const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
 
+/// Maximum separator-disc radius accepted by the cut manipulator, in millimeters.
 const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 = crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
 
 /// Number of 32-bit words encoding a bridge-split pose.
@@ -39,8 +40,11 @@ pub(super) fn clamp_bridge_split_kerf_mm(value: f32) -> f32 {
 /// Separator-disc placement in world space; unit normal, radius in millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BridgeSplitPose {
+    /// Disc center in world space.
     pub center: Vec3,
+    /// Unit normal of the disc plane.
     pub normal: Vec3,
+    /// Disc radius in millimeters.
     pub radius_mm: f32,
 }
 
@@ -59,6 +63,7 @@ impl BridgeSplitPose {
 /// Snapshot of a layer; changes to id, topology, geometry, or transform stop the match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BridgeSplitTarget {
+    /// Id of the target layer.
     pub layer_id: SceneMeshId,
     pub(super) topology_id: u64,
     pub(super) geometry_id: u64,
@@ -66,6 +71,7 @@ pub struct BridgeSplitTarget {
 }
 
 impl BridgeSplitTarget {
+    /// Capture the layer id, topology, geometry and transform of `entry`.
     pub fn capture(entry: &SceneMesh) -> Self {
         Self {
             layer_id: entry.id(),
@@ -76,10 +82,12 @@ impl BridgeSplitTarget {
     }
 }
 
+/// Snapshot of a session's generation and target used to fence late results.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BridgeSplitGuard {
     pub(super) session_id: u64,
     pub(super) generation: u64,
+    /// Target layer and geometry snapshot this guard fences.
     pub target: BridgeSplitTarget,
 }
 
@@ -89,22 +97,31 @@ pub(super) struct BridgeSplitWarmGuard {
     pub(super) target: BridgeSplitTarget,
 }
 
+/// Why a Bridge Split job or session operation failed.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BridgeSplitToolError {
     /// The job body panicked, a worker lock was poisoned, or the target's warm-up failed.
     WorkerStopped,
+    /// The pose transform could not be built.
     InvalidTransform {
+        /// Message describing why the transform was rejected.
         reason: String,
     },
+    /// Mesh or pose conversion failed.
     Conversion {
+        /// Message describing the failed conversion.
         reason: String,
     },
+    /// The split kernel rejected the request.
     Kernel(BridgeSplitError),
     /// Mesh construction or validation failed; `reason` holds the message.
     Core {
+        /// Message describing the mesh construction or validation failure.
         reason: String,
     },
+    /// The robust CSG backend failed.
     RobustCsg {
+        /// Message describing the CSG failure.
         reason: String,
     },
 }
@@ -123,23 +140,32 @@ impl From<CoreBridgeSplitError> for BridgeSplitToolError {
     }
 }
 
+/// Lifecycle state of a Bridge Split session.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BridgeSplitMode {
     #[default]
+    /// No session is active.
     Off,
+    /// Placing the disc before it is planted.
     Following,
+    /// A disc is planted and a job is in flight.
     PlantedPending,
+    /// A preview result is ready to apply.
     PlantedReady,
     /// The last preview or warm-up failed; a warm-up failure lasts until `start` or `cancel`.
     Failed,
 }
 
+/// Latest preview result and the target guard that produced it.
 #[derive(Clone, Debug)]
 pub struct BridgeSplitPreview {
+    /// Target guard that identifies the preview's request.
     pub guard: BridgeSplitGuard,
+    /// Verified split result ready to apply.
     pub result: CoreBridgeSplitResult,
 }
 
+/// Interactive Bridge Split session state: mode, target, pose, preview and generation.
 #[derive(Clone, Debug)]
 pub struct BridgeSplitSession {
     mode: BridgeSplitMode,
@@ -171,10 +197,12 @@ impl Default for BridgeSplitSession {
 }
 
 impl BridgeSplitSession {
+    /// Current tool phase: off, following, pending, ready or failed.
     pub fn mode(&self) -> BridgeSplitMode {
         self.mode
     }
 
+    /// Layer the active session targets, if any.
     pub fn target(&self) -> Option<BridgeSplitTarget> {
         self.target
     }
@@ -184,6 +212,7 @@ impl BridgeSplitSession {
         self.pose
     }
 
+    /// Current kerf width in millimeters, clamped to the supported range.
     pub fn kerf_mm(&self) -> f32 {
         self.kerf_mm
     }
@@ -193,14 +222,17 @@ impl BridgeSplitSession {
         self.generation
     }
 
+    /// Latest preview result, when a planted session has completed.
     pub fn preview(&self) -> Option<&BridgeSplitPreview> {
         self.preview.as_ref()
     }
 
+    /// Last preview or warm-up failure, if the session is failed.
     pub fn failure(&self) -> Option<&BridgeSplitToolError> {
         self.failure.as_ref()
     }
 
+    /// Whether a preview is ready to apply to the scene.
     pub fn can_apply(&self) -> bool {
         matches!(self.mode, BridgeSplitMode::PlantedReady) && self.preview.is_some()
     }
@@ -227,6 +259,7 @@ impl BridgeSplitSession {
         self.warm_failure = false;
     }
 
+    /// Sets the following disc pose; `true` when the pose changed.
     pub fn set_follow_pose(&mut self, pose: Option<BridgeSplitPose>) -> bool {
         if self.mode != BridgeSplitMode::Following {
             return false;
@@ -238,6 +271,7 @@ impl BridgeSplitSession {
         true
     }
 
+    /// Plants the disc at `pose` and returns the guard when a new request starts.
     pub fn plant(&mut self, pose: BridgeSplitPose) -> Option<BridgeSplitGuard> {
         if self.mode != BridgeSplitMode::Following {
             return None;
@@ -262,6 +296,7 @@ impl BridgeSplitSession {
         self.bump_generation_pending()
     }
 
+    /// Sets the kerf in millimeters; returns a new guard when a planted request restarts.
     pub fn set_kerf_mm(&mut self, value: f32) -> Option<BridgeSplitGuard> {
         if self.warm_failure {
             return None;

@@ -1,7 +1,7 @@
 //! Shared Bridge Split test fixtures for scenes, inputs and results.
 
 use std::sync::{Arc, mpsc};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Scene, SceneMesh};
@@ -96,19 +96,25 @@ pub(super) fn sample_result(disc_radius_mm: f32) -> CoreBridgeSplitResult {
     }
 }
 
-/// Polls the controller every 10 ms for up to 100 tries; false if it never
-/// reports progress.
+/// Polls the controller until it reports progress or two seconds elapse; false on timeout.
 pub(super) fn poll_controller_until(
     controller: &mut BridgeSplitController,
     live_target: Option<BridgeSplitTarget>,
 ) -> bool {
-    for _ in 0..100 {
+    let (wake_tx, wake_rx) = mpsc::channel();
+    controller.worker_mut().set_wake(Arc::new(move || {
+        let _ignored = wake_tx.send(());
+    }));
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
         if controller.poll(live_target) {
             return true;
         }
-        std::thread::sleep(Duration::from_millis(10));
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() || wake_rx.recv_timeout(remaining).is_err() {
+            return false;
+        }
     }
-    false
 }
 
 pub(super) fn poll_controller_until_job_started(
@@ -116,24 +122,29 @@ pub(super) fn poll_controller_until_job_started(
     live_target: BridgeSplitTarget,
     started_rx: &mpsc::Receiver<BridgeSplitGuard>,
 ) -> Option<BridgeSplitGuard> {
-    for _ in 0..100 {
-        let _ = controller.poll(Some(live_target));
-        match started_rx.try_recv() {
-            Ok(guard) => return Some(guard),
-            Err(mpsc::TryRecvError::Disconnected) => return None,
-            Err(mpsc::TryRecvError::Empty) => std::thread::sleep(Duration::from_millis(10)),
-        }
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let _ignored = controller.poll(Some(live_target));
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return None;
     }
-    None
+    started_rx.recv_timeout(remaining).ok()
 }
 
 pub(super) fn poll_worker_until(worker: &mut BridgeSplitWorker) -> Vec<BridgeSplitJobOutput> {
-    for _ in 0..100 {
+    let (wake_tx, wake_rx) = mpsc::channel();
+    worker.set_wake(Arc::new(move || {
+        let _ignored = wake_tx.send(());
+    }));
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
         let outputs = worker.poll();
         if !outputs.is_empty() {
             return outputs;
         }
-        std::thread::sleep(Duration::from_millis(10));
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() || wake_rx.recv_timeout(remaining).is_err() {
+            return Vec::new();
+        }
     }
-    Vec::new()
 }

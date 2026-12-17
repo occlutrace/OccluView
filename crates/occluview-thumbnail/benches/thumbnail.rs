@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use std::hint::black_box;
 use std::time::Duration;
 
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use occluview_formats::FormatKind;
 use occluview_thumbnail::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
 use occluview_thumbnail::thumbnail_format::infer_thumbnail_format;
@@ -93,7 +93,7 @@ fn bench_fast_stl_decode(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("thumbnail_fast_stl_decode_160_grid", |b| {
+    group.bench_function(BenchmarkId::new("fast", "stl_decode_160_grid"), |b| {
         b.iter(|| {
             drop(black_box(try_read_fast_thumbnail_mesh_for_kind(
                 FormatKind::Stl,
@@ -110,7 +110,7 @@ fn bench_fast_obj_decode(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("thumbnail_fast_obj_decode_64_grid", |b| {
+    group.bench_function(BenchmarkId::new("fast", "obj_decode_64_grid"), |b| {
         b.iter(|| {
             drop(black_box(try_read_fast_thumbnail_mesh_for_kind(
                 FormatKind::Obj,
@@ -127,7 +127,7 @@ fn bench_format_inference(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("thumbnail_format_inference_samples", |b| {
+    group.bench_function(BenchmarkId::new("format", "inference_samples"), |b| {
         b.iter(|| {
             let mut recognized = 0_usize;
             for _ in 0..64 {
@@ -152,7 +152,7 @@ fn bench_placeholder(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
-    group.bench_function("thumbnail_placeholder_corrupt_128", |b| {
+    group.bench_function(BenchmarkId::new("placeholder", "corrupt_128"), |b| {
         b.iter(|| {
             drop(black_box(placeholder_thumbnail_kind(
                 black_box(spec),

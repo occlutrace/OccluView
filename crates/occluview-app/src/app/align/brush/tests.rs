@@ -9,7 +9,7 @@ use crate::align::markings::MARKED_OUT_COLOR;
 use crate::align::state::AlignOverlay;
 use crate::app::OccluViewApp;
 use crate::app::align::test_support::{app_with_a_landed_fit, candidate_result};
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::test_support::{named_scene, push_named_layer, test_app};
 
 use super::region_color;
 

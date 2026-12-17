@@ -10,13 +10,15 @@ use occluview_render::{AdapterPolicy, ThumbnailSpec};
 
 use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
 
-use super::concurrency::render_coalesced_thumbnail;
-use super::file::{FileThumbnailCacheKeys, render_file_thumbnail_job};
+use super::cache::thumbnail_stream_cache;
+use super::concurrency::test_support::render_coalesced_thumbnail;
+use super::concurrency::{ThumbnailJobOutcome, run_thumbnail_job_with_permit};
+use super::file::FileThumbnailCacheKeys;
 use super::loading::{load_thumbnail_mesh_from_bytes_kind, load_thumbnail_mesh_from_file};
 use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome};
 use super::preflight::prepare_stream_thumbnail_render;
 use super::stream::{StreamThumbnailJob, render_stream_thumbnail_worker};
-use super::test_support::wait_for_thumbnail_file_cache;
+use super::test_support::{render_file_thumbnail_job, render_mesh_thumbnail};
 
 use super::*;
 
@@ -40,6 +42,14 @@ fn render_file_worker_with_private_gate(
     spec: ThumbnailSpec,
     timeout: Duration,
 ) -> ThumbnailAttempt {
+    render_file_worker_with_private_gate_and_gate(path, spec, timeout).0
+}
+
+fn render_file_worker_with_private_gate_and_gate(
+    path: &Path,
+    spec: ThumbnailSpec,
+    timeout: Duration,
+) -> (ThumbnailAttempt, concurrency::ThumbnailJobGate) {
     let gate = concurrency::ThumbnailJobGate::new(1);
     let permit = gate
         .acquire_timeout(Duration::from_secs(5))
@@ -48,9 +58,12 @@ fn render_file_worker_with_private_gate(
     let path = path.to_path_buf();
     let outcome =
         run_thumbnail_job_with_permit(permit, request.response_deadline(), move |progress| {
-            file::render_file_thumbnail_worker_for_tests(path, spec, request, progress);
+            file::render_file_thumbnail_worker(path, spec, request, progress);
         });
-    thumbnail_attempt_for_worker_outcome(outcome, request, "file")
+    (
+        thumbnail_attempt_for_worker_outcome(outcome, request, "file"),
+        gate,
+    )
 }
 
 fn spec_256() -> ThumbnailSpec {

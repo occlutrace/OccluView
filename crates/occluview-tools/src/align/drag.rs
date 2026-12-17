@@ -18,11 +18,15 @@ const MIN_TURN_HANDEDNESS: f32 = 0.99;
 /// Minimum grab radius in millimeters for a turn gesture.
 const MIN_TURN_RADIUS_MM: f32 = 1e-3;
 
+/// How hand drags are restricted to world axes or planes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DragConstraint {
+    /// Move without a constraint.
     #[default]
     Free,
+    /// Move only along the world Z axis.
     ZOnly,
+    /// Move only within the world XY plane.
     XyPlane,
 }
 
@@ -52,6 +56,7 @@ impl DragConstraint {
     }
 }
 
+/// Millimeters per screen point for an orthographic viewport height.
 pub fn mm_per_pixel(orthographic_height: f32, viewport_height: f32) -> f32 {
     orthographic_height.max(f32::EPSILON) / viewport_height.max(1.0)
 }
@@ -118,10 +123,15 @@ const MAX_GRAB_RADII: f32 = 4.0_f32;
 /// Camera axes and scan bounds for one Ctrl-drag step; lengths in millimeters.
 #[derive(Clone, Copy, Debug)]
 pub struct TurnFrame {
+    /// Unit vector from the model toward the camera.
     pub toward_viewer: Vec3,
+    /// Unit camera right axis in world space.
     pub camera_right: Vec3,
+    /// Unit camera up axis in world space.
     pub camera_up: Vec3,
+    /// Turn pivot in world millimeters.
     pub centre: Vec3,
+    /// Turn ball radius in millimeters.
     pub radius: f32,
 }
 
@@ -178,6 +188,7 @@ pub fn turn_following_grab(grabbed: Vec3, travel: Vec3, frame: TurnFrame) -> Qua
     Quat::from_axis_angle(world_axis, angle.min(MAX_TILT_STEP_RAD))
 }
 
+/// Affine rotation about `pivot`; identity on non-finite input.
 pub fn rotation_about_pivot(turn: Quat, pivot: Vec3) -> Affine3A {
     if !pivot.is_finite() || !turn.is_finite() {
         return Affine3A::IDENTITY;

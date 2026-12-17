@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use glam::{Affine3A, Vec3};
 
-use crate::app::app_test_support::test_app;
+use crate::app::test_support::test_app;
 use crate::contact::state::ContactStatus;
 use crate::contact::worker::{ContactFailure, ContactWorker};
 

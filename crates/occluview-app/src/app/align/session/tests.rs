@@ -6,7 +6,7 @@ use glam::{Affine3A, Vec3};
 
 use crate::align::state::AlignDrag;
 use crate::app::align::test_support::{layer_pose, scene_snapshot};
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::test_support::{named_scene, push_named_layer, test_app};
 use crate::edit_mode::EditModeCommand;
 use crate::i18n::message_id;
 

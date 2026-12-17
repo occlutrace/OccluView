@@ -17,7 +17,7 @@ use super::*;
 #[test]
 fn canonical_file_reader_rechecks_thumbnail_cap_after_preflight() {
     let path = fixtures::write_temp_fixture("stl", b"");
-    let metadata = cache::thumbnail_file_metadata(&path).expect("empty preflight");
+    let metadata = cache::test_support::thumbnail_file_metadata(&path).expect("empty preflight");
     let grown_size = MAX_THUMBNAIL_FILE_BYTES as u64 + 1;
     fs::OpenOptions::new()
         .write(true)
@@ -40,7 +40,7 @@ fn non_renderable_file_errors_name_the_detected_format() {
         "obj",
         b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n1 2 3\n",
     );
-    let metadata = cache::thumbnail_file_metadata(&path).expect("metadata");
+    let metadata = cache::test_support::thumbnail_file_metadata(&path).expect("metadata");
     let error = load_thumbnail_mesh_from_file(&path, metadata).expect_err("zero extent");
     drop(fs::remove_file(path));
     assert!(
@@ -134,12 +134,9 @@ fn stl_nonfinite_corners_thumbnail_stays_visible_and_solid() {
         "non-finite poisoned bbox"
     );
 
-    let pixels = rendering::render_mesh_thumbnail(
-        mesh,
-        spec,
-        RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT),
-    )
-    .expect("render");
+    let pixels =
+        render_mesh_thumbnail(mesh, spec, RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT))
+            .expect("render");
     assert_visible_thumbnail_pixels(&pixels, spec);
     let holes = interior_hole_count(&pixels, usize::from(spec.size_px));
     assert_eq!(holes, 0, "non-finite handling left {holes} interior holes");
@@ -152,12 +149,9 @@ fn stl_huge_coordinate_range_thumbnail_stays_visible() {
     let mesh = try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
         .expect("huge-range STL should cluster its mm-scale bulk");
     assert!(mesh.bbox_uncached().size().is_finite());
-    let pixels = rendering::render_mesh_thumbnail(
-        mesh,
-        spec,
-        RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT),
-    )
-    .expect("render");
+    let pixels =
+        render_mesh_thumbnail(mesh, spec, RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT))
+            .expect("render");
     assert_visible_thumbnail_pixels(&pixels, spec);
 }
 
@@ -171,12 +165,9 @@ fn obj_far_outlier_thumbnails_solid() {
     assert!(mesh.triangle_count() > 0);
     assert!(mesh.bbox_uncached().size().is_finite());
 
-    let pixels = rendering::render_mesh_thumbnail(
-        mesh,
-        spec,
-        RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT),
-    )
-    .expect("render");
+    let pixels =
+        render_mesh_thumbnail(mesh, spec, RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT))
+            .expect("render");
     assert_visible_thumbnail_pixels(&pixels, spec);
     let holes = interior_hole_count(&pixels, usize::from(spec.size_px));
     assert_eq!(holes, 0, "OBJ outlier left {holes} interior holes");
@@ -303,7 +294,7 @@ fn a_file_that_changed_since_it_was_measured_is_transient_not_corrupt() {
         size_px: 32,
         ..Default::default()
     };
-    let measured = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
+    let measured = cache::test_support::thumbnail_file_metadata(&path).expect("fixture metadata");
     let keys = || FileThumbnailCacheKeys {
         path: Some(ThumbnailFileCacheKey::new(&path, &measured)),
         content: None,
@@ -346,7 +337,7 @@ fn a_same_size_timestamp_change_is_transient_not_corrupt() {
         size_px: 32,
         ..Default::default()
     };
-    let measured = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
+    let measured = cache::test_support::thumbnail_file_metadata(&path).expect("fixture metadata");
     let keys = || FileThumbnailCacheKeys {
         path: Some(ThumbnailFileCacheKey::new(&path, &measured)),
         content: None,

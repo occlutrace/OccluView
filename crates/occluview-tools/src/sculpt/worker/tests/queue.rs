@@ -1,36 +1,53 @@
 //! Tests for sculpt worker queue bounds, ordering and stroke state.
 
+use super::ray_step;
 use super::*;
-use super::{dab, ray_step};
+use crate::sculpt::kernel::test_support::DabDose;
+
+fn push_ray_stroke(queue: &SculptCommandQueue) -> bool {
+    [0.0, 1.0, 2.0, 3.0]
+        .into_iter()
+        .all(|x| queue.push_ray_step(ray_step(x, BrushMode::Add, 1.0, DabDose::dwell(0.0))))
+}
+
+#[test]
+fn a_paused_test_worker_holds_commands_and_resumes_after_unpause() {
+    let mesh = quad_mesh(Some("paused-worker")).expect("test mesh");
+    let worker = SculptWorker::spawn_for_tests(session_for(&mesh));
+    worker.set_queue_paused_for_tests(true);
+    assert!(
+        worker.wait_until_paused_for_tests(Duration::from_secs(2)),
+        "the worker must block in the paused queue wait"
+    );
+    assert!(worker.try_apply(dab(), BrushMode::Add));
+    assert_eq!(
+        worker.queued_input_trace_for_tests().len(),
+        1,
+        "a paused worker leaves the submitted command queued"
+    );
+    worker.set_queue_paused_for_tests(false);
+    assert!(
+        worker.wait_until_idle(Duration::from_secs(2)),
+        "unpausing must wake the worker and drain the queue"
+    );
+    assert!(worker.queued_input_trace_for_tests().is_empty());
+}
 
 #[test]
 fn a_full_stroke_backlog_refuses_the_new_dab_and_keeps_the_earlier_ones() {
     let queue = SculptCommandQueue::new();
-    let stroke = dab();
-    for _ in 0..MAX_RAY_STEPS_PER_STROKE {
-        assert!(queue.push_apply(
-            stroke,
-            BrushMode::Add,
-            SculptTip::Ball,
-            None,
-            DabDose::FULL_DOSE
-        ));
+    for x in [0.0, 1.0, 2.0, 3.0] {
+        assert!(queue.push_ray_step(ray_step(x, BrushMode::Add, 1.0, DabDose::dwell(0.0),)));
     }
     assert!(
-        !queue.push_apply(
-            stroke,
-            BrushMode::Add,
-            SculptTip::Ball,
-            None,
-            DabDose::FULL_DOSE
-        ),
+        !queue.push_ray_step(ray_step(4.0, BrushMode::Add, 1.0, DabDose::dwell(0.0),)),
         "a full stroke backlog refuses the new dab"
     );
     let state = queue.state.lock().expect("queue state");
     let queued = state
         .commands
         .iter()
-        .filter(|command| matches!(command, SculptCommand::Apply { .. }))
+        .filter(|command| matches!(command, SculptCommand::RayStep { .. }))
         .count();
     assert_eq!(
         queued, MAX_RAY_STEPS_PER_STROKE,
@@ -156,15 +173,8 @@ fn full_ray_backlog_refuses_a_changed_sample_without_replacing_the_tail() {
 #[test]
 fn a_path_break_refused_by_queue_pressure_can_be_retried_after_one_command_drains() {
     let queue = SculptCommandQueue::new();
-    let stroke = dab();
     for _ in 0..31 {
-        assert!(queue.push_apply(
-            stroke,
-            BrushMode::Add,
-            SculptTip::Ball,
-            None,
-            DabDose::FULL_DOSE
-        ));
+        assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::dwell(0.0),)));
         assert!(queue.push_finish());
     }
     assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
@@ -226,17 +236,8 @@ fn queued_samples_with_changed_brush_mode_or_radius_are_not_coalesced() {
 fn full_queue_still_coalesces_a_compatible_latest_travel_sample() {
     let queue = SculptCommandQueue::new();
     assert!(queue.push_prime_wall_region(DVec3::ZERO, 1.0, 1));
-    let stroke = dab();
     for _ in 0..12 {
-        for _ in 0..MAX_RAY_STEPS_PER_STROKE {
-            assert!(queue.push_apply(
-                stroke,
-                BrushMode::Add,
-                SculptTip::Ball,
-                None,
-                DabDose::FULL_DOSE
-            ));
-        }
+        assert!(push_ray_stroke(&queue));
         assert!(queue.push_finish());
     }
     assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
@@ -280,17 +281,8 @@ fn a_queued_wall_prime_is_replaced_in_place_and_an_open_stroke_refuses_a_new_one
 #[test]
 fn a_full_queue_retires_only_the_finishing_strokes_own_dab() {
     let queue = SculptCommandQueue::new();
-    let stroke = dab();
     for _ in 0..13 {
-        for _ in 0..MAX_RAY_STEPS_PER_STROKE {
-            let _ = queue.push_apply(
-                stroke,
-                BrushMode::Add,
-                SculptTip::Ball,
-                None,
-                DabDose::FULL_DOSE,
-            );
-        }
+        let _ = push_ray_stroke(&queue);
         assert!(
             queue.push_finish(),
             "a stroke end is admitted while the queue has room"
@@ -303,7 +295,7 @@ fn a_full_queue_retires_only_the_finishing_strokes_own_dab() {
         .commands
         .iter()
         .filter(
-            |command| matches!(command, SculptCommand::Apply { stroke_id, .. } if *stroke_id == 1),
+            |command| matches!(command, SculptCommand::RayStep { stroke_id, .. } if *stroke_id == 1),
         )
         .count();
     assert_eq!(
@@ -315,17 +307,8 @@ fn a_full_queue_retires_only_the_finishing_strokes_own_dab() {
 #[test]
 fn the_command_queue_stays_bounded_under_sustained_strokes() {
     let queue = SculptCommandQueue::new();
-    let stroke = dab();
     for _ in 0..32 {
-        for _ in 0..MAX_RAY_STEPS_PER_STROKE {
-            let _ = queue.push_apply(
-                stroke,
-                BrushMode::Add,
-                SculptTip::Ball,
-                None,
-                DabDose::FULL_DOSE,
-            );
-        }
+        let _ = push_ray_stroke(&queue);
         let admitted = queue.push_finish();
         let state = queue.state.lock().expect("queue state");
         assert!(

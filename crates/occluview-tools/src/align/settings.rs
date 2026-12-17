@@ -17,13 +17,19 @@ const DEFAULT_TOLERANCE_MM: f64 = 0.01;
 /// Align Scans settings; distances in millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AlignSettings {
+    /// Radius searched around each moving point, in millimeters.
     pub influence_radius_mm: f64,
+    /// How surface normals of the two scans are matched.
     pub orientation: Orientation,
+    /// Upper bound of the heatmap display range, in millimeters.
     pub scale_mm: f64,
+    /// Lower bound of the heatmap display range, in millimeters.
     pub min_display_mm: f64,
     /// Tolerance band the statistics report, in millimeters.
     pub tolerance_mm: f64,
+    /// Whether the heatmap shows magnitude or signed deviation.
     pub ramp_mode: RampMode,
+    /// Whether the deviation heatmap is shown.
     pub show_deviation: bool,
 }
 

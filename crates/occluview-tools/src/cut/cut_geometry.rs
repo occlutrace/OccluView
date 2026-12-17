@@ -78,6 +78,7 @@ pub(super) fn smooth_normal(prev: Option<Vec3>, raw: Vec3, blend: f32) -> Vec3 {
     }
 }
 
+/// Whether the camera eye lies on the positive side of the disc plane.
 pub fn camera_keep_side(pose: &DiscPose, eye: Vec3) -> bool {
     pose.plane_normal.dot(eye - pose.center) >= 0.0
 }

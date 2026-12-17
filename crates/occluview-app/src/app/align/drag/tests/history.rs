@@ -6,9 +6,7 @@ use eframe::egui;
 use glam::{Affine3A, Vec3};
 
 use crate::align::state::AlignDrag;
-use crate::app::app_test_support::{
-    named_scene, push_named_layer, scene_names_for_context, test_app,
-};
+use crate::app::test_support::{named_scene, push_named_layer, scene_names_for_context, test_app};
 
 #[test]
 fn a_drag_that_returns_to_its_start_leaves_no_unsaved_mark_or_history_step() {

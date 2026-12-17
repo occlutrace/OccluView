@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 release_profile_dir="release-unwind"
-provenance_file="target/$release_profile_dir/.occluview-build-provenance"
 
 require_release_binaries() {
   local cargo_target_dir="${CARGO_TARGET_DIR:-target}"

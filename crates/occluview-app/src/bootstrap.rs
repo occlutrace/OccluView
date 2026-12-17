@@ -59,7 +59,7 @@ struct StartupText {
 
 impl StartupText {
     fn load() -> Self {
-        let state_dir = crate::desktop::app_paths::app_state_dir();
+        let state_dir = crate::desktop::paths::app_state_dir();
         let (locale, _) =
             LocaleManager::startup(state_dir.as_deref(), &crate::i18n::os::SystemLocaleSource);
         Self {

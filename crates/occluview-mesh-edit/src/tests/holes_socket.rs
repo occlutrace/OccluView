@@ -9,9 +9,9 @@ use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
 
-use crate::delete_crop::delete_selected_faces;
+use crate::holes::cleanup::heal_boundary_rims;
 use crate::holes::fill_holes;
-use crate::holes_cleanup::heal_boundary_rims;
+use crate::ops::delete_crop::delete_selected_faces;
 use crate::tests::open_edge_count;
 use crate::{EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions, MeshTopology};
 

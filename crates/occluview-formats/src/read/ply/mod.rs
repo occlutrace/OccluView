@@ -1,0 +1,208 @@
+//! PLY reader: ASCII and binary (little- and big-endian), including header textures and face
+//! `texcoord` lists.
+
+mod ascii;
+mod base64;
+mod binary;
+pub mod header;
+mod plan;
+
+use occluview_core::{Mesh, MeshBuilder, MeshTexture};
+
+use crate::error::FormatError;
+
+struct FaceTexCoords {
+    flip_v: bool,
+    keep_corners: bool,
+    corners: Vec<[f32; 2]>,
+}
+
+impl FaceTexCoords {
+    fn new(keep_corners: bool, flip_v: bool) -> Self {
+        Self {
+            flip_v,
+            keep_corners,
+            corners: Vec::new(),
+        }
+    }
+
+    fn face(&mut self, corners: &[u32], coords: &[f32]) -> Result<(), FormatError> {
+        if corners.len().checked_mul(2) != Some(coords.len()) {
+            return Err(FormatError::Malformed {
+                format: "PLY",
+                offset: 0,
+                reason: "face texcoord list must contain exactly two coordinates per corner"
+                    .to_string(),
+            });
+        }
+        if !self.keep_corners || corners.len() < 3 {
+            return Ok(());
+        }
+        if let Some((first, rest)) = coords.as_chunks::<2>().0.split_first() {
+            for pair in rest.windows(2) {
+                for uv in [*first, pair[0], pair[1]] {
+                    self.corners.push(if self.flip_v {
+                        crate::support::texture_coordinates::flip_vertical(uv)
+                    } else {
+                        uv
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn apply(self, builder: &mut MeshBuilder) {
+        if self.keep_corners {
+            builder.set_corner_uvs(&self.corners);
+        }
+    }
+}
+
+/// Read a PLY into a mesh, reconstructing normals.
+///
+/// # Errors
+/// [`FormatError`] on a bad signature, malformed or truncated data, an over-budget estimate, or
+/// a mesh build failure.
+pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
+    read_shaded(bytes, crate::MeshShading::Reconstructed)
+}
+
+/// Read a PLY with the requested normal handling.
+///
+/// # Errors
+/// [`FormatError`] on a bad signature, malformed or truncated data, an over-budget estimate, or
+/// a mesh build failure.
+pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
+    crate::support::memory::check_estimate(crate::support::memory::estimate_file_peak_bytes(
+        crate::probe::FormatKind::Ply,
+        bytes,
+        0,
+    )?)?;
+    read_admitted(bytes, shading, false)
+}
+
+/// Read bytes whose memory the caller admitted; `atlas_beside` or an embedded texture keeps face
+/// `texcoord` lists.
+pub(crate) fn read_admitted(
+    bytes: &[u8],
+    shading: crate::MeshShading,
+    atlas_beside: bool,
+) -> Result<Mesh, FormatError> {
+    let mut parsed = header::parse(bytes)?;
+    let embedded = if header_has_uvs(&parsed) {
+        embedded_texture(&parsed.texture)
+    } else {
+        None
+    };
+    parsed.keep_corner_uvs = atlas_beside || embedded.is_some();
+    let mut mesh = match parsed.format {
+        header::Format::Ascii => ascii::read_shaded(&parsed, shading)?,
+        header::Format::BinaryLittleEndian => binary::read_le_shaded(&parsed, shading)?,
+        header::Format::BinaryBigEndian => binary::read_be_shaded(&parsed, shading)?,
+    };
+    if mesh.has_uvs()
+        && let Some(texture) = embedded
+    {
+        mesh.set_texture(texture);
+    }
+    Ok(mesh)
+}
+
+pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
+    let parsed = header::parse(bytes)?;
+    let empty_vertex_rows = parsed.elements.iter().any(|element| {
+        element.name == "vertex"
+            && element.count > 0
+            && !element
+                .properties
+                .iter()
+                .any(|property| matches!(property, header::Property::Scalar { .. }))
+    });
+    if empty_vertex_rows {
+        return Ok(0);
+    }
+    Ok(declared_memory_bytes(&parsed))
+}
+
+pub(crate) fn may_have_uvs(bytes: &[u8]) -> bool {
+    let Ok(parsed) = header::parse(bytes) else {
+        return false;
+    };
+    header_has_uvs(&parsed)
+}
+
+fn header_has_uvs(parsed: &header::ParsedHeader<'_>) -> bool {
+    parsed.elements.iter().any(|element| {
+        element.name == "vertex"
+            && element.properties.iter().any(|property| {
+                matches!(
+                    property,
+                    header::Property::Scalar { name, .. }
+                        if plan::uv_axis(name).is_some()
+                )
+            })
+            || element.name == "face"
+                && element.properties.iter().any(|property| {
+                    matches!(
+                        property,
+                        header::Property::List { name, .. } if name == "texcoord"
+                    )
+                })
+    })
+}
+
+fn declared_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
+    parsed.elements.iter().fold(0_u64, |total, element| {
+        let count = u64::try_from(element.count).unwrap_or(u64::MAX);
+        let bytes_per_item = match element.name.as_str() {
+            "vertex" => {
+                size_of::<occluview_core::Vertex>().saturating_add(size_of::<Option<[f32; 2]>>())
+            }
+            "face" => {
+                let indices = size_of::<u32>().saturating_mul(3);
+                if element.properties.iter().any(|property| {
+                    matches!(
+                        property,
+                        header::Property::List { name, .. } if name == "texcoord"
+                    )
+                }) {
+                    indices
+                        .saturating_add(size_of::<[f32; 2]>().saturating_mul(3))
+                        .saturating_add(size_of::<occluview_core::Vertex>())
+                } else {
+                    indices
+                }
+            }
+            _ => 0,
+        };
+        total
+            .saturating_add(count.saturating_mul(u64::try_from(bytes_per_item).unwrap_or(u64::MAX)))
+    })
+}
+
+fn max_encoded_bytes() -> usize {
+    let bytes = usize::try_from(crate::support::companions::MAX_COMPANION_IMAGE_BYTES).unwrap_or(0);
+    bytes.div_ceil(3).saturating_mul(4)
+}
+
+fn embedded_texture(comments: &header::TextureComments) -> Option<MeshTexture> {
+    if let Some(format) = comments.format.as_deref()
+        && format != "png"
+        && format != "jpeg"
+    {
+        return None;
+    }
+    if comments.encoded_too_long {
+        return None;
+    }
+    let encoded = comments.encoded.as_deref()?;
+    if encoded.len() > max_encoded_bytes() {
+        return None;
+    }
+    let decoded = base64::decode(encoded)?;
+    crate::support::texture_decode::decode_embedded_raster(&decoded, "PLY").ok()
+}
+
+#[cfg(test)]
+mod tests;

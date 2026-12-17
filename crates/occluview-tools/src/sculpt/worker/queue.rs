@@ -7,13 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, TryLockError};
 use glam::DVec3;
 
 use crate::sculpt::kernel::BrushRayStep;
-#[cfg(any(test, feature = "test-support"))]
-use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
-#[cfg(any(test, feature = "test-support"))]
-use crate::sculpt::tool::SculptTip;
 
-#[cfg(any(test, feature = "test-support"))]
-use super::AXIS_COMPONENTS;
 use super::{
     MAX_QUEUED_COMMANDS, MAX_RAY_STEPS_PER_STROKE, SculptCommand, SculptFailure,
     ray_samples_coalesce, record_failure,
@@ -21,7 +15,7 @@ use super::{
 
 pub(super) struct QueueState {
     pub(super) commands: VecDeque<SculptCommand>,
-    shutdown: bool,
+    pub(super) shutdown: bool,
     pub(super) next_stroke_id: u64,
     pub(super) open_stroke: Option<u64>,
 }
@@ -31,16 +25,9 @@ pub(super) struct SculptCommandQueue {
     pub(super) wake: Condvar,
     pub(super) active: AtomicBool,
     error: Arc<Mutex<Option<SculptFailure>>>,
-    #[cfg(any(test, feature = "test-support"))]
-    pause_pop: AtomicBool,
 }
 
 impl SculptCommandQueue {
-    #[cfg(test)]
-    pub(super) fn new() -> Self {
-        Self::with_error(Arc::new(Mutex::new(None)))
-    }
-
     pub(super) fn with_error(error: Arc<Mutex<Option<SculptFailure>>>) -> Self {
         Self {
             state: Mutex::new(QueueState {
@@ -52,8 +39,6 @@ impl SculptCommandQueue {
             wake: Condvar::new(),
             active: AtomicBool::new(false),
             error,
-            #[cfg(any(test, feature = "test-support"))]
-            pause_pop: AtomicBool::new(false),
         }
     }
 
@@ -210,66 +195,6 @@ impl SculptCommandQueue {
         true
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "Test-only push takes every dab parameter."
-    )]
-    pub(super) fn push_apply(
-        &self,
-        stroke: BrushStroke,
-        mode: BrushMode,
-        tip: SculptTip,
-        axis: Option<[f32; AXIS_COMPONENTS]>,
-        dose: DabDose,
-    ) -> bool {
-        let Some(mut state) = self.lock_state() else {
-            return false;
-        };
-        if state.shutdown {
-            return false;
-        }
-        let open_stroke = state.open_stroke;
-        let queued_applies = open_stroke.map_or(0, |stroke_id| {
-            state
-                .commands
-                .iter()
-                .filter(|command| {
-                    matches!(
-                        command,
-                        SculptCommand::Apply {
-                            stroke_id: queued_id,
-                            ..
-                        } if *queued_id == stroke_id
-                    )
-                })
-                .count()
-        });
-        if queued_applies >= MAX_RAY_STEPS_PER_STROKE
-            || state.commands.len() >= MAX_QUEUED_COMMANDS - 1
-        {
-            return false;
-        }
-        let stroke_id = if let Some(stroke_id) = open_stroke {
-            stroke_id
-        } else {
-            state.next_stroke_id = state.next_stroke_id.wrapping_add(1);
-            let stroke_id = state.next_stroke_id;
-            state.open_stroke = Some(stroke_id);
-            stroke_id
-        };
-        state.commands.push_back(SculptCommand::Apply {
-            stroke_id,
-            tip,
-            axis,
-            stroke,
-            mode,
-            dose,
-        });
-        self.wake.notify_one();
-        true
-    }
-
     /// Queue a Finish marker for the open stroke; `true` when no stroke is open or the marker
     /// is queued. `false` when shut down, when a needed marker does not fit, or when the lock is
     /// poisoned.
@@ -298,19 +223,8 @@ impl SculptCommandQueue {
             if state.shutdown {
                 return None;
             }
-            #[cfg(any(test, feature = "test-support"))]
-            if self.pause_pop.load(Ordering::Acquire) {
-                state = if let Ok(state) = self.wake.wait(state) {
-                    state
-                } else {
-                    self.report_failure();
-                    return None;
-                };
-                continue;
-            }
             if let Some(command) = state.commands.pop_front() {
                 self.active.store(true, Ordering::Release);
-                #[cfg(any(test, feature = "test-support"))]
                 self.wake.notify_all();
                 return Some(command);
             }
@@ -336,16 +250,9 @@ impl SculptCommandQueue {
 
     pub(super) fn mark_idle(&self) {
         self.active.store(false, Ordering::Release);
-        #[cfg(any(test, feature = "test-support"))]
         if let Ok(_state) = self.state.lock() {
             self.wake.notify_all();
         }
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(super) fn set_paused_for_tests(&self, paused: bool) {
-        self.pause_pop.store(paused, Ordering::Release);
-        self.wake.notify_all();
     }
 
     pub(super) fn is_idle(&self) -> bool {

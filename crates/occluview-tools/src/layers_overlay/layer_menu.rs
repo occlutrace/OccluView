@@ -15,29 +15,38 @@ use super::{CONTEXT_MENU_WIDTH_PX, LayerOverlaySceneAction, LayerSceneTabs};
 /// Mesh editing capabilities for one layer menu.
 #[derive(Clone, Copy)]
 pub struct LayerMenuMesh {
+    /// Whether the layer is drawn as wireframe.
     pub wireframe: bool,
+    /// Whether the layer has faces that can be edited.
     pub face_editable: bool,
+    /// Whether the layer has geometry to export.
     pub can_export: bool,
 }
 
 /// Color display toggles for one layer menu.
 #[derive(Clone, Copy)]
 pub struct LayerMenuColorDisplay {
+    /// Whether vertex colors are currently displayed.
     pub vertex_colors: bool,
+    /// Whether the texture is currently displayed.
     pub texture: bool,
 }
 
 /// Available color data for one layer menu.
 #[derive(Clone, Copy)]
 pub struct LayerMenuColorData {
+    /// Whether the layer has color data to show.
     pub colors: bool,
+    /// Whether the layer has a texture to show.
     pub texture: bool,
 }
 
 /// Contact state for one layer menu.
 #[derive(Clone, Copy)]
 pub struct LayerMenuContacts {
+    /// Whether the layer currently wears contact marks.
     pub marked: bool,
+    /// Whether a contact reading can be opened for the layer.
     pub readable: bool,
 }
 
@@ -46,12 +55,19 @@ pub struct LayerMenuContacts {
 pub struct LayerMenuTarget {
     /// Row label, shown elided as the menu title.
     pub label: String,
+    /// Position of the layer in the scene mesh list.
     pub index: usize,
+    /// Stable identity of the layer.
     pub layer_id: SceneMeshId,
+    /// Whether the layer is currently visible.
     pub visible: bool,
+    /// Mesh editing capabilities for the layer.
     pub mesh: LayerMenuMesh,
+    /// Current color display toggles for the layer.
     pub color_display: LayerMenuColorDisplay,
+    /// Color data available on the layer.
     pub color_data: LayerMenuColorData,
+    /// Contact state for the layer menu.
     pub contacts: LayerMenuContacts,
     /// Raw import extent when units still need an explicit choice.
     pub unverified_units_extent: Option<f32>,

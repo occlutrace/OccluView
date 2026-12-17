@@ -9,7 +9,7 @@ use occluview_core::{Camera, Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use crate::align::drag::{mm_per_pixel, screen_delta_to_world};
 use crate::align::panel::AlignTab;
 use crate::app::OccluViewApp;
-use crate::app::app_test_support::{push_named_layer, test_app};
+use crate::app::test_support::{push_named_layer, test_app};
 use crate::viewer::project_world_to_viewport;
 
 use super::frame_camera;

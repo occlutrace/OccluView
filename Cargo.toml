@@ -26,9 +26,10 @@ members = [
 exclude = ["fuzz"]
 
 # `cargo check/test` without `--workspace` uses default-members. The Windows
-# COM shell crate and the leaf libraries `occluview-geometry` and
-# `occluview-i18n` are not default members; use `--workspace` to test them.
+# COM shell crate is not a default member; use `--workspace` to test it.
 default-members = [
+    "crates/occluview-geometry",
+    "crates/occluview-i18n",
     "crates/occluview-mesh-edit",
     "crates/occluview-sculpt",
     "crates/occluview-align",
@@ -97,7 +98,6 @@ occluview-ui      = { path = "crates/occluview-ui" }
 occluview-tools   = { path = "crates/occluview-tools" }
 occluview-render  = { path = "crates/occluview-render" }
 occluview-thumbnail = { path = "crates/occluview-thumbnail" }
-occluview-shell   = { path = "crates/occluview-shell" }
 occluview-update  = { path = "crates/occluview-update" }
 
 # Math / numerics.

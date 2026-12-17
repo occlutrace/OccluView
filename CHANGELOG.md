@@ -28,8 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   controllers, overlays, and platform integration moved to `occluview-tools`;
   each desktop crate stays within the production-source size and root-module
   limits.
-- The clean history on `main-clean` replaces the development log with focused
-  Conventional Commits. The `v1.2.3` tag stays on its original commit.
+- The repository history uses focused Conventional Commits. The `v1.2.3` tag
+  stays on its original commit.
 
 ### Fixed
 
@@ -44,23 +44,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Native desktop workspace for opening, comparing, and editing dental 3D scans, with alignment and deviation maps, occlusal contact measurement, sculpting, bridge split, two independent scenes, and mesh editing and repair.
-- Import of STL, PLY, OBJ, GLB, and OFF meshes, and export to binary STL, PLY, and OBJ.
-- Windows Explorer thumbnail provider and preview handler, Linux file-manager thumbnailer, and optional signed and notarized Apple Silicon macOS packages.
-- Headless `occluview-cli` commands: `thumbnail`, `convert`, `close-holes`, and `info`.
-- Signed, offer-only update checks that verify the manifest and installer against a compiled-in minisign key and SHA-256.
-- Private Align acceptance harness and receipt writer for maintainer-supplied reference cases.
+- Native desktop workspace for opening, comparing, and editing dental 3D scans,
+  with alignment and deviation maps, occlusal contact measurement, sculpting,
+  bridge split, two independent scenes, and mesh editing and repair.
+- Import of STL, PLY, OBJ, GLB, and OFF meshes, and export to binary STL, PLY,
+  and OBJ.
+- Windows Explorer thumbnail provider and preview handler, Linux file-manager
+  thumbnailer, and optional signed and notarized Apple Silicon macOS packages.
+- Headless `occluview-cli` commands: `thumbnail`, `convert`, `close-holes`, and
+  `info`.
+- Signed, offer-only update checks that verify the manifest and installer
+  against a compiled-in minisign key and SHA-256.
+- Private Align acceptance harness and receipt writer for maintainer-supplied
+  reference cases.
 
 ### Changed
 
-- Split the product into 14 ranked workspace crates with shared lints and machine-checked layer ranks.
-- Bounded import and export paths, typed format errors, and explicit unit confirmation for ambiguous GLB files.
-- Third-party notices are generated into `docs/legal/THIRD-PARTY-NOTICES.md` and shipped under their existing filenames in every package.
+- Split the product into 14 ranked workspace crates with shared lints and
+  machine-checked layer ranks.
+- Bounded import and export paths, typed format errors, and explicit unit
+  confirmation for ambiguous GLB files.
+- Third-party notices are generated into `docs/legal/THIRD-PARTY-NOTICES.md`
+  and shipped under their existing filenames in every package.
 
 ### Fixed
 
-- Malformed scan files and unsupported inputs fail with typed errors instead of panicking.
-- Stale or superseded background results are discarded before they reach the scene.
+- Malformed scan files and unsupported inputs fail with typed errors instead of
+  panicking.
+- Stale or superseded background results are discarded before they reach the
+  scene.
 - Crash reports and logs omit scan paths and case identifiers.
 
 [Unreleased]: https://github.com/occlutrace/OccluView/compare/v1.2.4...HEAD

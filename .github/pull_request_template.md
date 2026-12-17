@@ -12,6 +12,7 @@
 - [ ] `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked`
 - [ ] `cargo deny --all-features check`
 - [ ] `python3 scripts/check-layer-ranks.py`
+- [ ] `python3 scripts/check-module-limits.py`
 - [ ] `python3 scripts/check-comment-hygiene.py`
 - [ ] `python3 scripts/check-commit-messages.py`
 - [ ] `cargo machete`

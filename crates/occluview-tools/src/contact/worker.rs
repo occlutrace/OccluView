@@ -7,11 +7,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
-#[cfg(any(test, feature = "test-support"))]
-use std::time::Duration;
 
 use occluview_align::{CancelFlag, Soup};
 use occluview_contact::{ContactDiagnostics, ContactSettings, ContactStats, compute_contact_field};
+
+#[cfg(any(test, feature = "test-support"))]
+mod test_support;
 
 /// Number of position floats per vertex.
 const POSITION_COORDINATES: usize = 3;
@@ -22,52 +23,72 @@ const TRIANGLE_VERTICES: usize = 3;
 /// Minimum position floats needed for one triangle.
 const MIN_TRIANGLE_POSITION_COORDINATES: usize = 9;
 
+/// Input identity for one contact job: geometry, poses, and options.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContactJobKeys {
     /// `(geometry id, pose hash)` of the marked layer.
     pub subject: (u64, u64),
     /// `(geometry id, pose hash)` of the surface it is measured against.
     pub antagonist: (u64, u64),
+    /// Whether each contact patch is reduced to its deepest point.
     pub flatten_patches: bool,
 }
 
+/// Reason a contact measurement could not produce a usable field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactFailure {
+    /// One of the layers has no triangle surface to measure.
     NoSurface,
+    /// The computation failed, panicked, or returned unusable output.
     WorkerFailed,
 }
 
+/// One measurement request queued for the contact worker.
 pub struct ContactJob {
     /// Generation that scopes results; another generation's result is stale.
     pub generation: u64,
     /// Assigned by `ContactWorker::submit`; the value the caller passes is ignored.
     pub request_id: u64,
+    /// Input identity carried through to the completion.
     pub keys: ContactJobKeys,
     /// World-space subject vertex positions, xyz triples.
     pub subject_positions: Arc<Vec<f32>>,
+    /// Triangle indices into the subject positions.
     pub subject_indices: Arc<Vec<u32>>,
     /// World-space antagonist vertex positions, xyz triples.
     pub antagonist_positions: Arc<Vec<f32>>,
+    /// Triangle indices into the antagonist positions.
     pub antagonist_indices: Arc<Vec<u32>>,
+    /// Search radius and flattening options for the measurement.
     pub settings: ContactSettings,
 }
 
+/// Outcome of running one contact job.
 pub enum ContactOutcome {
+    /// Both signed fields and their statistics were produced.
     Measured {
         /// Signed millimeters per subject vertex, in subject vertex order.
         subject_signed_mm: Vec<f32>,
         /// Signed millimeters per antagonist vertex, in antagonist vertex order.
         antagonist_signed_mm: Vec<f32>,
+        /// Aggregate statistics computed from the subject field.
         stats: ContactStats,
+        /// Vertex counts and timing recorded during measurement.
         diagnostics: ContactDiagnostics,
     },
+    /// The job failed for the given reason.
     Failed(ContactFailure),
 }
 
+/// Finished job returned with the identifiers of its submission.
 pub struct ContactCompletion {
+    /// Generation the job belonged to; stale generations are discarded.
     pub generation: u64,
+    /// Identifier assigned by `ContactWorker::submit`.
     pub request_id: u64,
+    /// Input identity copied from the submitted job.
     pub keys: ContactJobKeys,
+    /// Measured fields or the failure reason.
     pub outcome: ContactOutcome,
 }
 
@@ -82,6 +103,7 @@ struct JobQueue {
     wake: Condvar,
 }
 
+/// Handle to the background thread that measures contact fields.
 pub struct ContactWorker {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<ContactCompletion>>>,
@@ -94,6 +116,7 @@ pub struct ContactWorker {
 }
 
 impl ContactWorker {
+    /// Start the worker thread; a spawn failure leaves it marked as failed.
     pub fn spawn() -> Self {
         Self::spawn_with(|queue, completions, running, busy, failed| {
             thread::Builder::new()
@@ -102,8 +125,6 @@ impl ContactWorker {
                     run_guarded(&failed, || {
                         run_worker(&queue, &completions, &running, &busy, &failed);
                     });
-                    #[cfg(any(test, feature = "test-support"))]
-                    signal_waiters(&queue);
                 })
         })
     }
@@ -156,74 +177,9 @@ impl ContactWorker {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn spawn_failing() -> Self {
-        Self::spawn_with(|_, _, _, _, _| Err(io::Error::other("no thread for the test")))
-    }
-
-    /// Test-only worker whose first job body panics, marking the worker failed.
-    ///
-    /// # Panics
-    ///
-    /// The spawned test worker thread panics while running its first job and when
-    /// its queue lock is poisoned; the panic is contained by the worker guard.
-    #[cfg(any(test, feature = "test-support"))]
-    #[allow(
-        clippy::expect_used,
-        clippy::panic,
-        clippy::unwrap_used,
-        reason = "Test-support helper compiled for workspace tests."
-    )]
-    pub fn spawn_panicking() -> Self {
-        Self::spawn_with(|queue, _, _, _, failed| {
-            thread::Builder::new()
-                .name("occluview-contacts-panic-test".into())
-                .spawn(move || {
-                    run_guarded(&failed, || {
-                        let mut state = queue.state.lock().expect("contact queue lock");
-                        while state.jobs.is_empty() && !state.shutdown {
-                            state = queue.wake.wait(state).expect("contact queue wait");
-                        }
-                        if state.shutdown {
-                            return;
-                        }
-                        state.jobs.pop_front();
-                        drop(state);
-                        panic!("a contact job body panicked");
-                    });
-                    signal_waiters(&queue);
-                })
-        })
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn wait_for_output(&self, timeout: Duration) -> bool {
-        let Ok(state) = self.queue.state.lock() else {
-            return false;
-        };
-        let Ok((_state, _)) = self.queue.wake.wait_timeout_while(state, timeout, |_| {
-            self.completions
-                .lock()
-                .is_ok_and(|completions| completions.is_empty())
-                && !self.has_failed()
-        }) else {
-            return false;
-        };
-        self.completions
-            .lock()
-            .is_ok_and(|completions| !completions.is_empty())
-            || self.has_failed()
-    }
-
+    /// Whether the worker panicked, failed to start, or hit a poisoned lock.
     pub fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn publish_for_tests(&self, completion: ContactCompletion) {
-        if let Ok(mut published) = self.completions.lock() {
-            published.push(completion);
-        }
     }
 
     /// Move to a new generation; results still in flight are discarded.
@@ -259,19 +215,12 @@ impl ContactWorker {
         }
     }
 
-    #[cfg(test)]
-    #[must_use]
-    fn latest_request(&self) -> Option<u64> {
-        match self.request_sequence.load(Ordering::SeqCst) {
-            0 => None,
-            request => Some(request),
-        }
-    }
-
+    /// Current result generation used to reject stale completions.
     pub fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
     }
 
+    /// Whether a job is queued or running; a failed worker reports not busy.
     pub fn is_busy(&self) -> bool {
         if self.has_failed() {
             return false;
@@ -288,18 +237,10 @@ impl ContactWorker {
     /// Queue a job, replacing any queued job and canceling the current run; returns the
     /// request id or `None` if unusable.
     #[must_use]
-    pub fn submit(&self, job: ContactJob) -> Option<u64> {
-        self.submit_with_queue_hook(job, || {})
-    }
-
-    fn submit_with_queue_hook<F>(&self, mut job: ContactJob, before_queue_lock: F) -> Option<u64>
-    where
-        F: FnOnce(),
-    {
+    pub fn submit(&self, mut job: ContactJob) -> Option<u64> {
         if self.has_failed() {
             return None;
         }
-        before_queue_lock();
         let Ok(mut state) = self.queue.state.lock() else {
             mark_failed(&self.failed, "contact queue lock poisoned");
             return None;
@@ -323,6 +264,7 @@ impl ContactWorker {
         Some(request_id)
     }
 
+    /// Remove and return completions for the current generation and newest request.
     #[must_use]
     pub fn drain(&self) -> Vec<ContactCompletion> {
         let current = self.generation();
@@ -396,42 +338,6 @@ fn run_worker(
     busy: &Arc<AtomicU64>,
     failed: &Arc<AtomicBool>,
 ) {
-    run_worker_with_hooks(
-        WorkerShared {
-            queue,
-            completions,
-            running,
-            busy,
-            failed,
-        },
-        || {},
-        || {},
-    );
-}
-
-struct WorkerShared<'a> {
-    queue: &'a Arc<JobQueue>,
-    completions: &'a Arc<Mutex<Vec<ContactCompletion>>>,
-    running: &'a Arc<Mutex<Option<CancelFlag>>>,
-    busy: &'a Arc<AtomicU64>,
-    failed: &'a Arc<AtomicBool>,
-}
-
-fn run_worker_with_hooks<AfterDequeue, AfterRunning>(
-    shared: WorkerShared<'_>,
-    mut after_dequeue: AfterDequeue,
-    mut after_running: AfterRunning,
-) where
-    AfterDequeue: FnMut(),
-    AfterRunning: FnMut(),
-{
-    let WorkerShared {
-        queue,
-        completions,
-        running,
-        busy,
-        failed,
-    } = shared;
     loop {
         let (job, cancel, _busy) = {
             let Ok(mut state) = queue.state.lock() else {
@@ -451,9 +357,6 @@ fn run_worker_with_hooks<AfterDequeue, AfterRunning>(
             let Some(job) = state.jobs.pop_front() else {
                 continue;
             };
-            // Test seam; the queue lock stays held until the running token and busy hold
-            // are visible.
-            after_dequeue();
             let cancel = CancelFlag::new();
             let Ok(mut slot) = running.lock() else {
                 mark_failed(failed, "contact running-job lock poisoned");
@@ -463,7 +366,6 @@ fn run_worker_with_hooks<AfterDequeue, AfterRunning>(
             drop(slot);
             (job, cancel, BusyGuard::new(busy))
         };
-        after_running();
         let outcome = execute(&job, &cancel);
         let abandoned = cancel.is_cancelled();
         let Ok(mut slot) = running.lock() else {
@@ -486,8 +388,6 @@ fn run_worker_with_hooks<AfterDequeue, AfterRunning>(
             outcome,
         });
         drop(published);
-        #[cfg(any(test, feature = "test-support"))]
-        signal_waiters(queue);
     }
 }
 
@@ -495,13 +395,6 @@ fn run_worker_with_hooks<AfterDequeue, AfterRunning>(
 fn cancel_running(running: Option<&CancelFlag>) {
     if let Some(flag) = running {
         flag.cancel();
-    }
-}
-
-#[cfg(any(test, feature = "test-support"))]
-fn signal_waiters(queue: &JobQueue) {
-    if let Ok(_state) = queue.state.lock() {
-        queue.wake.notify_all();
     }
 }
 

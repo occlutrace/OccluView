@@ -64,9 +64,11 @@ impl UiLanguagePreference {
 /// Reason a saved preference was not used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SidecarDiagnostic {
+    /// The sidecar file could not be parsed as JSON and is quarantined.
     Malformed,
     /// Tag is unavailable or malformed; a malformed tag is quarantined.
     InvalidValue,
+    /// The sidecar file could not be read from disk.
     Unreadable,
     /// Unknown schema version; the file is left in place.
     UnsupportedVersion,

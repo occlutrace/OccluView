@@ -11,34 +11,49 @@ use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
 use crate::sculpt::kernel::{BrushRayStep, BrushSession, BrushStrokeOutcome};
 
+/// One prepared sculpt session over a scene layer.
 pub struct SculptSession {
+    /// Id of the layer being sculpted.
     pub layer_id: SceneMeshId,
     /// Topology identity when prepared; a change forces re-preparation.
     pub topology_id: u64,
+    /// Brush session over the layer's mesh buffers.
     pub session: BrushSession,
+    /// Committed layer mesh that the shadow patches.
     pub base_mesh: Arc<Mesh>,
     /// Display vertices patched per dab; also the committed mesh source.
     pub shadow: Arc<RwLock<Vec<Vertex>>>,
+    /// Prepared topology of the committed mesh.
     pub topology: PreparedSceneTopology,
+    /// Transform from world space to the layer's local space.
     pub world_to_local: Affine3A,
     /// Mesh-local mm per world mm.
     pub local_per_world: f32,
     /// A dab in the open stroke changed geometry; consumed at Finish.
     pub dirty_stroke: bool,
+    /// A dab in the open stroke changed topology; consumed at Finish.
     pub topology_dirty_stroke: bool,
     /// Pre-stroke mesh captured by the first dab; the undo baseline at Finish.
     pub stroke_start_mesh: Option<Arc<Mesh>>,
 }
 
+/// Why a dab could not be applied.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DabFailure {
+    /// The shadow lock is poisoned.
     ShadowPoisoned,
+    /// Shadow and live vertex counts disagree.
     ShadowShapeMismatch {
+        /// Number of vertices in the shadow.
         shadow_count: usize,
+        /// Number of vertices in the live session.
         live_count: usize,
     },
+    /// A moved vertex id addresses past the live vertices.
     InvalidVertexIndex {
+        /// Moved vertex id that is out of range.
         vertex_id: usize,
+        /// Number of live vertices.
         vertex_count: usize,
     },
 }
@@ -48,7 +63,9 @@ pub enum DabFailure {
 pub struct DabOutcome {
     /// Vertex ids whose shadow positions or normals were written.
     pub touched: Vec<usize>,
+    /// Triangle ids whose geometry changed.
     pub dirty_triangles: Vec<usize>,
+    /// Topology change from remeshing, if any.
     pub topology_delta: Option<SculptTopologyDelta>,
     /// Terminal failure; on `Some`, no geometry was published.
     pub failure: Option<DabFailure>,
@@ -196,4 +213,4 @@ impl SculptSession {
 }
 
 #[cfg(any(test, feature = "test-support"))]
-mod dev;
+mod test_support;

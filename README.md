@@ -38,22 +38,22 @@ CLI for batch work and Windows Explorer thumbnails and previews.
 
 <details>
 <summary>Sculpting a dental scan</summary>
-<p><img src="assets/sculpt-demo.gif" width="100%" alt="Sculpting a dental scan with the Smooth brush"></p>
+<p><video src="assets/sculpt-demo.mp4" width="100%" autoplay loop muted playsinline aria-label="Sculpting a dental scan with the Smooth brush"></video></p>
 </details>
 
 <details>
 <summary>Aligning two scans</summary>
-<p><img src="assets/align-demo.gif" width="100%" alt="Placing matching points on two dental scans"></p>
+<p><video src="assets/align-demo.mp4" width="100%" autoplay loop muted playsinline aria-label="Placing matching points on two dental scans"></video></p>
 </details>
 
 <details>
 <summary>Bridge Split</summary>
-<p><img src="assets/bridge-split-demo.gif" width="100%" alt="Positioning and applying a Bridge Split"></p>
+<p><video src="assets/bridge-split-demo.mp4" width="100%" autoplay loop muted playsinline aria-label="Positioning and applying a Bridge Split"></video></p>
 </details>
 
 <details>
 <summary>Two-scene workflow</summary>
-<p><img src="assets/scenes-demo.gif" width="100%" alt="Working with two independent OccluView scenes"></p>
+<p><video src="assets/scenes-demo.mp4" width="100%" autoplay loop muted playsinline aria-label="Working with two independent OccluView scenes"></video></p>
 </details>
 
 <details>

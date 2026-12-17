@@ -10,7 +10,7 @@ use std::time::Duration;
 use eframe::egui;
 use occluview_update::{AvailableUpdate, UpdateError};
 
-use crate::desktop::app_paths::app_state_dir;
+use crate::desktop::paths::app_state_dir;
 use crate::i18n::catalog::args;
 use crate::i18n::{LocaleManager, message_id};
 use crate::ui::icons::{AppIcon, paint};
@@ -138,12 +138,19 @@ enum Phase {
 /// Result of the most recent update check, shown in the settings panel.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdateCheckStatus {
+    /// No update check has been started yet.
     Idle,
+    /// Update checks are turned off by the environment override.
     Disabled,
+    /// An update check is in progress.
     Checking,
+    /// The installed version is up to date.
     Current,
+    /// A newer version is available; holds its version string.
     Available(String),
+    /// The user skipped a version; holds its version string.
     Skipped(String),
+    /// The last check failed; holds the error message.
     Failed(String),
 }
 

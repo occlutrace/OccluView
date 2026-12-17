@@ -130,9 +130,8 @@ fn touched_escalation_leaves_a_warm_pick_tree() {
 #[test]
 #[should_panic(expected = "a terminal worker must have stopped")]
 fn terminal_output_guard_rejects_a_worker_that_is_only_idle() {
-    let worker = test_worker();
-    worker.set_queue_paused_for_tests(true);
-    assert_no_further_output(&worker);
+    let mut worker = test_worker();
+    assert_no_further_output(&mut worker);
 }
 
 #[test]

@@ -14,9 +14,11 @@ the process.
 
 Shipped binaries use the `release-unwind` profile, which inherits `release`
 optimizations with `panic = "unwind"`. The default `release` profile keeps
-`panic = "abort"` for local builds. Diagnostic profiles inherit from
-`release` and keep unwind behavior for boundary tests. COM entry points keep
-`catch_unwind` guards because unwinding across `extern "system"` still aborts.
+`panic = "abort"` for local builds. `release-diagnostic` inherits `release`
+with debug symbols and no stripping; `release-diagnostic-unwind` inherits
+`release-diagnostic` and adds `panic = "unwind"` for boundary tests. COM entry
+points keep `catch_unwind` guards because unwinding across `extern "system"`
+still aborts.
 
 ## Consequences
 

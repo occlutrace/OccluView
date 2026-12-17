@@ -9,7 +9,7 @@
 
 use std::hint::black_box;
 
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use occluview_formats::dispatch::dispatch_by_kind;
 use occluview_formats::probe::FormatKind;
 
@@ -88,7 +88,8 @@ fn bench_reads(c: &mut Criterion) {
     let triangles = triangle_positions();
     let stl = binary_stl(&triangles);
     let ply = binary_ply(&triangles);
-    c.bench_function("stl_binary_read_32k_triangles", |b| {
+    let mut group = c.benchmark_group("formats");
+    group.bench_function(BenchmarkId::new("stl", "binary_read_32k_triangles"), |b| {
         b.iter(|| {
             drop(black_box(dispatch_by_kind(
                 FormatKind::Stl,
@@ -96,7 +97,7 @@ fn bench_reads(c: &mut Criterion) {
             )));
         });
     });
-    c.bench_function("ply_binary_read_32k_triangles", |b| {
+    group.bench_function(BenchmarkId::new("ply", "binary_read_32k_triangles"), |b| {
         b.iter(|| {
             drop(black_box(dispatch_by_kind(
                 FormatKind::Ply,
@@ -104,6 +105,7 @@ fn bench_reads(c: &mut Criterion) {
             )));
         });
     });
+    group.finish();
 }
 
 criterion_group!(benches, bench_reads);

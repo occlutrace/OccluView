@@ -26,15 +26,9 @@ jobs:
         with:
           toolchain: "1.98.0"
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-      - name: Cache critcmp
-        id: cache-critcmp
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          path: ~/.cargo/bin/critcmp
-          key: critcmp-0.1.8-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}
-      - name: Install critcmp
-        if: steps.cache-critcmp.outputs.cache-hit != 'true'
-        run: cargo install critcmp --version 0.1.8 --locked
+          tool: critcmp@0.1.8
       - name: Restore benchmark baseline
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

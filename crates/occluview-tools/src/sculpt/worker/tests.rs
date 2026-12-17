@@ -14,7 +14,10 @@ use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::{PreparedSceneTopology, SculptFaceUpdate, SculptTopologyDelta};
 
 use super::*;
+use crate::sculpt::kernel::BrushMode;
 use crate::sculpt::kernel::BrushSession;
+use crate::sculpt::kernel::test_support::{BrushStroke, DabDose};
+use crate::sculpt::tool::SculptTip;
 use crate::sculpt::tool::mean_uniform_scale;
 
 mod output;
@@ -144,7 +147,7 @@ fn wait_for_error(worker: &SculptWorker) -> Option<SculptFailure> {
     worker.take_error()
 }
 
-fn assert_no_further_output(worker: &SculptWorker) {
+fn assert_no_further_output(worker: &mut SculptWorker) {
     assert!(
         worker.wait_until_idle(Duration::from_secs(2)),
         "the failed worker did not become idle"
@@ -159,17 +162,15 @@ fn assert_no_further_output(worker: &SculptWorker) {
     assert!(worker.take_update().is_none());
 }
 
-fn wait_for_worker_stop(worker: &SculptWorker) {
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while worker
-        .worker_thread
-        .as_ref()
-        .is_some_and(|thread| !thread.is_finished())
-    {
-        assert!(
-            Instant::now() < deadline,
-            "a terminal worker must have stopped"
-        );
-        thread::sleep(Duration::from_millis(1));
-    }
+fn wait_for_worker_stop(worker: &mut SculptWorker) {
+    let handle = worker.worker_thread.take().expect("worker thread");
+    let (finished_tx, finished_rx) = std::sync::mpsc::channel();
+    drop(thread::spawn(move || {
+        drop(handle.join());
+        let _ignored = finished_tx.send(());
+    }));
+    assert!(
+        finished_rx.recv_timeout(Duration::from_secs(2)).is_ok(),
+        "a terminal worker must have stopped"
+    );
 }

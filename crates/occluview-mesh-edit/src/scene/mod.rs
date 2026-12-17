@@ -7,8 +7,10 @@ use glam::{Affine3A, DAffine3, DMat3, DVec3};
 
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use crate::section::plane_section_f64;
-pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
+pub mod section;
+
+use self::section::plane_section_f64;
+pub use self::section::{SectionPlane, SectionPolyline, SectionResult};
 
 fn contributes_contour(entry: &SceneMesh) -> bool {
     !entry.mesh.is_point_cloud() && entry.visible

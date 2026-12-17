@@ -13,7 +13,9 @@ use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
 
 #[cfg(test)]
-use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::kernel::BrushMode;
+#[cfg(test)]
+use crate::sculpt::kernel::test_support::{BrushStroke, DabDose};
 use crate::sculpt::kernel::{BrushRayStep, BrushSession};
 use crate::sculpt::worker::SculptWorker;
 
@@ -34,34 +36,53 @@ const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
 
 const MAX_PENDING_SCULPT_PRESSES: usize = 64;
 
+/// Sculpt tool state: arming, stroke, pending presses, history and preparation.
 #[derive(Default)]
 pub struct SculptTool {
+    /// Sculpt tool kind currently armed, if any.
     pub armed: Option<SculptToolKind>,
+    /// Running worker for the prepared layer, if any.
     pub worker: Option<SculptWorker>,
+    /// State of the stroke in progress, if any.
     pub stroke: Option<StrokeState>,
+    /// Presses queued while the session was preparing.
     pub pending_presses: VecDeque<PendingSculptPress>,
+    /// Whether a finish was requested and not yet queued.
     pub finish_requested: bool,
+    /// Whether the finish must be retried after a blocked queue.
     pub finish_retry: bool,
     /// Pending undo or redo: `Some(true)` is redo; waits for sculpt to finish.
     pub pending_history: Option<bool>,
+    /// Modifier keys seen on the previous frame, used to detect release between events.
     pub pointer_modifiers: egui::Modifiers,
     pending_preparation: Option<PendingSculptPreparation>,
     retired_preparations: Vec<thread::JoinHandle<()>>,
 }
 
+/// Pointer press awaiting a prepared sculpt session.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PendingSculptPress {
+    /// Target layer id.
     pub layer_id: SceneMeshId,
+    /// Target layer topology id.
     pub topology_id: u64,
+    /// Transform from world space to the layer's local space.
     pub world_to_local: Affine3A,
     /// Mesh-local millimeters per world millimeter.
     pub local_per_world: f32,
+    /// Pointer position where the press started.
     pub press_pointer: [f32; 2],
+    /// Most recent pointer position.
     pub latest_pointer: [f32; 2],
+    /// Ray step captured at press time.
     pub start_step: BrushRayStep,
+    /// Most recent ray step for the press.
     pub latest_step: BrushRayStep,
+    /// Whether the pointer moved past the press threshold.
     pub moved: bool,
+    /// Whether a path break precedes the latest step.
     pub break_before_latest: bool,
+    /// Whether the pointer was released before the press was consumed.
     pub released: bool,
 }
 
@@ -82,11 +103,14 @@ pub enum SculptPreparationError {
     WorkerStopped,
 }
 
+/// Whether `entry` is a visible triangle mesh with at least one triangle.
 pub fn is_sculptable(entry: &SceneMesh) -> bool {
     entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }
 
 impl SculptTool {
+    /// Arm `kind`, or disarm it when already armed; clears the active stroke and queued
+    /// presses.
     pub fn toggle(&mut self, kind: SculptToolKind) {
         self.stroke = None;
         self.pending_presses.clear();
@@ -97,11 +121,13 @@ impl SculptTool {
         };
     }
 
+    /// Disarm the tool and discard the prepared session.
     pub fn disarm(&mut self) {
         self.armed = None;
         self.invalidate_session();
     }
 
+    /// Drop the session, stroke, queued presses, pending history and preparation.
     pub fn invalidate_session(&mut self) {
         self.stroke = None;
         self.pending_presses.clear();
@@ -112,24 +138,28 @@ impl SculptTool {
         self.cancel_pending_preparation();
     }
 
+    /// Whether the running worker serves `layer_id` with `topology_id`.
     pub fn session_matches(&self, layer_id: SceneMeshId, topology_id: u64) -> bool {
         self.worker
             .as_ref()
             .is_some_and(|worker| worker.layer_id == layer_id && worker.topology_id == topology_id)
     }
 
+    /// Whether a preparation is in flight for `layer_id` with `topology_id`.
     pub fn pending_matches(&self, layer_id: SceneMeshId, topology_id: u64) -> bool {
         self.pending_preparation.as_ref().is_some_and(|pending| {
             pending.layer_id == layer_id && pending.topology_id == topology_id
         })
     }
 
+    /// Whether the worker still has queued or uncollected work.
     pub fn worker_has_pending_work(&self) -> bool {
         self.worker
             .as_ref()
             .is_some_and(|worker| !worker.is_quiescent())
     }
 
+    /// Whether any stroke, press, preparation, worker work or history is pending.
     pub fn is_busy(&self) -> bool {
         self.stroke.is_some()
             || !self.pending_presses.is_empty()
@@ -140,10 +170,12 @@ impl SculptTool {
             || self.pending_history.is_some()
     }
 
+    /// Whether a preparation is pending or its retired threads are still running.
     pub fn preparation_in_progress(&self) -> bool {
         self.pending_preparation.is_some() || !self.retired_preparations.is_empty()
     }
 
+    /// Append a press to the bounded queue; `false` when the queue is full.
     pub fn queue_pending_press(&mut self, press: PendingSculptPress) -> bool {
         if self.pending_presses.len() >= MAX_PENDING_SCULPT_PRESSES {
             return false;
@@ -236,6 +268,7 @@ impl SculptTool {
         false
     }
 
+    /// Take a finished preparation result, or `None` while it is still running.
     pub fn poll_preparation(&mut self) -> Option<Result<SculptSession, SculptPreparationError>> {
         self.reap_finished_preparations();
         let pending = self.pending_preparation.take()?;
@@ -289,25 +322,40 @@ impl Drop for SculptTool {
     }
 }
 
+/// Input state of one sculpt stroke.
 pub struct StrokeState {
+    /// Target layer id.
     pub layer_id: SceneMeshId,
+    /// Last pointer position processed.
     pub last_pointer: [f32; 2],
+    /// Latest pointer position from input.
     pub input_pointer: [f32; 2],
+    /// Last ray step applied, if any.
     pub last_ray: Option<BrushRayStep>,
+    /// Accumulated hold time at the last pointer position, in seconds.
     pub hold_seconds: f32,
+    /// Whether a path break is queued for the next step.
     pub path_break_pending: bool,
+    /// Whether a pointer release is pending.
     pub release_pending: bool,
+    /// Retained ray samples waiting to be sent to the worker.
     pub retained_samples: VecDeque<RetainedSculptSample>,
 }
 
+/// A ray sample retained for resending to the worker.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RetainedSculptSample {
+    /// Ray sample.
     pub step: BrushRayStep,
+    /// Pointer position for the sample.
     pub pointer: [f32; 2],
+    /// Whether a path break precedes this sample.
     pub break_before: bool,
 }
 
 impl StrokeState {
+    /// Retain a sample, coalescing it into the previous one when contiguous; `false` when
+    /// the buffer is full.
     pub fn retain_sample(&mut self, sample: RetainedSculptSample) -> bool {
         if let Some(previous) = self.retained_samples.back_mut()
             && !previous.break_before

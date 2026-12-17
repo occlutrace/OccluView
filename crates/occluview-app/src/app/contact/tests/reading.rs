@@ -11,7 +11,7 @@ use occluview_core::{Scene, SceneMesh, SceneMeshId};
 use occluview_render::ContactFieldTexels;
 
 use crate::align::state::{AlignDrag, AlignOverlay};
-use crate::app::app_test_support::test_app;
+use crate::app::test_support::test_app;
 use crate::contact::state::{ContactLayerField, ContactStatus};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::layers_overlay::LayerOverlayChanges;

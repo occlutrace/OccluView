@@ -2,6 +2,11 @@
 
 mod batch;
 mod bytes;
+pub mod gltf;
+pub mod obj;
+pub mod off;
+pub mod ply;
+pub mod stl;
 
 pub use batch::{read_files, read_files_with_memory_budget};
 pub(crate) use bytes::read_file_bytes_any_extension;

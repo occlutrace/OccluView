@@ -53,10 +53,15 @@ fn marker_fill(theme: theme::ThemeTokens) -> egui::Color32 {
     }
 }
 
+/// Inputs for painting clicked pairs and the pending point.
 pub struct PairPaint<'a> {
+    /// Camera used to project local pair points.
     pub camera: &'a Camera,
+    /// Viewport rectangle in screen points.
     pub viewport_rect: egui::Rect,
+    /// Scene whose meshes carry the pair poses.
     pub scene: &'a Scene,
+    /// Current point-pair selection.
     pub tool: &'a AlignTool,
     /// Zero-based indices of the pairs the last fit rejected.
     pub rejected: &'a [u32],
@@ -124,6 +129,7 @@ pub fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     }
 }
 
+/// Paint the Ctrl-drag turn ball outline and centre dot.
 pub fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radius_px: f32) {
     painter.circle_stroke(
         centre,

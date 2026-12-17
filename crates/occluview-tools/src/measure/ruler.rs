@@ -17,9 +17,12 @@ pub(super) enum RulerEnd {
     FootOn(usize),
 }
 
+/// Where a ruler ending on another ruler's line lands.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LinePlacement {
+    /// Place at parameter `t` along the base line.
     At(f32),
+    /// Drop perpendicularly onto the base line.
     Perpendicular,
 }
 
@@ -29,23 +32,32 @@ pub(super) struct Ruler {
     pub(super) end: RulerEnd,
 }
 
+/// Attachment of a ruler end to another ruler's line.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RulerFoot {
+    /// Index of the base ruler segment.
     pub base: usize,
+    /// Parameter along the base segment, near `a` at zero and `b` at one.
     pub t: f32,
+    /// Whether the end was placed as a perpendicular foot.
     pub perpendicular: bool,
     /// Smaller angle between ruler and base line, in degrees; `None` without direction.
     pub angle_deg: Option<f64>,
 }
 
+/// World-space endpoints of a resolved ruler and its line attachment.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RulerSegment {
+    /// Ruler start point in world space.
     pub a: Vec3,
+    /// Ruler end point in world space.
     pub b: Vec3,
+    /// Attachment to a base ruler line, when the ruler ends on one.
     pub foot: Option<RulerFoot>,
 }
 
 impl RulerSegment {
+    /// Length of the ruler in millimeters, computed in `f64`.
     pub fn distance_mm(&self) -> f64 {
         DVec3::from(self.a).distance(DVec3::from(self.b))
     }

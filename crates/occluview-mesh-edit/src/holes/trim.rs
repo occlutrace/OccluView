@@ -3,8 +3,8 @@
 use glam::Vec3;
 
 use crate::MeshEditBuffers;
-use crate::holes_region::MarkedFaces;
-use crate::holes_walk::DirectedEdgeOwners;
+use crate::holes::region::MarkedFaces;
+use crate::holes::walk::DirectedEdgeOwners;
 
 /// `mesh` without the `gone` faces (ascending); `mark` follows.
 pub(super) fn mesh_without_faces(

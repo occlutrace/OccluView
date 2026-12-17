@@ -64,6 +64,8 @@ fn barycentric(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)
         .then_some((at_a, along_b, along_c))
 }
 
+/// Convert a signed millimeter value into a gap or penetration reading; non-finite
+/// values yield `None`.
 pub fn reading_of(signed_mm: f32) -> Option<ContactReading> {
     ContactReading::from_signed_mm(signed_mm)
 }

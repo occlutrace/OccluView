@@ -1,6 +1,7 @@
 //! Sculpt worker stroke ordering, topology deltas and cancellation tests.
 
 use super::*;
+use crate::sculpt::kernel::test_support::DabDose;
 
 #[test]
 fn worker_accepts_two_ordered_strokes_without_repreparing() {
@@ -174,7 +175,7 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
     let mut session = session_for(&quad_mesh(Some("worker-test")).expect("test mesh"));
     session.dirty_stroke = true;
     session.stroke_start_mesh = None;
-    let worker = SculptWorker::spawn(session);
+    let mut worker = SculptWorker::spawn(session);
     open_queued_stroke(&worker);
     assert!(worker.finish_stroke(), "the finish marker is accepted");
     assert_eq!(
@@ -182,14 +183,14 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
         Some(SculptFailure::MissingUndoBaseline),
         "a stroke with no undo boundary must be reported, not committed"
     );
-    assert_no_further_output(&worker);
+    assert_no_further_output(&mut worker);
 
     let mesh = quad_mesh(Some("worker-test")).expect("test mesh");
     let mut session = session_for(&mesh);
     session.dirty_stroke = true;
     session.stroke_start_mesh = Some(Arc::new(mesh.clone()));
     session.shadow = Arc::new(RwLock::new(vec![mesh.vertices()[0]]));
-    let worker = SculptWorker::spawn(session);
+    let mut worker = SculptWorker::spawn(session);
     open_queued_stroke(&worker);
     assert!(worker.finish_stroke());
     assert_eq!(
@@ -197,7 +198,7 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
         Some(SculptFailure::VertexCountChanged),
         "a shadow with the wrong shape must be reported, not committed"
     );
-    assert_no_further_output(&worker);
+    assert_no_further_output(&mut worker);
 }
 
 #[test]
@@ -206,7 +207,7 @@ fn finish_with_a_poisoned_pick_lock_publishes_no_completion_and_stops_the_worker
     let mut session = session_for(&mesh);
     session.dirty_stroke = true;
     session.stroke_start_mesh = Some(Arc::new(mesh));
-    let worker = SculptWorker::spawn(session);
+    let mut worker = SculptWorker::spawn(session);
     let pick = Arc::clone(&worker.state.pick);
     let poison = thread::spawn(move || {
         let _guard = pick.write().expect("pick lock");
@@ -223,31 +224,35 @@ fn finish_with_a_poisoned_pick_lock_publishes_no_completion_and_stops_the_worker
         worker.take_completion().is_none(),
         "a poisoned pick state must not publish a completion"
     );
-    assert_no_further_output(&worker);
+    assert_no_further_output(&mut worker);
 }
 
 #[test]
 fn worker_passes_its_cancellation_token_into_the_kernel() {
-    let mut worker = test_worker();
-    let shadow = worker.shadow();
+    let mesh = quad_mesh(Some("worker-test")).expect("test mesh");
+    let shadow = Arc::new(RwLock::new(mesh.vertices().to_vec()));
+    let mut session = session_for(&mesh);
+    session.shadow = Arc::clone(&shadow);
     let before = shadow.read().expect("the display shadow").clone();
+    let (entered_tx, entered_rx) = std::sync::mpsc::channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let mut worker = SculptWorker::spawn_for_tests_with_geometry_hook(session, move || {
+        entered_tx.send(()).expect("signal geometry entry");
+        release_rx
+            .recv()
+            .expect("wait for cancellation before kernel");
+    });
 
-    // Hold the shadow so the dab parks before the kernel.
-    let held = shadow
-        .write()
-        .expect("the test holds the shadow write lock");
     assert!(worker.try_apply(dab(), BrushMode::Add));
-    assert!(
-        worker.wait_until_active(Duration::from_secs(2)),
-        "the worker has to pick the dab up"
-    );
-    // Let the worker park on the held shadow.
-    thread::sleep(Duration::from_millis(200));
+    entered_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("the worker must reach the geometry update");
     worker.state.stopping.store(true, Ordering::Release);
-    drop(held);
+    release_tx
+        .send(())
+        .expect("release the worker into the kernel");
 
-    wait_for_worker_stop(&worker);
-    drop(worker.worker_thread.take().expect("worker thread").join());
+    wait_for_worker_stop(&mut worker);
 
     let after = shadow.read().expect("the display shadow").clone();
     assert_eq!(after.len(), before.len());
@@ -267,13 +272,13 @@ fn worker_passes_its_cancellation_token_into_the_kernel() {
 
 #[test]
 fn stopping_before_a_queued_dab_discards_the_command() {
-    let worker = test_worker();
+    let mut worker = test_worker();
     let shadow = worker.shadow();
     let before = shadow.read().expect("the display shadow").clone();
     worker.state.stopping.store(true, Ordering::Release);
     assert!(worker.try_apply(dab(), BrushMode::Add));
     assert!(worker.wait_until_idle(Duration::from_secs(2)));
-    wait_for_worker_stop(&worker);
+    wait_for_worker_stop(&mut worker);
     assert!(worker.take_error().is_none());
     assert!(worker.take_update().is_none());
     assert!(worker.take_completion().is_none());

@@ -12,10 +12,10 @@ targeted execution harder, and new tests could choose any of three layouts.
 ## Decision
 
 Unit tests for module `foo` live in `foo/tests.rs`, splitting into
-`foo/tests/<topic>.rs` when the file exceeds 600 lines. `*_tests.rs` names are
+`foo/tests/<topic>.rs` when the file exceeds 550 lines. `*_tests.rs` names are
 not allowed. Integration tests live in `crates/<crate>/tests/`. Shared fixtures
 live in the crate's `test_support` module or an integration-test support
-module. Test files stay at or below 600 lines and test functions at or below 100
+module. Test files stay at or below 550 lines and test functions at or below 100
 lines. `scripts/check-test-layout.py` enforces these limits in CI.
 
 ## Consequences

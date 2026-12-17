@@ -15,7 +15,7 @@ use crate::align::state::FittedAlignment;
 use crate::align::worker::AlignOutcome;
 use crate::app::OccluViewApp;
 use crate::app::SceneContext;
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::test_support::{named_scene, push_named_layer, test_app};
 
 pub(super) fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let mut app = test_app(name);

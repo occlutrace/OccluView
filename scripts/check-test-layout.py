@@ -3,8 +3,10 @@
 
 Rules:
 - No Rust source file is named ``*_tests.rs``.
-- Test files stay at or below 600 lines.
+- Test files stay at or below 550 lines.
 - ``#[test]`` functions stay at or below 100 lines.
+- Test files do not poll with ``thread::sleep``, ``thread::park_timeout`` or
+  ``yield_now``.
 """
 
 from __future__ import annotations
@@ -14,11 +16,18 @@ import re
 import sys
 from pathlib import Path
 
-MAX_TEST_FILE_LINES = 600
+from checker_common import mask_comments_and_strings
+
+MAX_TEST_FILE_LINES = 550
 MAX_TEST_FUNCTION_LINES = 100
 SKIPPED_DIRECTORIES = {"target", ".git"}
 TEST_ATTRIBUTE = re.compile(r"#\s*\[\s*test\s*\]")
 FUNCTION = re.compile(r"\bfn\s+([A-Za-z_][A-Za-z0-9_]*)\b")
+INLINE_TEST_MODULE = re.compile(
+    r"#\s*\[\s*cfg\s*\([^\]]*\btest\b[^\]]*\)\s*\]\s*(?:#\s*\[[^\]]*\]\s*)*"
+    r"(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+[A-Za-z_][A-Za-z0-9_]*\s*\{"
+)
+FORBIDDEN_TEST_WAIT = re.compile(r"\b(?:sleep|park_timeout|yield_now)\s*\(")
 
 
 def source_files(root: Path) -> list[Path]:
@@ -38,9 +47,6 @@ def is_test_file(relative: Path) -> bool:
         part
         in {
             "tests",
-            "primary_ui_tests",
-            "tool_cross_tests",
-            "input_ownership_tests",
             "test_support",
         }
         for part in relative.parts
@@ -53,80 +59,6 @@ def is_test_file(relative: Path) -> bool:
         or name.startswith("test_")
         or name == "test_support.rs"
     )
-
-
-def mask_comments_and_strings(text: str) -> str:  # noqa: PLR0912, PLR0915
-    """Replace comments and string literals with spaces, preserving newlines."""
-    out = list(text)
-    length = len(text)
-
-    def blank(start: int, end: int) -> None:
-        for index in range(start, min(end, length)):
-            if out[index] != "\n":
-                out[index] = " "
-
-    index = 0
-    while index < length:
-        char = text[index]
-        if char == "/" and index + 1 < length and text[index + 1] == "/":
-            end = text.find("\n", index)
-            end = length if end == -1 else end
-            blank(index, end)
-            index = end
-            continue
-        if char == "/" and index + 1 < length and text[index + 1] == "*":
-            depth = 1
-            end = index + 2
-            while end < length and depth:
-                if text.startswith("/*", end):
-                    depth += 1
-                    end += 2
-                elif text.startswith("*/", end):
-                    depth -= 1
-                    end += 2
-                else:
-                    end += 1
-            blank(index, end)
-            index = end
-            continue
-        if char == "r" or (char == "b" and index + 1 < length and text[index + 1] == "r"):
-            cursor = index + 1 if char == "r" else index + 2
-            hashes = 0
-            while cursor < length and text[cursor] == "#":
-                hashes += 1
-                cursor += 1
-            if cursor < length and text[cursor] == '"':
-                terminator = '"' + "#" * hashes
-                end = text.find(terminator, cursor + 1)
-                end = length if end == -1 else end + len(terminator)
-                blank(index, end)
-                index = end
-                continue
-        if char == '"':
-            end = index + 1
-            while end < length:
-                if text[end] == "\\":
-                    end += 2
-                    continue
-                if text[end] == '"':
-                    end += 1
-                    break
-                end += 1
-            blank(index, end)
-            index = end
-            continue
-        if char == "'":
-            end = index + 1
-            if end < length and text[end] == "\\":
-                end += 2
-            else:
-                end += 1
-            if end < length and text[end] == "'":
-                blank(index, end + 1)
-                index = end + 1
-                continue
-        index += 1
-    return "".join(out)
 
 
 def test_function_lengths(text: str) -> list[tuple[str, int, int]]:
@@ -192,6 +124,27 @@ def violations_in_file(path: Path, root: Path) -> list[str]:
                     f"{relative}:{start}: test {name} is {length} lines "
                     f"(limit {MAX_TEST_FUNCTION_LINES})"
                 )
+        masked = mask_comments_and_strings(text)
+        wait = FORBIDDEN_TEST_WAIT.search(masked)
+        if wait is not None:
+            line = masked.count("\n", 0, wait.start()) + 1
+            problems.append(
+                f"{relative}:{line}: timed wait/poll in a test; use an event, channel or condvar"
+            )
+    else:
+        masked = mask_comments_and_strings(text)
+        inline = INLINE_TEST_MODULE.search(masked)
+        if inline is not None:
+            line = masked.count("\n", 0, inline.start()) + 1
+            problems.append(
+                f"{relative}:{line}: inline test module in a production file; move it to tests.rs"
+            )
+        test_attribute = TEST_ATTRIBUTE.search(masked)
+        if test_attribute is not None:
+            line = masked.count("\n", 0, test_attribute.start()) + 1
+            problems.append(
+                f"{relative}:{line}: #[test] in a production file; move it to a test file"
+            )
     return problems
 
 

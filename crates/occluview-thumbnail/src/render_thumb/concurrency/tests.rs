@@ -2,23 +2,14 @@
 
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use super::job_gate::default_thumbnail_job_capacity;
+use super::renderer_pool::{ThumbnailRendererLease, default_thumbnail_renderer_pool_size};
 use super::*;
 
 mod capacity_tests {
     use super::*;
-
-    fn wait_for_queued_jobs(gate: &ThumbnailJobGate, expected: usize) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            if lock_recover(&gate.inner.state).waiters.len() == expected {
-                return;
-            }
-            assert!(Instant::now() < deadline, "thumbnail job did not queue");
-            std::thread::yield_now();
-        }
-    }
 
     #[test]
     fn shell_renderer_parallelism_stays_inside_the_process_budget() {
@@ -45,26 +36,40 @@ mod capacity_tests {
             .expect("initial permit");
         let (order_tx, order_rx) = mpsc::channel();
         let (release_first_tx, release_first_rx) = mpsc::channel();
+        let (first_queued_tx, first_queued_rx) = mpsc::channel();
+        let (second_queued_tx, second_queued_rx) = mpsc::channel();
 
         let first_gate = gate.clone();
         let first_tx = order_tx.clone();
         let first = std::thread::spawn(move || {
             let _permit = first_gate
-                .acquire_timeout(Duration::from_secs(5))
+                .acquire_timeout_observed(Duration::from_secs(5), || {
+                    first_queued_tx
+                        .send(())
+                        .expect("signal first waiter queued");
+                })
                 .expect("first queued permit");
             first_tx.send(1_u8).expect("record first acquisition");
             release_first_rx.recv().expect("release first waiter");
         });
-        wait_for_queued_jobs(&gate, 1);
+        first_queued_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("first waiter must queue");
 
         let second_gate = gate.clone();
         let second = std::thread::spawn(move || {
             let _permit = second_gate
-                .acquire_timeout(Duration::from_secs(5))
+                .acquire_timeout_observed(Duration::from_secs(5), || {
+                    second_queued_tx
+                        .send(())
+                        .expect("signal second waiter queued");
+                })
                 .expect("second queued permit");
             order_tx.send(2_u8).expect("record second acquisition");
         });
-        wait_for_queued_jobs(&gate, 2);
+        second_queued_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("second waiter must queue");
 
         drop(held);
         assert_eq!(order_rx.recv_timeout(Duration::from_secs(5)), Ok(1));
@@ -86,7 +91,7 @@ mod capacity_tests {
             "the held lane leaves no second permit"
         );
         assert!(
-            lock_recover(&gate.inner.state).waiters.is_empty(),
+            gate.waiters_are_empty(),
             "a timed-out waiter must leave the queue so later waiters can pass"
         );
         drop(held);
@@ -128,7 +133,7 @@ mod poison_recovery_tests {
     #[test]
     fn poisoned_job_gate_still_acquires_and_releases() {
         let gate = ThumbnailJobGate::new(1);
-        poison(&gate.inner.state);
+        gate.poison_state_for_test();
 
         let permit = gate.acquire_timeout(Duration::from_secs(1));
         assert!(
@@ -222,10 +227,8 @@ mod panic_recovery_tests {
     use crate::render_thumb::ThumbnailAttempt;
     use crate::render_thumb::cache::{ThumbnailRequestKey, ThumbnailStreamCacheKey};
 
-    use super::super::{
-        ThumbnailJobGate, ThumbnailJobOutcome, render_coalesced_thumbnail,
-        run_thumbnail_job_with_permit,
-    };
+    use super::super::test_support::render_coalesced_thumbnail;
+    use super::super::{ThumbnailJobGate, ThumbnailJobOutcome, run_thumbnail_job_with_permit};
 
     #[test]
     fn a_panicking_worker_releases_its_lane_and_reports_failed() {
@@ -457,17 +460,17 @@ mod renderer_pool_recovery_tests {
 }
 
 mod one_budget_tests {
+    use std::sync::{Arc, mpsc};
     use std::time::{Duration, Instant};
 
-    use super::super::{
-        ThumbnailJobGate, ThumbnailJobOutcome, ThumbnailJobProgress,
-        default_thumbnail_job_capacity, run_thumbnail_job_within,
-    };
+    use super::super::job_gate::default_thumbnail_job_capacity;
+    use super::super::test_support::run_thumbnail_job_within_observed;
+    use super::super::{ThumbnailJobGate, ThumbnailJobOutcome};
 
     #[test]
     fn a_wait_for_a_slot_comes_out_of_the_request_budget() {
         let budget = Duration::from_millis(600);
-        let gate = ThumbnailJobGate::new(default_thumbnail_job_capacity());
+        let gate = Arc::new(ThumbnailJobGate::new(default_thumbnail_job_capacity()));
         let capacity = default_thumbnail_job_capacity();
         let hold_deadline = Instant::now() + Duration::from_secs(30);
         let mut held = Vec::new();
@@ -481,22 +484,48 @@ mod one_budget_tests {
             capacity,
             "the test must hold every lane to force the slot wait"
         );
-        let release_at = Instant::now() + Duration::from_millis(400);
-        std::thread::spawn(move || {
-            std::thread::sleep(release_at.saturating_duration_since(Instant::now()));
+        let (release_tx, release_rx) = mpsc::channel::<()>();
+        let release_thread = std::thread::spawn(move || {
+            release_rx.recv().expect("release held permits");
             drop(held);
         });
-
+        let (work_started_tx, work_started_rx) = mpsc::channel::<()>();
+        let (work_release_tx, work_release_rx) = mpsc::channel::<()>();
+        let (queued_tx, queued_rx) = mpsc::channel::<()>();
+        let (outcome_tx, outcome_rx) = mpsc::channel();
+        let job_gate = Arc::clone(&gate);
+        let job = std::thread::spawn(move || {
+            let outcome: ThumbnailJobOutcome<()> = run_thumbnail_job_within_observed(
+                &job_gate,
+                budget,
+                move || queued_tx.send(()).expect("signal job waiter queued"),
+                move |_progress| {
+                    work_started_tx.send(()).expect("signal work start");
+                    work_release_rx.recv().expect("release work");
+                },
+            );
+            outcome_tx.send(outcome).expect("send outcome");
+        });
+        queued_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("job waiter must queue");
         let started = Instant::now();
-        let outcome: ThumbnailJobOutcome<()> =
-            run_thumbnail_job_within(&gate, budget, |progress| {
-                std::thread::sleep(Duration::from_millis(500));
-                drop(progress.send(ThumbnailJobProgress::Finished(())));
-            });
+        release_tx.send(()).expect("release the slot");
+        work_started_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("work must start after the slot frees");
+        let outcome = outcome_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("job must finish within its budget");
         let elapsed = started.elapsed();
+        work_release_tx.send(()).expect("release the work");
+        job.join().expect("job thread");
+        release_thread.join().expect("release thread");
         assert!(
-            matches!(outcome, ThumbnailJobOutcome::SetupTimedOut)
-                || matches!(outcome, ThumbnailJobOutcome::RenderTimedOut),
+            matches!(
+                outcome,
+                ThumbnailJobOutcome::SetupTimedOut | ThumbnailJobOutcome::RenderTimedOut
+            ),
             "the work outlasts the budget, so the caller must give up"
         );
         assert!(

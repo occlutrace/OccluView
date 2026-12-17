@@ -37,7 +37,7 @@ fn sculpt_rays_include_visible_geometry_behind_the_orbital_eye() -> anyhow::Resu
     };
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
     assert!(crate::viewer::pick_scene_point(&camera, rect, rect.center(), &scene).is_some());
-    let mut app = crate::app::app_test_support::test_app("sculpt-behind-eye");
+    let mut app = crate::app::test_support::test_app("sculpt-behind-eye");
     app.workspace.scenes[0].document.scene = Some(scene.into());
     app.workspace.scenes[0].render.camera = Some(camera);
     let ctx = egui::Context::default();

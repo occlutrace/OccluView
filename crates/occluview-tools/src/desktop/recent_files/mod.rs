@@ -6,6 +6,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(any(test, feature = "test-support"))]
+mod test_support;
+
 const NATIVE_V2_HEADER: &str = "\0occluview-recent-v2:";
 
 const NATIVE_V2_VERSION: u8 = 2;
@@ -46,7 +49,9 @@ enum NativeRecentFilesV2 {
 /// version, another platform's envelope, or malformed data; callers must leave
 /// the stored file untouched until an explicit clear.
 pub enum RecentFilesDecode {
+    /// Stored text decoded into a recent-file list.
     Supported(RecentFiles),
+    /// Storage uses an unsupported version, platform envelope, or encoding.
     Unsupported,
 }
 
@@ -153,11 +158,6 @@ impl RecentFiles {
             }
         }
         recent
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn push<P: Into<PathBuf>>(&mut self, path: P) {
-        self.push_paths(&[path.into()]);
     }
 
     /// Move the group to the front, drop an identical group, truncate to the limit; empty

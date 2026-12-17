@@ -1,7 +1,7 @@
 //! Split non-manifold edges and bowtie vertices.
 
 use super::{RepairReport, edge_incidence, triangle_area_f64};
-use crate::pinch::{push_duplicate_vertex, split_vertex_fans};
+use crate::topology::pinch::{push_duplicate_vertex, split_vertex_fans};
 use crate::{MeshEditBuffers, MeshEditError};
 
 /// Split each edge with more than two faces, keeping the two largest by area on the original edge.

@@ -1,0 +1,300 @@
+use super::*;
+
+#[test]
+fn coincident_positions_share_a_cell_and_non_finite_maps_to_origin() {
+    let origin = [0.0_f32, 0.0, 0.0];
+    let inside = [COINCIDENT_POSITION_EPS_MM * 0.4, 0.0, 0.0];
+    let outside = [COINCIDENT_POSITION_EPS_MM * 4.0, 0.0, 0.0];
+
+    assert_eq!(
+        coincident_position_key(origin),
+        coincident_position_key(inside),
+        "positions inside the tolerance must be one point"
+    );
+    assert_ne!(
+        coincident_position_key(origin),
+        coincident_position_key(outside),
+        "positions well outside it must not be"
+    );
+    assert_eq!(
+        coincident_position_key([f32::NAN, f32::INFINITY, 0.0]),
+        [0, 0, 0]
+    );
+}
+
+#[test]
+fn degenerate_gate_matches_the_accumulator() {
+    let right: [f32; 3] = [0.0, 0.0, 0.0];
+    let sliver: [f32; 3] = [1e-6, 0.0, 0.0];
+    let third: [f32; 3] = [0.0, 1.0, 0.0];
+    let positions = [right, sliver, third];
+    let normals =
+        accumulate_smooth_normals(3, &[0, 1, 2], |i| Some(Vec3::from_array(positions[i])));
+    assert_eq!(
+        normals[0],
+        Vec3::ZERO,
+        "a facet below the gate must not contribute a normal"
+    );
+    assert!(
+        facet_contributes_normal(2.0, 1.0),
+        "a healthy facet must contribute"
+    );
+    assert!(
+        !facet_contributes_normal(2.0, 1e-12),
+        "a sliver far below the gate must not contribute"
+    );
+}
+
+#[test]
+fn duplicate_normal_group_past_the_pairwise_limit_averages_each_crease_side() {
+    let count = MAX_PAIRWISE_DUPLICATE_GROUP + 3;
+    let mut out = vec![Vec3::ZERO; count];
+    average_duplicate_normal_group(
+        count,
+        |slot| if slot % 2 == 0 { Vec3::X } else { Vec3::Y },
+        &mut out,
+    );
+    for (slot, normal) in out.iter().enumerate() {
+        let expected = if slot % 2 == 0 { Vec3::X } else { Vec3::Y };
+        assert!(normal.dot(expected) > 0.99, "slot {slot} got {normal:?}");
+    }
+}
+
+#[test]
+fn duplicate_normal_group_leaves_a_zero_source_slot_unchanged() {
+    let mut out = [Vec3::Z; 2];
+    average_duplicate_normal_group(
+        2,
+        |slot| if slot == 0 { Vec3::ZERO } else { Vec3::X },
+        &mut out,
+    );
+    assert_eq!(out[0], Vec3::Z);
+    assert!(out[1].dot(Vec3::X) > 0.99);
+}
+
+#[test]
+fn duplicate_normal_group_ignores_non_finite_sources_and_sums() {
+    let mut pairwise = [Vec3::Y; 3];
+    average_duplicate_normal_group(
+        3,
+        |slot| match slot {
+            0 => Vec3::new(f32::NAN, 0.0, 0.0),
+            1 => Vec3::X,
+            _ => Vec3::new(f32::INFINITY, 0.0, 0.0),
+        },
+        &mut pairwise,
+    );
+    assert_eq!(pairwise, [Vec3::Y, Vec3::X, Vec3::Y]);
+
+    let mut overflow = [Vec3::Y; 2];
+    average_duplicate_normal_group(2, |_| Vec3::splat(3e38), &mut overflow);
+    assert_eq!(overflow, [Vec3::Y; 2]);
+
+    let count = MAX_PAIRWISE_DUPLICATE_GROUP + 1;
+    let mut clustered = vec![Vec3::Y; count];
+    average_duplicate_normal_group(
+        count,
+        |slot| match slot {
+            0 => Vec3::new(f32::NAN, 0.0, 0.0),
+            1 => Vec3::new(f32::INFINITY, 0.0, 0.0),
+            _ => Vec3::X,
+        },
+        &mut clustered,
+    );
+    assert_eq!(clustered[0], Vec3::Y);
+    assert_eq!(clustered[1], Vec3::Y);
+    assert!(clustered[2..].iter().all(|normal| *normal == Vec3::X));
+}
+
+#[test]
+fn closest_segment_parameter_clamps_and_handles_degenerate_segments() {
+    let (middle_t, middle_distance_sq) = closest_param_on_segment_2d(
+        Vec2::new(3.0, 4.0),
+        Vec2::new(0.0, 0.0),
+        Vec2::new(10.0, 0.0),
+    );
+    assert!((middle_t - 0.3).abs() < f32::EPSILON);
+    assert!((middle_distance_sq - 16.0).abs() < f32::EPSILON);
+
+    let (end_t, end_distance_sq) =
+        closest_param_on_segment_2d(Vec2::new(-2.0, 0.0), Vec2::ZERO, Vec2::X);
+    assert!(end_t.abs() < f32::EPSILON);
+    assert!((end_distance_sq - 4.0).abs() < f32::EPSILON);
+
+    let (point_t, point_distance_sq) = closest_param_on_segment_2d(
+        Vec2::new(4.0, 6.0),
+        Vec2::new(1.0, 2.0),
+        Vec2::new(1.0, 2.0),
+    );
+    assert!(point_t.abs() < f32::EPSILON);
+    assert!((point_distance_sq - 25.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn out_of_range_triangle_is_skipped() {
+    let normals = accumulate_smooth_normals(3, &[0, 1, 9], |i| match i {
+        0 => Some(Vec3::X),
+        1 => Some(Vec3::Y),
+        _ => None,
+    });
+    assert_eq!(normals, vec![Vec3::ZERO; 3]);
+}
+
+#[test]
+fn out_of_range_triangle_is_skipped_when_lookup_has_extra_positions() {
+    let positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
+    let normals = accumulate_smooth_normals(2, &[0, 1, 2], |i| positions.get(i).copied());
+    assert_eq!(normals, vec![Vec3::ZERO; 2]);
+}
+
+#[test]
+fn missing_position_skips_the_facet() {
+    let positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
+    let normals = accumulate_smooth_normals(4, &[0, 1, 3], |i| positions.get(i).copied());
+    assert_eq!(normals, vec![Vec3::ZERO; 4]);
+}
+
+#[test]
+fn trailing_partial_index_triple_is_ignored() {
+    let positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
+    let normals = accumulate_smooth_normals(3, &[0, 1, 2, 0, 1], |i| positions.get(i).copied());
+    assert_eq!(normals, vec![Vec3::Z; 3]);
+}
+
+#[test]
+fn non_finite_facet_positions_are_skipped_without_a_normal() {
+    let positions = [Vec3::ZERO, Vec3::X, Vec3::new(f32::NAN, 1.0, 0.0)];
+    let normals = accumulate_smooth_normals(3, &[0, 1, 2], |i| positions.get(i).copied());
+    assert_eq!(normals, vec![Vec3::ZERO; 3]);
+}
+
+#[test]
+fn closest_triangle_feature_is_independent_of_triangle_scale() {
+    for scale in [1e-8, 1e-4, 1.0, 1e8] {
+        let a = DVec3::ZERO;
+        let b = DVec3::X * scale;
+        let c = DVec3::Y * scale;
+        for (query, expected, feature) in [
+            (
+                DVec3::new(0.25, 0.25, 1.0),
+                DVec3::new(0.25, 0.25, 0.0),
+                ClosestTriangleFeature::Face,
+            ),
+            (
+                DVec3::new(0.5, -1.0, 0.0),
+                DVec3::new(0.5, 0.0, 0.0),
+                ClosestTriangleFeature::Edge(0),
+            ),
+        ] {
+            let (closest, actual_feature) = closest_feature_on_triangle(query * scale, a, b, c);
+            assert_eq!(actual_feature, feature, "scale={scale}, query={query}");
+            assert!((closest / scale - expected).length() < 1e-12);
+        }
+    }
+}
+
+#[test]
+fn closest_triangle_feature_reports_each_corner_edge_and_face() {
+    let a = DVec3::ZERO;
+    let b = DVec3::new(2.0, 0.0, 0.0);
+    let c = DVec3::new(0.0, 2.0, 0.0);
+    for (query, expected, feature) in [
+        (
+            DVec3::new(0.5, 0.5, 1.0),
+            DVec3::new(0.5, 0.5, 0.0),
+            ClosestTriangleFeature::Face,
+        ),
+        (
+            DVec3::new(1.0, -1.0, 0.0),
+            DVec3::new(1.0, 0.0, 0.0),
+            ClosestTriangleFeature::Edge(0),
+        ),
+        (
+            DVec3::new(2.0, 2.0, 0.0),
+            DVec3::new(1.0, 1.0, 0.0),
+            ClosestTriangleFeature::Edge(1),
+        ),
+        (
+            DVec3::new(-1.0, 0.5, 0.0),
+            DVec3::new(0.0, 0.5, 0.0),
+            ClosestTriangleFeature::Edge(2),
+        ),
+        (
+            DVec3::new(-1.0, -1.0, 1.0),
+            DVec3::ZERO,
+            ClosestTriangleFeature::Corner(0),
+        ),
+        (
+            DVec3::new(3.0, -1.0, 1.0),
+            b,
+            ClosestTriangleFeature::Corner(1),
+        ),
+        (
+            DVec3::new(-1.0, 3.0, 1.0),
+            c,
+            ClosestTriangleFeature::Corner(2),
+        ),
+    ] {
+        let (closest, actual_feature) = closest_feature_on_triangle(query, a, b, c);
+        assert_eq!(actual_feature, feature, "query {query:?}");
+        assert!(
+            (closest - expected).length() < 1e-12,
+            "query {query:?} got {closest:?}"
+        );
+    }
+}
+
+#[test]
+fn degenerate_triangle_falls_back_to_a_finite_corner_or_edge_point() {
+    let a = DVec3::ZERO;
+    let b = DVec3::new(1.0, 0.0, 0.0);
+    let c = DVec3::new(2.0, 0.0, 0.0);
+    let (closest, feature) = closest_feature_on_triangle(DVec3::new(0.0, 5.0, 0.0), a, b, c);
+    assert!(closest.is_finite());
+    assert!(matches!(
+        feature,
+        ClosestTriangleFeature::Corner(_) | ClosestTriangleFeature::Edge(_)
+    ));
+}
+
+#[test]
+fn facet_gate_rejects_the_exact_floor_and_accepts_the_next_value() {
+    let floor = 2.0_f32 * 2.0 * DEGENERATE_AREA_SIN;
+    assert!(!facet_contributes_normal(2.0, floor));
+    assert!(facet_contributes_normal(
+        2.0,
+        f32::from_bits(floor.to_bits() + 1)
+    ));
+}
+
+#[test]
+fn facet_gate_does_not_overflow_on_large_edges() {
+    assert!(facet_contributes_normal(1.0e20, 1.0e35));
+}
+
+#[test]
+fn coincident_position_key_clamps_large_finite_coordinates() {
+    assert_eq!(
+        coincident_position_key([f32::MAX, f32::MIN, f32::MAX]),
+        [i32::MAX, i32::MIN, i32::MAX]
+    );
+}
+
+#[test]
+fn closest_segment_parameter_survives_large_finite_coordinates() {
+    let (t, distance_sq) =
+        closest_param_on_segment_2d(Vec2::new(5.0e19, 0.0), Vec2::ZERO, Vec2::new(1.0e20, 0.0));
+    assert!((t - 0.5).abs() < 1.0e-6, "t = {t}");
+    assert!(distance_sq.is_finite(), "distance squared = {distance_sq}");
+}
+
+#[test]
+fn closest_segment_parameter_survives_endpoints_beyond_f32_difference_range() {
+    let (t, distance_sq) = closest_param_on_segment_2d(
+        Vec2::ZERO,
+        Vec2::new(-f32::MAX, 0.0),
+        Vec2::new(f32::MAX, 0.0),
+    );
+    assert!((t - 0.5).abs() <= f32::EPSILON, "t = {t}");
+    assert_eq!(distance_sq, 0.0);
+}

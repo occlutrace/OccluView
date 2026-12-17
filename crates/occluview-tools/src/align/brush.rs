@@ -17,17 +17,22 @@ const DEFAULT_AUTO_RADIUS_MM: f32 = 3.0;
 /// Radius change per wheel notch in millimeters.
 const WHEEL_STEP_MM: f32 = 0.25;
 
+/// Which scans of the pair the exclusion brush paints.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BrushTarget {
+    /// Paint both scans of the pair.
     #[default]
     Both,
+    /// Paint only the moving scan.
     Moving,
+    /// Paint only the fixed scan.
     Fixed,
 }
 
 impl BrushTarget {
     pub(in crate::align) const ALL: [Self; 3] = [Self::Both, Self::Moving, Self::Fixed];
 
+    /// Scans this target paints, in a fixed display order.
     pub fn sides(self) -> &'static [AlignSide] {
         match self {
             Self::Both => &AlignSide::BOTH,
@@ -45,6 +50,7 @@ impl BrushTarget {
     }
 }
 
+/// Exclusion brush settings and armed state for mark strokes.
 #[derive(Clone, Copy, Debug)]
 pub struct AlignBrush {
     armed: bool,
@@ -67,14 +73,17 @@ impl Default for AlignBrush {
 }
 
 impl AlignBrush {
+    /// Whether brush strokes currently mark the scans.
     pub fn is_armed(self) -> bool {
         self.armed
     }
 
+    /// Arm or disarm the brush.
     pub fn set_armed(&mut self, armed: bool) {
         self.armed = armed;
     }
 
+    /// Scan or scans the brush paints.
     pub fn target(self) -> BrushTarget {
         self.target
     }
@@ -83,10 +92,12 @@ impl AlignBrush {
         self.target = target;
     }
 
+    /// Switch the painted target between moving and fixed; `Both` stays.
     pub fn swap_target(&mut self) {
         self.target = self.target.swapped();
     }
 
+    /// Restore the default target of both scans.
     pub fn reset_target(&mut self) {
         self.target = BrushTarget::default();
     }
@@ -104,14 +115,17 @@ impl AlignBrush {
         self.inverse != shift
     }
 
+    /// Brush radius for manual strokes, in millimeters.
     pub fn radius_mm(self) -> f32 {
         self.radius_mm
     }
 
+    /// Set the manual brush radius, clamped to the allowed range.
     pub fn set_radius_mm(&mut self, radius_mm: f32) {
         self.radius_mm = clamp_radius(radius_mm, DEFAULT_RADIUS_MM);
     }
 
+    /// Brush radius for automatic marking, in millimeters.
     pub fn auto_radius_mm(self) -> f32 {
         self.auto_radius_mm
     }
@@ -120,6 +134,7 @@ impl AlignBrush {
         self.auto_radius_mm = clamp_radius(radius_mm, DEFAULT_AUTO_RADIUS_MM);
     }
 
+    /// Change the manual radius by wheel notches; non-finite input is ignored.
     pub fn nudge_radius(&mut self, notches: f32) {
         if !notches.is_finite() {
             return;

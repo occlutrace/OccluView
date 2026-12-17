@@ -16,8 +16,8 @@ use crate::measure::tool::MeasureMode;
 use crate::mesh_editor::overlay::EditorTab;
 
 use super::OccluViewApp;
-use super::app_test_support;
 use super::state_ui::{AppErrorAction, AppErrorDialog};
+use super::test_support;
 
 #[path = "accessibility/controls.rs"]
 mod controls;
@@ -227,7 +227,7 @@ fn assert_disabled(controls: &[AccessibleControl], name: &str) {
 fn app_with_scene(ctx: &egui::Context) -> OccluViewApp {
     let mut app = OccluViewApp::new_for_tests(ctx.clone());
     app.workspace.scenes[0].document.scene =
-        Some(app_test_support::named_scene("Upper arch", 0.0).into());
+        Some(test_support::named_scene("Upper arch", 0.0).into());
     app
 }
 

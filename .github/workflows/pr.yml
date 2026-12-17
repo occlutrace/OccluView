@@ -98,11 +98,12 @@ jobs:
           toolchain: "1.98.0"
           components: llvm-tools-preview
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-      - name: Install cargo-llvm-cov
-        run: cargo install cargo-llvm-cov --version 0.9.4 --locked
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-llvm-cov@0.9.4
       - name: Collect coverage
         run: |
-          cargo llvm-cov --workspace --all-targets --locked --lcov --output-path lcov.info
+          cargo llvm-cov --workspace --lib --locked --lcov --output-path lcov.info
           cargo llvm-cov report --summary-only --json --output-path coverage.json
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:

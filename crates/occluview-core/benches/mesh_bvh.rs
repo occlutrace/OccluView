@@ -8,7 +8,7 @@
 
 use std::hint::black_box;
 
-use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
+use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
 use glam::Vec3;
 use occluview_core::{Mesh, Vertex};
 
@@ -53,7 +53,8 @@ fn bench_bvh_build(c: &mut Criterion) {
 
 fn bvh_build_benchmark(c: &mut Criterion, vertices: Vec<Vertex>, indices: Vec<u32>) {
     let origin = Vec3::new(SIDE as f32 * 0.5, SIDE as f32 * 0.5, 10.0);
-    c.bench_function("mesh_bvh_build_64k_triangles", |b| {
+    let mut group = c.benchmark_group("core");
+    group.bench_function(BenchmarkId::new("mesh", "bvh_build_64k_triangles"), |b| {
         b.iter_batched(
             || {
                 Mesh::new(
@@ -72,6 +73,7 @@ fn bvh_build_benchmark(c: &mut Criterion, vertices: Vec<Vertex>, indices: Vec<u3
             BatchSize::SmallInput,
         );
     });
+    group.finish();
 }
 
 fn bench_ray_pick(c: &mut Criterion) {
@@ -85,11 +87,13 @@ fn bench_ray_pick(c: &mut Criterion) {
     };
     mesh.warm_bvh();
     let origin = Vec3::new(SIDE as f32 * 0.5, SIDE as f32 * 0.5, 10.0);
-    c.bench_function("mesh_ray_pick_warm_bvh", |b| {
+    let mut group = c.benchmark_group("core");
+    group.bench_function(BenchmarkId::new("mesh", "ray_pick_warm_bvh"), |b| {
         b.iter(|| {
             let _ = black_box(mesh.pick_ray_local(origin, -Vec3::Z, |_| true));
         });
     });
+    group.finish();
 }
 
 criterion_group!(benches, bench_bvh_build, bench_ray_pick);

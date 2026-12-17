@@ -61,7 +61,7 @@ pub(super) fn write_mesh<W: Write>(
                 writer,
                 "vt {} {}",
                 vertex.uv[0],
-                crate::texture_coordinates::flip_vertical(vertex.uv)[1],
+                crate::support::texture_coordinates::flip_vertical(vertex.uv)[1],
             )?;
         }
     }

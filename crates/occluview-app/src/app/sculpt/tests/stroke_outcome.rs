@@ -16,8 +16,9 @@ use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
 
 use crate::app::OccluViewApp;
-use crate::app::app_test_support::test_app;
-use crate::sculpt::kernel::{BrushMode, BrushSession, BrushStroke};
+use crate::app::test_support::test_app;
+use crate::sculpt::kernel::test_support::BrushStroke;
+use crate::sculpt::kernel::{BrushMode, BrushSession};
 use crate::sculpt::tool::{SculptSession, StrokeState};
 use crate::sculpt::worker::{SculptFailure, SculptWorker};
 
@@ -35,7 +36,7 @@ fn additive_stroke() -> BrushStroke {
 fn spawn_sculpt_worker(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     mesh.warm_bvh();
     let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh)).expect("prepare");
-    SculptWorker::spawn(SculptSession {
+    SculptWorker::spawn_for_tests(SculptSession {
         layer_id,
         topology_id: mesh.topology_id(),
         session: brush,

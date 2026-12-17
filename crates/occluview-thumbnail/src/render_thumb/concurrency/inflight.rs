@@ -5,9 +5,6 @@ use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Instant;
 
-#[cfg(test)]
-use std::time::Duration;
-
 use super::super::{ThumbnailAttempt, ThumbnailRequestKey};
 use super::lock_recover;
 
@@ -99,38 +96,13 @@ fn wait_for_inflight_thumbnail_by(
     }
 }
 
-#[cfg(test)]
-fn test_deadline_after(timeout: Duration) -> Instant {
-    let now = Instant::now();
-    now.checked_add(timeout).unwrap_or(now)
-}
-
-#[cfg(test)]
-pub(in crate::render_thumb) fn render_coalesced_thumbnail(
-    key: ThumbnailRequestKey,
-    timeout: Duration,
-    render: impl FnOnce() -> ThumbnailAttempt,
-) -> ThumbnailAttempt {
-    render_coalesced_thumbnail_by_inner(key, test_deadline_after(timeout), render, || {})
-}
-
-#[cfg(test)]
-pub(in crate::render_thumb) fn render_coalesced_thumbnail_with_follower_notice(
-    key: ThumbnailRequestKey,
-    timeout: Duration,
-    render: impl FnOnce() -> ThumbnailAttempt,
-    on_follower_wait: impl FnOnce(),
-) -> ThumbnailAttempt {
-    render_coalesced_thumbnail_by_inner(key, test_deadline_after(timeout), render, on_follower_wait)
-}
-
 /// Run or join a coalesced render until a deadline fixed by the caller.
 pub(in crate::render_thumb) fn render_coalesced_thumbnail_by(
     key: ThumbnailRequestKey,
     deadline: Instant,
     render: impl FnOnce() -> ThumbnailAttempt,
 ) -> ThumbnailAttempt {
-    render_coalesced_thumbnail_by_inner(key, deadline, render, || {})
+    render_coalesced_thumbnail_by_inner(key, deadline, render)
 }
 
 fn attempt_before(deadline: Instant, result: ThumbnailAttempt) -> ThumbnailAttempt {
@@ -145,7 +117,6 @@ fn render_coalesced_thumbnail_by_inner(
     key: ThumbnailRequestKey,
     deadline: Instant,
     render: impl FnOnce() -> ThumbnailAttempt,
-    on_follower_wait: impl FnOnce(),
 ) -> ThumbnailAttempt {
     // Followers inherit the leader's verdict; a timeout reports transient failure.
     match acquire_inflight_thumbnail(&key) {
@@ -163,7 +134,6 @@ fn render_coalesced_thumbnail_by_inner(
         InflightThumbnailLease::Follower(entry) => {
             // Drop this call's producer closure, which owns its copy of the input, while waiting.
             drop(render);
-            on_follower_wait();
             if let Some(result) = wait_for_inflight_thumbnail_by(&entry, deadline) {
                 attempt_before(deadline, result)
             } else {

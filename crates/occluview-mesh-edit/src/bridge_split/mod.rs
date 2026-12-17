@@ -11,6 +11,7 @@ mod planar_geometry;
 mod rims;
 mod types;
 mod validate;
+pub(crate) mod world_bridge_split;
 
 pub use operation::{split_bridge, split_bridge_surface};
 pub use types::{BridgeSplitReport, BridgeSplitRequest, BridgeSplitResult, SurfaceSplitResult};

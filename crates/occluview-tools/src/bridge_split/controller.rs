@@ -32,10 +32,12 @@ impl BridgeSplitController {
         }
     }
 
+    /// Current session state: mode, target, kerf, preview and failure.
     pub fn session(&self) -> &BridgeSplitSession {
         &self.session
     }
 
+    /// Mutable access to the session state.
     pub fn session_mut(&mut self) -> &mut BridgeSplitSession {
         &mut self.session
     }
@@ -45,6 +47,8 @@ impl BridgeSplitController {
         &mut self.worker
     }
 
+    /// Start a session on `entry`: capture its target, cancel the worker, snapshot the
+    /// source mesh and reset the session.
     pub fn start(&mut self, entry: &SceneMesh) {
         let target = BridgeSplitTarget::capture(entry);
         self.worker.cancel();
@@ -56,6 +60,8 @@ impl BridgeSplitController {
         self.session.start(target);
     }
 
+    /// Ask the worker to warm the source BVH when a session is active; `wake` is called
+    /// once warm-up finishes.
     pub fn warm_source(&self, wake: Arc<dyn Fn() + Send + Sync>) {
         if let (Some(source), Some(guard)) = (self.source.as_ref(), self.session.warm_guard()) {
             self.worker
@@ -63,6 +69,8 @@ impl BridgeSplitController {
         }
     }
 
+    /// Submit the session's pending request when `entry` still matches the session and
+    /// source targets; returns whether the worker accepted it.
     pub fn submit_current_request(&mut self, entry: &SceneMesh) -> bool {
         let live_target = BridgeSplitTarget::capture(entry);
         let Some(session_target) = self.session.target() else {
@@ -104,6 +112,8 @@ impl BridgeSplitController {
         }
     }
 
+    /// Apply finished job outputs and warm failures from the worker; returns whether the
+    /// session changed.
     pub fn poll(&mut self, live_target: Option<BridgeSplitTarget>) -> bool {
         let mut changed = false;
         for output in self.worker.poll() {
@@ -117,6 +127,7 @@ impl BridgeSplitController {
         changed
     }
 
+    /// Drop the source snapshot and cancel the session and worker.
     pub fn cancel(&mut self) {
         self.source = None;
         self.session.cancel();

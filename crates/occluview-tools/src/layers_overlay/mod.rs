@@ -65,28 +65,37 @@ pub fn current_panel_rect(
 /// Row edits and scene actions collected from one panel pass, for the owner to apply after drawing.
 #[derive(Default)]
 pub struct LayerOverlayChanges {
+    /// Layer context-menu action collected this pass, if any.
     pub context_request: Option<LayerContextRequest>,
+    /// Visibility, opacity, and tint edits produced by layer rows.
     pub layer_edits: Vec<LayerRowChange>,
     /// Generic layer focus; does not start or retarget a mesh-edit session.
     pub focused_layer_id: Option<SceneMeshId>,
+    /// Scene tab or layer transfer action collected this pass.
     pub scene_action: Option<LayerOverlaySceneAction>,
+    /// Drag source when a layer drag started this pass.
     pub drag_started: Option<LayerDragSource>,
     /// Tab rectangles, so the app routes drops without owning mutations.
     pub scene_tab_rects: Vec<(u64, egui::Rect)>,
+    /// Rectangle of the new-scene button, when shown.
     pub scene_create_rect: Option<egui::Rect>,
 }
 
 /// A scene tab supplied by the workspace owner.
 #[derive(Clone, Copy)]
 pub struct LayerSceneTab<'a> {
+    /// Stable identity of the scene shown in the tab.
     pub id: u64,
+    /// Display name of the tab.
     pub name: &'a str,
 }
 
 /// Scene tabs and the active scene, supplied by the workspace owner.
 #[derive(Clone, Copy)]
 pub struct LayerSceneTabs<'a> {
+    /// Tabs in display order.
     pub scenes: &'a [LayerSceneTab<'a>],
+    /// Identifier of the currently active scene.
     pub active_scene_id: u64,
     /// Whether a new scene can be created; the footer shows its button.
     pub can_create: bool,
@@ -96,14 +105,22 @@ pub struct LayerSceneTabs<'a> {
 /// transfer a layer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayerOverlaySceneAction {
+    /// Switch to the scene with this id.
     Activate(u64),
+    /// Close the scene with this id.
     Close(u64),
+    /// Create a new scene.
     Create,
+    /// Move a layer into a newly created scene.
     TransferToNew {
+        /// Layer to move into the new scene.
         layer_id: SceneMeshId,
     },
+    /// Move a layer into another existing scene.
     Transfer {
+        /// Layer being moved between scenes.
         layer_id: SceneMeshId,
+        /// Destination scene identifier.
         scene_id: u64,
     },
 }
@@ -111,9 +128,13 @@ pub enum LayerOverlaySceneAction {
 /// Source identity for a layer drag; the label and tint come from the row.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayerDragSource {
+    /// Scene containing the dragged layer.
     pub scene_id: u64,
+    /// Layer being dragged.
     pub layer_id: SceneMeshId,
+    /// Row label shown for the dragged layer.
     pub label: String,
+    /// Tint color of the dragged layer as RGBA channels.
     pub tint: [f32; crate::ui::palette::RGBA_CHANNELS],
 }
 
@@ -128,13 +149,21 @@ pub struct LayerContactRows<'a> {
 
 /// Inputs for drawing the Layers panel.
 pub struct LayerPanelRequest<'a> {
+    /// Area in which the panel is laid out.
     pub viewport_rect: egui::Rect,
+    /// Scene whose layers are listed.
     pub scene: &'a Scene,
+    /// Source paths used to label layers.
     pub paths: &'a [PathBuf],
+    /// Layer open in the mesh editor, if any.
     pub active_layer_id: Option<SceneMeshId>,
+    /// Layer with generic Layers focus, if any.
     pub focused_layer_id: Option<SceneMeshId>,
+    /// Scene tabs and footer buttons; `None` hides the footer.
     pub scene_tabs: Option<&'a LayerSceneTabs<'a>>,
+    /// Contact state for each layer row.
     pub contacts: LayerContactRows<'a>,
+    /// Locale used for labels and hints.
     pub locale: &'a LocaleManager,
 }
 

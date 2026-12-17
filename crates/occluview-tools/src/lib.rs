@@ -1,10 +1,6 @@
 //! Workspace-private tool controllers and presentation helpers for the desktop app.
 #![doc = include_str!("../README.md")]
 #![deny(unsafe_code)]
-#![allow(
-    missing_docs,
-    reason = "Internal presentation and tool controllers consumed by occluview-app; API docs stay at the app boundary."
-)]
 #![cfg_attr(
     test,
     allow(

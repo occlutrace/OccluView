@@ -259,7 +259,7 @@ fn assert_editor_tab_controls(controls: &[AccessibleControl], tab: EditorTab) {
 #[test]
 fn layer_context_menu_rows_publish_names_roles_and_disabled_state() {
     let ctx = context_with_accesskit();
-    let scene = app_test_support::named_scene("Upper arch", 0.0);
+    let scene = test_support::named_scene("Upper arch", 0.0);
     let entry = &scene.meshes()[0];
     let target = layers_overlay::LayerMenuTarget {
         label: "Upper arch".to_owned(),

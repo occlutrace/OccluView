@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use tracing_subscriber::prelude::*;
 
-use crate::app::app_test_support::named_scene;
 use crate::app::information_dialog::InformationDialog;
+use crate::app::test_support::named_scene;
 use crate::app::workspace::commands::SplitSide;
 use crate::measure::tool::MeasureMode;
 use crate::viewer::project_world_to_viewport;

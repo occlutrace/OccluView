@@ -8,7 +8,7 @@ use occluview_align::{FitRejection, MAX_PAIRS, Rigid};
 use occluview_core::{Mesh, SceneMesh};
 
 use crate::align::worker::AlignFailure;
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::test_support::{named_scene, push_named_layer, test_app};
 
 use super::super::{align_failure_parts, change_affects_pair, fit_rejection_parts};
 

@@ -5,7 +5,6 @@ use std::path::Path;
 use occluview_core::Mesh;
 
 use crate::error::FormatError;
-use crate::memory::{check_estimate, estimate_file_peak_bytes};
 use crate::probe::FormatKind;
 pub use crate::read::{
     FileBytes, IMPORT_BATCH_BUDGET_BYTES, IMPORT_PARALLELISM, MAX_IMPORT_BYTES, OpenedFileBytes,
@@ -13,6 +12,7 @@ pub use crate::read::{
     read_file_loaded_shaded, read_file_loaded_shaded_with_limit, read_file_shaded, read_files,
     read_files_with_memory_budget, read_opened_file_bytes_with_limit,
 };
+use crate::support::memory::{check_estimate, estimate_file_peak_bytes};
 use crate::units::{UnitInterpretation, policy_for};
 
 /// Read `bytes` as `kind` with reconstructed shading.
@@ -49,15 +49,15 @@ pub fn dispatch_file_bytes_loaded_shaded_with_companions(
         bytes.as_slice(),
         shading,
         &mut |kind| {
-            atlas = crate::companions::find(
+            atlas = crate::support::companions::find(
                 path,
-                crate::companions::LocateKind::for_kind(kind),
+                crate::support::companions::LocateKind::for_kind(kind),
                 bytes.as_slice(),
             )?;
             Ok(atlas.is_some())
         },
     )?;
-    crate::companions::attach(&mut loaded.mesh, atlas);
+    crate::support::companions::attach(&mut loaded.mesh, atlas);
     Ok(loaded)
 }
 
@@ -170,7 +170,7 @@ fn dispatch_by_extension_loaded_inner(
     let kind = probe_kind(extension, bytes)?;
     let file_estimate = estimate_file_peak_bytes(kind, bytes, 0)?;
     let companion_estimate = if find_atlas.is_some() {
-        crate::memory::estimate_companion_peak_bytes(kind, bytes)
+        crate::support::memory::estimate_companion_peak_bytes(kind, bytes)
     } else {
         0
     };

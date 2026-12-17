@@ -5,30 +5,43 @@ use std::sync::Arc;
 use glam::DVec3;
 use occluview_align::{INCLUDED, MaskEdit, Rigid, apply_brush, invert, set_all};
 
+/// RGBA color used to paint vertices excluded from matching.
 pub const MARKED_OUT_COLOR: [u8; 4] = [58, 108, 196, 255];
 
+/// Which scan of the alignment pair a mask edit targets.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AlignSide {
+    /// The scan that moves onto the other.
     #[default]
     Moving,
+    /// The scan that stays in place.
     Fixed,
 }
 
 impl AlignSide {
+    /// Both sides of the pair, moving first.
     pub const BOTH: [Self; 2] = [Self::Moving, Self::Fixed];
 }
 
+/// Result of a whole-mesh mask command: marked count and total vertices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaskCommandOutcome {
+    /// Vertices excluded from matching after the command.
     pub marked: usize,
+    /// Total vertices in the mesh the command ran on.
     pub vertex_count: usize,
 }
 
+/// Exclusion commands applied to a whole scan at once.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MaskCommand {
+    /// Clear all exclusions so every vertex takes part in fitting.
     FitEverywhere,
+    /// Exclude every vertex from fitting.
     FitNowhere,
+    /// Flip excluded and included vertices.
     InvertMarkings,
+    /// Exclude everything except discs around the automatic keep centres.
     MarkAutomatic,
 }
 
@@ -58,6 +71,7 @@ impl MaskCommand {
         }
     }
 
+    /// Localized message key for the command's result report.
     pub fn report_key(self) -> crate::i18n::MessageId {
         match self {
             Self::FitEverywhere => crate::i18n::message_id!("align-mask-fit-everywhere-report"),
@@ -67,6 +81,7 @@ impl MaskCommand {
         }
     }
 
+    /// Localized message key for a single side's result report.
     pub fn report_side_key(self) -> crate::i18n::MessageId {
         match self {
             Self::FitEverywhere => crate::i18n::message_id!("align-mask-fit-everywhere-report-one"),
@@ -77,9 +92,12 @@ impl MaskCommand {
     }
 }
 
+/// Mesh identity a mask was painted for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaskIdentity {
+    /// Geometry id of the painted mesh.
     pub geometry: u64,
+    /// Vertex count the mask length must match.
     pub vertex_count: usize,
 }
 
@@ -118,6 +136,7 @@ impl SideMarkings {
     }
 }
 
+/// Exclusion masks and stroke state for both scans of a pair.
 #[derive(Clone, Debug, Default)]
 pub struct Markings {
     moving: SideMarkings,
@@ -142,14 +161,17 @@ impl Markings {
         }
     }
 
+    /// Mask for `side` when it was painted for this exact mesh.
     pub fn mask_for(&self, side: AlignSide, mesh: MaskIdentity) -> Option<Arc<Vec<u8>>> {
         self.side(side).mask_for_mesh(mesh).map(Arc::clone)
     }
 
+    /// Whether `side` holds a mask that no longer belongs to `mesh`.
     pub fn stale_for(&self, side: AlignSide, mesh: MaskIdentity) -> bool {
         self.side(side).stale_for(mesh)
     }
 
+    /// Counter bumped on every mask change so caches can key on it.
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -159,14 +181,17 @@ impl Markings {
         &self.side(side).touched
     }
 
+    /// End the open stroke; returns whether a stroke was open.
     pub fn close_stroke(&mut self) -> bool {
         std::mem::take(&mut self.stroke_open)
     }
 
+    /// Whether either side has an allocated mask.
     pub fn has_any_mask(&self) -> bool {
         self.moving.mask.is_some() || self.fixed.mask.is_some()
     }
 
+    /// Whether `side` has excluded vertices and a valid mask for `mesh`.
     pub fn has_marks(&self, side: AlignSide, mesh: MaskIdentity) -> bool {
         let state = self.side(side);
         state.marked > 0 && state.mask_for_mesh(mesh).is_some()
@@ -216,6 +241,7 @@ impl Markings {
         changed
     }
 
+    /// Run a whole-mesh command on `side`; `None` when it cannot apply.
     pub fn apply_command(
         &mut self,
         side: AlignSide,
@@ -277,6 +303,7 @@ impl Markings {
         })
     }
 
+    /// Swap the masks of moving and fixed; false when neither side has a mask.
     pub fn swap_sides(&mut self) -> bool {
         if !self.has_any_mask() {
             return false;
@@ -286,6 +313,7 @@ impl Markings {
         true
     }
 
+    /// Drop both masks and close any stroke; false when no mask existed.
     pub fn clear(&mut self) -> bool {
         if !self.has_any_mask() {
             self.stroke_open = false;
@@ -299,15 +327,23 @@ impl Markings {
     }
 }
 
+/// Discs left included by an automatic mark command.
 pub struct AutomaticKeep<'a> {
+    /// Centres of the discs to keep included.
     pub centres: &'a [DVec3],
+    /// Disc radius in millimeters.
     pub radius_mm: f64,
 }
 
+/// Mesh geometry and pose the brush operates on.
 pub struct MarkedMesh<'a> {
+    /// Flat xyz vertex positions in layer-local millimeters.
     pub positions: &'a [f32],
+    /// Placement from local to world coordinates.
     pub pose: Rigid,
+    /// Number of vertices in `positions`.
     pub vertex_count: usize,
+    /// Geometry id used to match masks to this mesh.
     pub geometry: u64,
 }
 

@@ -3,9 +3,6 @@
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Condvar, Mutex, OnceLock, PoisonError};
 
-#[cfg(test)]
-use std::time::Duration;
-
 use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};
 
 use crate::ThumbnailError;
@@ -85,15 +82,7 @@ impl ThumbnailRendererPool {
         }
     }
 
-    #[cfg(test)]
-    pub(super) fn checkout_renderer_within_budget(
-        &self,
-        budget: Duration,
-    ) -> Result<Offscreen, ThumbnailError> {
-        self.checkout_renderer(RenderDeadline::after(budget), AdapterPolicy::FallbackOnly)
-    }
-
-    fn checkout_renderer(
+    pub(super) fn checkout_renderer(
         &self,
         deadline: RenderDeadline,
         adapter_policy: AdapterPolicy,

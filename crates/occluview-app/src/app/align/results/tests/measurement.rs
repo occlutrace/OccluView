@@ -7,7 +7,7 @@ use eframe::egui;
 use crate::align::panel::AlignTab;
 use crate::align::state::AlignOverlay;
 use crate::app::align::test_support::app_with_a_landed_fit;
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::test_support::{named_scene, push_named_layer, test_app};
 use crate::i18n::message_id;
 
 use super::authority::{placeholder_colors, wait_until_idle};

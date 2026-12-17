@@ -7,7 +7,7 @@ use glam::Vec3;
 use occluview_core::{Camera, CameraProjection};
 
 use super::*;
-use crate::app::app_test_support::{named_scene, test_app};
+use crate::app::test_support::{named_scene, test_app};
 use crate::contact::state::ContactPair;
 use crate::measure::ruler::LinePlacement;
 use crate::measure::tool::{RulerAnchorRef, RulerEndpoint};

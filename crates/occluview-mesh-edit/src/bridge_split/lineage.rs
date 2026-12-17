@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::topology::CanonicalTopology;
-use crate::topology_analysis::{EdgeIncidence, edge_faces, edge_incidence, vertex_fan_clusters};
+use crate::topology::analysis::{EdgeIncidence, edge_faces, edge_incidence, vertex_fan_clusters};
 use crate::{BridgeSplitError, MeshEditError};
 
 /// Provenance key of a source corner or edge; ids are canonical-topology ids.

@@ -137,7 +137,7 @@ fn preflight_failure_attempt(
     }
 }
 
-fn read_thumbnail_file_source(
+pub(super) fn read_thumbnail_file_source(
     path: &Path,
     expected: &ThumbnailFileMetadata,
     spec: ThumbnailSpec,
@@ -170,7 +170,7 @@ fn read_thumbnail_file_source(
     Ok(source)
 }
 
-fn render_file_thumbnail_worker(
+pub(super) fn render_file_thumbnail_worker(
     path: PathBuf,
     spec: ThumbnailSpec,
     request: ThumbnailRenderRequest,
@@ -325,56 +325,14 @@ pub(super) struct FileThumbnailCacheKeys {
     pub(super) content: Option<ThumbnailFileContentKey>,
 }
 
-#[cfg(test)]
-pub(super) fn render_file_thumbnail_worker_for_tests(
-    path: PathBuf,
-    spec: ThumbnailSpec,
-    request: ThumbnailRenderRequest,
-    progress: std::sync::mpsc::SyncSender<ThumbnailJobProgress<ThumbnailAttempt>>,
-) {
-    render_file_thumbnail_worker(path, spec, request, progress);
+pub(super) struct ThumbnailFileSource {
+    pub(super) path: PathBuf,
+    pub(super) source: OpenedFileBytes,
+    pub(super) kind: FormatKind,
+    pub(super) metadata: ThumbnailFileMetadata,
 }
 
-#[cfg(test)]
-pub(super) fn render_file_thumbnail_job(
-    path: PathBuf,
-    metadata: ThumbnailFileMetadata,
-    cache_keys: FileThumbnailCacheKeys,
-    spec: ThumbnailSpec,
-    request: ThumbnailRenderRequest,
-) -> ThumbnailAttempt {
-    let source = match read_thumbnail_file_source(&path, &metadata, spec) {
-        Ok(source) => source,
-        Err(attempt) => return attempt,
-    };
-    let kind = match thumbnail_format_kind_from_file_bytes(source.file_bytes()) {
-        Ok(kind) => kind,
-        Err(error) => {
-            return thumbnail_attempt_for_job_result(Err(error), spec, "file");
-        }
-    };
-    render_file_thumbnail_mesh_job(
-        ThumbnailFileSource {
-            path,
-            source,
-            kind,
-            metadata,
-        },
-        cache_keys,
-        spec,
-        request,
-        None,
-    )
-}
-
-struct ThumbnailFileSource {
-    path: PathBuf,
-    source: OpenedFileBytes,
-    kind: FormatKind,
-    metadata: ThumbnailFileMetadata,
-}
-
-fn render_file_thumbnail_mesh_job(
+pub(super) fn render_file_thumbnail_mesh_job(
     file: ThumbnailFileSource,
     cache_keys: FileThumbnailCacheKeys,
     spec: ThumbnailSpec,
@@ -510,6 +468,4 @@ fn cache_file_thumbnail(
     {
         cache.insert_with_background(content_key, size_px, background, pixels);
     }
-    #[cfg(test)]
-    super::test_support::notify_thumbnail_file_cache_changed();
 }

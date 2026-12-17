@@ -61,7 +61,8 @@ fn first_n_selected(face_count: usize, count: usize) -> FaceSelection {
 fn adjacent_pinched_rims_both_close() {
     let mesh = two_bowls_sharing_a_pinch_vertex();
 
-    let split = crate::pinch::split_boundary_pinch_vertices(&mesh, None).expect("pinch split");
+    let split =
+        crate::topology::pinch::split_boundary_pinch_vertices(&mesh, None).expect("pinch split");
     let (_, split_count) = split.expect("one pinch vertex split");
     assert_eq!(split_count, 1);
 

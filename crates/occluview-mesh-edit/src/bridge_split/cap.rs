@@ -102,7 +102,7 @@ fn apply_cap_plan(
     } = plan;
     apply_cut_rim_aliases(&mut mesh, loops, &accepted_loop_indices, provenance)?;
     mesh.indices.extend(indices);
-    crate::attributes::remove_unreferenced_vertices(&mut mesh)?;
+    crate::model::attributes::remove_unreferenced_vertices(&mut mesh)?;
     recompute_all_normals(&mut mesh.vertices, &mesh.indices)?;
     Ok((mesh, accepted_loop_indices.len()))
 }

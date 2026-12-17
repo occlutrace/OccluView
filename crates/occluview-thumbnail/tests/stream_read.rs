@@ -352,9 +352,9 @@ fn deadline_between_chunks_stops_before_the_next_read() {
         |buf| {
             reads += 1;
             if reads == 1 {
-                while Instant::now() < deadline {
-                    std::thread::yield_now();
-                }
+                let (_never_tx, never_rx) = std::sync::mpsc::channel::<()>();
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                let _ignored = never_rx.recv_timeout(remaining);
             }
             buf[0] = 1;
             Ok(1)

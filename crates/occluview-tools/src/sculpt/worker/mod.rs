@@ -13,11 +13,7 @@ use occluview_core::{Mesh, SceneMeshId, Vertex};
 use occluview_render::PreparedSceneTopology;
 
 use crate::sculpt::kernel::BrushRayStep;
-#[cfg(any(test, feature = "test-support"))]
-use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
 use crate::sculpt::tool::SculptSession;
-#[cfg(any(test, feature = "test-support"))]
-use crate::sculpt::tool::SculptTip;
 
 mod queue;
 
@@ -38,10 +34,6 @@ const PRIME_WALL_RADIUS_TOLERANCE_RATIO: f64 = 0.1;
 /// Number of vertex indices in one triangle.
 const TRIANGLE_VERTICES: usize = 3;
 
-/// Number of components in a brush axis vector.
-#[cfg(any(test, feature = "test-support"))]
-const AXIS_COMPONENTS: usize = 3;
-
 mod state;
 
 use queue::SculptCommandQueue;
@@ -50,7 +42,7 @@ pub use state::SculptOutputSnapshot;
 use state::{SculptPickState, WorkerState};
 
 #[cfg(any(test, feature = "test-support"))]
-mod test_api;
+mod test_support;
 
 const MAX_RAY_STEPS_PER_STROKE: usize = 4;
 
@@ -65,7 +57,9 @@ const MAX_DYNAMIC_PICK_TRIANGLES: usize = 100_000;
 /// Why a live-surface read produced no answer; `Ok(None)` means no usable hit.
 #[derive(Clone, Copy, Debug)]
 pub enum SculptSurfaceQueryError {
+    /// A lock is held; retry on the next frame.
     Busy,
+    /// A lock is poisoned.
     Unavailable,
 }
 
@@ -135,28 +129,6 @@ enum SculptCommand {
         radius_mm: f64,
         budget: usize,
     },
-    #[cfg(any(test, feature = "test-support"))]
-    Apply {
-        stroke_id: u64,
-        stroke: BrushStroke,
-        mode: BrushMode,
-        tip: SculptTip,
-        axis: Option<[f32; AXIS_COMPONENTS]>,
-        dose: DabDose,
-    },
-    Finish,
-}
-
-#[cfg(any(test, feature = "test-support"))]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum SculptWorkerInput {
-    Ray {
-        mode: BrushMode,
-        hold: bool,
-        preserve_skirt: bool,
-        elapsed_ms: f64,
-    },
-    BreakPath,
     Finish,
 }
 
@@ -179,18 +151,41 @@ impl DabDispatchClock {
     }
 }
 
+/// Why a sculpt worker or stroke failed.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SculptFailure {
-    WorkerPanicked { message: String },
-    Spawn { detail: String },
-    KernelPool { detail: String },
+    /// The worker thread panicked.
+    WorkerPanicked {
+        /// Panic message if one was captured.
+        message: String,
+    },
+    /// The worker thread could not be spawned.
+    Spawn {
+        /// Operating system error text.
+        detail: String,
+    },
+    /// The kernel thread pool could not be built.
+    KernelPool {
+        /// Thread pool error text.
+        detail: String,
+    },
+    /// No pre-stroke mesh baseline was captured.
     MissingUndoBaseline,
+    /// The shadow lock is poisoned.
     ShadowPoisoned,
+    /// Shadow and live vertex counts disagree.
     ShadowShapeMismatch,
+    /// A touched vertex id is out of range.
     InvalidVertexIndex,
+    /// A worker state lock is poisoned.
     WorkerStatePoisoned,
+    /// The vertex count changed in a way the commit cannot accept.
     VertexCountChanged,
-    TopologyRebuild { detail: String },
+    /// Rebuilding the topology after a stroke failed.
+    TopologyRebuild {
+        /// Error message from the rebuild.
+        detail: String,
+    },
 }
 
 fn record_failure(error: &Mutex<Option<SculptFailure>>, failure: SculptFailure) {
@@ -205,20 +200,27 @@ fn record_failure(error: &Mutex<Option<SculptFailure>>, failure: SculptFailure) 
 
 /// A completed stroke that is ready to become one undoable scene edit.
 pub struct SculptCompletion {
+    /// Mesh before the stroke; the undo target.
     pub before: Arc<Mesh>,
+    /// Mesh after the stroke.
     pub mesh: Arc<Mesh>,
     /// Display revision after this stroke's commit; the uncommitted flag clears only while current.
     pub geometry_revision: u64,
 }
 
+/// Display update applying a committed state back to the scene.
 pub struct SculptUpdate {
+    /// Vertex ids changed by the update.
     pub touched: Vec<usize>,
+    /// Whether every vertex and triangle must be resent.
     pub full_sync: bool,
 }
 
 /// Persistent worker for one prepared layer.
 pub struct SculptWorker {
+    /// Layer served by this worker.
     pub layer_id: SceneMeshId,
+    /// Topology identity of the prepared layer.
     pub topology_id: u64,
     /// Prepared topology of the committed mesh; uploaded with live geometry and replaced
     /// after a commit.
@@ -303,14 +305,17 @@ impl SculptWorker {
         accepted
     }
 
+    /// Queue a finish command for the current stroke; `false` when the queue rejects it.
     pub fn finish_stroke(&self) -> bool {
         self.queue.push_finish()
     }
 
+    /// Shared display shadow of the layer's vertices.
     pub fn shadow(&self) -> Arc<RwLock<Vec<Vertex>>> {
         Arc::clone(&self.state.shadow)
     }
 
+    /// Whether a completed stroke has not been marked committed yet.
     pub fn has_uncommitted_geometry(&self) -> bool {
         self.state.geometry_dirty.load(Ordering::Acquire)
     }
@@ -422,10 +427,12 @@ impl SculptWorker {
         }
     }
 
+    /// Apply a display update that restores already committed geometry.
     pub fn restore_update(&self, update: SculptUpdate) {
         self.state.restore_update(update);
     }
 
+    /// Ask the next drain to resend every vertex and triangle.
     pub fn request_full_sync(&self) {
         self.state.request_full_sync();
     }
@@ -441,6 +448,7 @@ impl SculptWorker {
         self.state.take_ordered_outputs()
     }
 
+    /// Whether the queue and all output buffers are empty and no locks are held.
     pub fn is_quiescent(&self) -> bool {
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return false;
@@ -488,11 +496,18 @@ fn build_worker_state(
         completion_wake: Condvar::new(),
         stopping: AtomicBool::new(false),
         error,
-        #[cfg(any(test, feature = "test-support"))]
-        panic_on_next_command: AtomicBool::new(false),
-        #[cfg(any(test, feature = "test-support"))]
-        input_trace: Mutex::new(Vec::new()),
     }
+}
+
+fn record_worker_panic(
+    payload: Box<dyn std::any::Any + Send>,
+    state: &WorkerState,
+    queue: &SculptCommandQueue,
+) {
+    state.set_error(SculptFailure::WorkerPanicked {
+        message: panic_message(payload),
+    });
+    queue.mark_idle();
 }
 
 fn spawn_worker_thread(
@@ -521,10 +536,7 @@ fn spawn_worker_thread(
                     run_worker(session, worker_queue.clone(), worker_state.clone(), pool);
                 }));
                 if let Err(payload) = result {
-                    worker_state.set_error(SculptFailure::WorkerPanicked {
-                        message: panic_message(payload),
-                    });
-                    worker_queue.mark_idle();
+                    record_worker_panic(payload, &worker_state, &worker_queue);
                 }
             }),
         Err(error) => {

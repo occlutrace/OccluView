@@ -1,7 +1,8 @@
-//! Mesh export writers for binary STL, binary little-endian PLY, and OBJ; preflight rejects
-//! unrepresentable meshes.
+//! Mesh export writers for binary STL, binary little-endian PLY, OBJ and textured GLB;
+//! preflight rejects unrepresentable meshes.
 
 mod file;
+pub mod glb;
 mod obj;
 mod path;
 mod ply;

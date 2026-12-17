@@ -10,7 +10,7 @@ use occluview_core::{Scene, SceneMesh};
 use super::super::bar::{LEGEND_MIN_WIDTH, contact_bar_legend_width, contact_bar_rect};
 use super::super::details::occupied_contact_details_rect;
 use super::{open_contacts_on, triangle};
-use crate::app::app_test_support::test_app;
+use crate::app::test_support::test_app;
 use crate::app::workspace::id::SceneKey;
 
 #[test]
