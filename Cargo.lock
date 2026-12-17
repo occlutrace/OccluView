@@ -2901,7 +2901,6 @@ dependencies = [
 name = "occluview-tools"
 version = "1.2.4"
 dependencies = [
- "anyhow",
  "eframe",
  "egui",
  "glam",
@@ -2922,6 +2921,7 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
  "wayland-client",
@@ -2934,7 +2934,6 @@ dependencies = [
 name = "occluview-ui"
 version = "1.2.4"
 dependencies = [
- "anyhow",
  "egui",
  "epaint_default_fonts",
  "fluent-bundle",
@@ -2947,6 +2946,7 @@ dependencies = [
  "serde_json",
  "skrifa",
  "sys-locale",
+ "thiserror 2.0.21",
  "tracing",
  "unic-langid",
 ]

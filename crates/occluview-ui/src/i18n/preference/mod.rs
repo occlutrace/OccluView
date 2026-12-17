@@ -5,7 +5,6 @@
 use std::io::Write as _;
 use std::path::Path;
 
-use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 use occluview_i18n::tags;
@@ -21,6 +20,35 @@ pub enum UiLanguagePreference {
     Auto,
     /// Manual choice from the resolver's known tags; takes precedence over `Auto`.
     Explicit(&'static str),
+}
+
+/// Failure while persisting the manual UI language preference.
+#[derive(Debug, thiserror::Error)]
+pub enum PreferenceSaveError {
+    /// Refuses to write a tag that is not one of the known explicit choices.
+    #[error("refusing to persist invalid language tag")]
+    InvalidTag,
+    /// The computed sidecar path has no parent directory.
+    #[error("language preference path has no parent directory")]
+    MissingParent,
+    /// Creating the application state directory failed.
+    #[error("could not create application state directory: {0}")]
+    CreateStateDirectory(#[source] std::io::Error),
+    /// Serializing the sidecar document failed.
+    #[error("could not serialize language preference: {0}")]
+    Serialize(#[source] serde_json::Error),
+    /// Creating the temporary sidecar file failed.
+    #[error("could not create language preference file: {0}")]
+    CreateTemporary(#[source] std::io::Error),
+    /// Writing the temporary sidecar file failed.
+    #[error("could not write language preference file: {0}")]
+    Write(#[source] std::io::Error),
+    /// Flushing the temporary sidecar file failed.
+    #[error("could not flush language preference file: {0}")]
+    Flush(#[source] std::io::Error),
+    /// Replacing the sidecar with the temporary file failed.
+    #[error("could not replace language preference file: {0}")]
+    Replace(#[source] std::io::Error),
 }
 
 impl UiLanguagePreference {
@@ -104,12 +132,15 @@ pub(super) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDia
 /// Returns an error when the tag is not a valid explicit tag, when the state
 /// directory cannot be created, when the preference cannot be serialized, or
 /// when the temporary file cannot be written or renamed into place.
-pub fn save(state_dir: &Path, preference: &UiLanguagePreference) -> Result<()> {
+pub fn save(
+    state_dir: &Path,
+    preference: &UiLanguagePreference,
+) -> Result<(), PreferenceSaveError> {
     let value: &str = match preference {
         UiLanguagePreference::Auto => "auto",
         UiLanguagePreference::Explicit(tag) => {
             if tags::validate_explicit(tag).is_none() {
-                anyhow::bail!("refusing to persist invalid language tag");
+                return Err(PreferenceSaveError::InvalidTag);
             }
             tag
         }
@@ -121,11 +152,10 @@ pub fn save(state_dir: &Path, preference: &UiLanguagePreference) -> Result<()> {
     let path = state_dir.join(SIDECAR_FILE);
     let parent = path
         .parent()
-        .context("language preference path has no parent directory")?;
-    std::fs::create_dir_all(parent).context("could not create application state directory")?;
+        .ok_or(PreferenceSaveError::MissingParent)?;
+    std::fs::create_dir_all(parent).map_err(PreferenceSaveError::CreateStateDirectory)?;
 
-    let bytes =
-        serde_json::to_vec_pretty(&document).context("could not serialize language preference")?;
+    let bytes = serde_json::to_vec_pretty(&document).map_err(PreferenceSaveError::Serialize)?;
     let temporary = path.with_extension("json.tmp");
     if let Err(error) = write_temporary(&temporary, &bytes) {
         occluview_formats::remove_best_effort(&temporary);
@@ -133,7 +163,7 @@ pub fn save(state_dir: &Path, preference: &UiLanguagePreference) -> Result<()> {
     }
     if let Err(error) = std::fs::rename(&temporary, &path) {
         occluview_formats::remove_best_effort(&temporary);
-        return Err(error).context("could not replace language preference file");
+        return Err(PreferenceSaveError::Replace(error));
     }
     Ok(())
 }
@@ -146,13 +176,10 @@ fn quarantine_corrupt(path: &Path) {
     drop(std::fs::rename(path, &backup));
 }
 
-fn write_temporary(path: &Path, bytes: &[u8]) -> Result<()> {
-    let mut file =
-        std::fs::File::create(path).context("could not create language preference file")?;
-    file.write_all(bytes)
-        .context("could not write language preference file")?;
-    file.sync_all()
-        .context("could not flush language preference file")?;
+fn write_temporary(path: &Path, bytes: &[u8]) -> Result<(), PreferenceSaveError> {
+    let mut file = std::fs::File::create(path).map_err(PreferenceSaveError::CreateTemporary)?;
+    file.write_all(bytes).map_err(PreferenceSaveError::Write)?;
+    file.sync_all().map_err(PreferenceSaveError::Flush)?;
     Ok(())
 }
 

@@ -12,7 +12,7 @@ Rank: 5
   `occluview-geometry`, `occluview-mesh-edit` (with `robust-csg`),
   `occluview-align`, `occluview-contact`, `occluview-sculpt`,
   `occluview-render`, `occluview-ui`, and `occluview-update`, plus `eframe`,
-  `egui`, `glam`, `rayon`, `serde`, `serde_json`, `anyhow`, and `tracing`.
+  `egui`, `glam`, `rayon`, `serde`, `serde_json`, `thiserror`, and `tracing`.
   `raw-window-handle` is a runtime dependency for the single-instance handoff;
   `tracing-subscriber` is an optional `test-support` dependency. Platform
   crates for Linux, macOS, and Windows are target-specific dependencies.

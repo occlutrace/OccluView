@@ -33,7 +33,7 @@ occluview-render  = { workspace = true }
 occluview-sculpt  = { workspace = true }
 occluview-ui      = { workspace = true }
 occluview-update  = { workspace = true }
-anyhow            = { workspace = true }
+thiserror         = { workspace = true }
 tracing           = { workspace = true }
 tracing-subscriber = { workspace = true, optional = true }
 glam              = { workspace = true }

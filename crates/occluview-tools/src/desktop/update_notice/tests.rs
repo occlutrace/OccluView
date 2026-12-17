@@ -157,11 +157,11 @@ fn show_does_not_consume_worker_events() {
 #[test]
 fn a_failed_manual_check_remains_a_failure() {
     let mut notice = UpdateNotice::idle();
-    notice.finish_check(Err("network unavailable".to_string()));
+    notice.finish_check(Err(UpdateError::Http("network unavailable".to_string())));
 
     assert_eq!(
         notice.check_status(),
-        &UpdateCheckStatus::Failed("network unavailable".to_string())
+        &UpdateCheckStatus::Failed("update check failed: network unavailable".to_string())
     );
 }
 

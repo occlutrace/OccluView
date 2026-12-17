@@ -3,7 +3,6 @@
 use std::sync::mpsc;
 use std::thread;
 
-use anyhow::{Context, Result, bail};
 use eframe::egui;
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_ALREADY_EXISTS, ERROR_MORE_DATA, ERROR_PIPE_CONNECTED, ERROR_SUCCESS,
@@ -35,7 +34,15 @@ const FNV_OFFSET_BASIS: u64 = 14_695_981_039_346_656_037;
 const FNV_PRIME: u64 = 1_099_511_628_211;
 
 use super::protocol::{MAX_REQUEST_BYTES, parse_request, serialize_request};
-use super::{FALLBACK_POLL_INTERVAL, OpenRequest, SingleInstance};
+use super::{
+    Context as _, FALLBACK_POLL_INTERVAL, OpenRequest, Result, SingleInstance, SingleInstanceError,
+};
+
+macro_rules! request_error {
+    ($($arg:tt)*) => {
+        return Err(SingleInstanceError::request(format!($($arg)*)))
+    };
+}
 
 const PIPE_BUFFER_BYTES: u32 = 256 * 1024;
 
@@ -202,12 +209,12 @@ pub(super) fn send_pipe_open_request(request: &OpenRequest) -> Result<()> {
     let payload = serialize_request(request)?;
 
     let Some(pipe_wide) = pipe_name_wide() else {
-        bail!("refusing to send an open request to a pipe name that is not per-user");
+        request_error!("refusing to send an open request to a pipe name that is not per-user");
     };
     let pipe_name = PCWSTR(pipe_wide.as_ptr());
     // SAFETY: pipe_name is a valid NUL-terminated wide string.
     if unsafe { WaitNamedPipeW(pipe_name, PIPE_WAIT_TIMEOUT_MS) }.0 == 0 {
-        bail!("single-instance pipe was not ready");
+        request_error!("single-instance pipe was not ready");
     }
 
     // Identification level stops the server impersonating this user.
@@ -240,7 +247,7 @@ pub(super) fn send_pipe_open_request(request: &OpenRequest) -> Result<()> {
     let _ = unsafe { CloseHandle(pipe) };
     write_result.context("writing single-instance pipe request")?;
     if usize::try_from(bytes_written).ok() != Some(payload.len()) {
-        bail!(
+        request_error!(
             "single-instance pipe wrote {} of {} bytes",
             bytes_written,
             payload.len()
@@ -251,13 +258,13 @@ pub(super) fn send_pipe_open_request(request: &OpenRequest) -> Result<()> {
 
 fn serve_one_pipe_request() -> Result<Option<OpenRequest>> {
     let Some(pipe_wide) = pipe_name_wide() else {
-        bail!("refusing to listen on a pipe name that is not per-user");
+        request_error!("refusing to listen on a pipe name that is not per-user");
     };
     let pipe_name = PCWSTR(pipe_wide.as_ptr());
 
     // Without an owner-only DACL the pipe inherits the process default, so decline.
     let Some(descriptor) = owner_only_security_descriptor() else {
-        bail!("refusing to create the single-instance pipe without an owner-only DACL");
+        request_error!("refusing to create the single-instance pipe without an owner-only DACL");
     };
     let attributes = SECURITY_ATTRIBUTES {
         nLength: u32::try_from(size_of::<SECURITY_ATTRIBUTES>()).unwrap_or(0),
@@ -287,7 +294,7 @@ fn serve_one_pipe_request() -> Result<Option<OpenRequest>> {
         )))
     };
     if pipe.is_invalid() {
-        bail!("creating single-instance pipe failed (name already claimed?)");
+        request_error!("creating single-instance pipe failed (name already claimed?)");
     }
 
     // SAFETY: Waiting for a client to connect on a valid named-pipe handle.
@@ -325,7 +332,7 @@ fn read_pipe_message(pipe: HANDLE) -> Result<Vec<u8>> {
 
     loop {
         if message.len() >= MAX_REQUEST_BYTES {
-            bail!("single-instance pipe request exceeds max size of {MAX_REQUEST_BYTES} bytes");
+            request_error!("single-instance pipe request exceeds max size of {MAX_REQUEST_BYTES} bytes");
         }
 
         let remaining = MAX_REQUEST_BYTES - message.len();

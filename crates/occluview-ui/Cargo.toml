@@ -25,8 +25,8 @@ test-support = []
 occluview-core    = { workspace = true }
 occluview-formats = { workspace = true }
 occluview-i18n    = { workspace = true }
-anyhow            = { workspace = true }
 egui              = { workspace = true }
+thiserror         = { workspace = true }
 # Lucide icon rasterization: SVG -> RGBA at draw size, see src/ui/icons.rs.
 resvg             = { version = "0.48.1", default-features = false }
 serde             = { workspace = true }

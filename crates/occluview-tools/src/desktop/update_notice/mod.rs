@@ -8,7 +8,7 @@ use std::sync::mpsc::{self, TryRecvError};
 use std::time::Duration;
 
 use eframe::egui;
-use occluview_update::AvailableUpdate;
+use occluview_update::{AvailableUpdate, UpdateError};
 
 use crate::desktop::app_paths::app_state_dir;
 use crate::i18n::catalog::args;
@@ -153,7 +153,7 @@ pub enum UpdateCheckStatus {
     Failed(String),
 }
 
-type CheckResult = Result<Option<AvailableUpdate>, String>;
+type CheckResult = Result<Option<AvailableUpdate>, UpdateError>;
 
 /// Update check, download, and install-notice state owned by the UI thread.
 pub struct UpdateNotice {
@@ -197,8 +197,7 @@ impl UpdateNotice {
         match std::thread::Builder::new()
             .name("occluview-update-check".to_string())
             .spawn(move || {
-                let result = occluview_update::check_for_update(env!("CARGO_PKG_VERSION"))
-                    .map_err(|error| error.to_string());
+                let result = occluview_update::check_for_update(env!("CARGO_PKG_VERSION"));
                 send_check_result(&tx, result);
             }) {
             Ok(_) => {
@@ -253,7 +252,7 @@ impl UpdateNotice {
     fn finish_check(&mut self, result: CheckResult) {
         match result {
             Err(error) => {
-                self.check_status = UpdateCheckStatus::Failed(error);
+                self.check_status = UpdateCheckStatus::Failed(error.to_string());
             }
             Ok(None) => {
                 self.check_status = UpdateCheckStatus::Current;

@@ -206,6 +206,8 @@ needless_pass_by_value  = { level = "allow", priority = 1 }
 allow_attributes_without_reason = "deny"
 let_underscore_must_use         = "deny"
 cognitive_complexity            = "deny"
+undocumented_unsafe_blocks      = "deny"
+multiple_unsafe_ops_per_block   = "deny"
 
 [profile.release]
 # Local builds only: panics abort here. The shipped app, CLI, and shell use

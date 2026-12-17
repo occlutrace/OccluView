@@ -5,9 +5,10 @@
 #[cfg(target_os = "linux")]
 use std::{ffi::c_void, ptr::NonNull};
 
-#[cfg(target_os = "linux")]
-use anyhow::Context;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+
+#[cfg(target_os = "linux")]
+use super::{Context as _, Result, SingleInstanceError};
 
 #[cfg(target_os = "linux")]
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
@@ -230,7 +231,7 @@ impl Dispatch<XdgActivationV1, ()> for WaylandActivationState {
 
 #[cfg(target_os = "linux")]
 impl WaylandActivator {
-    fn new(display: NonNull<c_void>, surface: NonNull<c_void>) -> anyhow::Result<Self> {
+    fn new(display: NonNull<c_void>, surface: NonNull<c_void>) -> Result<Self> {
         // SAFETY: eframe/winit owns this connection; the foreign display mode only borrows it.
         let backend = unsafe { Backend::from_foreign_display(display.as_ptr().cast()) };
         let connection = Connection::from_backend(backend);
@@ -258,7 +259,7 @@ impl WaylandActivator {
         })
     }
 
-    fn activate(&self, token: &str) -> anyhow::Result<()> {
+    fn activate(&self, token: &str) -> Result<()> {
         self.activation.activate(token.to_owned(), &self.surface);
         self.connection
             .flush()
@@ -294,10 +295,12 @@ pub fn capture_activation_token() -> Option<String> {
     // Clear both after reading so a child process cannot reuse the one-shot token.
     // SAFETY: startup runs before eframe spawns worker threads, so no other
     // thread can be reading these environment variables concurrently.
-    unsafe {
-        std::env::remove_var("XDG_ACTIVATION_TOKEN");
-        std::env::remove_var("DESKTOP_STARTUP_ID");
-    }
+    // SAFETY: startup runs before eframe spawns worker threads, so no other
+    // thread can be reading these environment variables concurrently.
+    unsafe { std::env::remove_var("XDG_ACTIVATION_TOKEN") };
+    // SAFETY: startup runs before eframe spawns worker threads, so no other
+    // thread can be reading these environment variables concurrently.
+    unsafe { std::env::remove_var("DESKTOP_STARTUP_ID") };
     token
 }
 
@@ -315,13 +318,13 @@ fn startup_id_timestamp(token: &str) -> Option<u32> {
 }
 
 #[cfg(target_os = "linux")]
-fn x11_activate(window: u32, token: Option<&str>) -> anyhow::Result<()> {
+fn x11_activate(window: u32, token: Option<&str>) -> Result<()> {
     let (conn, screen_num) = x11rb::connect(None)?;
     let root = conn
         .setup()
         .roots
         .get(screen_num)
-        .ok_or_else(|| anyhow::anyhow!("X11 screen {screen_num} is missing"))?
+        .ok_or_else(|| SingleInstanceError::missing(format!("X11 screen {screen_num} is missing")))?
         .root;
     let net_active_window = conn
         .intern_atom(false, b"_NET_ACTIVE_WINDOW")?
@@ -351,13 +354,13 @@ fn x11_activate(window: u32, token: Option<&str>) -> anyhow::Result<()> {
 }
 
 #[cfg(target_os = "linux")]
-fn x11_remove_startup_notification(token: &str) -> anyhow::Result<()> {
+fn x11_remove_startup_notification(token: &str) -> Result<()> {
     let (conn, screen_num) = x11rb::connect(None)?;
     let root = conn
         .setup()
         .roots
         .get(screen_num)
-        .ok_or_else(|| anyhow::anyhow!("X11 screen {screen_num} is missing"))?
+        .ok_or_else(|| SingleInstanceError::missing(format!("X11 screen {screen_num} is missing")))?
         .root;
     let startup_info_begin = conn
         .intern_atom(false, b"_NET_STARTUP_INFO_BEGIN")?

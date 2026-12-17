@@ -9,14 +9,13 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use anyhow::{Context, Result};
 use eframe::egui;
 
 use super::protocol::{
     CAPABILITY_ACK, CAPABILITY_PROBE, MAX_REQUEST_BYTES, OPEN_REQUEST_ACK, is_capability_probe,
     is_native_request, parse_request, serialize_request,
 };
-use super::{OpenRequest, SingleInstance};
+use super::{Context as _, OpenRequest, Result, SingleInstance};
 
 const SOCKET_NAME: &str = "open-requests.sock";
 

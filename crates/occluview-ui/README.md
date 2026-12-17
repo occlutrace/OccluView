@@ -8,7 +8,7 @@ Rank: 4
 ## Dependencies and boundaries
 
 - Runtime dependencies: `occluview-core`, `occluview-formats`, and
-  `occluview-i18n`, plus `egui`, `resvg`, `serde`, `serde_json`, `anyhow`,
+  `occluview-i18n`, plus `egui`, `resvg`, `serde`, `serde_json`, `thiserror`,
   `fluent-bundle`, `sys-locale`, and `tracing`.
 - The crate owns the accessible custom controls, chip and toggle buttons, modal
   surfaces, icon rasterization, palette tokens, scale bar math, interaction hint

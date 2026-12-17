@@ -177,7 +177,8 @@ fn non_finite_or_degenerate_ray_inputs_are_refused() {
 }
 
 #[test]
-fn orthographic_scene_pick_includes_visible_geometry_behind_the_eye() -> anyhow::Result<()> {
+fn orthographic_scene_pick_includes_visible_geometry_behind_the_eye()
+-> Result<(), Box<dyn std::error::Error>> {
     let camera = Camera {
         distance: 100.0,
         yaw: 0.0,
@@ -205,12 +206,12 @@ fn orthographic_scene_pick_includes_visible_geometry_behind_the_eye() -> anyhow:
     assert!(depth >= rendered_camera.near && depth <= rendered_camera.far);
 
     let hit = pick_scene_hit(&camera, viewport, viewport.center(), &scene)
-        .ok_or_else(|| anyhow::anyhow!("the visible surface must be selectable"))?;
+        .ok_or("the visible surface must be selectable")?;
     assert_eq!(hit.layer_index, 0);
     assert!((hit.point - point).length() < 1e-4);
     assert!(
         (pick_scene_point(&camera, viewport, viewport.center(), &scene)
-            .ok_or_else(|| anyhow::anyhow!("surface focus pick"))?
+            .ok_or("surface focus pick")?
             - point)
             .length()
             < 1e-4
@@ -218,7 +219,7 @@ fn orthographic_scene_pick_includes_visible_geometry_behind_the_eye() -> anyhow:
     let target = scene.meshes()[0].id();
     assert_eq!(
         pick_layer_hit(&camera, viewport, viewport.center(), &scene, target)
-            .ok_or_else(|| anyhow::anyhow!("named-layer surface pick"))?
+            .ok_or("named-layer surface pick")?
             .layer_id,
         target
     );
@@ -226,7 +227,7 @@ fn orthographic_scene_pick_includes_visible_geometry_behind_the_eye() -> anyhow:
 }
 
 #[test]
-fn pick_layer_hit_ignores_nearer_layers() -> anyhow::Result<()> {
+fn pick_layer_hit_ignores_nearer_layers() -> Result<(), Box<dyn std::error::Error>> {
     let camera = Camera {
         distance: 100.0,
         yaw: 0.0,
@@ -249,7 +250,7 @@ fn pick_layer_hit_ignores_nearer_layers() -> anyhow::Result<()> {
     }
     let far = scene.meshes()[1].id();
     let hit = pick_layer_hit(&camera, viewport, viewport.center(), &scene, far)
-        .ok_or_else(|| anyhow::anyhow!("named-layer surface pick"))?;
+        .ok_or("named-layer surface pick")?;
     assert_eq!(hit.layer_index, 1);
     assert_eq!(hit.layer_id, far);
     assert!((hit.point - Vec3::ZERO).length() < 1e-4);

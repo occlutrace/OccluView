@@ -8,7 +8,6 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
-use anyhow::{Context, Result};
 use eframe::egui;
 
 #[cfg(windows)]
@@ -36,6 +35,125 @@ mod unix;
 mod windows;
 
 pub use activation::{RaiseTarget, capture_activation_token, complete_startup_notification};
+
+/// Failure while locking, framing, or delivering a single-instance handoff.
+#[derive(Debug, thiserror::Error)]
+pub enum SingleInstanceError {
+    /// A request payload or protocol field failed validation.
+    #[error("{0}")]
+    Request(String),
+    /// The running instance cannot accept native paths from this build.
+    #[error("{0}")]
+    PeerUnsupported(String),
+    /// The running instance did not confirm receipt of the handoff.
+    #[error("{0}")]
+    HandoffUnconfirmed(String),
+    /// A required platform or state path was unavailable.
+    #[error("{context}")]
+    Missing { context: String },
+    /// A platform operation failed.
+    #[error("{context}: {source}")]
+    External {
+        context: String,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+}
+
+/// Result type used by the single-instance subsystem.
+pub type SingleInstanceResult<T> = std::result::Result<T, SingleInstanceError>;
+
+type Result<T> = SingleInstanceResult<T>;
+
+impl SingleInstanceError {
+    fn request(detail: impl Into<String>) -> Self {
+        Self::Request(detail.into())
+    }
+
+    fn missing(context: impl Into<String>) -> Self {
+        Self::Missing {
+            context: context.into(),
+        }
+    }
+
+    fn external(
+        context: impl Into<String>,
+        source: impl std::error::Error + Send + Sync + 'static,
+    ) -> Self {
+        Self::External {
+            context: context.into(),
+            source: Box::new(source),
+        }
+    }
+}
+
+impl From<std::io::Error> for SingleInstanceError {
+    fn from(source: std::io::Error) -> Self {
+        Self::external("single-instance I/O error", source)
+    }
+}
+
+impl From<std::num::TryFromIntError> for SingleInstanceError {
+    fn from(source: std::num::TryFromIntError) -> Self {
+        Self::external("single-instance integer conversion", source)
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl From<x11rb::errors::ConnectError> for SingleInstanceError {
+    fn from(source: x11rb::errors::ConnectError) -> Self {
+        Self::external("connecting to the X11 server", source)
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl From<x11rb::errors::ConnectionError> for SingleInstanceError {
+    fn from(source: x11rb::errors::ConnectionError) -> Self {
+        Self::external("X11 window activation", source)
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl From<x11rb::errors::ReplyError> for SingleInstanceError {
+    fn from(source: x11rb::errors::ReplyError) -> Self {
+        Self::external("X11 window activation", source)
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl From<x11rb::errors::ReplyOrIdError> for SingleInstanceError {
+    fn from(source: x11rb::errors::ReplyOrIdError) -> Self {
+        Self::external("X11 window activation", source)
+    }
+}
+
+trait Context<T> {
+    fn context(self, context: &'static str) -> Result<T>;
+    fn with_context<F: FnOnce() -> String>(self, context: F) -> Result<T>;
+}
+
+impl<T> Context<T> for Option<T> {
+    fn context(self, context: &'static str) -> Result<T> {
+        self.ok_or_else(|| SingleInstanceError::missing(context))
+    }
+
+    fn with_context<F: FnOnce() -> String>(self, context: F) -> Result<T> {
+        self.ok_or_else(|| SingleInstanceError::missing(context()))
+    }
+}
+
+impl<T, E> Context<T> for std::result::Result<T, E>
+where
+    E: std::error::Error + Send + Sync + 'static,
+{
+    fn context(self, context: &'static str) -> Result<T> {
+        self.map_err(|error| SingleInstanceError::external(context, error))
+    }
+
+    fn with_context<F: FnOnce() -> String>(self, context: F) -> Result<T> {
+        self.map_err(|error| SingleInstanceError::external(context(), error))
+    }
+}
 
 /// Register the Finder launch observer before the event loop. macOS only.
 pub fn install_open_files_at_launch() {
@@ -80,7 +198,7 @@ impl SingleInstance {
     ///
     /// Returns an error when the platform single-instance lock cannot be located,
     /// opened or acquired.
-    pub fn acquire() -> Result<Self> {
+    pub fn acquire() -> SingleInstanceResult<Self> {
         #[cfg(windows)]
         {
             windows::acquire()
@@ -127,7 +245,7 @@ pub fn write_open_request(
     request: &OpenRequest,
     peer_unsupported: &str,
     handoff_unconfirmed: &str,
-) -> Result<()> {
+) -> SingleInstanceResult<()> {
     if protocol::request_needs_native_encoding(request) {
         return write_native_path_open_request(request, peer_unsupported, handoff_unconfirmed);
     }
@@ -158,7 +276,9 @@ fn write_native_path_open_request(
     match unix::send_native_socket_open_request(&payload) {
         unix::NativeSocketOutcome::Accepted => return Ok(()),
         unix::NativeSocketOutcome::Unconfirmed => {
-            anyhow::bail!("{handoff_unconfirmed}");
+            return Err(SingleInstanceError::HandoffUnconfirmed(
+                handoff_unconfirmed.to_owned(),
+            ));
         }
         unix::NativeSocketOutcome::Unavailable => {}
     }
@@ -166,10 +286,14 @@ fn write_native_path_open_request(
     match fallback::write_native_disk_open_request(&payload)? {
         fallback::NativeDiskOutcome::Accepted => Ok(()),
         fallback::NativeDiskOutcome::Unsupported => {
-            anyhow::bail!("{peer_unsupported}");
+            Err(SingleInstanceError::PeerUnsupported(
+                peer_unsupported.to_owned(),
+            ))
         }
         fallback::NativeDiskOutcome::Unconfirmed => {
-            anyhow::bail!("{handoff_unconfirmed}");
+            Err(SingleInstanceError::HandoffUnconfirmed(
+                handoff_unconfirmed.to_owned(),
+            ))
         }
     }
 }

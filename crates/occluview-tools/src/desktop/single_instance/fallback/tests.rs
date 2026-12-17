@@ -175,9 +175,17 @@ fn native_request_is_claimed_until_queue_ack_is_published() -> Result<()> {
     assert!(!delivery.ack_path.exists());
 
     let (sender, receiver) = mpsc::channel();
-    sender.send(queued.remove(0).request)?;
+    sender
+        .send(queued.remove(0).request)
+        .map_err(|_| io::Error::other("test receiver dropped"))?;
     finish_native_delivery(&delivery)?;
-    assert_eq!(receiver.recv()?.paths, request.paths);
+    assert_eq!(
+        receiver
+            .recv()
+            .map_err(|_| io::Error::other("test sender dropped"))?
+            .paths,
+        request.paths
+    );
     assert!(!delivery.processing_path.exists());
     let ack = std::fs::read(&delivery.ack_path)?;
     assert!(is_fallback_ack(&ack, OPEN_REQUEST_ACK, nonce));

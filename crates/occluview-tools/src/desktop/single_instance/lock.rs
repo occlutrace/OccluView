@@ -3,7 +3,7 @@
 use std::fs::File;
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use super::{Context as _, Result};
 
 /// Lock `lock_file`; `None` when another handle or process holds it.
 pub(super) fn try_lock_file(lock_file: File) -> Result<Option<File>> {

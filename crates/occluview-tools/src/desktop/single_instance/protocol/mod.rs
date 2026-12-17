@@ -7,9 +7,13 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 
-use anyhow::{Context, Result, bail};
+use super::{Context as _, OpenRequest, Result, SingleInstanceError};
 
-use super::OpenRequest;
+macro_rules! request_error {
+    ($($arg:tt)*) => {
+        return Err(SingleInstanceError::request(format!($($arg)*)))
+    };
+}
 
 const REQUEST_MAGIC: &[u8; 4] = b"OCVQ";
 
@@ -75,7 +79,7 @@ const FALLBACK_KIND_OFFSET: usize = 4;
 
 pub(super) fn serialize_request(request: &OpenRequest) -> Result<Vec<u8>> {
     if request.paths.len() > MAX_REQUEST_PATHS {
-        bail!(
+        request_error!(
             "single-instance request has {} paths; max is {}",
             request.paths.len(),
             MAX_REQUEST_PATHS
@@ -103,7 +107,7 @@ pub(super) fn serialize_request(request: &OpenRequest) -> Result<Vec<u8>> {
         .checked_add(payload.len())
         .context("single-instance request length overflow")?;
     if total_len > MAX_REQUEST_BYTES {
-        bail!("single-instance request is {total_len} bytes; max is {MAX_REQUEST_BYTES}");
+        request_error!("single-instance request is {total_len} bytes; max is {MAX_REQUEST_BYTES}");
     }
 
     let mut request_bytes = Vec::with_capacity(total_len);
@@ -155,7 +159,7 @@ fn append_paths(payload: &mut Vec<u8>, paths: &[PathBuf]) -> Result<bool> {
             validate_native_path(path)?;
             let native_bytes = encode_native_path(path)?;
             if native_bytes.len() != encoded_path_len {
-                bail!("native single-instance path length changed while encoding");
+                request_error!("native single-instance path length changed while encoding");
             }
             payload.extend_from_slice(&native_bytes);
         }
@@ -168,7 +172,7 @@ fn append_activation_token(payload: &mut Vec<u8>, token: &str) -> Result<()> {
     validate_request_text(token, "activation token")?;
     let bytes = token.as_bytes();
     if bytes.len() > MAX_TOKEN_BYTES {
-        bail!(
+        request_error!(
             "single-instance activation token is {} bytes; max is {MAX_TOKEN_BYTES}",
             bytes.len()
         );
@@ -192,7 +196,7 @@ fn checked_payload_len(payload_len: usize, addition: usize) -> Result<usize> {
         .checked_add(next_payload_len)
         .context("single-instance request length overflow")?;
     if total_len > MAX_REQUEST_BYTES {
-        bail!("single-instance request is {total_len} bytes; max is {MAX_REQUEST_BYTES}");
+        request_error!("single-instance request is {total_len} bytes; max is {MAX_REQUEST_BYTES}");
     }
     Ok(next_payload_len)
 }
@@ -239,7 +243,7 @@ pub(super) fn is_fallback_ack(bytes: &[u8], kind: [u8; FALLBACK_KIND_BYTES], non
 
 pub(super) fn parse_request(bytes: &[u8]) -> Result<OpenRequest> {
     if bytes.len() > MAX_REQUEST_BYTES {
-        bail!("single-instance request exceeds the byte limit");
+        request_error!("single-instance request exceeds the byte limit");
     }
     if bytes.starts_with(REQUEST_MAGIC) {
         parse_enveloped_request(bytes)
@@ -259,7 +263,7 @@ fn parse_enveloped_request(bytes: &[u8]) -> Result<OpenRequest> {
         cursor += 1;
         let expected_codec = native_path_codec_tag()?;
         if codec != expected_codec {
-            bail!("single-instance native path codec does not match this operating system");
+            request_error!("single-instance native path codec does not match this operating system");
         }
     }
     let paths = parse_paths(bytes, &mut cursor, path_count, native_paths)?;
@@ -274,7 +278,7 @@ fn parse_enveloped_request(bytes: &[u8]) -> Result<OpenRequest> {
     };
 
     if cursor != bytes.len() {
-        bail!("single-instance request has trailing bytes");
+        request_error!("single-instance request has trailing bytes");
     }
 
     Ok(OpenRequest {
@@ -285,14 +289,14 @@ fn parse_enveloped_request(bytes: &[u8]) -> Result<OpenRequest> {
 
 fn parse_header(bytes: &[u8]) -> Result<(usize, bool)> {
     if bytes.len() < REQUEST_HEADER_BYTES {
-        bail!(
+        request_error!(
             "single-instance request header truncated: {} < {}",
             bytes.len(),
             REQUEST_HEADER_BYTES
         );
     }
     if &bytes[..REQUEST_MAGIC.len()] != REQUEST_MAGIC {
-        bail!("single-instance request magic mismatch");
+        request_error!("single-instance request magic mismatch");
     }
 
     let version = request_version(bytes);
@@ -303,13 +307,13 @@ fn parse_header(bytes: &[u8]) -> Result<(usize, bool)> {
             | REQUEST_VERSION_NATIVE_PATHS_ONLY
             | REQUEST_VERSION_NATIVE_PATHS_WITH_TOKEN
     ) {
-        bail!("single-instance request version {version} is unsupported");
+        request_error!("single-instance request version {version} is unsupported");
     }
 
     let path_count =
         u16::from_le_bytes([bytes[PATH_COUNT_OFFSET], bytes[PATH_COUNT_OFFSET + 1]]) as usize;
     if path_count > MAX_REQUEST_PATHS {
-        bail!("single-instance request has {path_count} paths; max is {MAX_REQUEST_PATHS}");
+        request_error!("single-instance request has {path_count} paths; max is {MAX_REQUEST_PATHS}");
     }
 
     let payload_len = u32::from_le_bytes([
@@ -322,13 +326,13 @@ fn parse_header(bytes: &[u8]) -> Result<(usize, bool)> {
         .checked_add(payload_len)
         .context("single-instance request payload length overflow")?;
     if total_len != bytes.len() {
-        bail!(
+        request_error!(
             "single-instance request length mismatch: header says {total_len}, actual {}",
             bytes.len()
         );
     }
     if total_len > MAX_REQUEST_BYTES {
-        bail!("single-instance request is {total_len} bytes; max is {MAX_REQUEST_BYTES}");
+        request_error!("single-instance request is {total_len} bytes; max is {MAX_REQUEST_BYTES}");
     }
 
     let native_paths = matches!(
@@ -357,7 +361,7 @@ fn parse_paths(
             .checked_add(LENGTH_PREFIX_BYTES)
             .context("single-instance request path length overflow")?;
         if len_end > bytes.len() {
-            bail!("single-instance request truncated before path length");
+            request_error!("single-instance request truncated before path length");
         }
         let path_len = u32::from_le_bytes([
             bytes[*cursor],
@@ -370,7 +374,7 @@ fn parse_paths(
             .checked_add(path_len)
             .context("single-instance request path bytes overflow")?;
         if path_end > bytes.len() {
-            bail!("single-instance request truncated inside path payload");
+            request_error!("single-instance request truncated inside path payload");
         }
         if native_paths {
             let path = decode_native_path(&bytes[*cursor..path_end])?;
@@ -392,7 +396,7 @@ fn parse_token(bytes: &[u8], cursor: &mut usize) -> Result<String> {
         .checked_add(LENGTH_PREFIX_BYTES)
         .context("single-instance request token length overflow")?;
     if len_end > bytes.len() {
-        bail!("single-instance request truncated before token length");
+        request_error!("single-instance request truncated before token length");
     }
     let token_len = u32::from_le_bytes([
         bytes[*cursor],
@@ -402,13 +406,13 @@ fn parse_token(bytes: &[u8], cursor: &mut usize) -> Result<String> {
     ]) as usize;
     *cursor = len_end;
     if token_len > MAX_TOKEN_BYTES {
-        bail!("single-instance activation token is {token_len} bytes; max is {MAX_TOKEN_BYTES}");
+        request_error!("single-instance activation token is {token_len} bytes; max is {MAX_TOKEN_BYTES}");
     }
     let token_end = cursor
         .checked_add(token_len)
         .context("single-instance request token bytes overflow")?;
     if token_end > bytes.len() {
-        bail!("single-instance request truncated inside token payload");
+        request_error!("single-instance request truncated inside token payload");
     }
     let text = std::str::from_utf8(&bytes[*cursor..token_end])
         .context("single-instance request token is not valid utf-8")?;
@@ -422,7 +426,7 @@ fn parse_legacy_request(bytes: &[u8]) -> Result<OpenRequest> {
     let mut paths = Vec::new();
     for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
         if paths.len() >= MAX_REQUEST_PATHS {
-            bail!("legacy single-instance request exceeds the path limit");
+            request_error!("legacy single-instance request exceeds the path limit");
         }
         validate_request_text(line, "path")?;
         paths.push(PathBuf::from(line));
@@ -435,10 +439,10 @@ fn parse_legacy_request(bytes: &[u8]) -> Result<OpenRequest> {
 
 fn validate_request_text(text: &str, kind: &str) -> Result<()> {
     if text.is_empty() {
-        bail!("single-instance request {kind} is empty");
+        request_error!("single-instance request {kind} is empty");
     }
     if text.chars().any(char::is_control) {
-        bail!("single-instance request {kind} contains control characters");
+        request_error!("single-instance request {kind} contains control characters");
     }
     Ok(())
 }
@@ -463,7 +467,7 @@ fn native_path_codec_tag() -> Result<u8> {
     }
     #[cfg(not(any(unix, windows)))]
     {
-        bail!("native single-instance paths are unsupported on this operating system")
+        request_error!("native single-instance paths are unsupported on this operating system")
     }
 }
 
@@ -489,7 +493,7 @@ fn encode_native_path(path: &std::path::Path) -> Result<Vec<u8>> {
     {
         // Path is unused on unsupported targets.
         let _ = path;
-        bail!("native single-instance paths are unsupported on this operating system")
+        request_error!("native single-instance paths are unsupported on this operating system")
     }
 }
 
@@ -514,7 +518,7 @@ fn native_path_encoded_len(path: &std::path::Path) -> Result<usize> {
     {
         // Path is unused on unsupported targets.
         let _ = path;
-        bail!("native single-instance paths are unsupported on this operating system")
+        request_error!("native single-instance paths are unsupported on this operating system")
     }
 }
 
@@ -530,7 +534,7 @@ fn decode_native_path(bytes: &[u8]) -> Result<PathBuf> {
     #[cfg(windows)]
     {
         if bytes.len() % 2 != 0 {
-            bail!("single-instance UTF-16 path has an odd byte length");
+            request_error!("single-instance UTF-16 path has an odd byte length");
         }
         let units = bytes
             .chunks_exact(2)
@@ -542,7 +546,7 @@ fn decode_native_path(bytes: &[u8]) -> Result<PathBuf> {
     {
         // Bytes are unused on unsupported targets.
         let _ = bytes;
-        bail!("native single-instance paths are unsupported on this operating system")
+        request_error!("native single-instance paths are unsupported on this operating system")
     }
 }
 

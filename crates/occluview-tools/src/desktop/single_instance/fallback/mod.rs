@@ -7,7 +7,6 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use anyhow::{Context, Result};
 use eframe::egui;
 
 use crate::desktop::app_paths::app_state_dir;
@@ -16,7 +15,7 @@ use super::protocol::{
     CAPABILITY_ACK, CAPABILITY_PROBE, MAX_REQUEST_BYTES, OPEN_REQUEST_ACK, is_capability_probe,
     is_fallback_ack, is_native_request, parse_request, serialize_fallback_ack, serialize_request,
 };
-use super::{FALLBACK_POLL_INTERVAL, OpenRequest};
+use super::{Context as _, FALLBACK_POLL_INTERVAL, OpenRequest, Result};
 
 /// Byte length of a fallback acknowledgement kind tag.
 const FALLBACK_KIND_BYTES: usize = 8;
@@ -28,7 +27,7 @@ const NATIVE_ACK_TIMEOUT: Duration = Duration::from_secs(2);
 
 const NATIVE_ACK_POLL_INTERVAL: Duration = Duration::from_millis(25);
 
-const ORPHAN_FILE_MAX_AGE: Duration = Duration::from_secs(120);
+const ORPHAN_FILE_MAX_AGE: Duration = Duration::from_mins(2);
 
 const MAX_ORPHAN_FILES_SCANNED_PER_POLL: usize = 32;
 

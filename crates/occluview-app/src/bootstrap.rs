@@ -281,7 +281,7 @@ fn forward_to_running_instance(
         &text.native_path_handoff_unconfirmed,
     ) {
         single_instance::complete_startup_notification(activation_token.as_deref());
-        return Err(error);
+        return Err(error.into());
     }
     Ok(true)
 }

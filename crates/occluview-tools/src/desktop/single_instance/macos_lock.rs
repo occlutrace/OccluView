@@ -2,9 +2,7 @@
 
 use std::path::PathBuf;
 
-use anyhow::{Context, Result};
-
-use super::SingleInstance;
+use super::{Context as _, Result, SingleInstance};
 
 const LOCK_FILE_NAME: &str = "single-instance.lock";
 

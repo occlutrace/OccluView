@@ -193,15 +193,15 @@ mod tests {
         }
     }
 
-    fn popup_rect(ctx: &egui::Context, id: egui::Id) -> anyhow::Result<egui::Rect> {
+    fn popup_rect(ctx: &egui::Context, id: egui::Id) -> Result<egui::Rect, String> {
         ctx.memory(|memory| memory.area_rect(id))
-            .ok_or_else(|| anyhow::anyhow!("the production popup {id:?} should render"))
+            .ok_or_else(|| format!("the production popup {id:?} should render"))
     }
 
     fn responsive_information_modal_frame(
         ctx: &egui::Context,
         screen: egui::Rect,
-    ) -> anyhow::Result<egui::Rect> {
+    ) -> Result<egui::Rect, String> {
         let id = egui::Id::new("information-modal-resize-contract");
         ctx.run_ui(
             egui::RawInput {
@@ -267,7 +267,8 @@ mod tests {
     }
 
     #[test]
-    fn information_modal_shrinks_to_the_current_content_rect_after_resize() -> anyhow::Result<()> {
+    fn information_modal_shrinks_to_the_current_content_rect_after_resize()
+    -> Result<(), String> {
         let ctx = egui::Context::default();
         let large_screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0));
         let small_screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(240.0, 180.0));
@@ -286,7 +287,7 @@ mod tests {
     }
 
     #[test]
-    fn scrollable_information_modal_stays_near_its_declared_size() -> anyhow::Result<()> {
+    fn scrollable_information_modal_stays_near_its_declared_size() -> Result<(), String> {
         let ctx = egui::Context::default();
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
         let id = egui::Id::new("information-modal-scroll-size-contract");
