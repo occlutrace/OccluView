@@ -142,7 +142,7 @@ fn render_frame(
 
     let offscreen = pollster::block_on(Offscreen::new_with_adapter_policy(
         AdapterPolicy::HardwareThenFallback,
-        RenderDeadline::after(Duration::from_secs(60)),
+        RenderDeadline::after(Duration::from_mins(1)),
     ))?;
     let renderer = offscreen.renderer();
 
@@ -189,7 +189,7 @@ fn render_frame(
             size_px: [SIZE_PX, SIZE_PX],
             background: [0.07, 0.07, 0.08, 1.0],
         },
-        RenderDeadline::after(Duration::from_secs(60)),
+        RenderDeadline::after(Duration::from_mins(1)),
     ))
 }
 

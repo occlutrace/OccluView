@@ -11,7 +11,7 @@ use super::super::test_support::{
 };
 
 fn wait_for_shadow_growth(app: &OccluViewApp, above: usize) -> usize {
-    let deadline = Instant::now() + Duration::from_secs(60);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let len = sculpt_shadow_len(app);
         if len > above {
@@ -36,7 +36,7 @@ fn wait_for_shadow_growth(app: &OccluViewApp, above: usize) -> usize {
 
 /// Wait until a topology delta and a sparse vertex update share one frame.
 fn wait_for_topology_delta_and_sparse_update(app: &OccluViewApp) {
-    let deadline = Instant::now() + Duration::from_secs(60);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         let worker = app.workspace.scenes[0]
             .tools
@@ -71,7 +71,7 @@ fn queue_densifying_dab_and_wait(app: &mut OccluViewApp) {
             "the densifying dab must be queued"
         );
     }
-    let deadline = Instant::now() + Duration::from_secs(60);
+    let deadline = Instant::now() + Duration::from_mins(1);
     while !app.workspace.scenes[0]
         .tools
         .sculpt
@@ -98,7 +98,7 @@ fn queue_densifying_dab_and_wait(app: &mut OccluViewApp) {
 }
 
 fn drain_sculpt_deltas(app: &mut OccluViewApp, ctx: &egui::Context) {
-    let deadline = Instant::now() + Duration::from_secs(60);
+    let deadline = Instant::now() + Duration::from_mins(1);
     while app.workspace.scenes[0]
         .tools
         .sculpt
@@ -227,7 +227,7 @@ fn a_finished_stroke_commits_before_a_later_live_topology_delta() {
     let after_second = wait_for_shadow_growth(&app, after_first);
 
     let ctx = app.ui.repaint_ctx.clone();
-    let deadline = Instant::now() + Duration::from_secs(60);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         app.active_context()
             .expect("live test scene")
@@ -314,7 +314,7 @@ fn multiple_completions_commit_before_the_latest_live_delta() {
     let final_len = wait_for_shadow_growth(&app, shadow_len);
 
     let ctx = app.ui.repaint_ctx.clone();
-    let deadline = Instant::now() + Duration::from_secs(60);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         app.active_context()
             .expect("live test scene")

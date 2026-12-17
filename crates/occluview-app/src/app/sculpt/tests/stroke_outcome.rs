@@ -75,7 +75,7 @@ fn sculpting_app(name: &str, mesh: Mesh) -> (OccluViewApp, SceneMeshId) {
 
 fn pump_until_quiescent(app: &mut OccluViewApp) {
     let ctx = app.ui.repaint_ctx.clone();
-    let deadline = Instant::now() + Duration::from_secs(60);
+    let deadline = Instant::now() + Duration::from_mins(1);
     loop {
         app.active_context()
             .expect("live test scene")
