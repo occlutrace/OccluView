@@ -6,6 +6,7 @@ use occluview_render::sculpt_tool_length;
 
 use crate::sculpt::kernel::BrushMode;
 
+/// Cursor height share for iron brushes relative to their radius.
 const SCULPT_IRON_HEIGHT_SHARE: f32 = 0.22;
 
 /// Cursor color for the Add brush.
@@ -31,6 +32,7 @@ pub(super) fn sculpt_cursor_color(mode: BrushMode) -> egui::Color32 {
 }
 
 pub(super) fn sculpt_cursor_linear_rgba(color: egui::Color32) -> [f32; RGBA_CHANNELS] {
+    /// Blend fraction toward white for the cursor color wash.
     const WHITE_WASH: f32 = 0.75;
     let linear = egui::Rgba::from(color);
     let washed = |channel: f32| channel + (1.0 - channel) * WHITE_WASH;

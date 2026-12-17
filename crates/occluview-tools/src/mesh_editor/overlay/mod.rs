@@ -108,7 +108,7 @@ fn window_width(viewport: egui::Rect) -> f32 {
 
 /// The part of the viewport the window may cover: everything above the status strip.
 fn window_bounds(viewport: egui::Rect) -> egui::Rect {
-    let floor = status_overlay_rect(viewport).top() - metrics::SPACE_MEDIUM_PX;
+    let floor = status_overlay_rect(viewport).top() - metrics::SPACE_S;
     egui::Rect::from_min_max(
         viewport.min,
         egui::pos2(viewport.max.x, floor.max(viewport.min.y)),
@@ -163,7 +163,7 @@ fn window_body(
     state: MeshEditorPanelState,
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
-    ui.spacing_mut().item_spacing = egui::vec2(metrics::SPACE_MEDIUM_PX, metrics::SPACE_2XS);
+    ui.spacing_mut().item_spacing = egui::vec2(metrics::SPACE_S, metrics::SPACE_2XS);
     // Hover and press transitions are shorter than the egui default.
     ui.style_mut().animation_time = WINDOW_ANIMATION_S;
     // Structural operations wait for a running write; Done and Cancel depend only on `busy`.
@@ -171,7 +171,7 @@ fn window_body(
 
     // The first emitted action wins.
     let mut action = sections::tab_strip(ui, &state, locale);
-    ui.add_space(metrics::SPACE_SMALL_PX);
+    ui.add_space(metrics::SPACE_XS);
     match state.active_tab {
         EditorTab::EditMesh => {
             action = action.or(sections::selection(ui, &state, ops_enabled, locale));

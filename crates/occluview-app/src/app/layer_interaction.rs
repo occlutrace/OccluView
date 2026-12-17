@@ -20,8 +20,10 @@ fn discard_lasso_outline(drag: &mut Option<MeshSelectionDrag>) -> bool {
     }
 }
 
+/// Opacity of a temporarily dimmed layer during editing.
 const TRANSLUCENT_LAYER_OPACITY: f32 = 0.35;
 
+/// Maximum layer-window height in points before it scrolls.
 const LAYER_WINDOW_MAX_HEIGHT_PX: f32 = 1200.0;
 
 impl SceneContext<'_> {

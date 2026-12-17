@@ -18,8 +18,6 @@ use crate::ui::palette::{self, RGBA_CHANNELS};
 use crate::ui::theme;
 use crate::viewer::project_world_to_viewport;
 
-const MARKER_RADIUS_PX: f32 = 6.0;
-
 /// Sign of the opposite barb side on the second arrow stroke.
 const OPPOSITE_SIDE_SIGN: f32 = -1.0;
 
@@ -34,9 +32,6 @@ const PAIR_LINE_OPACITY: f32 = 0.7;
 
 /// Dash length of the pending pair line, in points.
 const PENDING_DASH_PX: f32 = 5.0;
-
-/// Gap length of the pending pair line, in points.
-const PENDING_GAP_PX: f32 = 4.0;
 
 /// Minimum arrow length as a multiple of the marker radius.
 const MIN_ARROW_MARKER_MULTIPLE: f32 = 3.0;
@@ -122,7 +117,7 @@ pub fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
                 &[anchor, hover],
                 egui::Stroke::new(OVERLAY_STROKE_PX, theme.accent()),
                 PENDING_DASH_PX,
-                PENDING_GAP_PX,
+                theme::metrics::SPACE_XS,
             ));
         }
         draw::anchor_dot(painter, anchor);
@@ -144,6 +139,7 @@ pub fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radius_px: f
 }
 
 fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: egui::Stroke) {
+    /// Length of each arrowhead barb in points.
     const BARB_PX: f32 = 7.0;
 
     /// Half-angle between the shaft and each barb, in radians.
@@ -152,11 +148,11 @@ fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: 
     let along = to - from;
     let length = along.length();
     // Below this the head smears into the markers.
-    if length < MARKER_RADIUS_PX * MIN_ARROW_MARKER_MULTIPLE {
+    if length < theme::metrics::RADIUS_CONTROL_PX * MIN_ARROW_MARKER_MULTIPLE {
         return;
     }
     let direction = along / length;
-    let tip = to - direction * (MARKER_RADIUS_PX + 1.0);
+    let tip = to - direction * (theme::metrics::RADIUS_CONTROL_PX + 1.0);
     let (sin, cos) = SPREAD.sin_cos();
     for side in [1.0_f32, OPPOSITE_SIDE_SIGN] {
         let barb = egui::vec2(
@@ -174,10 +170,10 @@ fn marker(
     theme: theme::ThemeTokens,
     number: usize,
 ) {
-    painter.circle_filled(at, MARKER_RADIUS_PX, marker_fill(theme));
+    painter.circle_filled(at, theme::metrics::RADIUS_CONTROL_PX, marker_fill(theme));
     painter.circle_stroke(
         at,
-        MARKER_RADIUS_PX,
+        theme::metrics::RADIUS_CONTROL_PX,
         egui::Stroke::new(MARKER_STROKE_PX, ink),
     );
     painter.text(
@@ -286,13 +282,15 @@ pub(in crate::align) fn paint_legend(
     settings: AlignSettings,
     locale: &LocaleManager,
 ) {
+    /// Width of the deviation legend bar in points.
     const WIDTH: f32 = 200.0;
-
-    const HEIGHT: f32 = 12.0;
 
     const STEPS: usize = LEGEND_STEPS;
 
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(WIDTH, HEIGHT), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(WIDTH, theme::metrics::SPACE_L),
+        egui::Sense::hover(),
+    );
     let painter = ui.painter();
     let ramp = settings.ramp();
     for step in 0..STEPS {
@@ -350,6 +348,7 @@ pub(in crate::align) fn paint_legend(
 }
 
 fn no_data_key(ui: &mut egui::Ui, locale: &LocaleManager) {
+    /// Edge length of the no-data color swatch in points.
     const SWATCH: f32 = 9.0;
 
     ui.horizontal(|ui| {

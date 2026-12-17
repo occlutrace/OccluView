@@ -6,7 +6,8 @@ use crate::app::workspace::id::SceneKey;
 use crate::mesh_editor::overlay;
 use crate::sculpt::tool::SculptToolKind;
 
-const WHEEL_NOTCH_POINTS: f32 = 40.0;
+/// Points per wheel notch for sculpt radius and strength steps; a domain value, not layout.
+const WHEEL_NOTCH_POINTS: f32 = 40.0_f32;
 
 const WHEEL_GESTURE_GAP_SEC: f64 = 0.3;
 

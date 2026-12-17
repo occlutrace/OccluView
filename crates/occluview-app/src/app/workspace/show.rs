@@ -10,12 +10,11 @@ use super::pointer::{VisiblePane, WorkspaceInputFrame};
 use crate::app::OccluViewApp;
 use crate::i18n::message_id;
 
-const DIVIDER_WIDTH: f32 = 8.0;
-
+/// Minimum workspace pane width in points.
 const MIN_PANE_WIDTH: f32 = 320.0;
 
 const LAYOUT_CONSTRAINTS: LayoutConstraints = LayoutConstraints {
-    divider_width: DIVIDER_WIDTH,
+    divider_width: crate::ui::theme::metrics::SPACE_M,
     minimum_pane_width: MIN_PANE_WIDTH,
 };
 

@@ -7,9 +7,9 @@ use occluview_geometry::closest_param_on_segment_2d;
 use crate::ui::theme;
 
 use super::{
-    ANGLE_ARC_RADIUS_PX, ANGLE_LABEL_GAP_PX, LABEL_SIDE_GAP_PX, accent_dot, anchor_dot, angle_arc,
-    angle_label_anchor, clip_segment, extension, label_center_beside, label_chip,
-    label_chip_beside, normalized_direction, right_angle_mark, segment, thickness_ray,
+    ANGLE_ARC_RADIUS_PX, accent_dot, anchor_dot, angle_arc, angle_label_anchor, clip_segment,
+    extension, label_center_beside, label_chip, label_chip_beside, normalized_direction,
+    right_angle_mark, segment, thickness_ray,
 };
 
 #[test]
@@ -87,7 +87,7 @@ fn a_label_beside_a_segment_clears_it_at_every_angle() {
             })
             .fold(f32::INFINITY, f32::min);
         assert!(
-            nearest >= LABEL_SIDE_GAP_PX - 0.5,
+            nearest >= theme::metrics::SPACE_S - 0.5,
             "step {step}: label {nearest} px from its segment"
         );
     }
@@ -124,7 +124,9 @@ fn the_angle_arc_spans_the_smaller_opening_and_labels_its_bisector() {
         let painter = ui.painter();
         let label = angle_arc(painter, corner, along, up_left).expect("an arc");
         let offset = label - corner;
-        assert!((offset.length() - (ANGLE_ARC_RADIUS_PX + ANGLE_LABEL_GAP_PX)).abs() < 1.0e-3);
+        assert!(
+            (offset.length() - (ANGLE_ARC_RADIUS_PX + theme::metrics::SPACE_XL)).abs() < 1.0e-3
+        );
         let bisector_angle = offset.y.atan2(offset.x).to_degrees();
         assert!((bisector_angle + 67.5).abs() < 1.0e-3, "{bisector_angle}");
         assert!(angle_arc(painter, corner, egui::Vec2::ZERO, along).is_none());

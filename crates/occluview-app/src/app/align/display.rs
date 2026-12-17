@@ -12,6 +12,7 @@ use super::layer_of;
 use crate::align::state::AlignOverlay;
 use crate::ui::palette::RGBA_CHANNELS;
 
+/// Opacity of the fixed layer during a deviation preview.
 const GHOST_OPACITY: f32 = 0.16;
 
 impl SceneContext<'_> {

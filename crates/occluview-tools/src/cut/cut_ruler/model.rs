@@ -12,6 +12,7 @@ use crate::{
 /// Normal and offset tolerances for "the same section".
 const PLANE_NORMAL_EPS: f32 = 1.0e-3;
 
+/// Offset tolerance for treating two section planes as the same.
 const PLANE_DISTANCE_EPS: f32 = 1.0e-3;
 
 /// Minimum squared projected axis length for a usable slice basis hint.

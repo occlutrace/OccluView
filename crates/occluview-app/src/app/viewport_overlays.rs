@@ -14,8 +14,6 @@ const EMPTY_STATE_CARD_WIDTH: f32 = 340.0;
 const EMPTY_STATE_CARD_HEIGHT: f32 = 120.0;
 /// Size of the empty-state icon in points.
 const EMPTY_STATE_ICON_SIZE: f32 = 34.0;
-/// Spacing below the empty-state icon in points.
-const EMPTY_STATE_ICON_SPACING: f32 = 4.0;
 /// Font size of the empty-state title in points.
 const EMPTY_STATE_TITLE_FONT_SIZE: f32 = 14.0;
 /// Font size of the empty-state body text in points.
@@ -67,7 +65,7 @@ impl SceneContext<'_> {
                     crate::ui::icons::AppIcon::Open,
                     theme::ThemeTokens::from_ui(ui).text_weak(),
                 );
-                ui.add_space(EMPTY_STATE_ICON_SPACING);
+                ui.add_space(theme::metrics::SPACE_XS);
                 ui.label(
                     egui::RichText::new(
                         self.ui

@@ -8,10 +8,13 @@ use occluview_mesh_edit::{
 
 use super::job::BridgeSplitJobOutput;
 
+/// Default Bridge Split kerf in millimeters.
 pub(super) const DEFAULT_BRIDGE_SPLIT_KERF_MM: f32 = 0.05;
 
+/// Minimum Bridge Split kerf in millimeters.
 pub const MIN_BRIDGE_SPLIT_KERF_MM: f32 = 0.01;
 
+/// Maximum Bridge Split kerf in millimeters.
 pub const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
 
 const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 = crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;

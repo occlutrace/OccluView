@@ -15,8 +15,40 @@ class UiLiteralTests(unittest.TestCase):
             root = Path(directory)
             source = root / "panel.rs"
             source.write_text(
-                "//! Panel.\nconst WIDTH: f32 = 320.0;\n"
+                "//! Panel.\n/// Panel width in points.\nconst WIDTH: f32 = 320.0;\n"
                 "fn draw() { let _ = 0.0 + 0.5 + 1.0 + 2.0; }\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(literals.check(root), [])
+
+    def test_scale_constant_requires_theme_token(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "panel.rs"
+            source.write_text(
+                "//! Panel.\n/// Inline padding.\nconst PAD: f32 = 8.0;\n",
+                encoding="utf-8",
+            )
+            problems = literals.check(root)
+            self.assertEqual(len(problems), 1)
+            self.assertIn("spacing scale", problems[0])
+
+    def test_local_constant_requires_doc_comment(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "panel.rs"
+            source.write_text("//! Panel.\nconst PAD: f32 = 13.0;\n", encoding="utf-8")
+            problems = literals.check(root)
+            self.assertEqual(len(problems), 1)
+            self.assertIn("/// explanation", problems[0])
+
+    def test_documented_typed_domain_constant_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "panel.rs"
+            source.write_text(
+                "//! Panel.\n/// Brush radius in millimeters.\n"
+                "const RADIUS_MM: f32 = 4.0_f32;\n",
                 encoding="utf-8",
             )
             self.assertEqual(literals.check(root), [])

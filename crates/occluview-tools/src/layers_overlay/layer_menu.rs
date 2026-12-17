@@ -133,7 +133,7 @@ pub fn show_layer_context_menu(
     // Pin the width so a menu opened at a screen edge does not wrap labels.
     ui.set_min_width(CONTEXT_MENU_WIDTH_PX);
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-    ui.spacing_mut().item_spacing.y = metrics::SPACE_TIGHT_PX;
+    ui.spacing_mut().item_spacing.y = metrics::SPACE_2XS;
     menu_title(ui, &target.label);
     ui.separator();
     if let Some(extent) = target.unverified_units_extent {

@@ -285,16 +285,12 @@ fn write_native_path_open_request(
 
     match fallback::write_native_disk_open_request(&payload)? {
         fallback::NativeDiskOutcome::Accepted => Ok(()),
-        fallback::NativeDiskOutcome::Unsupported => {
-            Err(SingleInstanceError::PeerUnsupported(
-                peer_unsupported.to_owned(),
-            ))
-        }
-        fallback::NativeDiskOutcome::Unconfirmed => {
-            Err(SingleInstanceError::HandoffUnconfirmed(
-                handoff_unconfirmed.to_owned(),
-            ))
-        }
+        fallback::NativeDiskOutcome::Unsupported => Err(SingleInstanceError::PeerUnsupported(
+            peer_unsupported.to_owned(),
+        )),
+        fallback::NativeDiskOutcome::Unconfirmed => Err(SingleInstanceError::HandoffUnconfirmed(
+            handoff_unconfirmed.to_owned(),
+        )),
     }
 }
 

@@ -7,17 +7,22 @@ use eframe::egui;
 use crate::ui::palette;
 use crate::ui::theme;
 
+/// Halo radius around a measurement anchor in points.
 const ANCHOR_HALO_PX: f32 = 4.5;
 
 /// Default upward normal when two label anchors coincide.
 const FALLBACK_NORMAL_Y: f32 = -1.0;
 
+/// Radius of a measurement anchor dot in points.
 const ANCHOR_DOT_PX: f32 = 2.75;
 
+/// Stroke width of a measurement segment in points.
 const SEGMENT_STROKE_PX: f32 = 1.4;
 
+/// Halo width behind a measurement segment in points.
 const SEGMENT_HALO_PX: f32 = 3.2;
 
+/// Font size of measurement labels in points.
 const LABEL_TEXT_PX: f32 = 11.0;
 
 /// Vertical offset from an anchor to its label center, in pixels.
@@ -25,22 +30,14 @@ pub const LABEL_LIFT_PX: f32 = 14.0;
 
 const LABEL_PAD: egui::Vec2 = egui::Vec2::new(4.0, 2.0);
 
-const LABEL_SIDE_GAP_PX: f32 = 6.0;
-
-const RIGHT_ANGLE_LEG_PX: f32 = 8.0;
-
+/// Radius of the angle arc between two measured directions in points.
 const ANGLE_ARC_RADIUS_PX: f32 = 18.0;
-
-const ANGLE_LABEL_GAP_PX: f32 = 16.0;
 
 /// Minimum direction length used for parallel checks.
 const DIRECTION_EPSILON: f32 = 1.0e-3;
 
 /// Opacity of the dashed extension preview.
 const EXTENSION_OPACITY: f32 = 0.7;
-
-/// Dash length of the extension preview, in points.
-const EXTENSION_DASH_PX: f32 = 4.0;
 
 /// Stroke width of the rubber-band preview, in points.
 const RUBBER_BAND_STROKE_PX: f32 = 1.1;
@@ -151,7 +148,7 @@ fn label_center_beside(
         normal = -normal;
     }
     let half_extent = normal.x.abs() * size.x * 0.5 + normal.y.abs() * size.y * 0.5;
-    mid + normal * (LABEL_SIDE_GAP_PX + half_extent)
+    mid + normal * (theme::metrics::SPACE_S + half_extent)
 }
 
 /// Draw `text` beside the midpoint of `a`-`b`, on the side away from `away_from`.
@@ -188,9 +185,9 @@ pub(super) fn right_angle_mark(
         return;
     };
     let points = vec![
-        corner + along * RIGHT_ANGLE_LEG_PX,
-        corner + (along + toward) * RIGHT_ANGLE_LEG_PX,
-        corner + toward * RIGHT_ANGLE_LEG_PX,
+        corner + along * theme::metrics::SPACE_M,
+        corner + (along + toward) * theme::metrics::SPACE_M,
+        corner + toward * theme::metrics::SPACE_M,
     ];
     haloed_line(painter, &points);
 }
@@ -226,7 +223,7 @@ pub(super) fn angle_label_anchor(
 ) -> Option<egui::Pos2> {
     let (from, to) = (normalized_direction(from)?, normalized_direction(to)?);
     let bisector = normalized_direction(from + to).unwrap_or_else(|| from.rot90());
-    Some(corner + bisector * (ANGLE_ARC_RADIUS_PX + ANGLE_LABEL_GAP_PX))
+    Some(corner + bisector * (ANGLE_ARC_RADIUS_PX + theme::metrics::SPACE_XL))
 }
 
 /// `v` scaled to unit length; `None` when the length is non-finite or not above 1.0e-3.
@@ -247,7 +244,7 @@ pub(super) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos
                 .accent()
                 .gamma_multiply(EXTENSION_OPACITY),
         ),
-        EXTENSION_DASH_PX,
+        theme::metrics::SPACE_XS,
     );
 }
 
@@ -268,10 +265,10 @@ pub(super) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::P
 /// Dashed stroke (dash length `dash`, 4 px gap), clipped to the painter's clip
 /// rect expanded by `dash` plus the gap; an off-screen segment costs no shapes.
 fn dashed(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2, stroke: egui::Stroke, dash: f32) {
-    const GAP_PX: f32 = 4.0;
-    let visible = painter.clip_rect().expand(dash + GAP_PX);
+    let gap = theme::metrics::SPACE_XS;
+    let visible = painter.clip_rect().expand(dash + gap);
     if let Some((a, b)) = clip_segment(a, b, visible) {
-        painter.extend(egui::Shape::dashed_line(&[a, b], stroke, dash, GAP_PX));
+        painter.extend(egui::Shape::dashed_line(&[a, b], stroke, dash, gap));
     }
 }
 

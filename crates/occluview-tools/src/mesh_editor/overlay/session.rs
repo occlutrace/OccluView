@@ -55,7 +55,7 @@ pub(super) fn commit_bar(
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
     let mut action = None;
-    ui.add_space(metrics::SPACE_MEDIUM_PX);
+    ui.add_space(metrics::SPACE_S);
     ui.horizontal(|ui| {
         let spacing = ui.spacing().item_spacing.x;
         let history_button_width = metrics::MESH_EDITOR_HISTORY_BUTTON_WIDTH_PX;

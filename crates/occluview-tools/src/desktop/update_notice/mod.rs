@@ -27,12 +27,6 @@ const NOTICE_MIN_WIDTH_PX: f32 = 80.0;
 /// Maximum width of the update notice window, in points.
 const NOTICE_MAX_WIDTH_PX: f32 = 416.0;
 
-/// Inset from the content rect edges for the notice window, in points.
-const NOTICE_VIEWPORT_INSET_PX: f32 = 12.0;
-
-/// Anchor offset from the bottom-right corner, in points.
-const NOTICE_ANCHOR_OFFSET_PX: f32 = 16.0;
-
 /// Maximum body width of the update notice, in points.
 const NOTICE_BODY_MAX_WIDTH_PX: f32 = 392.0;
 
@@ -329,12 +323,12 @@ impl UpdateNotice {
                 .clamp(NOTICE_MIN_WIDTH_PX, NOTICE_MAX_WIDTH_PX),
         )
         .id(egui::Id::new("occluview-update-notice"))
-        .constrain_to(ctx.content_rect().shrink(NOTICE_VIEWPORT_INSET_PX))
+        .constrain_to(ctx.content_rect().shrink(theme::metrics::SPACE_L))
         .resizable(false)
         .collapsible(false)
         .anchor(
             egui::Align2::RIGHT_BOTTOM,
-            egui::vec2(-NOTICE_ANCHOR_OFFSET_PX, -NOTICE_ANCHOR_OFFSET_PX),
+            egui::vec2(-theme::metrics::SPACE_XL, -theme::metrics::SPACE_XL),
         );
         if !matches!(self.phase, Phase::Downloading { .. }) {
             window = window.open(&mut open);
@@ -536,7 +530,7 @@ fn draw_available(
     if let Some(notes) = update.notes.as_deref()
         && !notes.trim().is_empty()
     {
-        ui.add_space(theme::metrics::SPACE_S);
+        ui.add_space(theme::metrics::SPACE_XS);
         egui::ScrollArea::vertical()
             .id_salt("update-release-notes")
             .max_height(RELEASE_NOTES_MAX_HEIGHT_PX)
@@ -549,7 +543,7 @@ fn draw_available(
                 );
             });
     }
-    ui.add_space(theme::metrics::SPACE_MEDIUM_PX);
+    ui.add_space(theme::metrics::SPACE_S);
     ui.separator();
     if update.downloadable() {
         let label = locale.tr(message_id!("update-download"));
@@ -651,7 +645,7 @@ fn draw_ready(
                 .color(theme::ThemeTokens::from_ui(ui).warning()),
         );
     }
-    ui.add_space(theme::metrics::SPACE_MEDIUM_PX);
+    ui.add_space(theme::metrics::SPACE_S);
     ui.vertical(|ui| {
         let install_label = locale.tr(message_id!("update-install-close"));
         if ui
@@ -691,7 +685,7 @@ fn draw_failed(
             .color(theme::ThemeTokens::from_ui(ui).text_weak())
             .size(theme::metrics::FONT_LABEL_PX),
     );
-    ui.add_space(theme::metrics::SPACE_MEDIUM_PX);
+    ui.add_space(theme::metrics::SPACE_S);
     if ui
         .button(locale.tr(message_id!("update-dismiss")))
         .clicked()

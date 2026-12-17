@@ -12,14 +12,8 @@ use crate::app::workspace::id::SceneKey;
 const DROP_DIALOG_WIDTH: f32 = 380.0;
 /// Height of the workspace drop-target dialog in points.
 const DROP_DIALOG_HEIGHT: f32 = 180.0;
-/// Spacing after the drop dialog header in points.
-const DROP_DIALOG_HEADER_SPACING: f32 = 4.0;
-/// Spacing before the scene choice list in points.
-const DROP_DIALOG_SECTION_SPACING: f32 = 12.0;
 /// Height of each scene choice button in points.
 const DROP_DIALOG_BUTTON_HEIGHT: f32 = 30.0;
-/// Spacing above the drop dialog footer in points.
-const DROP_DIALOG_FOOTER_SPACING: f32 = 8.0;
 
 /// Dropped file paths this frame, skipping entries the backend left empty.
 pub(super) fn dropped_paths(ctx: &egui::Context) -> Vec<PathBuf> {
@@ -91,9 +85,9 @@ impl OccluViewApp {
             &cancel,
             |ui| {
                 crate::ui::theme::dialog_header(ui, &title, crate::ui::icons::AppIcon::SplitView);
-                ui.add_space(DROP_DIALOG_HEADER_SPACING);
+                ui.add_space(crate::ui::theme::metrics::SPACE_XS);
                 ui.label(&description);
-                ui.add_space(DROP_DIALOG_SECTION_SPACING);
+                ui.add_space(crate::ui::theme::metrics::SPACE_L);
                 for scene in self.workspace.summaries() {
                     if ui
                         .add_sized(
@@ -106,7 +100,7 @@ impl OccluViewApp {
                         target = Some(scene.key);
                     }
                 }
-                ui.add_space(DROP_DIALOG_FOOTER_SPACING);
+                ui.add_space(crate::ui::theme::metrics::SPACE_M);
                 if ui.button(&cancel).clicked() {
                     cancel_drop = true;
                 }

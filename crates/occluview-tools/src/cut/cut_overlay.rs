@@ -9,10 +9,6 @@ use crate::cut::cut_manipulator::DiscPose;
 use crate::ui::palette;
 use crate::viewer::project_world_to_viewport;
 
-const HALO_WIDTH: f32 = 4.0;
-
-const STROKE_WIDTH: f32 = 2.0;
-
 const DISC_SEGMENTS: u16 = 72;
 
 /// Dash length of the disc rim, in points.
@@ -84,11 +80,14 @@ fn draw_polyline(
     }
     painter.add(egui::Shape::line(
         pts.clone(),
-        egui::Stroke::new(HALO_WIDTH, palette::CUT_OVERLAY_HALO),
+        egui::Stroke::new(
+            crate::ui::theme::metrics::SPACE_XS,
+            palette::CUT_OVERLAY_HALO,
+        ),
     ));
     painter.add(egui::Shape::line(
         pts,
-        egui::Stroke::new(STROKE_WIDTH, color),
+        egui::Stroke::new(crate::ui::theme::metrics::SPACE_2XS, color),
     ));
 }
 
@@ -113,11 +112,17 @@ pub fn paint_disc(
 
     painter.add(egui::Shape::line(
         rim.clone(),
-        egui::Stroke::new(HALO_WIDTH, palette::CUT_OVERLAY_HALO),
+        egui::Stroke::new(
+            crate::ui::theme::metrics::SPACE_XS,
+            palette::CUT_OVERLAY_HALO,
+        ),
     ));
     painter.extend(egui::Shape::dashed_line(
         &rim,
-        egui::Stroke::new(STROKE_WIDTH, palette::CUT_OVERLAY_SLATE),
+        egui::Stroke::new(
+            crate::ui::theme::metrics::SPACE_2XS,
+            palette::CUT_OVERLAY_SLATE,
+        ),
         DISC_DASH_PX,
         DISC_DASH_GAP_PX,
     ));

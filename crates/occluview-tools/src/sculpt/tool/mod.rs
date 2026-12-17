@@ -27,6 +27,7 @@ pub use catalog::{SculptTip, SculptToolKind};
 pub use scale::{mean_uniform_scale, uniform_scale_factor};
 pub use session::{DabFailure, DabOutcome, SculptSession};
 
+/// Interval between held sculpt dabs in seconds.
 pub const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
 
 const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;

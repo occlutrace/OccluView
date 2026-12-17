@@ -332,7 +332,9 @@ fn read_pipe_message(pipe: HANDLE) -> Result<Vec<u8>> {
 
     loop {
         if message.len() >= MAX_REQUEST_BYTES {
-            request_error!("single-instance pipe request exceeds max size of {MAX_REQUEST_BYTES} bytes");
+            request_error!(
+                "single-instance pipe request exceeds max size of {MAX_REQUEST_BYTES} bytes"
+            );
         }
 
         let remaining = MAX_REQUEST_BYTES - message.len();

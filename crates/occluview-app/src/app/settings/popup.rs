@@ -29,16 +29,12 @@ mod language_shots;
 
 const PANEL_MARGIN: i8 = 12;
 
-/// Gap between the settings popup and its toggle in points.
-const SETTINGS_POPUP_GAP: f32 = 4.0;
 /// Preferred width of the settings popup in points.
 const SETTINGS_POPUP_WIDTH: f32 = 312.0;
 /// Width of the settings popup content in points.
 const SETTINGS_POPUP_INNER_WIDTH: f32 = 286.0;
 /// Corner radius of the settings popup frame in points.
 const SETTINGS_POPUP_CORNER_RADIUS: u8 = 6;
-/// Vertical spacing between settings popup sections in points.
-const SETTINGS_CONTENT_SPACING: f32 = 4.0;
 /// Fallback screen height used to size the settings scroll area in points.
 const SETTINGS_SCROLL_FALLBACK_HEIGHT: f32 = 600.0;
 /// Space reserved below the trigger for the settings scroll area in points.
@@ -53,10 +49,6 @@ const SETTINGS_UI_SCALE_MIN: f32 = 0.85;
 const SETTINGS_UI_SCALE_MAX: f32 = 1.5;
 /// Minimum sensitivity in settings sliders.
 const SETTINGS_SENSITIVITY_MIN: f32 = 0.25;
-/// Maximum sensitivity in settings sliders.
-const SETTINGS_SENSITIVITY_MAX: f32 = 4.0;
-/// Gap between the footer buttons in points.
-const SETTINGS_FOOTER_GAP: f32 = 6.0;
 /// Height of the settings popup header row in points.
 const SETTINGS_HEADER_HEIGHT: f32 = 22.0;
 /// Size of the settings popup header icon in points.
@@ -64,8 +56,10 @@ const SETTINGS_HEADER_ICON_SIZE: f32 = 17.0;
 /// Font size of the settings popup header title in points.
 const SETTINGS_HEADER_TITLE_FONT_SIZE: f32 = 14.0;
 
+/// Height of a settings checkbox row in points.
 const ROW_HEIGHT: f32 = 26.0;
 
+/// Height of the settings footer buttons in points.
 const FOOTER_BUTTON_HEIGHT: f32 = 26.0;
 
 const SETTINGS_PANEL_ID: &str = "settings-popover-v2";
@@ -149,7 +143,7 @@ pub(in crate::app::settings) fn settings_popup(
         .id(settings_popup_id())
         .align(egui::RectAlign::BOTTOM_END)
         .align_alternatives(&[])
-        .gap(SETTINGS_POPUP_GAP)
+        .gap(theme::metrics::SPACE_XS)
         .layout(egui::Layout::top_down_justified(egui::Align::Min))
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .width(SETTINGS_POPUP_WIDTH)
@@ -165,7 +159,7 @@ pub(in crate::app::settings) fn settings_popup(
             let mut action = None;
             ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
             panel_header(ui, locale);
-            ui.add_space(SETTINGS_CONTENT_SPACING);
+            ui.add_space(theme::metrics::SPACE_XS);
 
             let scroll_budget = ui
                 .ctx()
@@ -357,7 +351,7 @@ fn scene_camera_rows(
         SliderRow {
             label: &locale.tr(message_id!("settings-orbit")),
             value: settings.orbit_sensitivity,
-            range: SETTINGS_SENSITIVITY_MIN..=SETTINGS_SENSITIVITY_MAX,
+            range: SETTINGS_SENSITIVITY_MIN..=crate::settings::SCULPT_SENSITIVITY_MAX,
             suffix: "×",
             tooltip: &locale.tr(message_id!("settings-orbit-hint")),
         },
@@ -370,7 +364,7 @@ fn scene_camera_rows(
         SliderRow {
             label: &locale.tr(message_id!("settings-zoom")),
             value: settings.zoom_sensitivity,
-            range: SETTINGS_SENSITIVITY_MIN..=SETTINGS_SENSITIVITY_MAX,
+            range: SETTINGS_SENSITIVITY_MIN..=crate::settings::SCULPT_SENSITIVITY_MAX,
             suffix: "×",
             tooltip: &locale.tr(message_id!("settings-zoom-hint")),
         },
@@ -436,9 +430,9 @@ fn footer_actions(ui: &mut egui::Ui, locale: &LocaleManager, action: &mut Option
     ui.add_space(2.0);
     ui.separator();
     ui.add_space(2.0);
-    let button_width = (ui.available_width() - SETTINGS_FOOTER_GAP) * 0.5;
+    let button_width = (ui.available_width() - theme::metrics::SPACE_S) * 0.5;
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = SETTINGS_FOOTER_GAP;
+        ui.spacing_mut().item_spacing.x = theme::metrics::SPACE_S;
         if ui
             .add_sized(
                 [button_width, FOOTER_BUTTON_HEIGHT],
@@ -476,7 +470,7 @@ fn panel_header(ui: &mut egui::Ui, locale: &LocaleManager) {
                 AppIcon::Settings,
                 theme::ThemeTokens::from_ui(ui).text(),
             );
-            ui.add_space(SETTINGS_CONTENT_SPACING);
+            ui.add_space(theme::metrics::SPACE_XS);
             ui.label(
                 egui::RichText::new(locale.tr(message_id!("settings-header")))
                     .size(SETTINGS_HEADER_TITLE_FONT_SIZE)

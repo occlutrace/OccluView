@@ -17,16 +17,8 @@ use crate::ui::theme::ThemeTokens;
 
 /// Horizontal inset of pane header content in points.
 const PANE_HEADER_CONTENT_INSET_X: f32 = 10.0;
-/// Width reserved for the pane header action control in points.
-const PANE_HEADER_ACTION_WIDTH: f32 = 40.0;
 /// Height of the pane header title hit area in points.
 const PANE_HEADER_TITLE_HEIGHT: f32 = 26.0;
-/// Corner radius of the pane header title hover fill in points.
-const PANE_HEADER_TITLE_RADIUS: f32 = 4.0;
-/// Left inset of the pane header icon in points.
-const PANE_HEADER_ICON_LEFT: f32 = 12.0;
-/// Size of the pane header icon in points.
-const PANE_HEADER_ICON_SIZE: f32 = 16.0;
 /// Font size of the pane header title in points.
 const PANE_HEADER_TITLE_FONT_SIZE: f32 = 13.0;
 /// Width reserved for the pane header icon and gaps in points.
@@ -99,7 +91,7 @@ impl OccluViewApp {
         let has_action = view.is_split || self.workspace.scenes.len() > 1;
         let available_title_width = (ui.available_width()
             - if has_action {
-                PANE_HEADER_ACTION_WIDTH
+                crate::ui::theme::metrics::SPACE_3XL
             } else {
                 0.0
             })
@@ -111,16 +103,19 @@ impl OccluViewApp {
         if !view.modal_open && title.hovered() {
             ui.painter().rect_filled(
                 title_rect,
-                PANE_HEADER_TITLE_RADIUS,
+                crate::ui::theme::metrics::RADIUS_CELL_PX,
                 tokens.row_hover_fill(),
             );
         }
         let icon_rect = Rect::from_center_size(
             pos2(
-                title_rect.left() + PANE_HEADER_ICON_LEFT,
+                title_rect.left() + crate::ui::theme::metrics::SPACE_L,
                 title_rect.center().y,
             ),
-            vec2(PANE_HEADER_ICON_SIZE, PANE_HEADER_ICON_SIZE),
+            vec2(
+                crate::ui::theme::metrics::ICON_STANDARD_PX,
+                crate::ui::theme::metrics::ICON_STANDARD_PX,
+            ),
         );
         let ink = if view.is_active {
             tokens.text()

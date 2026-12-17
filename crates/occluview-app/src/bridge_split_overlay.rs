@@ -13,6 +13,7 @@ use crate::ui::palette;
 use crate::ui::theme;
 use crate::viewer::project_world_to_viewport;
 
+/// Width of the Bridge Split control panel in points.
 const PANEL_WIDTH: f32 = 224.0;
 
 const RIM_SEGMENTS: u16 = 72;
@@ -37,15 +38,6 @@ const DISC_RIM_HALO_WIDTH_PX: f32 = 3.8;
 
 /// Stroke width of the dashed disc rim, in points.
 const DISC_RIM_STROKE_WIDTH_PX: f32 = 1.5;
-
-/// Dash length of the disc rim, in points.
-const DISC_DASH_PX: f32 = 6.0;
-
-/// Gap length of the disc rim, in points.
-const DISC_DASH_GAP_PX: f32 = 4.0;
-
-/// Radius of the disc centre marker, in points.
-const DISC_CENTER_RADIUS_PX: f32 = 4.0;
 
 /// Opacity of the disc centre marker fill.
 const DISC_CENTER_FILL_OPACITY: f32 = 0.35;
@@ -95,8 +87,8 @@ pub(crate) fn show_panel(
 ) -> Option<BridgeSplitPanelAction> {
     let default_pos = viewport_rect.right_top()
         + egui::vec2(
-            -PANEL_WIDTH - theme::metrics::SPACE_L,
-            theme::metrics::SPACE_L,
+            -PANEL_WIDTH - theme::metrics::SPACE_XL,
+            theme::metrics::SPACE_XL,
         );
     let mm_suffix = millimetre_suffix(locale);
     let mut action = None;
@@ -117,7 +109,7 @@ pub(crate) fn show_panel(
         theme::window_contents(ui, viewport_rect.height(), |ui| {
             ui.style_mut().animation_time = PANEL_ANIMATION_S;
             panel_status_labels(ui, ctx, &state, locale);
-            ui.add_space(theme::metrics::SPACE_S);
+            ui.add_space(theme::metrics::SPACE_XS);
             let mut kerf = state.kerf_mm;
             let response = ui.add_enabled(
                 !matches!(state.mode, BridgeSplitMode::PlantedPending),
@@ -262,8 +254,8 @@ pub(crate) fn paint_separator_disc(
         painter.extend(egui::Shape::dashed_line(
             rim,
             egui::Stroke::new(DISC_RIM_STROKE_WIDTH_PX, color),
-            DISC_DASH_PX,
-            DISC_DASH_GAP_PX,
+            theme::metrics::SPACE_S,
+            theme::metrics::SPACE_XS,
         ));
     }
     if let Some((center, depth)) = project_world_to_viewport(camera, viewport_rect, pose.center)
@@ -271,12 +263,12 @@ pub(crate) fn paint_separator_disc(
     {
         painter.circle_filled(
             center,
-            DISC_CENTER_RADIUS_PX,
+            theme::metrics::RADIUS_CELL_PX,
             color.gamma_multiply(DISC_CENTER_FILL_OPACITY),
         );
         painter.circle_stroke(
             center,
-            DISC_CENTER_RADIUS_PX,
+            theme::metrics::RADIUS_CELL_PX,
             egui::Stroke::new(DISC_CENTER_STROKE_PX, color),
         );
     }

@@ -17,8 +17,6 @@ use crate::measure::overlay::{MeasurementOverlay, paint_measurements};
 use crate::ui::theme::viewport_ink;
 use crate::viewer::{AxisGizmoInput, paint_axis_gizmo};
 
-/// Horizontal offset of the unverified-units warning in points.
-const UNVERIFIED_UNITS_OFFSET_X: f32 = 16.0;
 /// Vertical offset of the unverified-units warning in points.
 const UNVERIFIED_UNITS_OFFSET_Y: f32 = -52.0;
 /// Font size of the unverified-units warning in points.
@@ -130,7 +128,10 @@ impl SceneContext<'_> {
             }) {
                 ui.painter().text(
                     response.rect.left_bottom()
-                        + egui::vec2(UNVERIFIED_UNITS_OFFSET_X, UNVERIFIED_UNITS_OFFSET_Y),
+                        + egui::vec2(
+                            crate::ui::theme::metrics::SPACE_XL,
+                            UNVERIFIED_UNITS_OFFSET_Y,
+                        ),
                     egui::Align2::LEFT_BOTTOM,
                     self.ui.locale.tr(message_id!("measure-units-unverified")),
                     egui::FontId::proportional(UNVERIFIED_UNITS_FONT_SIZE),

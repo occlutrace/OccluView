@@ -10,36 +10,26 @@ use crate::cut::cut_geometry::snap_to_contour;
 use crate::settings::UnitDisplay;
 use crate::{cut::probe_section, ui::theme};
 
+/// Maximum section image edge in points.
 const MAX_IMAGE_SIDE_PX: f32 = 300.0;
 
+/// Viewport fraction used to size the section image.
 const IMAGE_SIDE_VIEWPORT_FRACTION: f32 = 0.40;
 
+/// Minimum section image edge in points.
 const MIN_IMAGE_SIDE_PX: f32 = 170.0;
 
-const CHROME_GAP_PX: f32 = 8.0;
-
-const PANEL_PAD_PX: f32 = 6.0;
-
+/// Header height of the section panel in points.
 const PANEL_HEADER_PX: f32 = 22.0;
 
+/// Footer height of the section panel in points.
 const PANEL_FOOTER_PX: f32 = 15.0;
 
+/// Margin from the viewport edge to the section panel in points.
 const PANEL_MARGIN_PX: f32 = 14.0;
 
-const PANEL_BOTTOM_GAP_PX: f32 = 16.0;
-
+/// Stroke width of section lines in points.
 const SECTION_LINE_PX: f32 = 1.5;
-
-const SNAP_RADIUS_PX: f32 = 8.0;
-
-/// Corner radius of the section panel frame, in points.
-const PANEL_CORNER_RADIUS_PX: f32 = 8.0;
-
-/// Horizontal inset of the panel header divider, in points.
-const HEADER_LINE_INSET_PX: f32 = 6.0;
-
-/// Width of the section panel close button, in points.
-const CLOSE_BUTTON_WIDTH_PX: f32 = 24.0;
 
 /// Height of the section panel close button, in points.
 const CLOSE_BUTTON_HEIGHT_PX: f32 = 20.0;
@@ -120,13 +110,15 @@ pub fn section_panel_rect(viewport_rect: egui::Rect) -> Option<egui::Rect> {
     if !viewport_rect.is_finite() {
         return None;
     }
-    let chrome_h = PANEL_HEADER_PX + PANEL_FOOTER_PX + PANEL_PAD_PX * 2.0;
+    let chrome_h = PANEL_HEADER_PX + PANEL_FOOTER_PX + theme::metrics::SPACE_S * 2.0;
     let top_reserve = viewport_rect.top()
-        + crate::viewer::axis_gizmo::AXIS_GIZMO_LIFT_RESERVE_PX.max(CHROME_GAP_PX);
-    let side_by_height = viewport_rect.bottom() - PANEL_BOTTOM_GAP_PX - chrome_h - top_reserve;
+        + crate::viewer::axis_gizmo::AXIS_GIZMO_LIFT_RESERVE_PX.max(theme::metrics::SPACE_M);
+    let side_by_height = viewport_rect.bottom() - theme::metrics::SPACE_XL - chrome_h - top_reserve;
     let pill_right = crate::ui::status_row::status_overlay_rect(viewport_rect).right();
-    let side_by_width =
-        viewport_rect.right() - PANEL_MARGIN_PX - PANEL_PAD_PX * 2.0 - (pill_right + CHROME_GAP_PX);
+    let side_by_width = viewport_rect.right()
+        - PANEL_MARGIN_PX
+        - theme::metrics::SPACE_S * 2.0
+        - (pill_right + theme::metrics::SPACE_M);
     let proportional =
         IMAGE_SIDE_VIEWPORT_FRACTION * viewport_rect.height().min(viewport_rect.width());
     let side = MAX_IMAGE_SIDE_PX
@@ -136,12 +128,12 @@ pub fn section_panel_rect(viewport_rect: egui::Rect) -> Option<egui::Rect> {
     if side < MIN_IMAGE_SIDE_PX {
         return None;
     }
-    let width = side + PANEL_PAD_PX * 2.0;
+    let width = side + theme::metrics::SPACE_S * 2.0;
     let height = chrome_h + side;
     Some(egui::Rect::from_min_size(
         egui::pos2(
             viewport_rect.right() - PANEL_MARGIN_PX - width,
-            viewport_rect.bottom() - PANEL_BOTTOM_GAP_PX - height,
+            viewport_rect.bottom() - theme::metrics::SPACE_XL - height,
         ),
         egui::vec2(width, height),
     ))
@@ -158,11 +150,11 @@ pub fn section_panel_contains(viewport_rect: egui::Rect, pos: egui::Pos2) -> boo
 }
 
 fn section_image_rect(panel_rect: egui::Rect) -> egui::Rect {
-    let side = panel_rect.width() - PANEL_PAD_PX * 2.0;
+    let side = panel_rect.width() - theme::metrics::SPACE_S * 2.0;
     egui::Rect::from_min_size(
         egui::pos2(
-            panel_rect.left() + PANEL_PAD_PX,
-            panel_rect.top() + PANEL_PAD_PX + PANEL_HEADER_PX,
+            panel_rect.left() + theme::metrics::SPACE_S,
+            panel_rect.top() + theme::metrics::SPACE_S + PANEL_HEADER_PX,
         ),
         egui::vec2(side, side),
     )
@@ -249,23 +241,26 @@ where
 fn draw_panel_frame(painter: &egui::Painter, panel_rect: egui::Rect) {
     painter.rect_filled(
         panel_rect,
-        PANEL_CORNER_RADIUS_PX,
+        theme::metrics::RADIUS_FLOATING_PX,
         theme::ThemeTokens::from_painter(painter).panel_fill(),
     );
     painter.rect_stroke(
         panel_rect,
-        PANEL_CORNER_RADIUS_PX,
+        theme::metrics::RADIUS_FLOATING_PX,
         egui::Stroke::new(
             1.0_f32,
             theme::ThemeTokens::from_painter(painter).panel_stroke(),
         ),
         egui::StrokeKind::Middle,
     );
-    let header_baseline = panel_rect.top() + PANEL_PAD_PX + PANEL_HEADER_PX;
+    let header_baseline = panel_rect.top() + theme::metrics::SPACE_S + PANEL_HEADER_PX;
     painter.line_segment(
         [
-            egui::pos2(panel_rect.left() + HEADER_LINE_INSET_PX, header_baseline),
-            egui::pos2(panel_rect.right() - HEADER_LINE_INSET_PX, header_baseline),
+            egui::pos2(panel_rect.left() + theme::metrics::SPACE_S, header_baseline),
+            egui::pos2(
+                panel_rect.right() - theme::metrics::SPACE_S,
+                header_baseline,
+            ),
         ],
         egui::Stroke::new(
             1.0_f32,
@@ -288,12 +283,10 @@ fn draw_section_header(
     current: &SectionPanelOut,
     locale: &crate::i18n::LocaleManager,
 ) -> HeaderOut {
+    let pad = theme::metrics::SPACE_S;
     let header_rect = egui::Rect::from_min_size(
-        egui::pos2(
-            panel_rect.left() + PANEL_PAD_PX,
-            panel_rect.top() + PANEL_PAD_PX,
-        ),
-        egui::vec2(panel_rect.width() - PANEL_PAD_PX * 2.0, PANEL_HEADER_PX),
+        panel_rect.min + egui::vec2(pad, pad),
+        egui::vec2(panel_rect.width() - pad * 2.0, PANEL_HEADER_PX),
     );
     let mut out = HeaderOut {
         mode: current.mode,
@@ -307,7 +300,7 @@ fn draw_section_header(
             .max_rect(header_rect)
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
         |ui| {
-            ui.spacing_mut().item_spacing.x = theme::metrics::SPACE_S;
+            ui.spacing_mut().item_spacing.x = theme::metrics::SPACE_XS;
             let lines = ui.selectable_label(
                 matches!(current.mode, SectionDisplay::Lines),
                 locale.tr(crate::i18n::message_id!("cut-lines")).as_str(),
@@ -372,7 +365,7 @@ fn draw_section_header(
 
 fn draw_close_button(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) -> (bool, bool) {
     let (close_rect, close) = ui.allocate_exact_size(
-        egui::vec2(CLOSE_BUTTON_WIDTH_PX, CLOSE_BUTTON_HEIGHT_PX),
+        egui::vec2(theme::metrics::SPACE_2XL, CLOSE_BUTTON_HEIGHT_PX),
         egui::Sense::click(),
     );
     let label = locale.tr(crate::i18n::message_id!("cut-close-section"));
@@ -421,6 +414,7 @@ fn handle_panel_gesture(
         }
     } else if response.secondary_clicked() {
         // A pan reported as a click must not wipe a measurement.
+        /// Maximum pointer movement that still counts as an RMB click, in points.
         const RMB_CLEAR_MAX_MOVE_PX: f32 = 3.0;
         let press = ui
             .ctx()
@@ -486,7 +480,7 @@ fn place_point_world(
             click,
             section_segments(section),
             |world| map.world_to_panel(world),
-            SNAP_RADIUS_PX,
+            theme::metrics::SPACE_M,
         )
     {
         return snapped;
@@ -592,7 +586,10 @@ fn draw_section_footer(
         SliceMeasureMode::Thickness => locale.tr(crate::i18n::message_id!("cut-footer-thickness")),
     };
     painter.text(
-        egui::pos2(panel_rect.center().x, panel_rect.bottom() - PANEL_PAD_PX),
+        egui::pos2(
+            panel_rect.center().x,
+            panel_rect.bottom() - theme::metrics::SPACE_S,
+        ),
         egui::Align2::CENTER_BOTTOM,
         hint,
         egui::FontId::proportional(FOOTER_FONT_PX),

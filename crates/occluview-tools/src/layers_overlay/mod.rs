@@ -205,7 +205,7 @@ fn show_layer_list(
         .max_height(rows_height)
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = metrics::SPACE_TIGHT_PX;
+            ui.spacing_mut().item_spacing.y = metrics::SPACE_2XS;
             for (index, entry) in input.scene.meshes().iter().enumerate() {
                 let label = layer_label(input.paths, entry, index, input.locale);
                 let hover = layer_hover_text(input.paths, entry, index, input.locale);
@@ -318,9 +318,9 @@ fn show_scene_footer(
         action: None,
     };
 
-    ui.add_space(metrics::SPACE_SMALL_PX);
+    ui.add_space(metrics::SPACE_XS);
     ui.separator();
-    ui.add_space(metrics::SPACE_SMALL_PX);
+    ui.add_space(metrics::SPACE_XS);
     let has_create_button = scene_tabs.can_create;
     let plus_width = if has_create_button {
         metrics::LAYER_SCENE_CREATE_WIDTH_PX
@@ -330,7 +330,7 @@ fn show_scene_footer(
     let gaps = if scene_tabs.scenes.is_empty() {
         0.0
     } else {
-        metrics::SPACE_SMALL_PX * scene_tabs.scenes.len() as f32
+        metrics::SPACE_XS * scene_tabs.scenes.len() as f32
     };
     let tab_width = if scene_tabs.scenes.is_empty() {
         0.0
@@ -339,7 +339,7 @@ fn show_scene_footer(
     };
 
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = metrics::SPACE_SMALL_PX;
+        ui.spacing_mut().item_spacing.x = metrics::SPACE_XS;
         for tab in scene_tabs.scenes {
             let selected = tab.id == scene_tabs.active_scene_id;
             let button = egui::Button::selectable(
@@ -410,7 +410,7 @@ fn show_header(ui: &mut egui::Ui, layer_count: usize, locale: &LocaleManager) {
 
 fn show_header_separator(ui: &mut egui::Ui, inner_width: f32) {
     let tokens = ThemeTokens::from_ui(ui);
-    ui.add_space(metrics::SPACE_SMALL_PX);
+    ui.add_space(metrics::SPACE_XS);
     let y = ui.cursor().min.y;
     let left = ui.cursor().min.x;
     ui.painter().hline(
@@ -418,5 +418,5 @@ fn show_header_separator(ui: &mut egui::Ui, inner_width: f32) {
         y,
         egui::Stroke::new(1.0_f32, tokens.hairline()),
     );
-    ui.add_space(metrics::SPACE_SMALL_PX);
+    ui.add_space(metrics::SPACE_XS);
 }

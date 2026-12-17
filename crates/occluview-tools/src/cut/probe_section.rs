@@ -6,12 +6,14 @@ use occluview_render::slice_view_basis;
 
 use crate::cut::cut_manipulator::{DiscPose, MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM};
 
+/// Smallest probe chord accepted for disc placement, in millimeters.
 const MIN_CHORD_MM: f32 = 1.0e-4;
 
 /// Hits closer than this are the probe's own segment, not the far wall.
 const SELF_HIT_EPS_MM: f32 = 1.0e-3;
 
-const RADIUS_PER_THICKNESS: f32 = 4.0;
+/// Disc radius multiplier per wall thickness; a domain value, not a layout step.
+const RADIUS_PER_THICKNESS: f32 = 4.0_f32;
 
 /// Cut disc whose plane contains the probe chord; `None` for a degenerate chord or
 /// non-finite input.

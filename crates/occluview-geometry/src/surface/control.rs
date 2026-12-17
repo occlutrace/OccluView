@@ -432,10 +432,10 @@ impl GeometryControl {
         let encoded = reason.to_code();
         // First recorded reason wins; the caller reads the stored code below, so
         // either outcome of this relaxed race is acceptable.
-        let _race_outcome = self
-            .0
-            .stopped
-            .compare_exchange(0, encoded, Ordering::Relaxed, Ordering::Relaxed);
+        let _race_outcome =
+            self.0
+                .stopped
+                .compare_exchange(0, encoded, Ordering::Relaxed, Ordering::Relaxed);
         self.recorded_stop().unwrap_or(reason)
     }
 

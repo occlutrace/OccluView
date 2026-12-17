@@ -17,8 +17,10 @@ use crate::ui::chip::{CHIP_HEIGHT, CHIP_ROUNDING, ChipState, chip, compact_icon_
 use crate::ui::icons::AppIcon;
 use crate::ui::theme::{self, metrics};
 
+/// Width of the Align panel window in points.
 const WINDOW_WIDTH: f32 = 320.0;
 
+/// Height of the fit button in points.
 const FIT_BUTTON_HEIGHT: f32 = 34.0;
 
 /// Opacity of the active tab fill.
@@ -189,13 +191,13 @@ fn panel_needs_reanchor(
 }
 
 fn panel_default_pos(viewport: egui::Rect, layer_count: usize) -> egui::Pos2 {
-    let left = (viewport.right() - WINDOW_WIDTH - metrics::SPACE_L)
+    let left = (viewport.right() - WINDOW_WIDTH - metrics::SPACE_XL)
         .max(viewport.left() + metrics::SPACE_M);
     let layers = crate::layers_overlay::layer_overlay_rect(viewport, layer_count);
     let top = if left < layers.right() + metrics::SPACE_M {
-        layers.bottom() + metrics::SPACE_XL
+        layers.bottom() + metrics::SPACE_L
     } else {
-        viewport.top() + metrics::SPACE_L
+        viewport.top() + metrics::SPACE_XL
     };
     egui::pos2(left, top.min(viewport.bottom() - metrics::SPACE_3XL))
 }
@@ -203,7 +205,7 @@ fn panel_default_pos(viewport: egui::Rect, layer_count: usize) -> egui::Pos2 {
 fn prepare_window_body(ui: &mut egui::Ui, width: f32) {
     ui.set_min_width(width - metrics::SPACE_2XL);
     ui.set_width(width - metrics::SPACE_2XL);
-    ui.spacing_mut().item_spacing = egui::vec2(metrics::SPACE_MEDIUM_PX, metrics::SPACE_S);
+    ui.spacing_mut().item_spacing = egui::vec2(metrics::SPACE_S, metrics::SPACE_XS);
     ui.style_mut().animation_time = PANEL_ANIMATION_S;
 }
 
@@ -218,7 +220,7 @@ fn body(
         *view.excluding = false;
     }
     *view.drop_pending = *view.tab != AlignTab::Automatically && view.tool.pending().is_some();
-    ui.add_space(metrics::SPACE_S);
+    ui.add_space(metrics::SPACE_XS);
 
     let mut action = match *view.tab {
         AlignTab::Automatically => automatic_tab(ui, &mut view, enabled, locale),
@@ -275,8 +277,8 @@ fn tab_strip(ui: &mut egui::Ui, tab: &mut AlignTab, locale: &crate::i18n::Locale
             if active {
                 painter.hline(
                     egui::Rangef::new(
-                        rect.left() + metrics::SPACE_MEDIUM_PX,
-                        rect.right() - metrics::SPACE_MEDIUM_PX,
+                        rect.left() + metrics::SPACE_S,
+                        rect.right() - metrics::SPACE_S,
                     ),
                     rect.bottom() - 1.0,
                     egui::Stroke::new(TAB_UNDERLINE_STROKE_PX, theme.accent()),
@@ -316,7 +318,7 @@ fn automatic_tab(
     if view.fit == FitState::Unsure {
         muted_line(ui, &locale.tr(crate::i18n::message_id!("align-fit-unsure")));
     }
-    ui.add_space(metrics::SPACE_S);
+    ui.add_space(metrics::SPACE_XS);
     prompt(ui, view.tool, locale);
     action = action.or(back(ui, view.tool, enabled, locale));
     ui.add_space(2.0);
@@ -370,7 +372,7 @@ fn manual_tab(
         ui,
         &locale.tr(crate::i18n::message_id!("align-manual-drag-hint")),
     );
-    ui.add_space(metrics::SPACE_S);
+    ui.add_space(metrics::SPACE_XS);
 
     let mut action = None;
     ui.horizontal(|ui| {
@@ -566,7 +568,7 @@ fn commit(
     let mut action = None;
     let cancel_hint_moved = locale.tr(crate::i18n::message_id!("align-commit-cancel-hint-moved"));
     let cancel_hint_clean = locale.tr(crate::i18n::message_id!("align-commit-cancel-hint-clean"));
-    ui.add_space(metrics::SPACE_MEDIUM_PX);
+    ui.add_space(metrics::SPACE_S);
     ui.horizontal(|ui| {
         let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
         if tall_button(

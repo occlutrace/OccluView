@@ -56,7 +56,7 @@ pub(super) fn text_button(
 }
 
 pub(super) fn section_heading(ui: &mut egui::Ui, locale: &LocaleManager, title_key: MessageId) {
-    ui.add_space(metrics::SPACE_SMALL_PX);
+    ui.add_space(metrics::SPACE_XS);
     ui.horizontal(|ui| {
         let label_color = ui.visuals().weak_text_color();
         ui.label(
@@ -65,7 +65,7 @@ pub(super) fn section_heading(ui: &mut egui::Ui, locale: &LocaleManager, title_k
                 .color(label_color),
         );
         let avail = ui.available_width();
-        if avail > metrics::SPACE_MEDIUM_PX {
+        if avail > metrics::SPACE_S {
             let hairline = ui.visuals().widgets.noninteractive.bg_stroke;
             let (line_rect, _) =
                 ui.allocate_exact_size(egui::vec2(avail, 1.0), egui::Sense::hover());
@@ -73,7 +73,7 @@ pub(super) fn section_heading(ui: &mut egui::Ui, locale: &LocaleManager, title_k
                 .hline(line_rect.x_range(), line_rect.center().y, hairline);
         }
     });
-    ui.add_space(metrics::SPACE_TIGHT_PX);
+    ui.add_space(metrics::SPACE_2XS);
 }
 
 #[expect(
@@ -96,7 +96,7 @@ pub(super) fn cell_row(
         let width = cell_width(ui.available_width(), count, spacing);
         add_contents(ui, width);
     });
-    ui.add_space(metrics::SPACE_TIGHT_PX);
+    ui.add_space(metrics::SPACE_2XS);
 }
 
 #[cfg(test)]

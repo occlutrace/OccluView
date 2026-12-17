@@ -6,6 +6,7 @@ use glam::{Affine3A, Quat, Vec2, Vec3};
 use crate::i18n::MessageId;
 use crate::ui::icons::AppIcon;
 
+/// Maximum tilt angle per drag step in radians.
 const MAX_TILT_STEP_RAD: f32 = 0.18;
 
 /// Number of camera axes in a turn frame.
@@ -111,7 +112,8 @@ pub fn screen_delta_to_world(
     if delta.is_finite() { delta } else { Vec3::ZERO }
 }
 
-const MAX_GRAB_RADII: f32 = 4.0;
+/// Grab radius multiplier for a turn-ball gesture; a domain value, not a layout step.
+const MAX_GRAB_RADII: f32 = 4.0_f32;
 
 /// Camera axes and scan bounds for one Ctrl-drag step; lengths in millimeters.
 #[derive(Clone, Copy, Debug)]

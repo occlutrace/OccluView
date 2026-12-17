@@ -2,14 +2,19 @@
 
 use crate::align::markings::AlignSide;
 
+/// Minimum align-brush radius in millimeters.
 pub(in crate::align) const MIN_RADIUS_MM: f32 = 0.1;
 
+/// Maximum align-brush radius in millimeters.
 pub(in crate::align) const MAX_RADIUS_MM: f32 = 20.0;
 
+/// Default align-brush radius in millimeters.
 const DEFAULT_RADIUS_MM: f32 = 1.5;
 
+/// Default automatic align-brush radius in millimeters.
 const DEFAULT_AUTO_RADIUS_MM: f32 = 3.0;
 
+/// Radius change per wheel notch in millimeters.
 const WHEEL_STEP_MM: f32 = 0.25;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

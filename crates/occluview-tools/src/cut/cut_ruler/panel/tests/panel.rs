@@ -91,8 +91,8 @@ fn section_header_close_is_a_full_size_shared_control() {
     let vp = proof_viewport();
     let panel = section_panel_rect(vp).expect("panel fits");
     let close = egui::pos2(
-        panel.right() - PANEL_PAD_PX - 12.0,
-        panel.top() + PANEL_PAD_PX + 10.0,
+        panel.right() - theme::metrics::SPACE_S - 12.0,
+        panel.top() + theme::metrics::SPACE_S + 10.0,
     );
     let mut ruler = CutRuler::default();
     run_panel_frame(&ctx, vp, vec![egui::Event::PointerMoved(close)], &mut ruler);

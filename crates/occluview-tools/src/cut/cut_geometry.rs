@@ -9,8 +9,10 @@ use crate::cut::cut_manipulator::{
     MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM, RADIUS_WHEEL_STEP, RIM_GRAB_RADIUS_PX,
 };
 
+/// Lower zoom ratio where the follow-plane blend starts.
 const FOLLOW_BLEND_START: f32 = 0.015;
 
+/// Upper zoom ratio where the follow-plane blend completes.
 const FOLLOW_BLEND_END: f32 = 0.12;
 
 /// Cubic smoothstep constant subtracted from twice the linear blend.

@@ -5,10 +5,13 @@ use eframe::egui;
 use crate::ids::SceneKey;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
+/// Default close-holes size limit in millimeters.
 pub(super) const CLOSE_HOLES_LIMIT_DEFAULT_MM: f32 = 15.0;
 
+/// Minimum close-holes size limit in millimeters.
 pub(super) const CLOSE_HOLES_LIMIT_MIN_MM: f32 = 1.0;
 
+/// Maximum close-holes size limit in millimeters.
 pub(super) const CLOSE_HOLES_LIMIT_MAX_MM: f32 = 100.0;
 
 /// Fixed-point scale used to round catalog values to six decimals.

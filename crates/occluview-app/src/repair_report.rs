@@ -303,12 +303,16 @@ const REPAIR_MODAL_ID: &str = "repair_report_card";
 
 const REPAIR_MODAL_DEFAULT_SIZE: egui::Vec2 = egui::vec2(440.0, 320.0);
 
+/// Width of the repair report modal content in points.
 const REPAIR_MODAL_CONTENT_WIDTH: f32 = 400.0;
 
+/// Row height of the repair report modal body in points.
 const REPAIR_MODAL_BODY_ROW_HEIGHT: f32 = 22.0;
 
+/// Minimum height of the repair report modal body in points.
 const REPAIR_MODAL_BODY_MIN_HEIGHT: f32 = 42.0;
 
+/// Maximum height of the repair report modal body in points.
 const REPAIR_MODAL_BODY_MAX_HEIGHT: f32 = 230.0;
 
 fn show_repair_modal<T>(
@@ -333,11 +337,7 @@ fn repair_body_height(
 ) -> f32 {
     let main_rows = if changed { report_line_count } else { 1 };
     let info_rows = usize::from(has_open_rim) + usize::from(has_skipped_rim);
-    let info_gap = if info_rows > 0 {
-        metrics::SPACE_MEDIUM_PX
-    } else {
-        0.0
-    };
+    let info_gap = if info_rows > 0 { metrics::SPACE_S } else { 0.0 };
     let row_height =
         (0..main_rows + info_rows).fold(0.0, |height, _| height + REPAIR_MODAL_BODY_ROW_HEIGHT);
     (row_height + info_gap).clamp(REPAIR_MODAL_BODY_MIN_HEIGHT, REPAIR_MODAL_BODY_MAX_HEIGHT)
@@ -397,13 +397,13 @@ fn show_repair_card(
 ) -> bool {
     ui.set_width(REPAIR_MODAL_CONTENT_WIDTH.min(ui.available_width()));
     show_repair_card_header(ui, content, locale, tokens);
-    ui.add_space(metrics::SPACE_LARGE_PX);
+    ui.add_space(metrics::SPACE_M);
     ui.separator();
-    ui.add_space(metrics::SPACE_MEDIUM_PX);
+    ui.add_space(metrics::SPACE_S);
     show_repair_card_body(ui, content, locale, tokens);
-    ui.add_space(metrics::SPACE_LARGE_PX);
+    ui.add_space(metrics::SPACE_M);
     ui.separator();
-    ui.add_space(metrics::SPACE_MEDIUM_PX);
+    ui.add_space(metrics::SPACE_S);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let close_clicked = ui
             .button(locale.tr(crate::i18n::message_id!("help-close")))
@@ -481,7 +481,7 @@ fn show_repair_card_body(
                     }
 
                     if content.open_rims.is_some() || content.skipped.is_some() {
-                        ui.add_space(metrics::SPACE_MEDIUM_PX);
+                        ui.add_space(metrics::SPACE_S);
                         for info in [content.open_rims.as_ref(), content.skipped.as_ref()]
                             .into_iter()
                             .flatten()

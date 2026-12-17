@@ -83,7 +83,7 @@ fn show_information_modal_with_margin<T>(
     let needs_sizing_pass = ctx.memory(|memory| {
         memory
             .area_rect(id)
-            .is_some_and(|rect| rect.width() > preferred_size.x + metrics::SPACE_SMALL_PX)
+            .is_some_and(|rect| rect.width() > preferred_size.x + metrics::SPACE_XS)
     });
 
     let mut area = egui::Area::new(id)
@@ -110,7 +110,7 @@ fn show_information_modal_with_margin<T>(
                         ui.visuals_mut().override_text_color = Some(theme.text());
                         ui.set_width((preferred_size.x - frame_margin.x).max(0.0));
                         ui.spacing_mut().item_spacing =
-                            egui::vec2(metrics::SPACE_LARGE_PX, metrics::SPACE_LARGE_PX);
+                            egui::vec2(metrics::SPACE_M, metrics::SPACE_M);
                         ui.style_mut().interaction.selectable_labels = false;
                         ui.style_mut().interaction.multi_widget_text_select = false;
                         add_contents(ui)
@@ -267,8 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn information_modal_shrinks_to_the_current_content_rect_after_resize()
-    -> Result<(), String> {
+    fn information_modal_shrinks_to_the_current_content_rect_after_resize() -> Result<(), String> {
         let ctx = egui::Context::default();
         let large_screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0));
         let small_screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(240.0, 180.0));

@@ -38,11 +38,11 @@ impl SceneContext<'_> {
                 ui.set_width(ABOUT_CONTENT_WIDTH_PX.min(ui.available_width()));
                 about_header(ui, &self.ui.locale, logo.as_ref(), graphics);
 
-                ui.add_space(metrics::SPACE_MEDIUM_PX);
+                ui.add_space(metrics::SPACE_S);
                 ui.separator();
-                ui.add_space(metrics::SPACE_SMALL_PX);
-                centered_about_row(ui, ABOUT_ACTION_WIDTH * 2.0 + ABOUT_ACTION_GAP, |ui| {
-                    ui.spacing_mut().item_spacing.x = ABOUT_ACTION_GAP;
+                ui.add_space(metrics::SPACE_XS);
+                centered_about_row(ui, ABOUT_ACTION_WIDTH * 2.0 + metrics::SPACE_S, |ui| {
+                    ui.spacing_mut().item_spacing.x = metrics::SPACE_S;
                     if about_link_clicked(
                         ui,
                         ABOUT_ACTION_WIDTH,
@@ -60,26 +60,26 @@ impl SceneContext<'_> {
                         open_url = Some("https://github.com/occlutrace/OccluView");
                     }
                 });
-                ui.add_space(metrics::SPACE_TIGHT_PX);
-                centered_about_row(ui, ABOUT_ACTION_WIDTH * 2.0 + ABOUT_ACTION_GAP, |ui| {
+                ui.add_space(metrics::SPACE_2XS);
+                centered_about_row(ui, ABOUT_ACTION_WIDTH * 2.0 + metrics::SPACE_S, |ui| {
                     if about_link_clicked(
                         ui,
-                        ABOUT_ACTION_WIDTH * 2.0 + ABOUT_ACTION_GAP,
+                        ABOUT_ACTION_WIDTH * 2.0 + metrics::SPACE_S,
                         AppIcon::Licenses,
                         &self.ui.locale.tr(message_id!("about-licenses")),
                     ) {
                         open_third_party = true;
                     }
                 });
-                ui.add_space(metrics::SPACE_TIGHT_PX);
-                ui.add_space(metrics::SPACE_TIGHT_PX);
+                ui.add_space(metrics::SPACE_2XS);
+                ui.add_space(metrics::SPACE_2XS);
                 centered_about_row(ui, ABOUT_FOOTER_WIDTH, |ui| {
                     ui.label(
                         egui::RichText::new(self.ui.locale.tr(message_id!("about-license-kind")))
                             .size(metrics::FONT_CAPTION_PX)
                             .color(tokens.text_muted()),
                     );
-                    ui.add_space(metrics::SPACE_WIDE_PX);
+                    ui.add_space(metrics::SPACE_L);
                     if ui
                         .button(self.ui.locale.tr(message_id!("help-close")))
                         .clicked()
@@ -127,7 +127,7 @@ fn about_header(
                 .size(metrics::FONT_LABEL_PX)
                 .color(tokens.text_weak()),
         );
-        ui.add_space(metrics::SPACE_SMALL_PX);
+        ui.add_space(metrics::SPACE_XS);
         ui.label(
             egui::RichText::new(locale.text_with(
                 message_id!("about-version"),
@@ -152,24 +152,31 @@ fn about_header(
     });
 }
 
+/// Width of the About modal in points.
 const ABOUT_DIALOG_WIDTH_PX: f32 = 320.0;
 
+/// Height of the About modal in points.
 const ABOUT_DIALOG_HEIGHT_PX: f32 = 282.0;
 
+/// Width of the About modal content area in points.
 const ABOUT_CONTENT_WIDTH_PX: f32 = 304.0;
 
+/// Edge length of the About logo in points.
 const ABOUT_LOGO_SIZE_PX: f32 = 48.0;
 
+/// Size of an About link icon in points.
 const ABOUT_LINK_ICON_PX: f32 = 14.0;
 
+/// Gap between an About link icon and its label in points.
 const ABOUT_LINK_GAP_PX: f32 = 7.0;
 
+/// Width of one About action link in points.
 const ABOUT_ACTION_WIDTH: f32 = 132.0;
 
-const ABOUT_ACTION_GAP: f32 = 6.0;
-
+/// Width of the About footer row in points.
 const ABOUT_FOOTER_WIDTH: f32 = 146.0;
 
+/// Height of an About action row in points.
 const ABOUT_ACTION_ROW_HEIGHT: f32 = 27.0;
 
 /// Opacity of the hover fill behind about links.

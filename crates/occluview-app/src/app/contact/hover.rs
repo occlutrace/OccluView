@@ -9,6 +9,7 @@ use super::SceneContext;
 use crate::contact::{field_value_at, reading_of};
 use crate::ui::theme;
 
+/// Horizontal offset of the contact readout from the pointer in points.
 const READOUT_OFFSET: f32 = 14.0;
 
 /// Opacity of the hover readout background.
@@ -130,27 +131,27 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
     let galley = ui
         .painter()
         .layout_no_wrap(value, font, theme::ThemeTokens::from_ui(ui).text());
-    let padding = egui::vec2(theme::metrics::SPACE_M, theme::metrics::SPACE_COMPACT_PX);
+    let padding = egui::vec2(theme::metrics::SPACE_M, theme::metrics::SPACE_XS);
     let swatch_width = theme::metrics::SPACE_2XS;
-    let swatch_gap = theme::metrics::SPACE_MEDIUM_PX;
+    let swatch_gap = theme::metrics::SPACE_S;
     let size = egui::vec2(
         galley.size().x + padding.x * 2.0 + swatch_width + swatch_gap,
         galley.size().y + padding.y * 2.0,
     );
     let mut origin = egui::pos2(pointer.x + READOUT_OFFSET, pointer.y - size.y / 2.0);
-    if origin.x + size.x > viewport.right() - theme::metrics::SPACE_S {
+    if origin.x + size.x > viewport.right() - theme::metrics::SPACE_XS {
         origin.x = pointer.x - READOUT_OFFSET - size.x;
     }
-    let max_x = (viewport.right() - size.x - theme::metrics::SPACE_S)
-        .max(viewport.left() + theme::metrics::SPACE_S);
+    let max_x = (viewport.right() - size.x - theme::metrics::SPACE_XS)
+        .max(viewport.left() + theme::metrics::SPACE_XS);
     origin.x = origin
         .x
-        .clamp(viewport.left() + theme::metrics::SPACE_S, max_x);
-    let max_y = (viewport.bottom() - size.y - theme::metrics::SPACE_S)
-        .max(viewport.top() + theme::metrics::SPACE_S);
+        .clamp(viewport.left() + theme::metrics::SPACE_XS, max_x);
+    let max_y = (viewport.bottom() - size.y - theme::metrics::SPACE_XS)
+        .max(viewport.top() + theme::metrics::SPACE_XS);
     origin.y = origin
         .y
-        .clamp(viewport.top() + theme::metrics::SPACE_S, max_y);
+        .clamp(viewport.top() + theme::metrics::SPACE_XS, max_y);
     let chip = egui::Rect::from_min_size(origin, size);
 
     let painter = ui.painter();

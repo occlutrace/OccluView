@@ -32,11 +32,11 @@ pub(super) fn checkbox_row(
     changed
 }
 
+/// Width of the numeric value field in a settings slider row in points.
 const NUMERIC_VALUE_WIDTH: f32 = 48.0;
 
+/// Space reserved at the end of a settings slider in points.
 const SLIDER_END_ROOM: f32 = 10.0;
-
-const NUMERIC_LABEL_HEIGHT: f32 = 16.0;
 
 /// Height of the slider widget row in points.
 const SLIDER_ROW_HEIGHT: f32 = 20.0;
@@ -122,7 +122,7 @@ fn slider_f32_row_inner<F>(
     let row_width = ui.available_width();
     // Label on its own line so long translations fit.
     let (label_line, _) = ui.allocate_exact_size(
-        egui::vec2(row_width, NUMERIC_LABEL_HEIGHT),
+        egui::vec2(row_width, theme::metrics::SPACE_XL),
         egui::Sense::hover(),
     );
     let mut edit = value;

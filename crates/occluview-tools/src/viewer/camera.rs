@@ -68,8 +68,7 @@ mod tests {
         let mut changed_fovy = camera;
         changed_fovy.fovy = 80.0_f32.to_radians();
 
-        let baseline =
-            occluview_render::camera_ortho_proj_matrix(&camera, 1.5).to_cols_array();
+        let baseline = occluview_render::camera_ortho_proj_matrix(&camera, 1.5).to_cols_array();
         let changed =
             occluview_render::camera_ortho_proj_matrix(&changed_fovy, 1.5).to_cols_array();
         assert!(

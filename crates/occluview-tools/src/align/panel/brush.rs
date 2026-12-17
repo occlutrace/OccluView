@@ -10,6 +10,7 @@ use crate::ui::chip::{ChipState, chip};
 use crate::ui::icons::AppIcon;
 use crate::ui::theme;
 
+/// Width of the Brush window in points.
 const WINDOW_WIDTH: f32 = 236.0;
 
 /// Size of the Brush window header glyph, in points.
@@ -23,9 +24,6 @@ const CLOSE_BUTTON_WIDTH_PX: f32 = 22.0;
 
 /// Height of the Brush window close target, in points.
 const CLOSE_BUTTON_HEIGHT_PX: f32 = 20.0;
-
-/// Size of the mesh selection glyph, in points.
-const MESH_GLYPH_PX: f32 = 16.0;
 
 /// What the operator asked for in the Brush window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,8 +44,8 @@ pub struct BrushPanelView<'a> {
 fn brush_default_pos(viewport_rect: egui::Rect) -> egui::Pos2 {
     let align_left = crate::align::panel::panel_default_pos(viewport_rect, 0).x;
     egui::pos2(
-        align_left - theme::metrics::SPACE_L - WINDOW_WIDTH,
-        viewport_rect.top() + theme::metrics::SPACE_L,
+        align_left - theme::metrics::SPACE_XL - WINDOW_WIDTH,
+        viewport_rect.top() + theme::metrics::SPACE_XL,
     )
 }
 
@@ -155,7 +153,10 @@ fn mesh_selection(
 ) {
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(
-            egui::vec2(MESH_GLYPH_PX, MESH_GLYPH_PX),
+            egui::vec2(
+                theme::metrics::ICON_STANDARD_PX,
+                theme::metrics::ICON_STANDARD_PX,
+            ),
             egui::Sense::hover(),
         );
         crate::ui::icons::paint(

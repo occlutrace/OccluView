@@ -30,15 +30,15 @@ pub fn show_scene_context_menu(
     let tokens = theme::ThemeTokens::from_ui(ui);
     ui.set_min_width(CONTEXT_MENU_WIDTH_PX);
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-    ui.spacing_mut().item_spacing.y = metrics::SPACE_TIGHT_PX;
+    ui.spacing_mut().item_spacing.y = metrics::SPACE_2XS;
 
-    ui.add_space(metrics::SPACE_SMALL_PX);
+    ui.add_space(metrics::SPACE_XS);
     ui.label(
         egui::RichText::new(locale.tr(message_id!("scene-menu-title")))
             .color(tokens.text_weak())
             .size(metrics::FONT_SMALL_PX),
     );
-    ui.add_space(metrics::SPACE_TIGHT_PX);
+    ui.add_space(metrics::SPACE_2XS);
     ui.separator();
 
     let entries = [

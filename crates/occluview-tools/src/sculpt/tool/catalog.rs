@@ -32,8 +32,8 @@ const CATALOG_DECIMAL_SCALE: f64 = 1_000_000.0;
 /// Minimum radius shared by all sculpt tips, in millimeters.
 const TIP_MIN_RADIUS_MM: f32 = 0.25;
 
-/// Maximum ball tip radius, in millimeters.
-const BALL_MAX_RADIUS_MM: f32 = 4.0;
+/// Maximum ball tip radius, in millimeters; a domain value, not a layout step.
+const BALL_MAX_RADIUS_MM: f32 = 4.0_f32;
 
 /// Maximum knife tip radius, in millimeters.
 const KNIFE_MAX_RADIUS_MM: f32 = 2.5;

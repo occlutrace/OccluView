@@ -2,8 +2,10 @@
 """Reject unnamed numeric layout literals in application UI code.
 
 Numeric literals, including hex and binary forms, are allowed only for the
-values 0, 0.5, 1, and 2, or inside const/static declarations. Theme tokens and
-palettes are exempt files.
+values 0, 0.5, 1, and 2, or inside const/static declarations. Local ``f32``
+constants must reference the shared spacing scale, or carry a ``///``
+explanation and express a domain value with an explicit ``_f32`` suffix.
+Theme tokens and palettes are exempt files.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import sys
 from pathlib import Path
 
 ALLOWED_VALUES = {0.0, 0.5, 1.0, 2.0}
+SPACING_SCALE = {2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 40.0}
 SKIPPED_DIRECTORIES = {"target", ".git"}
 EXEMPT_FILES = {"ui/theme.rs", "ui/palette.rs"}
 UI_CRATES = {"occluview-app", "occluview-ui", "occluview-tools"}
@@ -24,6 +27,11 @@ NUMBER = re.compile(
     r"(?:[a-zA-Z_][a-zA-Z0-9_]*)?"
 )
 CONST_START = re.compile(r"\b(?:const|static)\s+[A-Za-z_][A-Za-z0-9_]*\s*:")
+F32_CONSTANT = re.compile(
+    r"\bconst\s+([A-Z][A-Z0-9_]*)\s*:\s*f32\s*=\s*"
+    r"(-?(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|"
+    r"\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?))(_f32)?\s*;"
+)
 CONFIG_TEST = re.compile(r"#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]")
 
 
@@ -200,6 +208,24 @@ def violations_in_file(path: Path, root: Path) -> list[str]:
     masked = strip_cfg_test_spans(mask_comments_and_strings(text))
     spans = const_spans(masked)
     problems: list[str] = []
+    lines = text.splitlines()
+    for match in F32_CONSTANT.finditer(masked):
+        line = masked.count("\n", 0, match.start()) + 1
+        value = numeric_value(match.group(2))
+        if value is None:
+            continue
+        typed_domain = match.group(3) is not None
+        documented = preceding_doc_comment(lines, line)
+        if not typed_domain and value in SPACING_SCALE:
+            problems.append(
+                f"{relative}:{line}: local f32 constant {match.group(1)} duplicates "
+                f"spacing scale value {value:g}; use a theme token"
+            )
+        elif not documented:
+            problems.append(
+                f"{relative}:{line}: local f32 constant {match.group(1)} needs a "
+                "/// explanation of its origin"
+            )
     for match in NUMBER.finditer(masked):
         if any(start <= match.start() < end for start, end in spans):
             continue
@@ -211,6 +237,20 @@ def violations_in_file(path: Path, root: Path) -> list[str]:
             f"{relative}:{line}: unnamed UI numeric literal {match.group(0)!r}; use a named token"
         )
     return problems
+
+
+def preceding_doc_comment(lines: list[str], line: int) -> bool:
+    """Return whether a line has a contiguous ``///`` doc block above it."""
+    index = line - 2
+    while index >= 0 and lines[index].lstrip().startswith("#["):
+        index -= 1
+    if index < 0:
+        return False
+    if not lines[index].lstrip().startswith("///"):
+        return False
+    while index >= 0 and lines[index].lstrip().startswith("///"):
+        index -= 1
+    return True
 
 
 def source_files(root: Path) -> list[Path]:

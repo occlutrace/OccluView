@@ -58,7 +58,7 @@ pub(super) fn language_section(
                     }
                 }
                 if let Some(tag) = active_language_fallback_tag(locale) {
-                    ui.add_space(metrics::SPACE_TIGHT_PX);
+                    ui.add_space(metrics::SPACE_2XS);
                     ui.label(
                         egui::RichText::new(locale.tr_with(
                             message_id!("settings-language-catalog-fallback"),

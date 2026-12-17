@@ -256,12 +256,15 @@ impl SceneContext<'_> {
     }
 }
 
+/// Fade duration for the sculpt cursor overlay in seconds.
 const SCULPT_CURSOR_TRANSITION_SEC: f32 = 0.07;
 
+/// Opacity of the rendered sculpt cursor overlay.
 const SCULPT_TOOL_OPACITY: f32 = 0.5;
 
 const HOVER_WALL_PRIME_BUDGET: usize = 128;
 
+/// Cursor lift above the surface in millimeters to avoid z-fighting.
 const SCULPT_TOOL_LIFT_MM: f32 = 0.02;
 
 /// Number of RGBA channels in a cursor color.

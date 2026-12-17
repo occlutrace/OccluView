@@ -37,7 +37,7 @@ pub(super) fn update_row(
             {
                 *action = Some(SettingsAction::CheckForUpdates);
             }
-            ui.add_space(metrics::SPACE_COMPACT_PX);
+            ui.add_space(metrics::SPACE_XS);
             let (text, color, detail) =
                 update_status_text(status, locale, theme::ThemeTokens::from_ui(ui));
             if !text.is_empty() {

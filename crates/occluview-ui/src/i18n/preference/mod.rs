@@ -150,9 +150,7 @@ pub fn save(
         preference: value.to_owned(),
     };
     let path = state_dir.join(SIDECAR_FILE);
-    let parent = path
-        .parent()
-        .ok_or(PreferenceSaveError::MissingParent)?;
+    let parent = path.parent().ok_or(PreferenceSaveError::MissingParent)?;
     std::fs::create_dir_all(parent).map_err(PreferenceSaveError::CreateStateDirectory)?;
 
     let bytes = serde_json::to_vec_pretty(&document).map_err(PreferenceSaveError::Serialize)?;

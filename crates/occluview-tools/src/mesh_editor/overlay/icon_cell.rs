@@ -100,7 +100,7 @@ pub(super) fn icon_button(ui: &mut Ui, size: Vec2, cell: IconCell<'_>) -> Respon
         cell.label.to_owned(),
         FontId::proportional(metrics::FONT_MICRO_PX),
         fg,
-        rect.width() - metrics::SPACE_TIGHT_PX,
+        rect.width() - metrics::SPACE_2XS,
     );
     let caption_pos = Pos2::new(
         rect.center().x - galley.size().x * 0.5,

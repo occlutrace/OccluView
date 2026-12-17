@@ -15,11 +15,14 @@ use crate::cut::cut_ruler::{
 use crate::cut::probe_section::SliceProbe;
 use crate::settings::UnitDisplay;
 
+/// Zoom multiplier per section-view wheel notch.
 const SLICE_ZOOM_STEP: f32 = 1.15;
 
+/// Minimum section-view zoom multiplier.
 const SLICE_ZOOM_MIN: f32 = 0.4;
 
-const SLICE_ZOOM_MAX: f32 = 12.0;
+/// Maximum section-view zoom multiplier; a domain value, not a layout step.
+const SLICE_ZOOM_MAX: f32 = 12.0_f32;
 
 /// Smallest framed half-extent of the slice view, in millimeters.
 const MIN_SLICE_HALF_EXTENT_MM: f32 = 0.05;
@@ -531,8 +534,10 @@ impl SectionView {
 
 /// Whether the plane center or facing changed; the disc radius is ignored.
 fn plane_moved(lhs: Option<SectionViewFrame>, rhs: Option<SectionViewFrame>) -> bool {
+    /// Position tolerance for treating two slice frames as the same, in millimeters.
     const POS_EPS: f32 = 1.0e-4;
 
+    /// Normal tolerance for treating two slice frames as the same.
     const NORMAL_EPS: f32 = 1.0e-5;
     match (lhs, rhs) {
         (Some(lhs), Some(rhs)) => {

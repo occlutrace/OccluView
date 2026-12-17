@@ -9,12 +9,6 @@ use crate::ui::theme;
 const GUARD_DIALOG_WIDTH: f32 = 420.0;
 /// Guard dialog height in points.
 const GUARD_DIALOG_HEIGHT: f32 = 150.0;
-/// Horizontal item spacing inside the guard dialog in points.
-const GUARD_DIALOG_ITEM_SPACING_X: f32 = 6.0;
-/// Vertical item spacing inside the guard dialog in points.
-const GUARD_DIALOG_ITEM_SPACING_Y: f32 = 4.0;
-/// Guard dialog icon size in points.
-const GUARD_DIALOG_ICON_SIZE: f32 = 16.0;
 /// Guard dialog title font size in points.
 const GUARD_DIALOG_TITLE_FONT_SIZE: f32 = 13.0;
 /// Guard dialog headline font size in points.
@@ -61,10 +55,13 @@ pub(super) fn show_guard_dialog(
         &cancel,
         |ui| {
             ui.spacing_mut().item_spacing =
-                egui::vec2(GUARD_DIALOG_ITEM_SPACING_X, GUARD_DIALOG_ITEM_SPACING_Y);
+                egui::vec2(theme::metrics::SPACE_S, theme::metrics::SPACE_XS);
             ui.horizontal(|ui| {
                 let (icon_rect, _) = ui.allocate_exact_size(
-                    egui::vec2(GUARD_DIALOG_ICON_SIZE, GUARD_DIALOG_ICON_SIZE),
+                    egui::vec2(
+                        theme::metrics::ICON_STANDARD_PX,
+                        theme::metrics::ICON_STANDARD_PX,
+                    ),
                     egui::Sense::hover(),
                 );
                 crate::ui::icons::paint(

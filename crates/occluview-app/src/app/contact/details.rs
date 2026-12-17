@@ -22,9 +22,8 @@ pub(in crate::app) fn occupied_contact_details_rect(
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_details_occupied_rect", scene_key))))
 }
 
+/// Width of the contact details popover in points.
 const DETAILS_WIDTH: f32 = 268.0;
-
-const DETAILS_EDGE_MARGIN: f32 = 4.0;
 
 /// Horizontal inset of the details body, in points.
 const DETAILS_BODY_INSET: f32 = 20.0;
@@ -40,10 +39,11 @@ impl SceneContext<'_> {
         shown: DetailsContent,
     ) {
         let clip = ui.clip_rect();
-        let width = DETAILS_WIDTH.min((clip.width() - DETAILS_EDGE_MARGIN * 2.0).max(0.0));
-        let left = (bar.right() - width).max(clip.left() + DETAILS_EDGE_MARGIN);
-        let top = bar.bottom() + theme::metrics::SPACE_MEDIUM_PX;
-        let available = (clip.bottom() - theme::metrics::SPACE_S - top).max(0.0);
+        let edge = theme::metrics::SPACE_XS;
+        let width = DETAILS_WIDTH.min((clip.width() - edge * 2.0).max(0.0));
+        let left = (bar.right() - width).max(clip.left() + edge);
+        let top = bar.bottom() + theme::metrics::SPACE_S;
+        let available = (clip.bottom() - theme::metrics::SPACE_XS - top).max(0.0);
         let rect = egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, available));
         let busy = self.tools.contacts.is_busy();
         let mut toggle: Option<bool> = None;
@@ -60,9 +60,9 @@ impl SceneContext<'_> {
             theme::overlay_frame(theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
                 ui.set_width(width - DETAILS_BODY_INSET);
                 ui.spacing_mut().item_spacing =
-                    egui::vec2(theme::metrics::SPACE_MEDIUM_PX, theme::metrics::SPACE_S);
+                    egui::vec2(theme::metrics::SPACE_S, theme::metrics::SPACE_XS);
                 egui::ScrollArea::vertical()
-                    .max_height((available - theme::metrics::SPACE_L).max(0.0))
+                    .max_height((available - theme::metrics::SPACE_XL).max(0.0))
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         let actions = self.show_contact_details_body(ui, shown, &candidates, busy);
@@ -244,7 +244,7 @@ fn paint_stats(
     egui::Grid::new("contact_details_stats")
         .num_columns(2)
         .spacing(egui::vec2(
-            theme::metrics::SPACE_WIDE_PX,
+            theme::metrics::SPACE_L,
             theme::metrics::SPACE_2XS,
         ))
         .show(ui, |ui| {

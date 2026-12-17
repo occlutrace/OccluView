@@ -6,12 +6,6 @@ use eframe::egui::Pos2;
 /// Minimum captured points before the outline can close.
 pub const MIN_LASSO_POINTS: usize = 3;
 
-/// Close-press radius around the first point, in screen px.
-const CLOSE_FIRST_RADIUS_PX: f32 = 8.0;
-
-/// Minimum cursor travel between samples and presses, in screen px.
-const FREEHAND_MIN_SPACING_PX: f32 = 4.0;
-
 /// Pointer input for one lasso frame. Screen points.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LassoPointerInput {
@@ -88,9 +82,9 @@ pub fn decide(input: &LassoFrameInput) -> LassoEvent {
         }
         if outline_active
             && input.point_count >= MIN_LASSO_POINTS
-            && input
-                .first_point
-                .is_some_and(|first| first.distance(pos) <= CLOSE_FIRST_RADIUS_PX)
+            && input.first_point.is_some_and(|first| {
+                first.distance(pos) <= crate::ui::theme::metrics::RADIUS_FLOATING_PX
+            })
         {
             return LassoEvent::Close;
         }
@@ -118,7 +112,7 @@ pub fn decide(input: &LassoFrameInput) -> LassoEvent {
 
 /// True for the first point, or when at least the freehand spacing from `last`.
 fn point_is_new(pos: Pos2, last: Option<Pos2>) -> bool {
-    last.is_none_or(|last| last.distance(pos) >= FREEHAND_MIN_SPACING_PX)
+    last.is_none_or(|last| last.distance(pos) >= crate::ui::theme::metrics::SPACE_XS)
 }
 
 #[cfg(test)]

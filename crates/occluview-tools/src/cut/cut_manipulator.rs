@@ -9,21 +9,28 @@ use crate::cut::cut_geometry::{
     smooth_normal,
 };
 
-pub const DEFAULT_DISC_RADIUS_MM: f32 = 8.0;
+/// Default separator disc radius in millimeters; a domain value, not a layout step.
+pub const DEFAULT_DISC_RADIUS_MM: f32 = 8.0_f32;
 
-pub const MIN_DISC_RADIUS_MM: f32 = 2.0;
+/// Minimum separator disc radius in millimeters; a domain value, not a layout step.
+pub const MIN_DISC_RADIUS_MM: f32 = 2.0_f32;
 
+/// Maximum separator disc radius in millimeters.
 pub const MAX_DISC_RADIUS_MM: f32 = 60.0;
 
+/// Radius multiplier per wheel notch.
 pub(super) const RADIUS_WHEEL_STEP: f32 = 1.1;
 
+/// Blend weight for smoothing the cut plane normal.
 const NORMAL_SMOOTH_BLEND: f32 = 0.68;
 
 /// Clip plane sign when the kept side faces the opposite normal.
 const CLIP_KEEP_NEGATIVE_SIGN: f32 = -1.0;
 
+/// Grab radius around the disc center in points.
 pub(super) const CENTER_GRAB_RADIUS_PX: f32 = 14.0;
 
+/// Grab radius around the disc rim in points.
 pub(super) const RIM_GRAB_RADIUS_PX: f32 = 11.0;
 
 /// Adjust the disc radius for a section-window zoom change.
@@ -545,8 +552,10 @@ pub fn pose_is_valid(pose: &DiscPose) -> bool {
 }
 
 pub fn pose_moved(a: &DiscPose, b: &DiscPose) -> bool {
+    /// Position tolerance for treating two posed discs as equal, in millimeters.
     const POS_EPS: f32 = 1.0e-4;
 
+    /// Normal tolerance for treating two posed discs as equal.
     const NORMAL_EPS: f32 = 1.0e-5;
     let a_finite = a.center.is_finite() && a.plane_normal.is_finite() && a.radius_mm.is_finite();
     let b_finite = b.center.is_finite() && b.plane_normal.is_finite() && b.radius_mm.is_finite();

@@ -11,14 +11,16 @@ use crate::ui::palette;
 /// Arm length in pixels.
 const AXIS_GIZMO_ARM_PX: f32 = 36.0;
 
+/// Square footprint of the axis gizmo hit area in points.
 const AXIS_GIZMO_FOOTPRINT_PX: f32 = 96.0;
 
+/// Margin from viewport edges to the axis gizmo in points.
 const AXIS_GIZMO_MARGIN_PX: f32 = 14.0;
 
-const AXIS_GIZMO_GAP_PX: f32 = 8.0;
-
+/// Hit radius around each axis endpoint in points.
 const AXIS_GIZMO_HIT_RADIUS_PX: f32 = 10.0;
 
+/// Length of each axis arrowhead in points.
 const AXIS_GIZMO_ARROW_PX: f32 = 7.0;
 
 /// Opacity of negative axes on a dark viewport.
@@ -54,9 +56,6 @@ const HOVERED_AXIS_LABEL_PX: f32 = 11.5;
 /// Font size of an axis label, in points.
 const AXIS_LABEL_PX: f32 = 10.5;
 
-/// Halo radius of the gizmo hub, in points.
-const HUB_SHADOW_RADIUS_PX: f32 = 4.0;
-
 /// Hub radius, in points.
 const HUB_RADIUS_PX: f32 = 2.75;
 
@@ -71,7 +70,7 @@ const ARROWHEAD_STROKE_PX: f32 = 0.75;
 
 /// Vertical room the triad needs above the Section panel.
 pub const AXIS_GIZMO_LIFT_RESERVE_PX: f32 =
-    AXIS_GIZMO_MARGIN_PX + AXIS_GIZMO_FOOTPRINT_PX + AXIS_GIZMO_GAP_PX;
+    AXIS_GIZMO_MARGIN_PX + AXIS_GIZMO_FOOTPRINT_PX + crate::ui::theme::metrics::SPACE_M;
 
 #[derive(Clone, Copy, Debug)]
 struct AxisGizmoMarker {
@@ -262,7 +261,11 @@ fn paint_axis_label(
 }
 
 fn paint_axis_hub(painter: &egui::Painter, center: egui::Pos2, palette: AxisGizmoPalette) {
-    painter.circle_filled(center, HUB_SHADOW_RADIUS_PX, palette.shadow);
+    painter.circle_filled(
+        center,
+        crate::ui::theme::metrics::RADIUS_CELL_PX,
+        palette.shadow,
+    );
     painter.circle_filled(center, HUB_RADIUS_PX, palette.hub_fill);
     painter.circle_stroke(
         center,
@@ -356,7 +359,8 @@ fn axis_gizmo_center(viewport: egui::Rect, avoid: Option<egui::Rect>) -> egui::P
     let x = viewport.right() - inset_x;
     let bottom_home = viewport.bottom() - inset_y;
     let y = avoid.map_or(bottom_home, |panel| {
-        (panel.top() - AXIS_GIZMO_GAP_PX - half).clamp(viewport.top() + inset_y, bottom_home)
+        (panel.top() - crate::ui::theme::metrics::SPACE_M - half)
+            .clamp(viewport.top() + inset_y, bottom_home)
     });
     egui::pos2(x, y)
 }

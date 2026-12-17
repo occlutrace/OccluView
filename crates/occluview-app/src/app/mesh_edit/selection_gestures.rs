@@ -19,14 +19,8 @@ const MARQUEE_FILL_OPACITY: f32 = 0.08;
 const MARQUEE_STROKE_OPACITY: f32 = 0.85;
 /// Stroke width of the lasso outline in points.
 const LASSO_STROKE_WIDTH: f32 = 1.5;
-/// Dash length of the lasso outline in points.
-const LASSO_DASH_LENGTH: f32 = 6.0;
-/// Gap length of the lasso outline in points.
-const LASSO_GAP_LENGTH: f32 = 4.0;
 /// Opacity of the lasso close-handle hint line.
 const LASSO_HINT_OPACITY: f32 = 0.48;
-/// Radius of the lasso close-handle circle in points.
-const LASSO_CLOSE_HANDLE_RADIUS: f32 = 4.0;
 
 impl SceneContext<'_> {
     /// Draw the active marquee rectangle or lasso outline in the viewport.
@@ -55,7 +49,10 @@ impl SceneContext<'_> {
                     return;
                 };
                 let stroke = egui::Stroke::new(LASSO_STROKE_WIDTH, accent);
-                let (dash, gap) = (LASSO_DASH_LENGTH, LASSO_GAP_LENGTH);
+                let (dash, gap) = (
+                    crate::ui::theme::metrics::SPACE_S,
+                    crate::ui::theme::metrics::SPACE_XS,
+                );
                 if points.len() >= 2 {
                     ui.painter()
                         .extend(egui::Shape::dashed_line(points, stroke, dash, gap));
@@ -81,8 +78,11 @@ impl SceneContext<'_> {
                     }
                 }
                 // The circle marks the close handle.
-                ui.painter()
-                    .circle_stroke(first, LASSO_CLOSE_HANDLE_RADIUS, stroke);
+                ui.painter().circle_stroke(
+                    first,
+                    crate::ui::theme::metrics::RADIUS_CELL_PX,
+                    stroke,
+                );
             }
         }
     }

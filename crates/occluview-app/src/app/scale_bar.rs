@@ -9,14 +9,8 @@ use crate::settings::{UnitDisplay, ViewportBackground};
 use crate::ui::scale_bar::ScaleBar;
 use crate::ui::theme::{viewport_ink, viewport_ink_halo};
 
-/// Margin from the viewport edges in points.
-const SCALE_BAR_MARGIN: f32 = 16.0;
 /// Minimum horizontal space needed to draw the scale bar in points.
 const SCALE_BAR_MIN_WIDTH: f32 = 64.0;
-/// Half height of the scale bar end ticks in points.
-const SCALE_BAR_TICK_HEIGHT: f32 = 6.0;
-/// Halo stroke width behind the scale bar in points.
-const SCALE_BAR_HALO_STROKE: f32 = 4.0;
 /// Vertical offset of the scale bar label above the bar in points.
 const SCALE_BAR_LABEL_OFFSET_Y: f32 = 22.0;
 /// Font size of the scale bar label in points.
@@ -45,7 +39,7 @@ pub(super) fn paint_scale_bar(ui: &egui::Ui, paint: ScaleBarPaint<'_>) {
         return;
     };
 
-    let margin = SCALE_BAR_MARGIN;
+    let margin = crate::ui::theme::metrics::SPACE_XL;
     let max_width = image_rect.width() - margin * 2.0;
     if max_width < SCALE_BAR_MIN_WIDTH || bar.width_px > max_width {
         return;
@@ -54,10 +48,13 @@ pub(super) fn paint_scale_bar(ui: &egui::Ui, paint: ScaleBarPaint<'_>) {
     let x0 = image_rect.left() + margin;
     let x1 = x0 + bar.width_px;
     let y = image_rect.bottom() - margin;
-    let tick = SCALE_BAR_TICK_HEIGHT;
+    let tick = crate::ui::theme::metrics::SPACE_S;
     let painter = ui.painter();
     let viewport_is_dark = background.is_dark();
-    let halo = egui::Stroke::new(SCALE_BAR_HALO_STROKE, viewport_ink_halo(viewport_is_dark));
+    let halo = egui::Stroke::new(
+        crate::ui::theme::metrics::SPACE_XS,
+        viewport_ink_halo(viewport_is_dark),
+    );
     let line = egui::Stroke::new(2.0_f32, viewport_ink(viewport_is_dark));
     for stroke in [halo, line] {
         painter.line_segment([egui::pos2(x0, y), egui::pos2(x1, y)], stroke);

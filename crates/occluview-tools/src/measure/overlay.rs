@@ -21,10 +21,6 @@ use crate::viewer::{project_world_to_viewport, viewport_ray};
 /// Pointer distance that grabs a ruler end for dragging.
 const RULER_ANCHOR_GRAB_RADIUS_PX: f32 = 10.0;
 
-/// Pointer distance that ends the pending ruler on a drawn line. Tighter than the
-/// anchor grab radius, so an end stays a drag handle.
-const RULER_LINE_SNAP_PX: f32 = 6.0;
-
 /// A free angle within this of 90 degrees (inclusive) gets the right-angle mark.
 const SQUARE_TOLERANCE_DEG: f64 = 0.05;
 
@@ -181,7 +177,7 @@ pub fn line_placement(
     }
 }
 
-/// The drawn ruler line nearest `pointer` within [`RULER_LINE_SNAP_PX`].
+/// The drawn ruler line nearest `pointer` within the snap spacing token.
 fn ruler_line_index_under(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -201,7 +197,7 @@ fn ruler_line_index_under(
             Vec2::new(b.x, b.y),
         );
         let distance = distance_sq.sqrt();
-        if distance <= RULER_LINE_SNAP_PX && closest.is_none_or(|(best, _)| distance < best) {
+        if distance <= theme::metrics::SPACE_S && closest.is_none_or(|(best, _)| distance < best) {
             closest = Some((distance, index));
         }
     }

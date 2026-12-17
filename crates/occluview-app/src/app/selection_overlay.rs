@@ -9,6 +9,7 @@ use crate::edit_mode::EditModeController;
 
 const SELECTION_OVERLAY_TINT: [f32; 4] = [1.0, 0.58, 0.06, 1.0];
 
+/// Opacity of the selected-face overlay fill.
 const SELECTION_OVERLAY_OPACITY: f32 = 0.34;
 
 const SELECTION_OVERLAY_VERTEX_COLOR: [u8; 4] = [255, 182, 48, 255];

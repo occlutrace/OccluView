@@ -11,38 +11,49 @@ use crate::contact::state::{ContactMode, ContactStatus};
 use crate::ui::icons::AppIcon;
 use crate::ui::theme;
 
+/// Height of the contact bar in points.
 const BAR_HEIGHT: f32 = 42.0;
 
+/// Top inset of the contact bar in points.
 const BAR_TOP_INSET: f32 = 10.0;
 
+/// Height of the compact contact legend in points.
 const LEGEND_HEIGHT: f32 = 10.0;
 
+/// Height of a legend end label in points.
 const LEGEND_LABEL_HEIGHT: f32 = 11.0;
 
+/// Minimum width of a legend end label in points.
 const LEGEND_LABEL_MIN_WIDTH: f32 = 150.0;
 
 /// Narrowest legend width, in points, at which the strip paints the legend.
 pub(super) const LEGEND_MIN_WIDTH: f32 = 100.0;
 
+/// Maximum width of the contact legend in points.
 const LEGEND_MAX_WIDTH: f32 = 260.0;
 
 const LEGEND_STEPS: usize = 96;
 
+/// Fixed width of a contact mode button in points.
 const MODE_BUTTON_WIDTH: f32 = 88.0;
 
+/// Width of the contact load slider in points.
 const SLIDER_WIDTH: f32 = 196.0;
 
+/// Width of the numeric load value field in points.
 const LOAD_VALUE_WIDTH: f32 = 52.0;
 
+/// Height of a contact status chip in points.
 const CHIP_HEIGHT: f32 = 26.0;
 
+/// Width of the contact details toggle in points.
 const DETAILS_BUTTON_WIDTH: f32 = 92.0;
 
+/// Maximum width of the contact bar in points.
 const BAR_MAX_WIDTH: f32 = 940.0;
 
+/// Minimum viewport width for placing the bar beside Layers.
 const BAR_SIDE_MIN_WIDTH: f32 = 520.0;
-
-const BAR_EDGE_INSET: f32 = 16.0;
 
 /// Width reserved for the refused status chip, in points.
 const REFUSED_STATUS_WIDTH: f32 = 78.0;
@@ -59,9 +70,6 @@ const LOAD_SLIDER_MIN_WIDTH: f32 = 120.0;
 /// Width of the retry chip, in points.
 const RETRY_CHIP_WIDTH: f32 = 78.0;
 
-/// Size of the identity glyph, in points.
-const IDENTITY_ICON_PX: f32 = 16.0;
-
 /// Minimum load control width that shows its numeric value, in points.
 const LOAD_VALUE_MIN_WIDTH: f32 = 170.0;
 
@@ -74,14 +82,11 @@ const LOAD_DRAG_SPEED: f64 = 0.01;
 /// Font size of the legend end labels, in points.
 const LEGEND_FONT_PX: f32 = 9.0;
 
-const BAR_LAYERS_GAP: f32 = 12.0;
-
+/// Width of the contact bar close target in points.
 const CLOSE_BUTTON_WIDTH: f32 = 26.0;
 
 /// Horizontal inner margin of `theme::overlay_frame()`.
 const FRAME_PADDING_X: f32 = 10.0;
-
-const BAR_ITEM_SPACING: f32 = 8.0;
 
 #[derive(Default)]
 struct ContactBarRequest {
@@ -252,7 +257,7 @@ fn paint_strip(
     request: &mut ContactBarRequest,
 ) {
     let locale = view.locale;
-    ui.spacing_mut().item_spacing = egui::vec2(BAR_ITEM_SPACING, 0.0);
+    ui.spacing_mut().item_spacing = egui::vec2(theme::metrics::SPACE_M, 0.0);
     ui.horizontal_centered(|ui| {
         paint_identity(ui, view.title);
         ui.add_space(2.0);
@@ -339,7 +344,7 @@ fn paint_close_control(
     );
     crate::ui::icons::paint(
         ui.painter(),
-        close_rect.shrink(theme::metrics::SPACE_COMPACT_PX),
+        close_rect.shrink(theme::metrics::SPACE_XS),
         AppIcon::Close,
         if close_response.hovered() {
             theme::ThemeTokens::from_ui(ui).accent()
@@ -372,7 +377,7 @@ pub(super) fn contact_bar_legend_width(
     legend_left: f32,
     actions_width: f32,
 ) -> f32 {
-    let reserved = legend_left + BAR_ITEM_SPACING + SLIDER_WIDTH + actions_width + 2.0;
+    let reserved = legend_left + theme::metrics::SPACE_M + SLIDER_WIDTH + actions_width + 2.0;
     (bar_width - reserved).clamp(0.0, LEGEND_MAX_WIDTH)
 }
 
@@ -388,15 +393,15 @@ fn contact_bar_rect_avoiding_layers(
     viewport_rect: egui::Rect,
     layers: Option<egui::Rect>,
 ) -> egui::Rect {
-    let side_left = layers.map_or(viewport_rect.left() + BAR_EDGE_INSET, |rect| {
-        rect.right() + BAR_LAYERS_GAP
+    let side_left = layers.map_or(viewport_rect.left() + theme::metrics::SPACE_XL, |rect| {
+        rect.right() + theme::metrics::SPACE_L
     });
-    let right = viewport_rect.right() - BAR_EDGE_INSET;
+    let right = viewport_rect.right() - theme::metrics::SPACE_XL;
     let (left, top) = if right - side_left >= BAR_SIDE_MIN_WIDTH {
         (side_left, viewport_rect.top() + BAR_TOP_INSET)
     } else {
         (
-            viewport_rect.left() + BAR_EDGE_INSET,
+            viewport_rect.left() + theme::metrics::SPACE_XL,
             layers.map_or(viewport_rect.top() + BAR_TOP_INSET, |rect| {
                 rect.bottom() + theme::metrics::SPACE_M
             }),
@@ -408,7 +413,10 @@ fn contact_bar_rect_avoiding_layers(
 
 fn paint_identity(ui: &mut egui::Ui, title: &str) {
     let (rect, response) = ui.allocate_exact_size(
-        egui::vec2(IDENTITY_ICON_PX, IDENTITY_ICON_PX),
+        egui::vec2(
+            theme::metrics::ICON_STANDARD_PX,
+            theme::metrics::ICON_STANDARD_PX,
+        ),
         egui::Sense::hover(),
     );
     crate::ui::icons::paint(

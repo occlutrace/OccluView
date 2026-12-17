@@ -17,8 +17,6 @@ const ERROR_DIALOG_WIDTH: f32 = 540.0;
 const ERROR_DIALOG_HEIGHT: f32 = 340.0;
 /// Font size of the error summary in points.
 const ERROR_SUMMARY_FONT_SIZE: f32 = 13.5;
-/// Vertical gap around the error details area in points.
-const ERROR_DETAILS_SPACING: f32 = 8.0;
 /// Vertical space reserved for the error details scroll area in points.
 const ERROR_DETAILS_HEIGHT_RESERVE: f32 = 240.0;
 /// Minimum height of the error details scroll area in points.
@@ -27,9 +25,6 @@ const ERROR_DETAILS_MIN_HEIGHT: f32 = 48.0;
 const ERROR_DETAILS_MAX_HEIGHT: f32 = 240.0;
 /// Default row count of the read-only error details text area.
 const ERROR_DETAILS_ROWS: usize = 8;
-/// Vertical gap before the dialog action row in points.
-const ERROR_FOOTER_SPACING: f32 = 4.0;
-
 impl SceneContext<'_> {
     pub(super) fn app_logo_texture(&mut self, ctx: &egui::Context) -> Option<&egui::TextureHandle> {
         if self.ui.app_logo.is_none()
@@ -228,7 +223,7 @@ fn show_error_details(
     details_text: &str,
     details_label: &str,
 ) {
-    ui.add_space(ERROR_DETAILS_SPACING);
+    ui.add_space(theme::metrics::SPACE_M);
     let mut details = details_text.to_owned();
     egui::ScrollArea::vertical()
         .id_salt("error-details")
@@ -256,9 +251,9 @@ fn show_error_footer(
 ) -> (bool, bool) {
     let mut close_clicked = false;
     let mut retry_clicked = false;
-    ui.add_space(ERROR_DETAILS_SPACING);
+    ui.add_space(theme::metrics::SPACE_M);
     ui.separator();
-    ui.add_space(ERROR_FOOTER_SPACING);
+    ui.add_space(theme::metrics::SPACE_XS);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if ui
             .add(theme::primary_button(

@@ -13,10 +13,6 @@ use crate::layers_overlay::color32_from_tint;
 use crate::ui::icons::{AppIcon, paint};
 use crate::ui::theme::ThemeTokens;
 
-/// Distance outside an edge band that keeps the split-edge target active
-/// after the pointer leaves the band.
-const EDGE_DROP_ZONE_RELEASE_MARGIN: f32 = 40.0;
-
 const MAX_DRAG_LABEL_CHARS: usize = 64;
 
 /// Fade duration for the layer drop highlight in seconds.
@@ -29,14 +25,10 @@ const DROP_TARGET_FILL_SHARE: f32 = 0.12;
 const DROP_TARGET_RADIUS: f32 = 3.0;
 /// Font size of the drag ghost label in points.
 const DRAG_GHOST_FONT_SIZE: f32 = 13.0;
-/// Horizontal offset of the drag ghost from the pointer in points.
-const DRAG_GHOST_OFFSET_X: f32 = 16.0;
 /// Vertical offset of the drag ghost from the pointer in points.
 const DRAG_GHOST_OFFSET_Y: f32 = 18.0;
 /// Horizontal gap between the ghost badge and label in points.
 const DRAG_GHOST_LABEL_GAP: f32 = 10.0;
-/// Corner radius of the drag ghost chip in points.
-const DRAG_GHOST_RADIUS: f32 = 8.0;
 /// Corner radius of the drag ghost badge in points.
 const DRAG_GHOST_BADGE_RADIUS: f32 = 7.0;
 /// Inset of the icon inside the drag ghost badge in points.
@@ -49,16 +41,6 @@ const DRAG_GHOST_REFUSED_OPACITY: f32 = 0.35;
 const DROP_LABEL_MIN_TARGET_HEIGHT: f32 = 60.0;
 /// Font size of the drop label pill text in points.
 const DROP_LABEL_FONT_SIZE: f32 = 14.0;
-/// Horizontal padding of the drop label pill in points.
-const DROP_LABEL_PADDING_X: f32 = 24.0;
-/// Vertical padding of the drop label pill in points.
-const DROP_LABEL_PADDING_Y: f32 = 16.0;
-/// Corner radius of the drop label pill in points.
-const DROP_LABEL_RADIUS: f32 = 6.0;
-/// Horizontal offset of drop label text inside the pill in points.
-const DROP_LABEL_TEXT_OFFSET_X: f32 = 12.0;
-/// Vertical offset of drop label text inside the pill in points.
-const DROP_LABEL_TEXT_OFFSET_Y: f32 = 8.0;
 /// Red weight in the ghost icon luma calculation.
 const GHOST_ICON_LUMA_RED: f32 = 0.299;
 /// Green weight in the ghost icon luma calculation.
@@ -128,7 +110,9 @@ impl OccluViewApp {
         }
         match self.workspace.layer_drop_target {
             Some(LayerDropTarget::SplitEdge { side, rect })
-                if rect.expand(EDGE_DROP_ZONE_RELEASE_MARGIN).contains(pointer) =>
+                if rect
+                    .expand(crate::ui::theme::metrics::SPACE_3XL)
+                    .contains(pointer) =>
             {
                 Some(LayerDropTarget::SplitEdge { side, rect })
             }
@@ -290,9 +274,9 @@ impl OccluViewApp {
         payload: &LayerDragPayload,
         accepted: bool,
     ) {
-        const PAD: f32 = 8.0;
-
+        /// Edge length of the drag ghost badge in points.
         const BADGE: f32 = 34.0;
+        let pad = crate::ui::theme::metrics::SPACE_M;
         let tokens = ThemeTokens::from_painter(painter);
         let tint = color32_from_tint(payload.tint);
         let galley = painter.layout_no_wrap(
@@ -301,10 +285,10 @@ impl OccluViewApp {
             tokens.text(),
         );
         let chip = Rect::from_min_size(
-            at + vec2(DRAG_GHOST_OFFSET_X, DRAG_GHOST_OFFSET_Y),
+            at + vec2(crate::ui::theme::metrics::SPACE_XL, DRAG_GHOST_OFFSET_Y),
             vec2(
-                PAD + BADGE + DRAG_GHOST_LABEL_GAP + galley.size().x + PAD,
-                BADGE + PAD * 2.0,
+                pad + BADGE + DRAG_GHOST_LABEL_GAP + galley.size().x + pad,
+                BADGE + pad * 2.0,
             ),
         );
         let stroke = if accepted {
@@ -312,14 +296,18 @@ impl OccluViewApp {
         } else {
             tokens.hairline()
         };
-        painter.rect_filled(chip, DRAG_GHOST_RADIUS, tokens.panel_fill());
+        painter.rect_filled(
+            chip,
+            crate::ui::theme::metrics::RADIUS_FLOATING_PX,
+            tokens.panel_fill(),
+        );
         painter.rect_stroke(
             chip,
-            DRAG_GHOST_RADIUS,
+            crate::ui::theme::metrics::RADIUS_FLOATING_PX,
             egui::Stroke::new(1.0, stroke),
             egui::StrokeKind::Inside,
         );
-        let badge = Rect::from_min_size(chip.min + vec2(PAD, PAD), egui::Vec2::splat(BADGE));
+        let badge = Rect::from_min_size(chip.min + vec2(pad, pad), egui::Vec2::splat(BADGE));
         painter.rect_filled(
             badge,
             DRAG_GHOST_BADGE_RADIUS,
@@ -368,7 +356,11 @@ impl OccluViewApp {
         // Shift the pill back inside the workspace so the panel cannot clip it.
         let wanted = Rect::from_center_size(
             rect.center(),
-            galley.size() + vec2(DROP_LABEL_PADDING_X, DROP_LABEL_PADDING_Y),
+            galley.size()
+                + vec2(
+                    crate::ui::theme::metrics::SPACE_2XL,
+                    crate::ui::theme::metrics::SPACE_XL,
+                ),
         );
         let shift = vec2(
             (workspace_rect.left() - wanted.left()).max(0.0)
@@ -377,9 +369,17 @@ impl OccluViewApp {
                 - (wanted.bottom() - workspace_rect.bottom()).max(0.0),
         );
         let label_rect = wanted.translate(shift);
-        painter.rect_filled(label_rect, DROP_LABEL_RADIUS, tokens.panel_fill());
+        painter.rect_filled(
+            label_rect,
+            crate::ui::theme::metrics::RADIUS_CONTROL_PX,
+            tokens.panel_fill(),
+        );
         painter.galley(
-            label_rect.min + vec2(DROP_LABEL_TEXT_OFFSET_X, DROP_LABEL_TEXT_OFFSET_Y),
+            label_rect.min
+                + vec2(
+                    crate::ui::theme::metrics::SPACE_L,
+                    crate::ui::theme::metrics::SPACE_M,
+                ),
             galley,
             tokens.text(),
         );

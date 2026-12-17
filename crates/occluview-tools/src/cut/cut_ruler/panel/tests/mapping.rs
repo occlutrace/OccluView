@@ -33,7 +33,7 @@ fn section_panel_docks_bottom_right_clear_of_left_chrome() {
         "panel right edge should sit one margin from the viewport right: {panel:?}"
     );
     assert!(
-        (vp.bottom() - panel.bottom() - PANEL_BOTTOM_GAP_PX).abs() < 0.5,
+        (vp.bottom() - panel.bottom() - theme::metrics::SPACE_XL).abs() < 0.5,
         "panel bottom edge should sit one gap from the viewport bottom: {panel:?}"
     );
     assert!(

@@ -140,7 +140,7 @@ fn sculpt_settings_row(
         },
     )
     .changed();
-    ui.add_space(metrics::SPACE_TIGHT_PX);
+    ui.add_space(metrics::SPACE_2XS);
     let strength_changed = sculpt_slider_row(
         ui,
         enabled,
@@ -160,7 +160,7 @@ fn sculpt_settings_row(
     if strength_changed {
         super::set_sculpt_strength(&ctx, scene_key, kind, strength);
     }
-    ui.add_space(metrics::SPACE_TIGHT_PX);
+    ui.add_space(metrics::SPACE_2XS);
 }
 
 struct SculptSliderControl<'a> {

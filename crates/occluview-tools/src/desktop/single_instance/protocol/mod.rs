@@ -263,7 +263,9 @@ fn parse_enveloped_request(bytes: &[u8]) -> Result<OpenRequest> {
         cursor += 1;
         let expected_codec = native_path_codec_tag()?;
         if codec != expected_codec {
-            request_error!("single-instance native path codec does not match this operating system");
+            request_error!(
+                "single-instance native path codec does not match this operating system"
+            );
         }
     }
     let paths = parse_paths(bytes, &mut cursor, path_count, native_paths)?;
@@ -313,7 +315,9 @@ fn parse_header(bytes: &[u8]) -> Result<(usize, bool)> {
     let path_count =
         u16::from_le_bytes([bytes[PATH_COUNT_OFFSET], bytes[PATH_COUNT_OFFSET + 1]]) as usize;
     if path_count > MAX_REQUEST_PATHS {
-        request_error!("single-instance request has {path_count} paths; max is {MAX_REQUEST_PATHS}");
+        request_error!(
+            "single-instance request has {path_count} paths; max is {MAX_REQUEST_PATHS}"
+        );
     }
 
     let payload_len = u32::from_le_bytes([
@@ -406,7 +410,9 @@ fn parse_token(bytes: &[u8], cursor: &mut usize) -> Result<String> {
     ]) as usize;
     *cursor = len_end;
     if token_len > MAX_TOKEN_BYTES {
-        request_error!("single-instance activation token is {token_len} bytes; max is {MAX_TOKEN_BYTES}");
+        request_error!(
+            "single-instance activation token is {token_len} bytes; max is {MAX_TOKEN_BYTES}"
+        );
     }
     let token_end = cursor
         .checked_add(token_len)

@@ -390,7 +390,7 @@ pub(super) fn close_holes(
             |ui| close_holes_limit_control(ui, scene_key, enabled, locale),
         );
     });
-    ui.add_space(metrics::SPACE_TIGHT_PX);
+    ui.add_space(metrics::SPACE_2XS);
     action
 }
 

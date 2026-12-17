@@ -15,19 +15,18 @@ use super::SceneContext;
 
 const STRIP_ID: &str = "ruler-options-strip";
 
+/// Gap between the ruler options strip and viewport chrome in points.
 const STRIP_GAP_PX: f32 = 10.0;
 
+/// Initial width of the ruler options strip in points.
 const STRIP_FIRST_WIDTH_PX: f32 = 420.0;
 
+/// Horizontal chip padding used by the ruler options strip in points.
 const CHIP_PADDING_PX: f32 = 22.0;
 
 /// Width the glyph adds in a chip, as `ui::chip::chip` draws it.
 const CHIP_GLYPH_PX: f32 = 20.0;
 
-/// Horizontal spacing between items in the ruler options strip in points.
-const STRIP_ITEM_SPACING_X: f32 = 6.0;
-/// Font size of the ruler options title in points.
-const STRIP_TITLE_FONT_SIZE: f32 = 12.0;
 /// Font size of ruler option labels and notes in points.
 const STRIP_LABEL_FONT_SIZE: f32 = 11.5;
 /// Height of the divider in the ruler options strip in points.
@@ -36,8 +35,6 @@ const STRIP_DIVIDER_HEIGHT: f32 = 18.0;
 const KEYCAP_FONT_SIZE: f32 = 10.5;
 /// Horizontal padding of the Shift keycap in points.
 const KEYCAP_PADDING_X: f32 = 10.0;
-/// Vertical padding of the Shift keycap in points.
-const KEYCAP_PADDING_Y: f32 = 4.0;
 /// Corner radius of the Shift keycap in points.
 const KEYCAP_RADIUS: f32 = 3.0;
 /// Fill opacity of the held Shift keycap.
@@ -80,10 +77,10 @@ impl SceneContext<'_> {
             .show(ctx, |ui| {
                 theme::overlay_frame(theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = STRIP_ITEM_SPACING_X;
+                        ui.spacing_mut().item_spacing.x = theme::metrics::SPACE_S;
                         ui.label(
                             egui::RichText::new(&title)
-                                .size(STRIP_TITLE_FONT_SIZE)
+                                .size(theme::metrics::FONT_LABEL_PX)
                                 .color(theme::ThemeTokens::from_context(ctx).text_muted()),
                         )
                         .on_hover_text(&hint);
@@ -179,7 +176,7 @@ fn shift_keycap(ui: &mut egui::Ui, held: bool) {
         theme::ThemeTokens::from_ui(ui).text_muted()
     };
     let galley = ui.painter().layout_no_wrap("Shift".to_owned(), font, ink);
-    let size = galley.size() + egui::vec2(KEYCAP_PADDING_X, KEYCAP_PADDING_Y);
+    let size = galley.size() + egui::vec2(KEYCAP_PADDING_X, theme::metrics::SPACE_XS);
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     let painter = ui.painter();
     if held {
@@ -205,8 +202,6 @@ mod tests {
     use super::*;
     use crate::app::app_test_support::test_app;
 
-    /// Top coordinate of the test viewport in points.
-    const VIEWPORT_TOP: f32 = 40.0;
     /// Width of the test viewport in points.
     const VIEWPORT_WIDTH: f32 = 1200.0;
     /// Height of the test viewport in points.
@@ -228,7 +223,7 @@ mod tests {
 
     fn viewport() -> egui::Rect {
         egui::Rect::from_min_size(
-            egui::pos2(0.0, VIEWPORT_TOP),
+            egui::pos2(0.0, theme::metrics::SPACE_3XL),
             egui::vec2(VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
         )
     }
@@ -250,7 +245,7 @@ mod tests {
         );
         assert!((origin.x - LAYERS_PANEL_CLEAR_OF).abs() < ORIGIN_TOLERANCE);
         let narrow = egui::Rect::from_min_size(
-            egui::pos2(0.0, VIEWPORT_TOP),
+            egui::pos2(0.0, theme::metrics::SPACE_3XL),
             egui::vec2(NARROW_VIEWPORT_WIDTH, NARROW_VIEWPORT_HEIGHT),
         );
         let origin = strip_origin(narrow, STRIP_WIDTH, Some(NARROW_CLEAR_OF), STRIP_TOP);

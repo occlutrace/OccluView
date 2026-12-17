@@ -11,6 +11,7 @@ pub mod metrics {
     pub const RADIUS_CHIP_PX: f32 = 5.0;
     pub const RADIUS_CONTROL_PX: f32 = 6.0;
     pub const RADIUS_PANEL_PX: f32 = 10.0;
+    pub const RADIUS_FLOATING_PX: f32 = 8.0;
 
     // Shared font sizes.
     pub const FONT_MICRO_PX: f32 = 10.0;
@@ -22,21 +23,15 @@ pub mod metrics {
     pub const FONT_SUBTITLE_PX: f32 = 15.0;
     pub const FONT_TITLE_PX: f32 = 18.0;
     pub const FONT_DISPLAY_PX: f32 = 19.0;
+    pub const ICON_STANDARD_PX: f32 = 16.0;
 
-    // Shared spacing steps.
-    pub const SPACE_XS: f32 = 2.0;
-    pub const SPACE_S: f32 = 4.0;
+    // Shared spacing scale in ascending logical points.
+    pub const SPACE_2XS: f32 = 2.0;
+    pub const SPACE_XS: f32 = 4.0;
+    pub const SPACE_S: f32 = 6.0;
     pub const SPACE_M: f32 = 8.0;
-    pub const SPACE_L: f32 = 16.0;
-    pub const SPACE_TIGHT_PX: f32 = 2.0;
-    pub const SPACE_SMALL_PX: f32 = 4.0;
-    pub const SPACE_COMPACT_PX: f32 = 5.0;
-    pub const SPACE_MEDIUM_PX: f32 = 6.0;
-    pub const SPACE_LARGE_PX: f32 = 8.0;
-    pub const SPACE_WIDE_PX: f32 = 10.0;
-    /// Extra spacing steps used by tool windows and overlays.
-    pub const SPACE_2XS: f32 = 3.0;
-    pub const SPACE_XL: f32 = 12.0;
+    pub const SPACE_L: f32 = 12.0;
+    pub const SPACE_XL: f32 = 16.0;
     pub const SPACE_2XL: f32 = 24.0;
     pub const SPACE_3XL: f32 = 40.0;
 

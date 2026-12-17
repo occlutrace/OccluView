@@ -11,8 +11,10 @@ use crate::ui::theme;
 use super::SceneContext;
 use super::information_dialog::InformationDialog;
 
+/// Height of one help gesture row in points.
 const HELP_ROW_HEIGHT: f32 = 22.0;
 
+/// Width of the help gesture column in points.
 const HELP_GESTURE_WIDTH: f32 = 172.0;
 
 /// Preferred help dialog width in points.
@@ -23,8 +25,6 @@ const HELP_DIALOG_HEIGHT: f32 = 370.0;
 const HELP_ITEM_SPACING_Y: f32 = 3.0;
 /// Title font size in the help dialog in points.
 const HELP_TITLE_FONT_SIZE: f32 = 18.0;
-/// Vertical gap around the help dialog separator in points.
-const HELP_HEADER_SPACING: f32 = 6.0;
 /// Vertical space reserved for the help dialog header in points.
 const HELP_HEADER_HEIGHT_RESERVE: f32 = 110.0;
 /// Row gap subtracted from the available help dialog height in points.
@@ -35,9 +35,6 @@ const HELP_ROW_MIN_HEIGHT: f32 = 18.0;
 const HELP_LABEL_FONT_SIZE: f32 = 11.5;
 /// Horizontal gap between help row columns in points.
 const HELP_COLUMN_GAP: f32 = 10.0;
-/// Font size of help row actions in points.
-const HELP_ACTION_FONT_SIZE: f32 = 12.0;
-
 #[derive(Clone, Copy, Debug)]
 enum HelpAction {
     Gesture(&'static str),
@@ -152,9 +149,9 @@ impl SceneContext<'_> {
                         }
                     });
                 });
-                ui.add_space(HELP_HEADER_SPACING);
+                ui.add_space(theme::metrics::SPACE_S);
                 ui.separator();
-                ui.add_space(HELP_HEADER_SPACING);
+                ui.add_space(theme::metrics::SPACE_S);
                 draw_help_rows(
                     ui,
                     &self.ui.locale,
@@ -232,7 +229,7 @@ fn draw_help_rows(
                 ui.add(
                     egui::Label::new(
                         egui::RichText::new(action)
-                            .size(HELP_ACTION_FONT_SIZE)
+                            .size(theme::metrics::FONT_LABEL_PX)
                             .color(theme::ThemeTokens::from_ui(ui).text_weak()),
                     )
                     .wrap(),

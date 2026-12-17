@@ -32,6 +32,7 @@ const POPUP_INNER_MARGIN: i8 = 6;
 const SCENES_POPUP_WIDTH: f32 = 184.0;
 /// Minimum size of one scene menu item, in points.
 const SCENE_MENU_WIDTH: f32 = 172.0;
+/// Height of one scene menu entry in points.
 const SCENE_MENU_HEIGHT: f32 = 26.0;
 
 /// Why a workspace scene creation command failed.
@@ -558,7 +559,7 @@ impl SceneContext<'_> {
             .id(scenes_popup_id())
             .align(egui::RectAlign::BOTTOM_START)
             .align_alternatives(&[])
-            .gap(metrics::SPACE_S)
+            .gap(metrics::SPACE_XS)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
             .frame(
                 egui::Frame::new()
@@ -573,7 +574,7 @@ impl SceneContext<'_> {
             )
             .show(|ui| {
                 ui.set_width(SCENES_POPUP_WIDTH);
-                ui.spacing_mut().item_spacing.y = metrics::SPACE_XS;
+                ui.spacing_mut().item_spacing.y = metrics::SPACE_2XS;
                 if ui
                     .add_enabled(can_create, scene_menu_item(&new_scene))
                     .clicked()
