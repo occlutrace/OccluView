@@ -13,9 +13,11 @@ use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
 use crate::sculpt::tool::SculptTip;
 
 use super::{
-    AXIS_COMPONENTS, MAX_QUEUED_COMMANDS, MAX_RAY_STEPS_PER_STROKE, SculptCommand, SculptFailure,
+    MAX_QUEUED_COMMANDS, MAX_RAY_STEPS_PER_STROKE, SculptCommand, SculptFailure,
     ray_samples_coalesce, record_failure,
 };
+#[cfg(any(test, feature = "test-support"))]
+use super::AXIS_COMPONENTS;
 
 pub(super) struct QueueState {
     pub(super) commands: VecDeque<SculptCommand>,

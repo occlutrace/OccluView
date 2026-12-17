@@ -11,8 +11,6 @@ mod picking;
 mod viewport_size;
 
 pub use axis_gizmo::{AxisGizmoInput, paint_axis_gizmo};
-#[cfg(any(test, feature = "test-support"))]
-pub use camera::{build_proj_matrix, build_view_matrix};
 pub use camera::{gpu_camera, home_camera_for_scene};
 pub use picking::{
     OrthoProjector, orbit_delta_from_drag, pick_layer_hit, pick_scene_hit, pick_scene_point,

@@ -1,6 +1,6 @@
 //! Camera framing and matrix helpers for the viewer.
 
-use glam::{Mat4, Vec3};
+use glam::Vec3;
 use occluview_core::{Camera, Scene};
 use occluview_render::GpuCamera;
 
@@ -18,16 +18,6 @@ const STUDIO_LIGHT_RIGHT_WEIGHT: f32 = 0.22;
 /// empty or non-finite box returns the default camera.
 pub fn home_camera_for_scene(scene: &Scene) -> Camera {
     Camera::default().frame_occlusal(scene.bbox(), FRAME_FOV_RAD)
-}
-
-/// World-to-view matrix for `cam`.
-pub fn build_view_matrix(cam: &Camera) -> Mat4 {
-    occluview_render::camera_view_matrix(cam)
-}
-
-/// Orthographic view-to-clip matrix for `cam` at `aspect` (width / height).
-pub fn build_proj_matrix(cam: &Camera, aspect: f32) -> Mat4 {
-    occluview_render::camera_ortho_proj_matrix(cam, aspect)
 }
 
 /// World-space direction toward the studio key light for `cam`.
@@ -55,8 +45,8 @@ pub(super) fn view_basis(camera: &Camera) -> Option<(Vec3, Vec3, Vec3)> {
 /// GPU camera for `cam` at `aspect`, with the studio light direction.
 pub fn gpu_camera(cam: &Camera, aspect: f32) -> GpuCamera {
     GpuCamera::new(
-        build_view_matrix(cam),
-        build_proj_matrix(cam, aspect),
+        occluview_render::camera_view_matrix(cam),
+        occluview_render::camera_ortho_proj_matrix(cam, aspect),
         camera_studio_light_dir(cam),
         cam.eye(),
     )
@@ -78,8 +68,10 @@ mod tests {
         let mut changed_fovy = camera;
         changed_fovy.fovy = 80.0_f32.to_radians();
 
-        let baseline = build_proj_matrix(&camera, 1.5).to_cols_array();
-        let changed = build_proj_matrix(&changed_fovy, 1.5).to_cols_array();
+        let baseline =
+            occluview_render::camera_ortho_proj_matrix(&camera, 1.5).to_cols_array();
+        let changed =
+            occluview_render::camera_ortho_proj_matrix(&changed_fovy, 1.5).to_cols_array();
         assert!(
             baseline
                 .into_iter()

@@ -8,11 +8,12 @@
 use eframe::egui;
 use glam::vec3;
 use occluview_core::Camera;
+use occluview_render::{camera_ortho_proj_matrix, camera_view_matrix};
 
 use crate::app::OccluViewApp;
 use crate::app::app_test_support::named_scene;
 use crate::settings::ScrollBehavior;
-use crate::viewer::{build_proj_matrix, build_view_matrix, project_world_to_viewport};
+use crate::viewer::project_world_to_viewport;
 
 use super::{pan_camera_from_drag, pan_camera_from_point_scroll, zoom_camera_from_wheel};
 
@@ -65,8 +66,8 @@ fn rendered_projection_matches_picking_after_resizing_and_texture_clamping() -> 
         let viewport = egui::Rect::from_min_size(egui::pos2(300.0, 60.0), size);
         let (picked, _) = project_world_to_viewport(&camera, viewport, point)
             .ok_or_else(|| anyhow::anyhow!("pointer projection"))?;
-        let clip = build_proj_matrix(&camera, scene.render.viewport_aspect)
-            * build_view_matrix(&camera)
+        let clip = camera_ortho_proj_matrix(&camera, scene.render.viewport_aspect)
+            * camera_view_matrix(&camera)
             * point.extend(1.0);
         let ndc = clip.truncate() / clip.w;
         let rendered = egui::pos2(

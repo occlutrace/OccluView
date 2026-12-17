@@ -39,6 +39,7 @@ const PRIME_WALL_RADIUS_TOLERANCE_RATIO: f64 = 0.1;
 const TRIANGLE_VERTICES: usize = 3;
 
 /// Number of components in a brush axis vector.
+#[cfg(any(test, feature = "test-support"))]
 const AXIS_COMPONENTS: usize = 3;
 
 mod state;

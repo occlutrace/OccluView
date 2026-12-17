@@ -223,8 +223,10 @@ pub struct LocaleManager {
     snapshot: StartupSnapshot,
 }
 
+#[cfg(any(test, feature = "test-support"))]
 struct FixedLocaleSource(Vec<&'static str>);
 
+#[cfg(any(test, feature = "test-support"))]
 impl os::OsLocaleSource for FixedLocaleSource {
     fn preferred_languages(&self) -> Vec<String> {
         self.0.iter().map(|item| (*item).to_owned()).collect()
