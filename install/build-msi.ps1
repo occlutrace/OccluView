@@ -689,6 +689,11 @@ $lightArgs = @(
     "-nologo",
     "-ext", "WixUIExtension",
     "-cultures:en-us",
+    # The Start Menu shortcut is per-machine (ALLUSERS) with an HKLM key path; ICE38, ICE43
+    # and ICE57 assume a per-user profile and misreport it.
+    "-sice:ICE38",
+    "-sice:ICE43",
+    "-sice:ICE57",
     "-out", $msiPath,
     $wixObj
 )

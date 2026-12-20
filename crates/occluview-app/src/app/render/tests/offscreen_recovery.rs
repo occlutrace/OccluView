@@ -124,7 +124,9 @@ fn retrying_a_graphics_fault_reuploads_the_live_scene_and_overlay() {
 fn retrying_a_graphics_fault_clears_the_offscreen_renderer_fault() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let mut app = test_app("offscreen-retry-clears-renderer-fault");
-    let Some(offscreen) = pollster::block_on(occluview_render::Offscreen::new()).ok() else {
+    let Some(offscreen) =
+        pollster::block_on(occluview_render::Offscreen::new_prefer_hardware()).ok()
+    else {
         occluview_core::test_support::report_gpu_test_skip(
             "retrying_a_graphics_fault_clears_the_offscreen_renderer_fault",
             "no GPU adapter",
