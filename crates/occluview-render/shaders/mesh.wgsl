@@ -123,25 +123,24 @@ struct VertexOut {
     // interpolated across the triangle; the non-linear ramp is evaluated per
     // fragment from that value, not interpolated as a color.
     @location(6) contact_mm: f32,
+    @location(7) contact_missing: f32,
 };
 
-/// Decode this vertex's signed contact field, in millimeters, from the packed
-/// field texture.
+/// Read this vertex's packed field bits from the field texture.
 ///
 /// One f32 per texel, stored as the little-endian byte pattern across the RGBA
 /// channels of an Rgba8Unorm texture. `contact_field_width` turns the vertex
 /// index into a coordinate, which keeps the shader free of
 /// `textureDimensions` and lets the field be row-padded on the CPU.
-fn contact_field_mm(vertex_index: u32) -> f32 {
+fn contact_field_bits(vertex_index: u32) -> u32 {
     let width = u32(max(mesh_uniform.contact_field_width, 1.0));
     let x = vertex_index % width;
     let y = vertex_index / width;
     let packed = textureLoad(contact_field, vec2<i32>(i32(x), i32(y)), 0);
-    let bits = u32(packed.r * 255.0 + 0.5)
+    return u32(packed.r * 255.0 + 0.5)
         | (u32(packed.g * 255.0 + 0.5) << 8u)
         | (u32(packed.b * 255.0 + 0.5) << 16u)
         | (u32(packed.a * 255.0 + 0.5) << 24u);
-    return bitcast<f32>(bits);
 }
 
 fn point_splat_corner(vertex_index: u32) -> vec2<f32> {
@@ -191,6 +190,7 @@ fn vertex_out(
     splat_uv: vec2<f32>,
     splat_enabled: f32,
     contact_mm: f32,
+    contact_missing: f32,
 ) -> VertexOut {
     var out: VertexOut;
     out.clip_pos = clip_pos;
@@ -212,6 +212,7 @@ fn vertex_out(
     out.splat_uv = splat_uv;
     out.splat_enabled = splat_enabled;
     out.contact_mm = contact_mm;
+    out.contact_missing = contact_missing;
     return out;
 }
 
@@ -222,10 +223,17 @@ fn vs_main(in: VertexIn, @builtin(vertex_index) vertex_index: u32) -> VertexOut 
     // Guarded: a layer without contacts must not read a field texture bound for
     // some other layer's material.
     var contact_mm = 0.0;
+    var contact_missing = 0.0;
     if (mesh_uniform.contact_map != 0u) {
-        contact_mm = contact_field_mm(vertex_index);
+        // Infinite or NaN texel: unmeasured, so no colour and a finite 0 value.
+        let bits = contact_field_bits(vertex_index);
+        if ((bits & 0x7f800000u) == 0x7f800000u) {
+            contact_missing = 1.0;
+        } else {
+            contact_mm = bitcast<f32>(bits);
+        }
     }
-    return vertex_out(in, clip_pos, world_pos, vec2<f32>(0.0, 0.0), 0.0, contact_mm);
+    return vertex_out(in, clip_pos, world_pos, vec2<f32>(0.0, 0.0), 0.0, contact_mm, contact_missing);
 }
 
 @vertex
@@ -245,7 +253,7 @@ fn vs_point_splat(in: VertexIn, @builtin(vertex_index) vertex_index: u32) -> Ver
     let clip_pos = center_clip + vec4<f32>(clip_offset, 0.0, 0.0);
     // A point cloud never carries contacts (a point has no opposing surface to
     // measure along), so this pass reports the neutral value.
-    return vertex_out(in, clip_pos, world_pos, corner, 1.0, 0.0);
+    return vertex_out(in, clip_pos, world_pos, corner, 1.0, 0.0, 0.0);
 }
 
 // Contact ramp: interpolate the Oklab stops from `ContactScale::stop_table`
@@ -366,19 +374,25 @@ fn fs_main(
 
     // Contact paint goes into the base color before lighting.
     let form_contrast = 0.96 + 0.055 * view_form + 0.018 * fresnel;
+    let surface_rgb = base_rgb;
     var paint_srgb = base_rgb;
+    var paint_ramp = vec3<f32>(0.0);
+    var paint_weight: f32 = 0.0;
     let contact = select(0.0, 1.0, mesh_uniform.contact_map != 0u);
     if (contact > 0.5) {
         let far = mesh_uniform.contact_gap.x;
         let fade = mesh_uniform.contact_gap.y;
         let t = clamp((far - in.contact_mm) / max(fade, 1e-6), 0.0, 1.0);
-        let weight = t * t * (3.0 - 2.0 * t);
+        let smooth_t = t * t * (3.0 - 2.0 * t);
+        let weight = select(smooth_t, 0.0, in.contact_missing > 0.0);
         if (weight > 0.0) {
             // Divide the light back out; one scalar on all three channels
             // keeps the hue.
             let ramp = contact_ramp_color(in.contact_mm)
                 / max(lit * form_contrast, CONTACT_LIGHT_FLOOR);
-            paint_srgb = mix(paint_srgb, min(ramp, vec3<f32>(1.0)), weight);
+            paint_ramp = min(ramp, vec3<f32>(1.0));
+            paint_weight = weight;
+            paint_srgb = mix(paint_srgb, paint_ramp, weight);
         }
     }
     base_rgb = paint_srgb;
@@ -397,8 +411,9 @@ fn fs_main(
         return vec4<f32>(base_rgb * shade, base_a * mesh_uniform.opacity * splat_coverage);
     }
 
-    // The paint is already in `base_rgb`, so the tint acts on the ramp.
-    let tinted = vec4<f32>(base_rgb, base_a) * mesh_uniform.tint;
+    // The tint never changes the contact ramp, so its legend color holds.
+    let tinted_rgb = mix(surface_rgb * mesh_uniform.tint.rgb, paint_ramp, paint_weight);
+    let tinted = vec4<f32>(tinted_rgb, base_a * mesh_uniform.tint.a);
     // Neutral material reads as matte stone, never the textured glaze.
     let textured = mesh_uniform.has_texture != 0u
         && mesh_uniform.show_texture != 0u

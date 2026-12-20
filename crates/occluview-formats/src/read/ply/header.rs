@@ -329,10 +329,10 @@ fn parse_format_kind(rest: &str) -> Result<Format, FormatError> {
         "ascii" => Ok(Format::Ascii),
         "binary_little_endian" => Ok(Format::BinaryLittleEndian),
         "binary_big_endian" => Ok(Format::BinaryBigEndian),
-        other => Err(FormatError::Malformed {
+        _ => Err(FormatError::Malformed {
             format: "PLY",
             offset: 0,
-            reason: format!("unknown format variant: {other}"),
+            reason: "unknown format variant".to_string(),
         }),
     }
 }
@@ -341,13 +341,13 @@ fn parse_element_line(rest: &str) -> Result<Element, FormatError> {
     let mut parts = rest.split_whitespace();
     let name = parts
         .next()
-        .ok_or(malformed("element without name", rest))?;
+        .ok_or_else(|| malformed("element without name"))?;
     let count_str = parts
         .next()
-        .ok_or(malformed("element without count", rest))?;
+        .ok_or_else(|| malformed("element without count"))?;
     let count = count_str
         .parse::<usize>()
-        .map_err(|_| malformed("bad element count", count_str))?;
+        .map_err(|_| malformed("bad element count"))?;
     Ok(Element {
         name: name.to_string(),
         count,
@@ -365,11 +365,11 @@ fn push_property(elements: &mut [Element], rest: &str) -> Result<(), FormatError
     Ok(())
 }
 
-fn malformed(reason: &str, ctx: &str) -> FormatError {
+fn malformed(reason: &str) -> FormatError {
     FormatError::Malformed {
         format: "PLY",
         offset: 0,
-        reason: format!("{reason}: {ctx:?}"),
+        reason: reason.to_string(),
     }
 }
 
@@ -385,7 +385,7 @@ fn parse_property(rest: &str) -> Result<Property, FormatError> {
     let first = tokens.next().ok_or(FormatError::Malformed {
         format: "PLY",
         offset: 0,
-        reason: format!("empty property: {rest:?}"),
+        reason: "empty property".to_string(),
     })?;
 
     if first == "list" {
@@ -424,12 +424,12 @@ fn parse_property(rest: &str) -> Result<Property, FormatError> {
     let ty = ScalarType::from_str(first).map_err(|()| FormatError::Malformed {
         format: "PLY",
         offset: 0,
-        reason: format!("unknown property type: {first:?}"),
+        reason: "unknown property type".to_string(),
     })?;
     let name = tokens.next().ok_or(FormatError::Malformed {
         format: "PLY",
         offset: 0,
-        reason: format!("property without name: {rest:?}"),
+        reason: "property without name".to_string(),
     })?;
     Ok(Property::Scalar {
         name: name.to_string(),

@@ -3,9 +3,7 @@ use super::*;
 #[test]
 fn every_thumbnail_error_variant_renders_an_operator_message() {
     let variants = [
-        ThumbnailError::Format(occluview_formats::FormatError::Unsupported {
-            extension: "xyz".to_string(),
-        }),
+        ThumbnailError::Format(occluview_formats::FormatError::Unsupported),
         ThumbnailError::Render(occluview_render::RenderError::NoAdapter),
     ];
     for variant in &variants {

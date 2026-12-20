@@ -65,9 +65,9 @@ fn colored_and_uv_vertices_round_trip_through_buffers() {
     assert_eq!(rebuilt.vertices(), mesh.vertices());
     assert_eq!(rebuilt.indices(), mesh.indices());
     let rebuilt_texture = rebuilt.texture().expect("texture restored");
-    assert_eq!(rebuilt_texture.width, texture.width);
-    assert_eq!(rebuilt_texture.height, texture.height);
-    assert_eq!(rebuilt_texture.rgba, texture.rgba);
+    assert_eq!(rebuilt_texture.width(), texture.width());
+    assert_eq!(rebuilt_texture.height(), texture.height());
+    assert_eq!(rebuilt_texture.rgba(), texture.rgba());
 }
 
 #[test]
@@ -220,9 +220,9 @@ fn core_delete_selected_faces_preserves_mesh_metadata_and_reports() {
     assert_eq!(output.mesh.vertices()[0].color, [40, 50, 60, 255]);
     assert_eq!(output.mesh.vertices()[0].uv, [1.0, 0.0]);
     let output_texture = output.mesh.texture().expect("texture preserved");
-    assert_eq!(output_texture.width, texture.width);
-    assert_eq!(output_texture.height, texture.height);
-    assert_eq!(output_texture.rgba, texture.rgba);
+    assert_eq!(output_texture.width(), texture.width());
+    assert_eq!(output_texture.height(), texture.height());
+    assert_eq!(output_texture.rgba(), texture.rgba());
     assert_ne!(output.mesh.topology_id(), mesh.topology_id());
 }
 
@@ -331,5 +331,5 @@ fn core_edit_keeps_texture_when_one_surviving_uv_is_non_zero() {
         .mesh
         .texture()
         .expect("one non-zero UV keeps the texture");
-    assert_eq!(texture.rgba, [7, 8, 9, 255]);
+    assert_eq!(texture.rgba(), [7, 8, 9, 255]);
 }

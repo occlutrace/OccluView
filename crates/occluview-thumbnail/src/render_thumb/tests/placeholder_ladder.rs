@@ -60,9 +60,7 @@ fn deferred_unsupported_and_infra_failures_stay_plain() {
             format: "3MF",
             reason: "This container is not supported.".to_string(),
         }),
-        ThumbnailError::Format(FormatError::Unsupported {
-            extension: "xyz".to_string(),
-        }),
+        ThumbnailError::Format(FormatError::Unsupported),
         ThumbnailError::Format(FormatError::Io(std::io::Error::from(
             std::io::ErrorKind::NotFound,
         ))),
@@ -74,10 +72,7 @@ fn deferred_unsupported_and_infra_failures_stay_plain() {
             bytes: 600 * 1024 * 1024,
             limit: 512 * 1024 * 1024,
         }),
-        ThumbnailError::Format(FormatError::UnsafePath {
-            format: "3MF",
-            path: "../outside".to_string(),
-        }),
+        ThumbnailError::Format(FormatError::UnsafePath { format: "3MF" }),
         ThumbnailError::Render(RenderError::NoAdapter),
         ThumbnailError::Render(RenderError::Surface("lost the offscreen lease".to_string())),
     ];

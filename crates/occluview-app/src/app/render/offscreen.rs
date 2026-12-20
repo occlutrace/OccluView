@@ -200,6 +200,8 @@ impl SceneContext<'_> {
             half_extent,
             basis,
         }) else {
+            self.tools.bridge_split_section.mark_dirty();
+            self.request_offscreen_retry_wake(ctx);
             return;
         };
         self.tools

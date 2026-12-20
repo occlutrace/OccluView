@@ -3,9 +3,7 @@ use super::*;
 #[test]
 fn every_shell_error_variant_renders_an_operator_message() {
     let variants = [
-        ShellError::Format(occluview_formats::FormatError::Unsupported {
-            extension: "xyz".to_string(),
-        }),
+        ShellError::Format(occluview_formats::FormatError::Unsupported),
         ShellError::Render(occluview_render::RenderError::NoAdapter),
         ShellError::Platform("the shell call failed".to_string()),
     ];
@@ -28,9 +26,7 @@ fn platform_message_is_rendered_without_a_win32_prefix() {
 #[test]
 fn thumbnail_errors_keep_their_format_and_render_classification() {
     let format = ShellError::from(occluview_thumbnail::ThumbnailError::Format(
-        occluview_formats::FormatError::Unsupported {
-            extension: String::new(),
-        },
+        occluview_formats::FormatError::Unsupported,
     ));
     assert!(matches!(format, ShellError::Format(_)));
 

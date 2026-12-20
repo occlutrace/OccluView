@@ -2,9 +2,10 @@
 
 use std::time::Instant;
 
-use glam::DVec3;
+use glam::{DAffine3, DVec3};
 use occluview_geometry::surface::{
-    CancelFlag, GeometryControl, QueryOutcome, Soup, SurfaceIndex, SurfaceQueryScratch,
+    BuildOutcome, CancelFlag, GeometryControl, QueryOutcome, Soup, SurfaceIndex,
+    SurfaceQueryScratch,
 };
 use rayon::prelude::*;
 
@@ -90,13 +91,13 @@ pub fn compute_contact_field(
     let mut index_failed = false;
 
     if !cancel.is_cancelled() {
-        if let Some(index) = SurfaceIndex::build(antagonist) {
+        if let Some(index) = build_index(antagonist, cancel) {
             subject_signed_mm = probe(subject.positions, &index, settings.search_radius_mm, cancel);
         } else {
             index_failed = true;
         }
         if !cancel.is_cancelled() {
-            if let Some(index) = SurfaceIndex::build(subject) {
+            if let Some(index) = build_index(subject, cancel) {
                 antagonist_signed_mm = probe(
                     antagonist.positions,
                     &index,
@@ -132,6 +133,14 @@ pub fn compute_contact_field(
         antagonist_signed_mm,
         stats,
         diagnostics,
+    }
+}
+
+fn build_index(soup: Soup<'_>, cancel: &CancelFlag) -> Option<SurfaceIndex> {
+    let control = GeometryControl::cancellable(cancel.clone());
+    match SurfaceIndex::build_controlled(soup, DAffine3::IDENTITY, &control) {
+        BuildOutcome::Complete(index) => Some(index),
+        BuildOutcome::Partial { .. } | BuildOutcome::Empty => None,
     }
 }
 

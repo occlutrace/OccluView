@@ -2,6 +2,7 @@
 //! a single undo step; a refused or failed plan leaves the scene unchanged.
 
 use occluview_core::{CoreError, Mesh, Scene, SceneMesh, SceneMeshId};
+use occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
 use occluview_mesh_edit::{FaceSelection, MeshEditReport, selected_connected_components_in_mesh};
 
 use crate::edit_mode::{EditModeCommand, EditModeController, EditSessionToken};
@@ -42,6 +43,7 @@ pub(super) enum SelectionBatchRefusal {
     StaleSelection,
     WholeSelection(SceneMeshId),
     TooManyComponents(SceneMeshId, usize),
+    TextureBudget(SceneMeshId, usize),
     HistoryBudget,
     Busy,
 }
@@ -149,6 +151,8 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
             SelectionBatchRefusal::NoSelection,
         ));
     };
+    let mut texture_headroom =
+        SCENE_IMPORT_MEMORY_BUDGET_BYTES.saturating_sub(scene.estimated_memory_bytes());
     let mut planned = Vec::with_capacity(plan.len());
     for selection in &plan {
         let Some(source) = scene.meshes().iter().find(|entry| {
@@ -161,7 +165,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
                 SelectionBatchRefusal::StaleSelection,
             ));
         };
-        match plan_layer_edit(source, &selection.selection, action)? {
+        match plan_layer_edit(source, &selection.selection, action, &mut texture_headroom)? {
             Ok(edit) => planned.push(edit),
             Err(refusal) => return Ok(SelectionBatchOutcome::refused(refusal)),
         }
@@ -188,6 +192,7 @@ fn plan_layer_edit(
     source: &SceneMesh,
     selection: &FaceSelection,
     action: LayerContextAction,
+    texture_headroom: &mut u64,
 ) -> Result<Result<PlannedEdit, SelectionBatchRefusal>, CoreError> {
     let layer_id = source.id();
     if selection.selected_count() == 0 {
@@ -224,6 +229,18 @@ fn plan_layer_edit(
                     components.len(),
                 )));
             }
+            // Scene estimates count each texture twice (CPU and GPU); each component adds one.
+            let copy_bytes = source.mesh.texture().map_or(0, |texture| {
+                u64::try_from(texture.rgba().len())
+                    .unwrap_or(u64::MAX)
+                    .saturating_mul(2)
+            });
+            let split_bytes =
+                copy_bytes.saturating_mul(u64::try_from(components.len()).unwrap_or(u64::MAX));
+            if split_bytes > *texture_headroom {
+                return Ok(Err(SelectionBatchRefusal::TextureBudget(layer_id, components.len())));
+            }
+            *texture_headroom -= split_bytes;
             let split = split_selection_into_meshes(&source.mesh, &components)?;
             PlannedEdit::Separate {
                 layer_id,
@@ -365,7 +382,9 @@ fn apply_visible_close_holes(
                 SelectionBatchRefusal::StaleSelection,
             ));
         }
-        let repaired = close_holes_in_mesh(&source.mesh, &selection, close_holes_limit_mm)?;
+        let mm_per_unit = source.mesh_units_to_mm();
+        let rim_limit = close_holes_limit_mm.map(|limit_mm| limit_mm / mm_per_unit);
+        let repaired = close_holes_in_mesh(&source.mesh, &selection, rim_limit)?;
         holes.push((layer_id, repaired.report.clone()));
         if close_holes_changes_content(&repaired.report) {
             planned.push(PlannedEdit::Replace {

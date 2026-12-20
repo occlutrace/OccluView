@@ -476,6 +476,14 @@ fn show_remove_control(
             tokens.text_muted()
         },
     );
+    if remove_response.has_focus() {
+        ui.painter().rect_stroke(
+            remove_rect,
+            metrics::RADIUS_CELL_PX,
+            egui::Stroke::new(metrics::FOCUS_STROKE_PX, tokens.accent()),
+            egui::StrokeKind::Inside,
+        );
+    }
     let remove_label = format!(
         "{}: {}",
         params.locale.tr(message_id!("layers-row-remove")),

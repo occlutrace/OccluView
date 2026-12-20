@@ -4,7 +4,6 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, anyhow};
-use occluview_formats::write::normalize_output_path;
 
 use crate::export;
 use crate::{take_file_or_usage, take_path_argument, take_utf8_argument};
@@ -38,9 +37,7 @@ pub(crate) fn cmd_close_holes(args: &mut impl Iterator<Item = OsString>) -> Resu
             None => return Err(anyhow!("unknown non-UTF-8 flag")),
         }
     }
-    let output = normalize_output_path(
-        output.ok_or_else(|| anyhow!("close-holes: missing -o <output-path>"))?,
-    );
+    let output = output.ok_or_else(|| anyhow!("close-holes: missing -o <output-path>"))?;
 
     let (report, write_report) = export::close_holes_file(&input, &output, limit_mm)?;
     export::print_write_warnings(&write_report);

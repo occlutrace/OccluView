@@ -3,7 +3,7 @@
 //! The vertex shader decodes each texel with `textureLoad` and interpolates the scalar across
 //! the triangle; packed bytes must never be filtered or interpolated as color channels.
 
-/// Unmeasured or unused texel value, in millimeters; beyond every paint gate.
+/// Padding texel value, in millimeters; no vertex reads it.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
 /// Row-major texels holding the packed signed field.
@@ -18,8 +18,8 @@ pub struct FieldTexels {
 }
 
 /// Pack values row-major into rows of at most `max_width` texels (at least one column).
-/// Empty input yields one sentinel texel; non-finite values and padding hold
-/// [`FIELD_FAR_SENTINEL_MM`].
+/// Empty input yields one padding texel; non-finite values hold infinity (unmeasured)
+/// and padding holds [`FIELD_FAR_SENTINEL_MM`].
 pub fn pack_field_texels(values: &[f32], max_width: u32) -> FieldTexels {
     let count = values.len();
     if count == 0 {
@@ -50,7 +50,7 @@ fn pack_value(value: f32) -> [u8; 4] {
     let packed = if value.is_finite() {
         value
     } else {
-        FIELD_FAR_SENTINEL_MM
+        f32::INFINITY
     };
     packed.to_le_bytes()
 }

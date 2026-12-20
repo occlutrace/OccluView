@@ -48,15 +48,14 @@ fn an_unmeasured_triangle_has_no_reading() {
 }
 
 #[test]
-fn one_unmeasured_corner_still_yields_a_reading() {
+fn one_unmeasured_corner_with_weight_has_no_reading() {
     let scene = scene_of(vec![slab(0.0, 0.0)]);
     let entry = &scene.meshes()[0];
     let field = vec![0.0_f32, 0.2, NO_CONTACT_MM];
     let near_a = Vec3::new(0.05, 0.05, 0.0);
-    let value = field_value_at(&field, entry, 0, near_a).expect("a reading");
     assert!(
-        value.is_finite() && value < 0.2,
-        "a corner with no measurement must not turn into a distance: {value}"
+        field_value_at(&field, entry, 0, near_a).is_none(),
+        "a corner with no measurement and non-zero weight must not turn into a gap"
     );
 }
 

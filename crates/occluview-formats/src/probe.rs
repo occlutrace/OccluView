@@ -88,9 +88,7 @@ pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, Format
         return Ok(kind);
     }
 
-    Err(FormatError::Unsupported {
-        extension: extension.unwrap_or("").to_string(),
-    })
+    Err(FormatError::Unsupported)
 }
 
 #[must_use]

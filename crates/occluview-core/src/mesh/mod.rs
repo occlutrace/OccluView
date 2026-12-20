@@ -306,6 +306,12 @@ impl Mesh {
         self.has_uvs
     }
 
+    /// Keep the UV channel that `source` declares, even when every UV is zero.
+    #[inline]
+    pub fn inherit_uv_channel(&mut self, source: &Self) {
+        self.has_uvs |= source.has_uvs;
+    }
+
     /// Attached texture, if one was set.
     #[inline]
     #[must_use]

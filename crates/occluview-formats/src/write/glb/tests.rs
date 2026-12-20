@@ -90,9 +90,9 @@ fn round_trip_preserves_geometry_seams_attributes_indices_and_texture() {
 
     let actual_texture = decoded.texture().expect("embedded texture");
     let expected_texture = source.texture().expect("source texture");
-    assert_eq!(actual_texture.width, expected_texture.width);
-    assert_eq!(actual_texture.height, expected_texture.height);
-    assert_eq!(actual_texture.rgba, expected_texture.rgba);
+    assert_eq!(actual_texture.width(), expected_texture.width());
+    assert_eq!(actual_texture.height(), expected_texture.height());
+    assert_eq!(actual_texture.rgba(), expected_texture.rgba());
 }
 
 #[test]

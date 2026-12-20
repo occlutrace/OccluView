@@ -49,6 +49,6 @@ pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
     }
     let (json_bytes, bin_chunk) = glb::split(bytes)?;
     let doc: schema::Document = serde_json::from_slice(json_bytes)
-        .map_err(|error| error::malformed(&format!("invalid JSON: {error}")))?;
+        .map_err(|_| error::malformed("invalid JSON"))?;
     reader::read_doc(&doc, bin_chunk)
 }

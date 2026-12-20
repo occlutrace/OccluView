@@ -4,6 +4,7 @@ use std::hash::Hash;
 use std::path::Path;
 
 use super::ThumbnailFileMetadata;
+use super::keys::ThumbnailFileCacheKey;
 use super::lru::ThumbnailCache;
 pub(in crate::render_thumb) use super::lru::{ThumbnailFileCache, ThumbnailStreamCache};
 use super::metadata;
@@ -14,6 +15,15 @@ pub(in crate::render_thumb) fn thumbnail_file_metadata(
     path: &Path,
 ) -> Result<ThumbnailFileMetadata, ThumbnailError> {
     metadata::thumbnail_file_metadata(path)
+}
+
+pub(in crate::render_thumb) fn thumbnail_file_cache_key(
+    path: &Path,
+    metadata: &ThumbnailFileMetadata,
+) -> ThumbnailFileCacheKey {
+    let fingerprint =
+        metadata::thumbnail_file_fingerprint(path, metadata.byte_len).expect("fixture fingerprint");
+    ThumbnailFileCacheKey::new(path, metadata, fingerprint)
 }
 
 impl<K> ThumbnailCache<K>

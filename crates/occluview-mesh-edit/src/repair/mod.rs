@@ -1,7 +1,7 @@
 //! "Repair mesh" pipeline: fixed pass order over a working copy: weld, drop
 //! degenerate and duplicate faces, split non-manifold edges and bowties, orient,
-//! drop debris components, fill rim holes. No vertex moves; rims over
-//! `tiny_hole_max_edges` stay open; an unchanged run returns an exact clone.
+//! drop debris components, fill rim holes, then orient the filled shells. No vertex
+//! moves; rims over `tiny_hole_max_edges` stay open; an unchanged run returns an exact clone.
 
 use glam::DVec3;
 
@@ -236,6 +236,12 @@ fn run_fill_pass(
     report.open_rims_left += stats.skipped_oversize + stats.skipped_border;
     for _ in 0..stats.skipped_damaged {
         report.warnings.push(MeshEditWarning::DegenerateGeometry);
+    }
+    // Filled caps and shells closed by them must be oriented in this same run.
+    if stats.filled > 0 {
+        let incidence = edge_incidence(&work.indices);
+        let components = connected_components(&work.indices, &incidence);
+        orient::run(work, &components, &incidence, report);
     }
     Ok(())
 }

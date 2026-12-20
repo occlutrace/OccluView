@@ -13,6 +13,6 @@ pub(super) use keys::{
 };
 pub(super) use lru::{thumbnail_file_cache, thumbnail_file_content_cache, thumbnail_stream_cache};
 pub(super) use metadata::{
-    ThumbnailFileMetadata, thumbnail_file_changed_since, thumbnail_file_metadata_and_regular,
-    thumbnail_file_metadata_from_std,
+    ThumbnailFileMetadata, thumbnail_file_changed_since, thumbnail_file_fingerprint,
+    thumbnail_file_metadata_and_regular, thumbnail_file_metadata_from_std,
 };

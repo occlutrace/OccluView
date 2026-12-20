@@ -458,7 +458,7 @@ fn transient_failure_still_heals_from_the_background_render_on_retry() {
     fixtures::tag_stl_header(&mut bytes, b"heal0001");
     let path = fixtures::write_temp_fixture("verdict-heals.stl", &bytes);
     let metadata = cache::test_support::thumbnail_file_metadata(&path).expect("fixture metadata");
-    let key = ThumbnailFileCacheKey::new(&path, &metadata);
+    let key = cache::test_support::thumbnail_file_cache_key(&path, &metadata);
 
     let (_early, gate) =
         render_file_worker_with_private_gate_and_gate(&path, spec, Duration::from_millis(20));

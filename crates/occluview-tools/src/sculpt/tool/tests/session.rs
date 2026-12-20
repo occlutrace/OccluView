@@ -210,7 +210,7 @@ fn flat_grid(side: usize) -> Mesh {
 
 fn session_over(mesh: &Mesh) -> (SculptSession, Arc<RwLock<Vec<Vertex>>>) {
     let layer_id = SceneMesh::new(mesh.clone()).id();
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh)).expect("prepare");
+    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh), 1.0).expect("prepare");
     let shadow = Arc::new(RwLock::new(mesh.vertices().to_vec()));
     let session = SculptSession {
         layer_id,

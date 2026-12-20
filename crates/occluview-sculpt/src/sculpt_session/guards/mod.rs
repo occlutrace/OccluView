@@ -53,7 +53,7 @@ impl SculptSession {
         if candidate_support >= 0.0 || candidate_support >= current_support {
             return candidate;
         }
-        let reserve = (self.reference_group_wall_mm(group) - 0.8) * 0.5;
+        let reserve = (self.reference_group_wall_mm(group) - 0.8) * 0.5 / self.mm_per_local;
         let minimum_support = (-reserve.max(0.0)).min(current_support);
         if candidate_support >= minimum_support {
             return candidate;

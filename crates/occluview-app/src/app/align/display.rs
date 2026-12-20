@@ -103,21 +103,14 @@ impl SceneContext<'_> {
         drop(scene);
 
         let shared = write_overlay_colors(self.document, layer, &mut slot.1, touched, patched);
-        let painted = self
-            .tools
-            .align
-            .painted
-            .patch(&mesh, &shared, touched)
-            .map(<[_]>::to_vec);
-
-        let Some(painted) = painted else {
+        let Some(painted) = self.tools.align.painted.patch(&mesh, &shared, touched) else {
             return false;
         };
         let indices: Vec<usize> = touched.iter().map(|index| *index as usize).collect();
         let Ok(viewport) = live_viewport.lock() else {
             return false;
         };
-        if !viewport.write_scene_vertices_sparse(&topology, &painted, &indices) {
+        if !viewport.write_scene_vertices_sparse(&topology, painted, &indices) {
             return false;
         }
         self.render.invalidation.overlay_tools_changed();

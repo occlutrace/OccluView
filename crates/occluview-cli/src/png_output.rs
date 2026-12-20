@@ -7,10 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::{Result, anyhow};
-use occluview_formats::write::normalize_output_path;
 
 pub(crate) fn normalize_path(path: PathBuf) -> Result<PathBuf> {
-    let path = normalize_output_path(path);
     let Some(extension) = path.extension().and_then(|extension| extension.to_str()) else {
         return Err(anyhow!("thumbnail output must end in .png"));
     };
@@ -150,16 +148,10 @@ fn path_is_occupied(path: &Path) -> bool {
 }
 
 pub(crate) fn implicit_path(file: &Path) -> Result<PathBuf> {
-    let mut path = file.to_path_buf();
-    path.set_extension("png");
-    path = normalize_output_path(path);
-    if !path_is_occupied(&path) {
-        return Ok(path);
-    }
-    let stem = path
+    let stem = file
         .file_stem()
         .map_or_else(|| OsString::from("thumbnail"), OsStr::to_os_string);
-    let mut candidate = path.clone();
+    let mut candidate = file.to_path_buf();
     let mut name = stem.clone();
     name.push("-thumb.png");
     candidate.set_file_name(name);

@@ -8,23 +8,23 @@ use crate::pipeline::Renderer;
 /// Box-filter `tex` until both sides fit `limit`; `None` when it already fits,
 /// `limit` is 0, or its pixel buffer does not match its dimensions.
 fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
-    if limit == 0 || (tex.width <= limit && tex.height <= limit) {
+    if limit == 0 || (tex.width() <= limit && tex.height() <= limit) {
         return None;
     }
-    let expected = (tex.width as usize)
-        .checked_mul(tex.height as usize)
+    let expected = (tex.width() as usize)
+        .checked_mul(tex.height() as usize)
         .and_then(|pixels| pixels.checked_mul(4));
-    if expected != Some(tex.rgba.len()) {
+    if expected != Some(tex.rgba().len()) {
         return None;
     }
-    let factor = tex.width.max(tex.height).div_ceil(limit);
+    let factor = tex.width().max(tex.height()).div_ceil(limit);
 
-    let width = tex.width.div_ceil(factor).max(1);
-    let height = tex.height.div_ceil(factor).max(1);
+    let width = tex.width().div_ceil(factor).max(1);
+    let height = tex.height().div_ceil(factor).max(1);
     let width_px = width as usize;
     let height_px = height as usize;
-    let source_width = tex.width as usize;
-    let source_height = tex.height as usize;
+    let source_width = tex.width() as usize;
+    let source_height = tex.height() as usize;
     let factor = factor as usize;
     let mut rgba = Vec::with_capacity(width_px * height_px * 4);
     for y in 0..height_px {
@@ -38,7 +38,7 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
                 let x_end = (x + 1).saturating_mul(factor).min(source_width);
                 for source_x in x_start..x_end {
                     let at = (source_y * source_width + source_x) * 4;
-                    let Some(pixel) = tex.rgba.get(at..at + 4) else {
+                    let Some(pixel) = tex.rgba().get(at..at + 4) else {
                         continue;
                     };
                     for (sum, channel) in sums.iter_mut().zip(pixel) {
@@ -54,7 +54,7 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
         }
     }
     tracing::warn!(
-        from = format!("{}x{}", tex.width, tex.height),
+        from = format!("{}x{}", tex.width(), tex.height()),
         to = format!("{width}x{height}"),
         limit,
         "texture larger than the device allows; boxed down to fit"
@@ -229,13 +229,13 @@ impl GpuTexture {
         queue: &wgpu::Queue,
         tex: &MeshTexture,
     ) -> Self {
-        if tex.width == 0 || tex.height == 0 {
+        if tex.width() == 0 || tex.height() == 0 {
             return Self::fallback(renderer, device, queue);
         }
-        let expected = (tex.width as usize)
-            .checked_mul(tex.height as usize)
+        let expected = (tex.width() as usize)
+            .checked_mul(tex.height() as usize)
             .and_then(|pixels| pixels.checked_mul(4));
-        if expected != Some(tex.rgba.len()) {
+        if expected != Some(tex.rgba().len()) {
             return Self::fallback(renderer, device, queue);
         }
         let fitted = fit_to_device(tex, device.limits().max_texture_dimension_2d);
@@ -244,8 +244,8 @@ impl GpuTexture {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("occluview mesh texture"),
             size: wgpu::Extent3d {
-                width: tex.width,
-                height: tex.height,
+                width: tex.width(),
+                height: tex.height(),
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -263,15 +263,15 @@ impl GpuTexture {
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            &tex.rgba,
+            tex.rgba(),
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(tex.width * 4),
-                rows_per_image: Some(tex.height),
+                bytes_per_row: Some(tex.width() * 4),
+                rows_per_image: Some(tex.height()),
             },
             wgpu::Extent3d {
-                width: tex.width,
-                height: tex.height,
+                width: tex.width(),
+                height: tex.height(),
                 depth_or_array_layers: 1,
             },
         );

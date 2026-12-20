@@ -198,7 +198,7 @@ fn parse_ascii_scalar(token: Option<&str>) -> Result<f32, FormatError> {
     token.parse::<f32>().map_err(|_| FormatError::Malformed {
         format: "PLY",
         offset: 0,
-        reason: format!("bad numeric field {token:?}"),
+        reason: "bad numeric field".to_string(),
     })
 }
 
@@ -242,7 +242,7 @@ fn parse_color_field(token: Option<&str>, ty: ScalarType) -> Result<u8, FormatEr
     channel.ok_or_else(|| FormatError::Malformed {
         format: "PLY",
         offset: 0,
-        reason: format!("bad color field {token:?}"),
+        reason: "bad color field".to_string(),
     })
 }
 

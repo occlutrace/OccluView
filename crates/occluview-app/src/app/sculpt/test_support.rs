@@ -20,7 +20,7 @@ use crate::sculpt::worker::SculptWorker;
 
 pub(super) fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     mesh.warm_bvh();
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh)).expect("prepare");
+    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh), 1.0).expect("prepare");
     SculptWorker::spawn_for_tests(SculptSession {
         layer_id,
         topology_id: mesh.topology_id(),

@@ -120,7 +120,7 @@ fn default_valued_base_color_fields_are_accepted() {
     pbr["baseColorTexture"]["extensions"] = serde_json::json!({});
     let bytes = test_support::build_glb(&serde_json::to_vec(&doc).expect("JSON"), bin);
     let mesh = read(&bytes).expect("default-valued fields are representable");
-    assert_eq!(mesh.texture().expect("texture").width, 1);
+    assert_eq!(mesh.texture().expect("texture").width(), 1);
 }
 
 /// A base-color texture that resolves must still be refused for unsupported coordinates.

@@ -51,7 +51,7 @@ fn a_ragged_last_row_is_padded_with_the_sentinel() {
 }
 
 #[test]
-fn a_non_finite_field_value_is_packed_as_the_far_sentinel() {
+fn a_non_finite_field_value_stays_non_finite_in_the_texture() {
     let field = ContactFieldTexels::from_values(&[f32::INFINITY, f32::NAN, 0.02], 3)
         .expect("a packed field");
 
@@ -63,7 +63,7 @@ fn a_non_finite_field_value_is_packed_as_the_far_sentinel() {
             field.rgba[at + 2],
             field.rgba[at + 3],
         ]);
-        assert_eq!(decoded, FIELD_FAR_SENTINEL_MM);
+        assert!(decoded.is_infinite());
     }
 }
 

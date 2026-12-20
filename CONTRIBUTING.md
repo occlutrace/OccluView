@@ -49,7 +49,7 @@ Architecture decisions are recorded in [docs/adr/](docs/adr/README.md).
 The benchmark suite uses Criterion and runs in release mode on a quiet machine:
 
 ```bash
-cargo bench --workspace --all-features --locked
+cargo bench --workspace --all-features --locked --bench '*'
 python3 scripts/render-benchmarks.py --markdown docs/benchmarks.md
 ```
 
@@ -294,7 +294,9 @@ published releases are not replaced in place. The `Package` workflow runs for a
 tag push or a manual run started from that tag, and requires the tag to point at
 the exact source commit being packaged. It stages and checks the release assets
 as an unpublished draft before publishing. A failed upload remains a draft
-until that same source can be retried.
+until that same source can be retried. A published release that lacks its macOS
+packages gets them from a manual run with `include_macos` on the same tag; its
+Windows and Linux installers are kept as published.
 
 The MSI builds `occluview_shell.dll` from the revision in
 `install/shell-pin.json` while the viewer builds from the tagged tree. Explorer

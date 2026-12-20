@@ -17,10 +17,13 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
     if mesh.kind() != MeshKind::TriangleMesh || !mesh.has_uvs() || mesh.indices().is_empty() {
         return None;
     }
-    let expected_length = (texture.width as usize)
-        .checked_mul(texture.height as usize)
+    let expected_length = (texture.width() as usize)
+        .checked_mul(texture.height() as usize)
         .and_then(|pixels| pixels.checked_mul(4));
-    if texture.width == 0 || texture.height == 0 || expected_length != Some(texture.rgba.len()) {
+    if texture.width() == 0
+        || texture.height() == 0
+        || expected_length != Some(texture.rgba().len())
+    {
         return None;
     }
     Some(
@@ -32,7 +35,7 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
 }
 
 /// Bilinear sample at `uv` in the mesh's top-left UV frame with clamp-to-edge and no sRGB decode;
-/// a non-finite `uv` or zero width or height returns white. `texture.rgba` must be
+/// a non-finite `uv` or zero width or height returns white. `texture.rgba()` must be
 /// `width * height * 4` bytes.
 #[expect(
     clippy::cast_possible_truncation,
@@ -44,8 +47,8 @@ fn sample_bilinear(texture: &MeshTexture, uv: [f32; 2]) -> Rgba8 {
     if !uv[0].is_finite() || !uv[1].is_finite() {
         return [255, 255, 255, 255];
     }
-    let width = texture.width as usize;
-    let height = texture.height as usize;
+    let width = texture.width() as usize;
+    let height = texture.height() as usize;
     if width == 0 || height == 0 {
         return [255, 255, 255, 255];
     }
@@ -63,7 +66,7 @@ fn sample_bilinear(texture: &MeshTexture, uv: [f32; 2]) -> Rgba8 {
     let y1 = clamp_index(floor_y + 1.0, height);
     let texel = |ix: usize, iy: usize| -> [f64; 4] {
         let offset = (iy * width + ix) * 4;
-        let pixel = &texture.rgba[offset..offset + 4];
+        let pixel = &texture.rgba()[offset..offset + 4];
         [
             f64::from(pixel[0]),
             f64::from(pixel[1]),

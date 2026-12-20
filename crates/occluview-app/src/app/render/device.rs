@@ -163,8 +163,11 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Surface a GPU error: status line always, dialog only when none is showing.
+    /// Surface a GPU error in the recovery dialog, deferring it while another error dialog is open.
     pub(in crate::app) fn poll_gpu_errors(&mut self) -> bool {
+        if self.ui.app_error.is_some() {
+            return false;
+        }
         let Some(live_viewport) = self.render.live_viewport.as_ref() else {
             return false;
         };
@@ -180,17 +183,15 @@ impl SceneContext<'_> {
         };
         tracing::error!(gpu_error = %error, "surfacing GPU error to the operator");
         self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("gpu-failed-status")));
-        if self.ui.app_error.is_none() {
-            self.ui.app_error = Some(AppErrorDialog {
-                title: self.ui.locale.tr(message_id!("gpu-failed-title")),
-                summary: self.ui.locale.tr(message_id!("gpu-failed-summary")),
-                details: format!(
-                    "{}\n\n{error}",
-                    self.ui.locale.tr(message_id!("gpu-failed-details-heading"))
-                ),
-                action: AppErrorAction::RetryGraphics,
-            });
-        }
+        self.ui.app_error = Some(AppErrorDialog {
+            title: self.ui.locale.tr(message_id!("gpu-failed-title")),
+            summary: self.ui.locale.tr(message_id!("gpu-failed-summary")),
+            details: format!(
+                "{}\n\n{error}",
+                self.ui.locale.tr(message_id!("gpu-failed-details-heading"))
+            ),
+            action: AppErrorAction::RetryGraphics,
+        });
         true
     }
 }

@@ -70,7 +70,7 @@ fn thumbnail_without_output_flag_writes_a_png_beside_the_input() {
         .expect("run occluview-cli thumbnail");
 
     assert!(status.success(), "a decode verdict exits 0: {status:?}");
-    let bytes = std::fs::read(directory.path().join("scan.png"))
+    let bytes = std::fs::read(directory.path().join("scan-thumb.png"))
         .expect("the implicit output is written beside the input");
     assert!(bytes.starts_with(b"\x89PNG"), "the output must be a PNG");
 }

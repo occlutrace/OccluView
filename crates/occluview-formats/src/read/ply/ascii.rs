@@ -13,6 +13,7 @@ use super::FaceTexCoords;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
 use super::plan::FieldPlan;
 use crate::error::FormatError;
+use crate::support::polygon::triangulate;
 
 /// Read an ASCII PLY using the requested vertex shading mode.
 pub(super) fn read_shaded(
@@ -40,6 +41,7 @@ pub(super) fn read_shaded(
     // Elements are read in declaration order; face texcoord lists apply after all rows.
     let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
     let data_len = parsed.data.len();
+    let mut positions = Vec::new();
     for element in &parsed.elements {
         match element.name.as_str() {
             "vertex" => {
@@ -49,9 +51,17 @@ pub(super) fn read_shaded(
                     &mut builder,
                     parsed.flip_uv_v,
                     data_len,
+                    &mut positions,
                 )?;
             }
-            "face" => read_faces(&mut tokens, element, &mut builder, &mut uvs, data_len)?,
+            "face" => read_faces(
+                &mut tokens,
+                element,
+                &mut builder,
+                &mut uvs,
+                data_len,
+                &positions,
+            )?,
             other => skip_element(&mut tokens, element, other, data_len)?,
         }
     }
@@ -81,6 +91,7 @@ fn read_vertices<'a, I>(
     builder: &mut MeshBuilder,
     flip_v: bool,
     data_len: usize,
+    positions: &mut Vec<Vec3>,
 ) -> Result<(), FormatError>
 where
     I: Iterator<Item = &'a str>,
@@ -104,6 +115,7 @@ where
             let tok = tokens.next().ok_or(truncated(data_len))?;
             apply_scalar(tok, *ty, *route, &mut fields)?;
         }
+        positions.push(Vec3::from_array(fields.position));
         let mut v = Vertex::at(Vec3::from_array(fields.position));
         if has_nonzero_normal(&fields.normal) {
             v = v.with_normal(Vec3::from_array(fields.normal));
@@ -153,6 +165,7 @@ fn read_faces<'a, I>(
     builder: &mut MeshBuilder,
     uvs: &mut FaceTexCoords,
     data_len: usize,
+    positions: &[Vec3],
 ) -> Result<(), FormatError>
 where
     I: Iterator<Item = &'a str>,
@@ -189,6 +202,8 @@ where
 
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
+    let mut triangles: Vec<[usize; 3]> = Vec::with_capacity(2);
+    let mut points: Vec<Vec3> = Vec::with_capacity(4);
     let mut ignored = VertexFields::default();
     let texcoord_prop_idx = element
         .properties
@@ -211,14 +226,20 @@ where
             };
             let n = read_count_token(tokens, *count_ty, data_len)?;
             if i == indices_prop_idx {
-                // Read every corner before fan-triangulating: `FaceTexCoords` needs them all.
+                // Read every corner before triangulating: `FaceTexCoords` needs them all.
                 for _ in 0..n {
                     corners.push(read_u32_token(tokens, *elem_ty, data_len)?);
                 }
                 if n >= 3 {
-                    let f0 = corners[0];
-                    for pair in corners[1..].windows(2) {
-                        builder.push_triangle(f0, pair[0], pair[1]);
+                    points.clear();
+                    points.extend(
+                        corners
+                            .iter()
+                            .map(|&c| positions.get(c as usize).copied().unwrap_or(Vec3::ZERO)),
+                    );
+                    triangulate(&points, &mut triangles, "PLY (ascii)", 0)?;
+                    for &[a, b, c] in &triangles {
+                        builder.push_triangle(corners[a], corners[b], corners[c]);
                     }
                 }
             } else if Some(i) == texcoord_prop_idx {
@@ -233,7 +254,7 @@ where
             }
         }
         if texcoord_prop_idx.is_some() {
-            uvs.face(&corners, &coords)?;
+            uvs.face(&corners, &coords, &triangles)?;
         }
     }
     Ok(())
@@ -252,14 +273,14 @@ where
         return Err(FormatError::Malformed {
             format: "PLY (ascii)",
             offset: 0,
-            reason: format!("texture coordinate {tok:?} is not an integer"),
+            reason: "texture coordinate is not an integer".to_string(),
         });
     }
     tok.parse::<f32>()
         .map_err(|_| FormatError::Malformed {
             format: "PLY (ascii)",
             offset: 0,
-            reason: format!("texture coordinate {tok:?} is not a number"),
+            reason: "texture coordinate is not a number".to_string(),
         })
         .and_then(|value| crate::finite_coordinate(value, "PLY (ascii)", 0))
 }
@@ -302,7 +323,7 @@ where
     let value: f32 = tok.parse().map_err(|_| FormatError::Malformed {
         format: "PLY (ascii)",
         offset: 0,
-        reason: format!("bad {what}: {tok:?}"),
+        reason: format!("bad {what}"),
     })?;
     if value >= 0.0 && f64::from(value) <= f64::from(u32::MAX) && value.fract() == 0.0 {
         Ok(value as u32)
@@ -310,7 +331,7 @@ where
         Err(FormatError::Malformed {
             format: "PLY (ascii)",
             offset: 0,
-            reason: format!("{what} must be a non-negative integer, got {tok:?}"),
+            reason: format!("{what} must be a non-negative integer"),
         })
     }
 }
@@ -318,7 +339,7 @@ where
 fn skip_element<'a, I>(
     tokens: &mut I,
     element: &Element,
-    name: &str,
+    _name: &str,
     data_len: usize,
 ) -> Result<(), FormatError>
 where
@@ -333,7 +354,7 @@ where
         return Err(FormatError::Malformed {
             format: "PLY (ascii)",
             offset: 0,
-            reason: format!("cannot skip unknown list element {name:?}"),
+            reason: "cannot skip unknown list element".to_string(),
         });
     }
     let tokens_to_skip = element
@@ -342,7 +363,7 @@ where
         .ok_or_else(|| FormatError::Malformed {
             format: "PLY (ascii)",
             offset: 0,
-            reason: format!("unknown scalar element {name:?} declares too many values"),
+            reason: "unknown scalar element declares too many values".to_string(),
         })?;
     for _ in 0..tokens_to_skip {
         if tokens.next().is_none() {
@@ -363,7 +384,7 @@ fn apply_scalar(
             let v: f32 = tok.parse().map_err(|_| FormatError::Malformed {
                 format: "PLY (ascii)",
                 offset: 0,
-                reason: format!("bad float: {tok:?}"),
+                reason: "bad float".to_string(),
             })?;
             let v = crate::finite_coordinate(v, "PLY (ascii)", 0)?;
             apply_float(v, route, fields);
@@ -377,7 +398,7 @@ fn apply_scalar(
             let v: i64 = tok.parse().map_err(|_| FormatError::Malformed {
                 format: "PLY (ascii)",
                 offset: 0,
-                reason: format!("bad integer: {tok:?}"),
+                reason: "bad integer".to_string(),
             })?;
             if let FieldPlan::Color(i) = route {
                 if i < 4 {
@@ -388,7 +409,7 @@ fn apply_scalar(
                 let value = tok.parse::<f32>().map_err(|_| FormatError::Malformed {
                     format: "PLY (ascii)",
                     offset: 0,
-                    reason: format!("bad integer: {tok:?}"),
+                    reason: "bad integer".to_string(),
                 })?;
                 apply_float(value, route, fields);
             }
@@ -410,7 +431,7 @@ fn parse_index(tok: &str) -> Result<u32, FormatError> {
     tok.parse::<u32>().map_err(|_| FormatError::Malformed {
         format: "PLY (ascii)",
         offset: 0,
-        reason: format!("bad index: {tok:?}"),
+        reason: "bad index".to_string(),
     })
 }
 

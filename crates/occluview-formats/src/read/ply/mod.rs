@@ -26,7 +26,12 @@ impl FaceTexCoords {
         }
     }
 
-    fn face(&mut self, corners: &[u32], coords: &[f32]) -> Result<(), FormatError> {
+    fn face(
+        &mut self,
+        corners: &[u32],
+        coords: &[f32],
+        triangles: &[[usize; 3]],
+    ) -> Result<(), FormatError> {
         if corners.len().checked_mul(2) != Some(coords.len()) {
             return Err(FormatError::Malformed {
                 format: "PLY",
@@ -38,15 +43,15 @@ impl FaceTexCoords {
         if !self.keep_corners || corners.len() < 3 {
             return Ok(());
         }
-        if let Some((first, rest)) = coords.as_chunks::<2>().0.split_first() {
-            for pair in rest.windows(2) {
-                for uv in [*first, pair[0], pair[1]] {
-                    self.corners.push(if self.flip_v {
-                        crate::support::texture_coordinates::flip_vertical(uv)
-                    } else {
-                        uv
-                    });
-                }
+        let uvs = coords.as_chunks::<2>().0;
+        for &[a, b, c] in triangles {
+            for corner in [a, b, c] {
+                let uv = uvs[corner];
+                self.corners.push(if self.flip_v {
+                    crate::support::texture_coordinates::flip_vertical(uv)
+                } else {
+                    uv
+                });
             }
         }
         Ok(())

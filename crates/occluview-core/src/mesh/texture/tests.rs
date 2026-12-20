@@ -3,9 +3,9 @@ use super::*;
 #[test]
 fn mesh_texture_white_1x1() {
     let t = MeshTexture::white_1x1();
-    assert_eq!(t.width, 1);
-    assert_eq!(t.height, 1);
-    assert_eq!(t.rgba, vec![255, 255, 255, 255]);
+    assert_eq!(t.width(), 1);
+    assert_eq!(t.height(), 1);
+    assert_eq!(t.rgba(), vec![255, 255, 255, 255]);
 }
 
 #[test]

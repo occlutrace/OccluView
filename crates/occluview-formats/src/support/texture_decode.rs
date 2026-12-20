@@ -28,7 +28,7 @@ pub(crate) fn decode_embedded_raster(
     reader.limits(limits);
     let decoded = reader
         .decode()
-        .map_err(|error| texture_error(format, format!("texture image decode failed: {error}")))?;
+        .map_err(|_| texture_error(format, "texture image decode failed"))?;
     let (width, height) = decoded.dimensions();
     validate_texture_dimensions(width, height, format)?;
     Ok(MeshTexture::new(
@@ -42,12 +42,8 @@ fn accepted_embedded_raster_format(
     bytes: &[u8],
     container_format: &'static str,
 ) -> Result<image::ImageFormat, FormatError> {
-    let image_format = image::guess_format(bytes).map_err(|error| {
-        texture_error(
-            container_format,
-            format!("texture format detection failed: {error}"),
-        )
-    })?;
+    let image_format = image::guess_format(bytes)
+        .map_err(|_| texture_error(container_format, "texture format detection failed"))?;
     match image_format {
         image::ImageFormat::Png | image::ImageFormat::Jpeg => Ok(image_format),
         unsupported => Err(texture_error(

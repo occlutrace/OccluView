@@ -37,7 +37,7 @@ guarantees. Fixtures are generated deterministically in each benchmark source.
 Run the suite on a quiet machine, then refresh the table above:
 
 ```bash
-cargo bench --workspace --all-features --locked
+cargo bench --workspace --all-features --locked --bench '*'
 python3 scripts/render-benchmarks.py --markdown docs/benchmarks.md
 ```
 

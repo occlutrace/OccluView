@@ -148,7 +148,7 @@ fn extension_selects_obj_when_magic_is_silent() {
 fn gltf_json_is_deferred_for_thumbnails() {
     assert!(matches!(
         infer_thumbnail_format(Some("gltf"), br#"{"asset":{"version":"2.0"}}"#),
-        Err(FormatError::Unsupported { extension }) if extension == "gltf"
+        Err(FormatError::Unsupported)
     ));
 }
 
@@ -156,7 +156,7 @@ fn gltf_json_is_deferred_for_thumbnails() {
 fn glb_extension_without_glb_magic_is_rejected() {
     assert!(matches!(
         infer_thumbnail_format(Some("glb"), b"not a GLB container"),
-        Err(FormatError::Unsupported { extension }) if extension == "gltf"
+        Err(FormatError::Unsupported)
     ));
 }
 
@@ -164,7 +164,7 @@ fn glb_extension_without_glb_magic_is_rejected() {
 fn threemf_is_deferred_for_thumbnails() {
     assert!(matches!(
         infer_thumbnail_format(Some("3mf"), &[0x50, 0x4B, 0x03, 0x04]),
-        Err(FormatError::Unsupported { extension }) if extension == "3mf"
+        Err(FormatError::Unsupported)
     ));
 }
 
@@ -172,11 +172,11 @@ fn threemf_is_deferred_for_thumbnails() {
 fn unread_containers_are_rejected_without_an_extension_hint() {
     assert!(matches!(
         infer_thumbnail_format(None, &[0x50, 0x4B, 0x03, 0x04]),
-        Err(FormatError::Unsupported { extension }) if extension == "3mf"
+        Err(FormatError::Unsupported)
     ));
     assert!(matches!(
         infer_thumbnail_format(None, br#"{"asset":{"version":"2.0"}}"#),
-        Err(FormatError::Unsupported { extension }) if extension == "gltf"
+        Err(FormatError::Unsupported)
     ));
 }
 

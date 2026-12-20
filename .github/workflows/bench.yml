@@ -36,7 +36,7 @@ jobs:
           key: bench-data-${{ github.run_id }}
           restore-keys: bench-data-
       - name: Run Criterion suite
-        run: cargo bench --workspace --all-features --locked -- --save-baseline nightly
+        run: cargo bench --workspace --all-features --locked --bench '*' -- --save-baseline nightly
       - name: Export baseline
         run: |
           mkdir -p bench-data
@@ -52,7 +52,7 @@ jobs:
         id: regression
         continue-on-error: true
         run: |
-          if [ -f bench-data/baseline.json ] && ! cmp -s bench-data/baseline.json bench-data/current.json; then
+          if [ -f bench-data/baseline.json ]; then
             python3 scripts/check-bench-regressions.py \
               --previous bench-data/baseline.json \
               --current bench-data/current.json \

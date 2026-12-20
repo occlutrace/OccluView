@@ -15,7 +15,7 @@ pub(in crate::app) use details::occupied_contact_details_rect;
 use std::sync::Arc;
 
 use eframe::egui;
-use occluview_contact::ContactLengthUnit;
+use occluview_contact::{ContactLengthUnit, ContactReadoutText};
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 use occluview_render::{
     ContactFieldTexels, ContactPaintSource, GpuMeshUniform, PreparedSceneSource,
@@ -107,6 +107,7 @@ impl SceneContext<'_> {
         if self.tools.contacts.close().is_none() {
             return;
         }
+        self.tools.contact_probe = None;
         if let Some(worker) = self.tools.contacts.worker() {
             worker.bump_generation();
         }
@@ -463,6 +464,15 @@ fn contact_length_unit(unit: UnitDisplay) -> ContactLengthUnit {
     match unit {
         UnitDisplay::Millimeters => ContactLengthUnit::Millimeters,
         UnitDisplay::Inches => ContactLengthUnit::Inches,
+    }
+}
+
+fn contact_readout_text(locale: &crate::i18n::LocaleManager) -> ContactReadoutText {
+    ContactReadoutText {
+        micrometers: locale.tr(crate::i18n::message_id!("unit-um-suffix")),
+        millimeters: locale.tr(crate::i18n::message_id!("unit-mm-suffix")),
+        inches: locale.tr(crate::i18n::message_id!("unit-inches-suffix")),
+        numbers: locale.number_format(),
     }
 }
 

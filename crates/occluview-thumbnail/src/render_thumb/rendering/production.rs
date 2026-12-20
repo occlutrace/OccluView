@@ -256,10 +256,10 @@ pub(in crate::render_thumb) fn dilate_sparse_thumbnail_pixels(
 
 pub(in crate::render_thumb) fn thumbnail_mesh_uniform(mesh: &Mesh) -> GpuMeshUniform {
     let has_texture = mesh.texture().is_some_and(|texture| {
-        let expected = (texture.width as usize)
-            .checked_mul(texture.height as usize)
+        let expected = (texture.width() as usize)
+            .checked_mul(texture.height() as usize)
             .and_then(|pixels| pixels.checked_mul(4));
-        texture.width > 0 && texture.height > 0 && expected == Some(texture.rgba.len())
+        texture.width() > 0 && texture.height() > 0 && expected == Some(texture.rgba().len())
     });
     GpuMeshUniform {
         tint: if has_texture || mesh.has_vertex_colors() {

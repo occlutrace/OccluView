@@ -2,6 +2,7 @@
 
 pub(crate) mod companions;
 pub(crate) mod memory;
+pub(crate) mod polygon;
 pub(crate) mod texture_coordinates;
 pub(crate) mod texture_decode;
 

@@ -217,7 +217,7 @@ fn render_that_outran_the_callers_deadline_still_populates_the_cache() {
     fixtures::tag_stl_header(&mut bytes, b"progr001");
     let path = write_mixed_folder_fixture("progressive.stl", &bytes);
     let metadata = cache::test_support::thumbnail_file_metadata(&path).expect("fixture metadata");
-    let key = ThumbnailFileCacheKey::new(&path, &metadata);
+    let key = cache::test_support::thumbnail_file_cache_key(&path, &metadata);
 
     let (_early, gate) =
         render_file_worker_with_private_gate_and_gate(&path, spec, Duration::from_millis(20));

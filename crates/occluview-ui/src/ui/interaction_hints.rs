@@ -320,6 +320,10 @@ const CONTACTS: &[HintRow] = &[
         key: message_id!("help-hint-contacts-read-the-contact-depth-under-the-cursor"),
     },
     HintRow {
+        gesture: "P",
+        key: message_id!("help-hint-contacts-pin-the-depth-at-the-pointer"),
+    },
+    HintRow {
         gesture: "Red at",
         key: message_id!("help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded"),
     },

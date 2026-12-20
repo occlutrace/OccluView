@@ -3,6 +3,7 @@
 //! Selection and undo live in `DocumentState`.
 
 use eframe::egui;
+use glam::Vec3;
 use occluview_core::SceneMeshId;
 
 use crate::align::state::AlignState;
@@ -128,6 +129,14 @@ impl SceneContext<'_> {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct ContactProbe {
+    pub(super) layer: SceneMeshId,
+    pub(super) revision: u64,
+    pub(super) triangle_index: usize,
+    pub(super) point: Vec3,
+}
+
 /// Per-scene controllers for the editing tools and the contacts readout.
 pub(super) struct ToolState {
     pub(super) cut_view: CutTool,
@@ -141,6 +150,7 @@ pub(super) struct ToolState {
     pub(super) sculpt: SculptTool,
     pub(super) align: AlignState,
     pub(super) contacts: ContactState,
+    pub(super) contact_probe: Option<ContactProbe>,
     pub(super) editor_tab: EditorTab,
 }
 
@@ -156,6 +166,7 @@ impl ToolState {
             sculpt: SculptTool::default(),
             align: AlignState::default(),
             contacts: ContactState::default(),
+            contact_probe: None,
             editor_tab: EditorTab::default(),
         }
     }

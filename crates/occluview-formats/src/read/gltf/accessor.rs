@@ -19,16 +19,10 @@ pub(super) fn read_f32_vec3(
 ) -> Result<Vec<[f32; 3]>, FormatError> {
     let acc = accessor(doc, acc_idx)?;
     if acc.component_type != 5126 {
-        return Err(malformed(&format!(
-            "FLOAT (5126) required, got component_type {}",
-            acc.component_type
-        )));
+        return Err(malformed("FLOAT (5126) required, got an unsupported component_type"));
     }
     if acc.element_type != "VEC3" {
-        return Err(malformed(&format!(
-            "VEC3 required, got type {}",
-            acc.element_type
-        )));
+        return Err(malformed("VEC3 required, got an unsupported element type"));
     }
     let bytes = read_accessor_elements(doc, acc, 12, bin_chunk)?;
     let mut out = Vec::with_capacity(acc.count);
@@ -50,10 +44,7 @@ pub(super) fn read_texcoord(
 ) -> Result<Vec<[f32; 2]>, FormatError> {
     let acc = accessor(doc, acc_idx)?;
     if acc.element_type != "VEC2" {
-        return Err(malformed(&format!(
-            "VEC2 TEXCOORD_0 required, got type {}",
-            acc.element_type
-        )));
+        return Err(malformed("VEC2 TEXCOORD_0 required"));
     }
     if matches!(acc.component_type, 5121 | 5123) && acc.normalized != Some(true) {
         return Err(malformed("integer TEXCOORD_0 must set normalized to true"));
@@ -92,9 +83,9 @@ pub(super) fn read_texcoord(
             }
             Ok(out)
         }
-        other => Err(malformed(&format!(
-            "TEXCOORD_0 component_type {other} not supported (use FLOAT/UBYTE/USHORT)"
-        ))),
+        _ => Err(malformed(
+            "TEXCOORD_0 component_type not supported (use FLOAT/UBYTE/USHORT)",
+        )),
     }
 }
 
@@ -110,10 +101,8 @@ pub(super) fn read_color(
     let comp_per_elem: usize = match acc.element_type.as_str() {
         "VEC3" => 3,
         "VEC4" => 4,
-        other => {
-            return Err(malformed(&format!(
-                "VEC3/VEC4 COLOR_0 required, got {other}"
-            )));
+        _ => {
+            return Err(malformed("VEC3/VEC4 COLOR_0 required"));
         }
     };
 
@@ -157,9 +146,9 @@ pub(super) fn read_color(
             }
             Ok(out)
         }
-        other => Err(malformed(&format!(
-            "COLOR_0 component_type {other} not supported (FLOAT or UNSIGNED_BYTE only)"
-        ))),
+        _ => Err(malformed(
+            "COLOR_0 component_type not supported (FLOAT or UNSIGNED_BYTE only)",
+        )),
     }
 }
 
@@ -172,19 +161,16 @@ pub(super) fn read_indices(
     let acc = accessor(doc, acc_idx)?;
     // Must be SCALAR: a 4-byte stride over 12-byte elements yields wrong indices.
     if acc.element_type != "SCALAR" {
-        return Err(malformed(&format!(
-            "index accessor must be SCALAR, not {}",
-            acc.element_type
-        )));
+        return Err(malformed(
+            "index accessor must be SCALAR, got an unsupported element type",
+        ));
     }
     let bytes_per = match acc.component_type {
         5125 => 4,
         5123 => 2,
         5121 => 1,
-        other => {
-            return Err(malformed(&format!(
-                "index component_type {other} not supported"
-            )));
+        _ => {
+            return Err(malformed("index component_type not supported"));
         }
     };
     let bytes = read_accessor_elements(doc, acc, bytes_per, bin_chunk)?;

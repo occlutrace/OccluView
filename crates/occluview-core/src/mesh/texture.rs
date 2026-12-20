@@ -1,15 +1,12 @@
 //! RGBA8 texture storage whose dimensions and pixel buffer are validated on construction.
 
-/// RGBA8 pixels for a mesh material. `rgba` must hold `width * height * 4` bytes;
-/// [`MeshTexture::new`] enforces this, while struct literals can break it.
+/// RGBA8 pixels for a mesh material. Built only by [`MeshTexture::new`] and
+/// [`MeshTexture::white_1x1`], so the buffer always holds `width * height * 4` bytes.
 #[derive(Clone, Debug)]
 pub struct MeshTexture {
-    /// Width in texels.
-    pub width: u32,
-    /// Height in texels.
-    pub height: u32,
-    /// `width * height * 4` bytes, row-major RGBA8.
-    pub rgba: Vec<u8>,
+    width: u32,
+    height: u32,
+    rgba: Vec<u8>,
 }
 
 impl MeshTexture {
@@ -42,6 +39,29 @@ impl MeshTexture {
             height: 1,
             rgba: vec![255, 255, 255, 255],
         }
+    }
+
+    /// Width in texels.
+    #[must_use]
+    pub const fn width(&self) -> u32 {
+        self.width
+    }
+
+    /// Height in texels.
+    #[must_use]
+    pub const fn height(&self) -> u32 {
+        self.height
+    }
+
+    /// Row-major RGBA8 pixels, `width * height * 4` bytes.
+    #[must_use]
+    pub fn rgba(&self) -> &[u8] {
+        &self.rgba
+    }
+
+    /// Bytes reserved for the pixel buffer, including spare capacity.
+    pub(super) fn allocation_bytes(&self) -> usize {
+        self.rgba.capacity()
     }
 }
 

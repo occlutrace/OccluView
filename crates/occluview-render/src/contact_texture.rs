@@ -5,7 +5,7 @@ use crate::texture::{GpuTexture, texture_bind_group, white_base};
 
 const FIELD_TEXEL_BYTES: usize = 4;
 
-/// Sentinel for an unmeasured vertex or unused texel, in millimeters; past every paint gate.
+/// Padding value for unused texels, in millimeters; no vertex reads it.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
 /// Signed contact measurements, one little-endian `f32` per texel, in millimeters.
@@ -41,7 +41,7 @@ impl ContactFieldTexels {
     }
 
     /// Pack one value per vertex into rows at most `max_width` wide; non-finite
-    /// values and unused cells become the sentinel.
+    /// values become infinity (unmeasured) and unused cells the padding value.
     /// `None` for empty `values`, zero `max_width`, or a packed size that does not fit `usize`.
     #[must_use]
     pub fn from_values(values: &[f32], max_width: u32) -> Option<Self> {
@@ -60,7 +60,7 @@ impl ContactFieldTexels {
             let value = if value.is_finite() {
                 value
             } else {
-                FIELD_FAR_SENTINEL_MM
+                f32::INFINITY
             };
             rgba.extend_from_slice(&value.to_le_bytes());
         }

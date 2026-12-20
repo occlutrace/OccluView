@@ -72,6 +72,14 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
 
+  verify-checks:
+    name: checks for the release commit
+    needs: resolve-release
+    if: needs.resolve-release.outputs.tag != '' && inputs.windows_configuration != 'diagnostic'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml
+
   windows-package:
     name: build msi
     needs: resolve-release
@@ -403,10 +411,11 @@ jobs:
 
   publish:
     name: publish github release
-    if: ${{ always() && needs.resolve-release.result == 'success' && needs.resolve-release.outputs.tag != '' && inputs.windows_configuration != 'diagnostic' && needs.windows-package.result == 'success' && needs.linux-package.result == 'success' && (needs.macos-package.result == 'success' || needs.macos-package.result == 'skipped') }}
+    if: ${{ always() && needs.resolve-release.result == 'success' && needs.resolve-release.outputs.tag != '' && inputs.windows_configuration != 'diagnostic' && needs.verify-checks.result == 'success' && needs.windows-package.result == 'success' && needs.linux-package.result == 'success' && (needs.macos-package.result == 'success' || needs.macos-package.result == 'skipped') }}
     timeout-minutes: 20
     needs:
       - resolve-release
+      - verify-checks
       - windows-package
       - linux-package
       - macos-package
@@ -469,6 +478,24 @@ jobs:
             echo "MINISIGN_KEY_PATH=$RUNNER_TEMP/occluview-release.key"
             echo "UPDATE_PUBKEY=$pubkey"
           } >> "$GITHUB_ENV"
+      - name: Keep the published installers when adding macOS
+        if: ${{ env.MACOS_NOTARIZED == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null || true)"
+          if [[ "$state" != false ]]; then
+            exit 0
+          fi
+          rm -rf "$RUNNER_TEMP/published"
+          mkdir -p "$RUNNER_TEMP/published"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/published" \
+            --pattern OccluView-Windows-Setup.msi --pattern OccluView-Windows-Portable.zip \
+            --pattern OccluView-Linux.deb
+          rm -f dist/*.msi dist/*.zip dist/*.deb dist/*.msi.sha256 dist/*.zip.sha256 dist/*.deb.sha256
+          for name in OccluView-Windows-Setup.msi OccluView-Windows-Portable.zip OccluView-Linux.deb; do
+            mv "$RUNNER_TEMP/published/$name" "dist/published-$name"
+          done
       - name: Sign update artifacts and write latest.json
         run: |
           signing_key="$MINISIGN_KEY_PATH"

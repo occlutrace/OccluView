@@ -13,6 +13,7 @@ use super::FaceTexCoords;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
 use super::plan::FieldPlan;
 use crate::error::FormatError;
+use crate::support::polygon::triangulate;
 
 pub(super) fn read_le_shaded(
     parsed: &ParsedHeader<'_>,
@@ -195,15 +196,22 @@ fn read_endian(
     };
 
     let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
+    let mut positions = Vec::new();
     for element in &parsed.elements {
         match element.name.as_str() {
-            "vertex" => read_vertices(&mut cursor, element, &mut builder, parsed.flip_uv_v)?,
-            "face" => read_faces(&mut cursor, element, &mut builder, &mut uvs)?,
-            other => {
+            "vertex" => read_vertices(
+                &mut cursor,
+                element,
+                &mut builder,
+                parsed.flip_uv_v,
+                &mut positions,
+            )?,
+            "face" => read_faces(&mut cursor, element, &mut builder, &mut uvs, &positions)?,
+            _ => {
                 return Err(FormatError::Malformed {
                     format: "PLY (binary)",
                     offset: cursor.pos,
-                    reason: format!("cannot skip unknown binary element {other:?}"),
+                    reason: "cannot skip unknown binary element".to_string(),
                 });
             }
         }
@@ -226,6 +234,7 @@ fn read_vertices(
     element: &Element,
     builder: &mut MeshBuilder,
     flip_v: bool,
+    positions: &mut Vec<Vec3>,
 ) -> Result<(), FormatError> {
     let plan = FieldPlan::checked_vertex_plan(element, "PLY (binary)")?;
     let has_uvs = super::plan::has_texture_coordinates(&plan);
@@ -246,6 +255,7 @@ fn read_vertices(
             let v = cursor.read_scalar(*ty)?;
             route_value(v, *route, &mut fields);
         }
+        positions.push(Vec3::from_array(fields.position));
         let mut vert = Vertex::at(Vec3::from_array(fields.position));
         if fields.normal.iter().any(|&n| n != 0.0) {
             vert = vert.with_normal(Vec3::from_array(fields.normal));
@@ -305,6 +315,7 @@ fn read_faces(
     element: &Element,
     builder: &mut MeshBuilder,
     uvs: &mut FaceTexCoords,
+    positions: &[Vec3],
 ) -> Result<(), FormatError> {
     let indices_prop_idx = element
         .properties
@@ -342,6 +353,8 @@ fn read_faces(
 
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
+    let mut triangles: Vec<[usize; 3]> = Vec::with_capacity(2);
+    let mut points: Vec<Vec3> = Vec::with_capacity(4);
     let texcoord_prop_idx = element
         .properties
         .iter()
@@ -365,9 +378,13 @@ fn read_faces(
                             corners.push(read_u32_field(cursor, *elem_ty)?);
                         }
                         if poly_n >= 3 {
-                            let first = corners[0];
-                            for pair in corners[1..].windows(2) {
-                                builder.push_triangle(first, pair[0], pair[1]);
+                            points.clear();
+                            points.extend(corners.iter().map(|&c| {
+                                positions.get(c as usize).copied().unwrap_or(Vec3::ZERO)
+                            }));
+                            triangulate(&points, &mut triangles, "PLY (binary)", cursor.pos)?;
+                            for &[a, b, c] in &triangles {
+                                builder.push_triangle(corners[a], corners[b], corners[c]);
                             }
                         }
                     } else if Some(i) == texcoord_prop_idx {
@@ -387,7 +404,7 @@ fn read_faces(
             }
         }
         if texcoord_prop_idx.is_some() {
-            uvs.face(&corners, &coords)?;
+            uvs.face(&corners, &coords, &triangles)?;
         }
     }
     Ok(())
@@ -407,7 +424,7 @@ fn read_u32_field(cursor: &mut Cursor<'_>, ty: ScalarType) -> Result<u32, Format
     .ok_or_else(|| FormatError::Malformed {
         format: "PLY (binary)",
         offset: cursor.pos,
-        reason: format!("list count or index must be a non-negative u32 integer, got {value:?}"),
+        reason: "list count or index must be a non-negative u32 integer".to_string(),
     })
 }
 

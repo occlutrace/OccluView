@@ -23,7 +23,7 @@ fn attach_beside(
     kind: LocateKind,
     bytes: &[u8],
 ) -> Result<(), FormatError> {
-    attach(mesh, find(path, kind, bytes)?);
+    attach(mesh, locate(path, kind, bytes)?.as_deref().and_then(load));
     Ok(())
 }
 
@@ -136,8 +136,8 @@ fn extensionless_material_and_image_companions_are_read() {
     std::fs::write(directory.path().join("atlas"), textured_png()).expect("image");
     let mesh = crate::dispatch::read_file(&path).expect("extensionless companions");
     let texture = mesh.texture().expect("texture from extensionless image");
-    assert_eq!((texture.width, texture.height), (2, 1));
-    assert_eq!(texture.rgba, vec![255, 0, 0, 255, 0, 0, 255, 255]);
+    assert_eq!((texture.width(), texture.height()), (2, 1));
+    assert_eq!(texture.rgba(), vec![255, 0, 0, 255, 0, 0, 255, 255]);
 }
 
 #[cfg(unix)]
@@ -200,7 +200,7 @@ fn a_bom_prefixed_obj_loads_its_named_companion() {
     let mesh = crate::dispatch::read_file(&path).expect("valid BOM OBJ");
     assert_eq!(mesh.triangle_count(), 1);
     assert_eq!(
-        mesh.texture().expect("named companion").rgba,
+        mesh.texture().expect("named companion").rgba(),
         [255, 0, 0, 255, 0, 0, 255, 255]
     );
 }
@@ -219,7 +219,7 @@ fn a_bom_prefixed_ply_loads_its_named_companion() {
     let mesh = crate::dispatch::read_file(&path).expect("valid BOM PLY");
     assert_eq!(mesh.triangle_count(), 1);
     assert_eq!(
-        mesh.texture().expect("named companion").rgba,
+        mesh.texture().expect("named companion").rgba(),
         [255, 0, 0, 255, 0, 0, 255, 255]
     );
 }
@@ -272,8 +272,8 @@ fn an_obj_gets_the_image_its_material_library_names() {
     attach_beside(&mut mesh, &path, LocateKind::Obj, obj).expect("companion attachment");
 
     let texture = mesh.texture().expect("the texture was found");
-    assert_eq!((texture.width, texture.height), (2, 1));
-    assert_eq!(texture.rgba, vec![255, 0, 0, 255, 0, 0, 255, 255]);
+    assert_eq!((texture.width(), texture.height()), (2, 1));
+    assert_eq!(texture.rgba(), vec![255, 0, 0, 255, 0, 0, 255, 255]);
     drop(std::fs::remove_dir_all(&directory));
 }
 

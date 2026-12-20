@@ -20,8 +20,8 @@ const BTREE_MAX_CHILDREN: u64 = 2 * BTREE_DEGREE;
 /// Why the estimate stopped.
 #[derive(Debug)]
 pub(super) enum MetadataAdmissionError {
-    /// JSON syntax or glTF record-shape error from the scan.
-    Json(serde_json::Error),
+    /// JSON syntax or glTF record-shape error from the scan; the text is not kept.
+    Json,
     /// The estimate crossed the budget, with its total.
     BudgetExceeded(u64),
 }
@@ -45,14 +45,14 @@ pub(super) fn estimate_heap_bytes(
         vector_slot: None,
     }
     .deserialize(&mut deserializer);
-    if let Err(error) = scan_result {
+    if scan_result.is_err() {
         return match budget.exceeded {
             Some(estimate) => Err(MetadataAdmissionError::BudgetExceeded(estimate)),
-            None => Err(MetadataAdmissionError::Json(error)),
+            None => Err(MetadataAdmissionError::Json),
         };
     }
-    if let Err(error) = deserializer.end() {
-        return Err(MetadataAdmissionError::Json(error));
+    if deserializer.end().is_err() {
+        return Err(MetadataAdmissionError::Json);
     }
     Ok(budget.used)
 }

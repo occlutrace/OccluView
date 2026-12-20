@@ -93,6 +93,7 @@ fn bench_mesh_uniform_pack(c: &mut Criterion) {
                     stored += uniform.set_contact_paint(128, far, fade, black_box(stops));
                     checksum += uniform.contact_field_width + uniform.contact_gap[0];
                     checksum += uniform.contact_stop_count as f32;
+                    black_box(&uniform);
                 }
                 black_box((stored, checksum))
             });

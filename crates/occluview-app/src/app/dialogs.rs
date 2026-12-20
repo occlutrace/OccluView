@@ -176,6 +176,7 @@ impl SceneContext<'_> {
         );
         if crate::ui::modal_surface::explicit_dismiss(&modal, ctx) || close_clicked || retry {
             self.ui.app_error = None;
+            ctx.request_repaint();
         }
         if retry {
             self.commands

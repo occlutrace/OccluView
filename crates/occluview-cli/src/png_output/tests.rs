@@ -10,10 +10,10 @@ use std::path::PathBuf;
 use super::{implicit_path, normalize_path, write_atomically};
 
 #[test]
-fn thumbnail_output_is_png_and_does_not_duplicate_its_extension() {
+fn thumbnail_output_is_png_and_keeps_its_exact_name() {
     assert_eq!(
         normalize_path(PathBuf::from("scan.png.png")).expect("png"),
-        PathBuf::from("scan.png")
+        PathBuf::from("scan.png.png")
     );
     assert!(normalize_path(PathBuf::from("scan.jpg")).is_err());
     assert!(normalize_path(PathBuf::from("scan")).is_err());
@@ -109,17 +109,18 @@ fn write_atomically_publishes_a_long_destination_name() {
 #[test]
 fn implicit_thumbnail_naming_steps_aside_a_dangling_symlink() {
     let directory = tempfile::tempdir().expect("temp directory");
-    std::os::unix::fs::symlink("missing-target.png", directory.path().join("scan.png"))
-        .expect("dangling symlink");
+    std::os::unix::fs::symlink(
+        "missing-target.png",
+        directory.path().join("scan-thumb.png"),
+    )
+    .expect("dangling symlink");
     let destination = implicit_path(&directory.path().join("scan.obj")).expect("implicit name");
-    assert_eq!(destination, directory.path().join("scan-thumb.png"));
+    assert_eq!(destination, directory.path().join("scan-thumb-2.png"));
 }
 
 #[test]
-fn implicit_thumbnail_naming_steps_aside_an_existing_png() {
+fn implicit_thumbnail_naming_avoids_the_same_stem_companion_name() {
     let directory = tempfile::tempdir().expect("temp directory");
-    std::fs::write(directory.path().join("scan.png"), b"occupied image")
-        .expect("seed occupied image");
     let destination = implicit_path(&directory.path().join("scan.obj")).expect("implicit name");
     assert_eq!(destination, directory.path().join("scan-thumb.png"));
 }
@@ -127,7 +128,6 @@ fn implicit_thumbnail_naming_steps_aside_an_existing_png() {
 #[test]
 fn implicit_thumbnail_naming_uses_the_indexed_suffix_when_earlier_alternatives_are_occupied() {
     let directory = tempfile::tempdir().expect("temp directory");
-    std::fs::write(directory.path().join("scan.png"), b"occupied image").expect("seed scan image");
     std::fs::write(directory.path().join("scan-thumb.png"), b"occupied thumb")
         .expect("seed thumb image");
     let destination = implicit_path(&directory.path().join("scan.obj")).expect("implicit name");
@@ -198,7 +198,7 @@ fn implicit_thumbnail_naming_keeps_a_non_utf8_stem_when_stepping_aside() {
     std::fs::write(
         directory
             .path()
-            .join(OsString::from_vec(b"scan\xff.png".to_vec())),
+            .join(OsString::from_vec(b"scan\xff-thumb.png".to_vec())),
         b"occupied image",
     )
     .expect("seed occupied image");
@@ -212,6 +212,6 @@ fn implicit_thumbnail_naming_keeps_a_non_utf8_stem_when_stepping_aside() {
         destination,
         directory
             .path()
-            .join(OsString::from_vec(b"scan\xff-thumb.png".to_vec()))
+            .join(OsString::from_vec(b"scan\xff-thumb-2.png".to_vec()))
     );
 }

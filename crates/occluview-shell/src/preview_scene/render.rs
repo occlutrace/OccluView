@@ -5,9 +5,10 @@ use std::sync::Mutex;
 use glam::{Mat4, Vec3};
 use occluview_core::{Camera, Scene, SceneMesh};
 use occluview_render::{
-    GpuCamera, GpuMeshUniform, PreparedSceneSource, ViewportSpec, camera_ortho_proj_matrix,
-    camera_view_matrix,
+    GpuCamera, GpuMeshUniform, PreparedSceneSource, RenderDeadline, ViewportSpec,
+    camera_ortho_proj_matrix, camera_view_matrix,
 };
+use occluview_thumbnail::render_thumb::DEFAULT_THUMBNAIL_TIMEOUT;
 
 use crate::ShellError;
 
@@ -68,13 +69,14 @@ impl PreviewSceneState {
             camera_studio_light_dir(&camera),
             camera.eye(),
         );
-        let rgba = pollster::block_on(self.offscreen.render_prepared_viewport(
+        let rgba = pollster::block_on(self.offscreen.render_prepared_viewport_with_deadline(
             &self.prepared_scene,
             &gpu_camera,
             ViewportSpec {
                 size_px: [width, height],
                 background,
             },
+            RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT),
         ))
         .inspect_err(|_| {
             crate::offscreen_factory::discard_shared_shell_offscreen(&self.offscreen);

@@ -12,7 +12,8 @@ use crate::{ClosestTriangleFeature, closest_feature_on_triangle};
 
 mod build;
 
-const MIN_DOUBLE_AREA: f64 = 1e-12;
+/// Doubled triangle area at or below which a face is degenerate.
+pub const MIN_DOUBLE_AREA: f64 = 1e-12;
 
 const CELL_EDGE_FACTOR: f64 = 2.0;
 

@@ -69,9 +69,11 @@ pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
         });
     }
 
+    let fingerprint = cache::thumbnail_file_fingerprint(path, metadata.byte_len)
+        .map_err(FileThumbnailPreflightError::Metadata)?;
     Ok(FileThumbnailRenderPlan {
         metadata,
-        cache_key: ThumbnailFileCacheKey::new(path, &metadata),
+        cache_key: ThumbnailFileCacheKey::new(path, &metadata, fingerprint),
     })
 }
 

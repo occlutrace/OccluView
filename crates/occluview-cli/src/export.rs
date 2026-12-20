@@ -4,7 +4,8 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 
-use occluview_formats::dispatch::read_file;
+use occluview_core::UnitConfidence;
+use occluview_formats::dispatch::read_file_loaded;
 use occluview_formats::write::{
     MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_mesh_overwrite,
 };
@@ -19,7 +20,9 @@ pub(crate) fn close_holes_file(
     limit_mm: Option<f32>,
 ) -> Result<(MeshEditReport, MeshWriteReport)> {
     let format = ExportFormat::from_output_path(output, "close-holes")?;
-    let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
+    let loaded = read_file_loaded(input).with_context(|| format!("loading {}", input.display()))?;
+    warn_ambiguous_units(loaded.units);
+    let mesh = loaded.mesh;
 
     let mut options = MeshEditOptions {
         compact_vertices: true,
@@ -86,7 +89,9 @@ impl ExportFormat {
 
 pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat, MeshWriteReport)> {
     let format = ExportFormat::from_output_path(output, "convert")?;
-    let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
+    let loaded = read_file_loaded(input).with_context(|| format!("loading {}", input.display()))?;
+    warn_ambiguous_units(loaded.units);
+    let mesh = loaded.mesh;
     let report = write_mesh_overwrite(
         output,
         &mesh,
@@ -95,6 +100,14 @@ pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat,
     )
     .with_context(|| format!("writing {}", output.display()))?;
     Ok((format, report))
+}
+
+fn warn_ambiguous_units(units: occluview_formats::units::UnitInterpretation) {
+    if units.confidence == UnitConfidence::Ambiguous {
+        eprintln!(
+            "Warning: ambiguous units: GLB declares meters but may already be millimeters; coordinates kept as-is"
+        );
+    }
 }
 
 pub(crate) fn print_write_warnings(report: &MeshWriteReport) {

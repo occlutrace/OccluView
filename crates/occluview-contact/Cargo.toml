@@ -13,6 +13,7 @@ description = "Occlusal contact metrology: signed surface fields and color laws.
 [dependencies]
 glam = { workspace = true }
 occluview-geometry = { workspace = true }
+occluview-i18n = { workspace = true }
 rayon = { workspace = true }
 
 [lints]

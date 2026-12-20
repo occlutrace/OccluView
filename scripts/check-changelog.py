@@ -53,8 +53,36 @@ def commit_records(revisions: list[str]) -> list[tuple[str, str, list[str]]]:
     return records
 
 
-def violations(records: list[tuple[str, str, list[str]]]) -> list[str]:
-    touches_changelog = any(CHANGELOG in files for _, _, files in records)
+def changelog_has_added_entry() -> bool:
+    base = os.environ.get("COMMIT_BASE_SHA", "")
+    head = os.environ.get("COMMIT_HEAD_SHA", "")
+    if base and head:
+        command = ["git", "diff", "--unified=0", f"{base}...{head}", "--", CHANGELOG]
+    else:
+        command = ["git", "show", "--format=", "--unified=0", "HEAD", "--", CHANGELOG]
+    result = subprocess.run(
+        command,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return any(
+        line.startswith("+") and not line.startswith("+++") and line[1:].strip()
+        for line in result.stdout.splitlines()
+    )
+
+
+def violations(
+    records: list[tuple[str, str, list[str]]],
+    changelog_added: bool | None = None,
+) -> list[str]:
+    touches_changelog = (
+        changelog_added
+        if changelog_added is not None
+        else any(CHANGELOG in files for _, _, files in records)
+    )
     crates_feature = [
         (sha, subject)
         for sha, subject, files in records
@@ -71,7 +99,11 @@ def violations(records: list[tuple[str, str, list[str]]]) -> list[str]:
 
 
 def main() -> int:
-    problems = violations(commit_records(revisions_from_environment()))
+    revisions = revisions_from_environment()
+    problems = violations(
+        commit_records(revisions),
+        changelog_added=changelog_has_added_entry(),
+    )
     for problem in problems:
         print(problem, file=sys.stderr)
     if problems:

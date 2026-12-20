@@ -8,7 +8,7 @@ fn perf_session_prepare() {
     let mesh = grid_mesh(150, 150, 1.0);
     let buffers = mesh_edit_buffers_from_mesh(&mesh);
     let start = Instant::now();
-    let brush = BrushSession::prepare(&buffers).expect("prepare");
+    let brush = BrushSession::prepare(&buffers, 1.0).expect("prepare");
     let elapsed = start.elapsed();
     drop(brush);
     println!(

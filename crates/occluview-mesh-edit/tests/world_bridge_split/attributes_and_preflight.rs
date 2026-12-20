@@ -29,8 +29,8 @@ fn names_texture_colors_and_uvs_are_preserved_for_both_parts() {
         assert!(part.has_vertex_colors());
         assert!(part.has_uvs());
         let texture = part.texture().expect("texture preserved");
-        assert_eq!((texture.width, texture.height), (2, 1));
-        assert_eq!(texture.rgba, vec![255, 0, 0, 255, 0, 255, 0, 255]);
+        assert_eq!((texture.width(), texture.height()), (2, 1));
+        assert_eq!(texture.rgba(), vec![255, 0, 0, 255, 0, 255, 0, 255]);
     }
 }
 

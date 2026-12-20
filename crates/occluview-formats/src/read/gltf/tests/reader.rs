@@ -132,10 +132,10 @@ fn textured_glb_round_trips_uvs_and_texture() {
     assert_eq!(verts[2].uv, [0.5, 1.0]);
 
     let tex = mesh.texture().expect("texture should be attached");
-    assert_eq!(tex.width, 2);
-    assert_eq!(tex.height, 2);
+    assert_eq!(tex.width(), 2);
+    assert_eq!(tex.height(), 2);
     assert!(
-        tex.rgba
+        tex.rgba()
             .as_chunks::<4>()
             .0
             .iter()
@@ -184,7 +184,7 @@ fn an_empty_parent_mesh_does_not_hide_the_child_material() {
     let texture = mesh
         .texture()
         .expect("the child's material must still be found");
-    assert_eq!((texture.width, texture.height), (2, 2));
+    assert_eq!((texture.width(), texture.height()), (2, 2));
 }
 
 #[test]

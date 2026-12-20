@@ -3,7 +3,8 @@
 use eframe::egui;
 use glam::Affine3A;
 use occluview_align::{
-    AlignmentInputError, AlignmentSearchResult, DeviationStats, FitRejection, Observability,
+    AlignmentInputError, AlignmentSearchResult, DeviationStats, FitRejection, InputCheck,
+    Observability,
 };
 use occluview_core::SceneMeshId;
 
@@ -176,6 +177,11 @@ impl SceneContext<'_> {
     }
 
     fn apply_best_fit(&mut self, found: &AlignmentSearchResult) {
+        if found.input_check != InputCheck::Complete {
+            self.tools.align.pending_fit = None;
+            self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-fail-unvalidated")));
+            return;
+        }
         let Some(best) = found.candidates.first() else {
             self.tools.align.pending_fit = None;
             return;

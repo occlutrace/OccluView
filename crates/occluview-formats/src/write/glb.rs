@@ -51,7 +51,8 @@ struct AccessorSchema {
 }
 
 /// Encode one textured triangle mesh as a self-contained GLB 2.0 document, or
-/// [`FormatError`] when the mesh cannot be represented.
+/// [`FormatError`] when the mesh cannot be represented. Positions are written as stored,
+/// in millimeters; glTF nominally means meters, so the file is not rescaled.
 ///
 /// # Errors
 /// Returns [`FormatError::Malformed`] when the mesh is not a finite textured triangle mesh, PNG
@@ -292,15 +293,15 @@ fn validate_mesh(mesh: &Mesh) -> Result<&MeshTexture, FormatError> {
     let texture = mesh
         .texture()
         .ok_or_else(|| malformed("textured GLB export requires an RGBA texture"))?;
-    if texture.width == 0 || texture.height == 0 {
+    if texture.width() == 0 || texture.height() == 0 {
         return Err(malformed("texture dimensions must be non-zero"));
     }
-    let expected_length = u64::from(texture.width)
-        .checked_mul(u64::from(texture.height))
+    let expected_length = u64::from(texture.width())
+        .checked_mul(u64::from(texture.height()))
         .and_then(|pixels| pixels.checked_mul(4))
         .and_then(|bytes| usize::try_from(bytes).ok())
         .ok_or_else(|| malformed("texture dimensions exceed platform limits"))?;
-    if texture.rgba.len() != expected_length {
+    if texture.rgba().len() != expected_length {
         return Err(malformed(
             "texture RGBA length does not match its dimensions",
         ));
@@ -310,24 +311,24 @@ fn validate_mesh(mesh: &Mesh) -> Result<&MeshTexture, FormatError> {
 
 pub(crate) fn encode_png(texture: &MeshTexture) -> Result<Vec<u8>, FormatError> {
     // The PNG encoder panics on a mismatched buffer.
-    let expected = (texture.width as usize)
-        .saturating_mul(texture.height as usize)
+    let expected = (texture.width() as usize)
+        .saturating_mul(texture.height() as usize)
         .saturating_mul(4);
-    if texture.width == 0 || texture.height == 0 || texture.rgba.len() != expected {
+    if texture.width() == 0 || texture.height() == 0 || texture.rgba().len() != expected {
         return Err(malformed(format!(
             "texture is {}x{} with {} bytes, not the {} an RGBA image needs",
-            texture.width,
-            texture.height,
-            texture.rgba.len(),
+            texture.width(),
+            texture.height(),
+            texture.rgba().len(),
             expected
         )));
     }
     let mut png = Vec::new();
     PngEncoder::new_with_quality(&mut png, CompressionType::Best, FilterType::Paeth)
         .write_image(
-            &texture.rgba,
-            texture.width,
-            texture.height,
+            texture.rgba(),
+            texture.width(),
+            texture.height(),
             ExtendedColorType::Rgba8,
         )
         .map_err(|error| malformed(format!("PNG encoding failed: {error}")))?;

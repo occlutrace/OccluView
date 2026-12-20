@@ -6,21 +6,16 @@ fn companion_formats_reserve_compressed_and_decoded_image_memory() {
     let obj_peak = estimate_file_peak_bytes(FormatKind::Obj, obj, 0).expect("OBJ estimate");
     assert!(obj_peak < 1024 * 1024);
     assert!(
-        estimate_companion_peak_bytes(FormatKind::Obj, obj)
+        estimate_companion_peak_bytes(true)
             >= crate::support::companions::MAX_COMPANION_IMAGE_BYTES.saturating_add(
                 crate::support::texture_decode::MAX_TEXTURE_RGBA_BYTES.saturating_mul(2)
             ),
-        "path-aware companion decoding must be inside the import estimate"
+        "an existing sidecar must be inside the import estimate"
     );
     let untextured_obj = estimate_file_peak_bytes(FormatKind::Obj, b"v 0 0 0\n", 0)
         .expect("untextured OBJ estimate");
     assert!(untextured_obj < 1024 * 1024);
-    assert!(
-        estimate_companion_peak_bytes(FormatKind::Obj, b"v 0 0 0\n")
-            >= crate::support::companions::MAX_COMPANION_IMAGE_BYTES.saturating_add(
-                crate::support::texture_decode::MAX_TEXTURE_RGBA_BYTES.saturating_mul(2)
-            )
-    );
+    assert_eq!(estimate_companion_peak_bytes(false), 0);
 }
 
 #[test]
@@ -30,12 +25,8 @@ fn same_stem_ply_companions_do_not_require_a_texture_file_header() {
     assert!(crate::ply::may_have_uvs(ply));
     let reserve = crate::support::companions::MAX_COMPANION_IMAGE_BYTES
         .saturating_add(crate::support::texture_decode::MAX_TEXTURE_RGBA_BYTES.saturating_mul(2));
-    assert_eq!(estimate_companion_peak_bytes(FormatKind::Ply, ply), reserve);
-    assert_eq!(
-        estimate_companion_peak_bytes(FormatKind::Ply, b"ply\n"),
-        reserve
-    );
-    assert_eq!(estimate_companion_peak_bytes(FormatKind::Stl, ply), 0);
+    assert_eq!(estimate_companion_peak_bytes(true), reserve);
+    assert_eq!(estimate_companion_peak_bytes(false), 0);
 }
 
 #[test]

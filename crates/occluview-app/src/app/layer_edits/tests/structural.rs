@@ -409,13 +409,13 @@ fn separate_keeps_the_source_texture_only_on_parts_with_uvs() {
     assert!(
         split.components[0]
             .texture()
-            .is_some_and(|texture| texture.rgba.as_slice() == [10, 20, 30, 255].as_slice())
+            .is_some_and(|texture| texture.rgba() == [10, 20, 30, 255])
     );
     assert!(
         split
             .remainder
             .texture()
-            .is_some_and(|texture| texture.rgba.as_slice() == [10, 20, 30, 255].as_slice())
+            .is_some_and(|texture| texture.rgba() == [10, 20, 30, 255])
     );
 
     let mut plain = grid_mesh(2, 1);

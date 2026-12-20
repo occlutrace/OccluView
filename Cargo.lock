@@ -2766,6 +2766,7 @@ dependencies = [
  "criterion",
  "glam",
  "occluview-geometry",
+ "occluview-i18n",
  "rayon",
 ]
 
@@ -2786,6 +2787,7 @@ name = "occluview-formats"
 version = "1.2.4"
 dependencies = [
  "criterion",
+ "earcutr",
  "glam",
  "image",
  "occluview-core",

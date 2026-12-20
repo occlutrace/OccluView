@@ -33,10 +33,7 @@ fn every_format_error_variant_renders_an_operator_message() {
             offset: 4,
             reason: "vertex count is negative".to_string(),
         },
-        FormatError::UnsafePath {
-            format: "3MF",
-            path: "../outside".to_string(),
-        },
+        FormatError::UnsafePath { format: "3MF" },
         FormatError::TooLarge {
             bytes: 2_147_483_648,
             limit: 1_073_741_824,
@@ -45,9 +42,7 @@ fn every_format_error_variant_renders_an_operator_message() {
             estimated_bytes: 2_147_483_648,
             limit: 1_073_741_824,
         },
-        FormatError::Unsupported {
-            extension: "xyz".to_string(),
-        },
+        FormatError::Unsupported,
         FormatError::Deferred {
             format: "3MF",
             reason: "this build has no 3MF reader".to_string(),

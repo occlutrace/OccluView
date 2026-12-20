@@ -35,6 +35,7 @@ fn file_thumbnail_cache_hits_exact_size_without_rerender() {
         path: PathBuf::from("/tmp/a.stl"),
         byte_len: 123,
         modified_nanos: 456,
+        fingerprint: [0; 32],
     };
     let pixels = vec![7_u8; 32 * 32 * 4];
     cache.insert(key.clone(), 32, &pixels);
@@ -48,6 +49,7 @@ fn file_thumbnail_cache_downscales_divisible_larger_size() {
         path: PathBuf::from("/tmp/a.stl"),
         byte_len: 123,
         modified_nanos: 456,
+        fingerprint: [0; 32],
     };
     let pixels = transparent_edge_pixels_2x2();
     cache.insert(key.clone(), 2, &pixels);
@@ -61,6 +63,7 @@ fn file_thumbnail_cache_downscales_the_smallest_divisible_larger_size() {
         path: PathBuf::from("/tmp/a.stl"),
         byte_len: 123,
         modified_nanos: 456,
+        fingerprint: [0; 32],
     };
     let large = vec![9_u8; 8 * 8 * 4];
     let small = vec![7_u8; 4 * 4 * 4];
@@ -76,16 +79,19 @@ fn thumbnail_cache_get_refreshes_recency_before_eviction() {
         path: PathBuf::from("/tmp/lru-first.stl"),
         byte_len: 10,
         modified_nanos: 1,
+        fingerprint: [0; 32],
     };
     let second = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/lru-second.stl"),
         byte_len: 11,
         modified_nanos: 2,
+        fingerprint: [0; 32],
     };
     let third = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/lru-third.stl"),
         byte_len: 12,
         modified_nanos: 3,
+        fingerprint: [0; 32],
     };
     let pixels = vec![1_u8; 4 * 4 * 4];
     cache.insert(first.clone(), 4, &pixels);
@@ -103,6 +109,7 @@ fn thumbnail_cache_keeps_background_variants_isolated() {
         path: PathBuf::from("/tmp/background.stl"),
         byte_len: 123,
         modified_nanos: 456,
+        fingerprint: [0; 32],
     };
     let dark = vec![8_u8; 16 * 16 * 4];
     let light = vec![240_u8; 16 * 16 * 4];
@@ -124,6 +131,7 @@ fn thumbnail_cache_skips_larger_sizes_that_do_not_divide_evenly() {
         path: PathBuf::from("/tmp/nondivisible.stl"),
         byte_len: 123,
         modified_nanos: 456,
+        fingerprint: [0; 32],
     };
     let pixels = vec![1_u8; 4 * 4 * 4];
     cache.insert(key.clone(), 4, &pixels);
@@ -137,11 +145,13 @@ fn file_thumbnail_cache_evicts_oldest_files_to_stay_bounded() {
         path: PathBuf::from("/tmp/first.stl"),
         byte_len: 10,
         modified_nanos: 1,
+        fingerprint: [0; 32],
     };
     let second = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/second.stl"),
         byte_len: 11,
         modified_nanos: 2,
+        fingerprint: [0; 32],
     };
     let pixels = vec![1_u8; 16 * 16 * 4];
     cache.insert(first.clone(), 16, &pixels);
@@ -157,11 +167,13 @@ fn thumbnail_cache_evicts_oldest_entry_when_byte_budget_is_exceeded() {
         path: PathBuf::from("/tmp/byte-exceeded-first.stl"),
         byte_len: 10,
         modified_nanos: 1,
+        fingerprint: [0; 32],
     };
     let second = ThumbnailFileCacheKey {
         path: PathBuf::from("/tmp/byte-exceeded-second.stl"),
         byte_len: 11,
         modified_nanos: 2,
+        fingerprint: [0; 32],
     };
     let pixels = vec![5_u8; 4 * 4 * 4];
     cache.insert(first.clone(), 4, &pixels);
@@ -208,7 +220,7 @@ fn an_unchanged_path_serves_cached_pixels_without_reading_the_file() {
         .lock()
         .expect("file cache lock")
         .insert_with_background(
-            ThumbnailFileCacheKey::new(&path, &metadata),
+            cache::test_support::thumbnail_file_cache_key(&path, &metadata),
             spec.size_px,
             thumbnail_background_key(spec.background),
             &seeded,
@@ -346,7 +358,7 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
         fs::read(ply_a.join("atlas.png")).expect("first PLY atlas bytes"),
         fs::read(ply_b.join("atlas.png")).expect("second PLY atlas bytes")
     );
-    let obj_path_key_before = ThumbnailFileCacheKey::new(
+    let obj_path_key_before = cache::test_support::thumbnail_file_cache_key(
         &obj_a_path,
         &cache::test_support::thumbnail_file_metadata(&obj_a_path).expect("OBJ primary metadata"),
     );
@@ -355,7 +367,7 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
         .expect("change only the OBJ companion");
     assert_eq!(
         obj_path_key_before,
-        ThumbnailFileCacheKey::new(
+        cache::test_support::thumbnail_file_cache_key(
             &obj_a_path,
             &cache::test_support::thumbnail_file_metadata(&obj_a_path)
                 .expect("unchanged OBJ metadata"),
@@ -366,7 +378,7 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
         thumbnail_file_content_key(&obj_a_path, obj_primary)
     );
 
-    let ply_path_key_before = ThumbnailFileCacheKey::new(
+    let ply_path_key_before = cache::test_support::thumbnail_file_cache_key(
         &ply_a_path,
         &cache::test_support::thumbnail_file_metadata(&ply_a_path).expect("PLY primary metadata"),
     );
@@ -375,7 +387,7 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
         .expect("change only the PLY companion");
     assert_eq!(
         ply_path_key_before,
-        ThumbnailFileCacheKey::new(
+        cache::test_support::thumbnail_file_cache_key(
             &ply_a_path,
             &cache::test_support::thumbnail_file_metadata(&ply_a_path)
                 .expect("unchanged PLY metadata"),
@@ -521,6 +533,7 @@ fn thumbnail_cache_insert_replaces_the_same_size_and_background() {
         path: PathBuf::from("/tmp/replacement.stl"),
         byte_len: 123,
         modified_nanos: 456,
+        fingerprint: [0; 32],
     };
     let first = vec![1_u8; 4 * 4 * 4];
     let second = vec![2_u8; 4 * 4 * 4];

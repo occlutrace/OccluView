@@ -223,10 +223,12 @@ fn the_version_is_the_crate_version_on_stdout() {
 }
 
 #[test]
-fn convert_collapses_a_repeated_terminal_extension_before_writing() {
+fn convert_keeps_an_explicit_repeated_terminal_extension() {
     let directory = tempfile::tempdir().expect("temporary directory");
     std::fs::write(directory.path().join("scan.obj"), triangle_obj()).expect("write OBJ fixture");
     std::fs::create_dir(directory.path().join("exports")).expect("create export directory");
+    std::fs::write(directory.path().join("exports/upper.stl"), b"short destination")
+        .expect("seed short destination");
 
     let output = run(
         directory.path(),
@@ -238,12 +240,15 @@ fn convert_collapses_a_repeated_terminal_extension_before_writing() {
         "convert should succeed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(directory.path().join("exports/upper.stl").is_file());
-    assert!(!directory.path().join("exports/upper.stl.stl").exists());
+    assert!(directory.path().join("exports/upper.stl.stl").is_file());
+    assert_eq!(
+        std::fs::read(directory.path().join("exports/upper.stl")).expect("short destination"),
+        b"short destination"
+    );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.replace('\\', "/").contains("exports/upper.stl"),
-        "conversion should report the normalized destination: {stderr}"
+        stderr.replace('\\', "/").contains("exports/upper.stl.stl"),
+        "conversion should report the chosen destination: {stderr}"
     );
 }
 

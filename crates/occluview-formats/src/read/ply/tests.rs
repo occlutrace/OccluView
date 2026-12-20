@@ -220,8 +220,12 @@ fn face_uv_seams_copy_the_vertex_and_keep_the_surface() {
 #[test]
 fn a_polygon_fans_its_corner_coordinates_with_its_triangles() {
     let mut uvs = FaceTexCoords::new(true, false);
-    uvs.face(&[0, 1, 2, 3], &[0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0])
-        .expect("quad");
+    uvs.face(
+        &[0, 1, 2, 3],
+        &[0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0],
+        &[[0, 1, 2], [0, 2, 3]],
+    )
+    .expect("quad");
     assert_eq!(
         uvs.corners,
         [
@@ -234,7 +238,7 @@ fn a_polygon_fans_its_corner_coordinates_with_its_triangles() {
         ]
     );
     let mut uvs = FaceTexCoords::new(true, false);
-    uvs.face(&[0, 1], &[0.0; 4])
+    uvs.face(&[0, 1], &[0.0; 4], &[])
         .expect("a line makes no triangle");
     assert!(uvs.corners.is_empty());
 }
@@ -408,8 +412,8 @@ fn a_legacy_embedded_ply_header_still_decodes_to_its_image() {
     );
     let mesh = read(header.as_bytes()).expect("the legacy file still reads");
     let texture = mesh.texture().expect("the legacy image decodes");
-    assert_eq!((texture.width, texture.height), (1, 1));
-    assert_eq!(texture.rgba, vec![255, 0, 0, 255]);
+    assert_eq!((texture.width(), texture.height()), (1, 1));
+    assert_eq!(texture.rgba(), vec![255, 0, 0, 255]);
 }
 
 #[test]

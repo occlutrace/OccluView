@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Upload, verify, and publish a signed release using its stable numeric ID.
 
-The script works only on a draft release for ``--tag``. With ``--assets-dir`` it
+The script works on a draft release for ``--tag``. With ``--assets-dir`` it
 creates the draft when needed, replaces its assets with the given package set,
-and uploads them. It then re-downloads every asset, checks the GitHub SHA-256
-digest, verifies each package and ``latest.json`` with the minisign key compiled
-into the source commit, and checks the update manifest against the files. It
-publishes the draft only when the asset snapshot is unchanged.
+and uploads them. A published release is re-run only to add its missing macOS
+packages: its Windows and Linux installers must be byte-identical to the rebuilt
+ones and are kept, and the rest of its assets are replaced. It then re-downloads
+every asset, checks the GitHub SHA-256 digest, verifies each package and
+``latest.json`` with the minisign key compiled into the source commit, and checks
+the update manifest against the files. It publishes the draft only when the asset
+snapshot is unchanged.
 """
 
 from __future__ import annotations
@@ -30,6 +33,12 @@ PLATFORM_PACKAGES = {
 
 MACOS_PLATFORM = "macos-aarch64"
 MACOS_PACKAGE = "OccluView-macOS-AppleSilicon.pkg"
+
+KEPT_INSTALLERS = (
+    "OccluView-Windows-Setup.msi",
+    "OccluView-Windows-Portable.zip",
+    "OccluView-Linux.deb",
+)
 
 
 class ReleaseTarget:
@@ -151,13 +160,32 @@ def validate_manifest(
         )
 
 
-def validate_source(repo: str, release: dict[str, Any], tag: str, source_sha: str) -> None:
+def validate_source(
+    repo: str, release: dict[str, Any], tag: str, source_sha: str, republish: bool = False
+) -> None:
     remote_sha = api(repo, f"commits/{tag}")["sha"]
     require(remote_sha == source_sha, "The remote tag does not match the build source.")
     require(release["tag_name"] == tag, "The release tag changed.")
-    require(release["draft"] is True, "Only an unpublished draft can be finalized.")
+    require(republish or release["draft"] is True, "Only an unpublished draft can be finalized.")
     source_link = f"https://github.com/{repo}/commit/{source_sha}"
     require(source_link in (release.get("body") or ""), "The draft names a different source.")
+
+
+def installers_to_keep(
+    release: dict[str, Any], macos_packages: list[str], assets_dir: Path
+) -> set[str]:
+    existing = {asset["name"]: asset for asset in release["assets"]}
+    require(
+        macos_packages and not any(name in existing for name in MACOS_PACKAGES),
+        "A published release is re-run only to add its missing macOS packages.",
+    )
+    for name in KEPT_INSTALLERS:
+        digest = existing.get(name, {}).get("digest")
+        require(
+            digest == "sha256:" + sha256(assets_dir / name),
+            f"The published {name} differs from the rebuilt package; keep the published one.",
+        )
+    return set(KEPT_INSTALLERS)
 
 
 def verify_release_assets(
@@ -239,6 +267,8 @@ def main() -> None:
         f"OccluView-{args.tag[1:]}-verification.zip",
     ]
     release = find_release(target.repo, target.tag)
+    republish = bool(args.assets_dir) and release is not None and release["draft"] is False
+    kept: set[str] = set()
     if args.assets_dir:
         notes = (args.assets_dir / "release-notes.md").read_text()
         macos_packages = [name for name in MACOS_PACKAGES if (args.assets_dir / name).is_file()]
@@ -253,7 +283,9 @@ def main() -> None:
             "Release files are incomplete.",
         )
         if release:
-            validate_source(target.repo, release, target.tag, target.source_sha)
+            validate_source(target.repo, release, target.tag, target.source_sha, republish)
+            if republish:
+                kept = installers_to_keep(release, macos_packages, args.assets_dir)
             release = api(
                 target.repo,
                 f"releases/{release['id']}",
@@ -261,7 +293,8 @@ def main() -> None:
                 {"name": f"OccluView {args.tag}", "body": notes},
             )
             for asset in release["assets"]:
-                api(target.repo, f"releases/assets/{asset['id']}", "DELETE")
+                if asset["name"] not in kept:
+                    api(target.repo, f"releases/assets/{asset['id']}", "DELETE")
         else:
             release = api(
                 target.repo,
@@ -275,9 +308,11 @@ def main() -> None:
                     "draft": True,
                 },
             )
-        validate_source(target.repo, release, target.tag, target.source_sha)
+        validate_source(target.repo, release, target.tag, target.source_sha, republish)
         upload_url = release["upload_url"].split("{", 1)[0]
         for name in names:
+            if name in kept:
+                continue
             subprocess.run(
                 [
                     "gh",
@@ -298,7 +333,7 @@ def main() -> None:
         raise SystemExit("No draft exists for this release; hand off its source first.")
     release_id = release["id"]
     release = api(target.repo, f"releases/{release_id}")
-    validate_source(target.repo, release, target.tag, target.source_sha)
+    validate_source(target.repo, release, target.tag, target.source_sha, republish)
     assets = {asset["name"]: asset for asset in release["assets"]}
     require(len(assets) == len(release["assets"]), "Release asset names are duplicated.")
     if not args.assets_dir:
@@ -312,7 +347,7 @@ def main() -> None:
     verify_release_assets(target, assets, primaries, args.assets_dir)
 
     current = api(target.repo, f"releases/{release_id}")
-    validate_source(target.repo, current, target.tag, target.source_sha)
+    validate_source(target.repo, current, target.tag, target.source_sha, republish)
 
     def snapshot(item: dict[str, Any]) -> set[tuple[Any, Any, Any]]:
         return {(asset["id"], asset["name"], asset.get("digest")) for asset in item["assets"]}

@@ -70,9 +70,7 @@ fn normalized_extension(path: &Path) -> Result<String, FormatError> {
     path.extension()
         .and_then(|e| e.to_str())
         .map(str::to_ascii_lowercase)
-        .ok_or(FormatError::Unsupported {
-            extension: String::new(),
-        })
+        .ok_or(FormatError::Unsupported)
 }
 
 /// Read a file into owned bytes, capped at [`MAX_IMPORT_BYTES`].

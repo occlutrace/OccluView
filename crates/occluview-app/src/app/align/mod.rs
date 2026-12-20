@@ -42,6 +42,7 @@ struct AlignJobRoles {
     fixed_id: SceneMeshId,
     authored_pose: Affine3A,
     pose: Rigid,
+    kind: AlignJobKind,
 }
 
 struct AlignJobSurfaces {
@@ -499,7 +500,10 @@ impl SceneContext<'_> {
             return None;
         }
 
-        let rigid_pose = Rigid::from_affine(&moving.transform);
+        // The unit scale is left out of the rigid pose; measurement scales positions back to mm.
+        let unit_free = moving.transform
+            * Affine3A::from_scale(Vec3::splat(moving.mesh_units_to_mm().recip()));
+        let rigid_pose = Rigid::from_affine(&unit_free);
         if kind == AlignJobKind::Measure && rigid_pose.is_none() {
             self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-scaled")));
             return None;
@@ -510,6 +514,7 @@ impl SceneContext<'_> {
             fixed_id,
             authored_pose: moving.transform,
             pose,
+            kind,
         })
     }
 
@@ -533,7 +538,18 @@ impl SceneContext<'_> {
             pose: transform_key(fixed.transform),
             markings: mask_revision,
         };
-        let moving_positions = geometry.local_positions(moving);
+        let moving_positions = if roles.kind == AlignJobKind::Measure {
+            let mm_per_unit = moving.mesh_units_to_mm();
+            let local = geometry.local_positions(moving);
+            Arc::new(
+                local
+                    .iter()
+                    .map(|value| value * mm_per_unit)
+                    .collect::<Vec<f32>>(),
+            )
+        } else {
+            geometry.local_positions(moving)
+        };
         let moving_indices = geometry.indices(moving);
         let fixed_world_positions = geometry.world_positions(fixed);
         let fixed_indices = geometry.indices(fixed);

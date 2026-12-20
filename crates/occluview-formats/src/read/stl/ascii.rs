@@ -67,6 +67,27 @@ pub(super) fn read_admitted(
     let mut builder = MeshBuilder::new()
         .with_name("STL")
         .from_input_of(bytes.len());
+    let mut facets = 0_usize;
+    for solid in solid_sections(text) {
+        facets += read_solid(solid, &mut builder, data_len)?;
+    }
+
+    if facets == 0 {
+        return Err(FormatError::Malformed {
+            format: "STL (ascii)",
+            offset: 0,
+            reason: "no facets parsed".to_string(),
+        });
+    }
+
+    shading.build(builder).map_err(FormatError::Core)
+}
+
+fn read_solid(
+    text: &str,
+    builder: &mut MeshBuilder,
+    data_len: usize,
+) -> Result<usize, FormatError> {
     let mut tokens = text.split_ascii_whitespace().peekable();
     let mut facets = 0_usize;
 
@@ -82,7 +103,7 @@ pub(super) fn read_admitted(
             break;
         }
         if !kw.eq_ignore_ascii_case("facet") {
-            return Err(unexpected_keyword("facet or endsolid", kw));
+            return Err(unexpected_keyword("facet or endsolid"));
         }
         tokens.next();
         let normal = if tokens
@@ -113,16 +134,27 @@ pub(super) fn read_admitted(
         builder.push_triangle(a, b, c);
         facets += 1;
     }
+    Ok(facets)
+}
 
-    if facets == 0 {
-        return Err(FormatError::Malformed {
-            format: "STL (ascii)",
-            offset: 0,
-            reason: "no facets parsed".to_string(),
-        });
+// Each solid header starts its own line.
+fn solid_sections(text: &str) -> Vec<&str> {
+    let mut sections = Vec::new();
+    let mut start = 0;
+    let mut line_start = 0;
+    for line in text.split_inclusive(['\r', '\n']) {
+        let opens = line
+            .split_ascii_whitespace()
+            .next()
+            .is_some_and(|word| word.eq_ignore_ascii_case("solid"));
+        if opens && line_start > start {
+            sections.push(&text[start..line_start]);
+            start = line_start;
+        }
+        line_start += line.len();
     }
-
-    shading.build(builder).map_err(FormatError::Core)
+    sections.push(&text[start..]);
+    sections
 }
 
 pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
@@ -153,8 +185,8 @@ where
     I: Iterator<Item = &'a str>,
 {
     match tokens.next() {
-        Some(kw) if kw.eq_ignore_ascii_case(expected) => Ok(()),
-        Some(other) => Err(unexpected_keyword(expected, other)),
+        Some(other) if other.eq_ignore_ascii_case(expected) => Ok(()),
+        Some(_) => Err(unexpected_keyword(expected)),
         None => Err(truncated(data_len)),
     }
 }
@@ -171,7 +203,7 @@ where
         let value = tok.parse::<f32>().map_err(|_| FormatError::Malformed {
             format: "STL (ascii)",
             offset: 0,
-            reason: format!("not a number: {tok:?}"),
+            reason: "not a number".to_string(),
         })?;
         crate::finite_coordinate(value, "STL (ascii)", 0)
     };
@@ -181,11 +213,11 @@ where
     Ok(Vec3::new(x, y, z))
 }
 
-fn unexpected_keyword(expected: &str, got: &str) -> FormatError {
+fn unexpected_keyword(expected: &str) -> FormatError {
     FormatError::Malformed {
         format: "STL (ascii)",
         offset: 0,
-        reason: format!("expected {expected:?}, got {got:?}"),
+        reason: format!("expected {expected:?}"),
     }
 }
 

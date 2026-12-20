@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use occluview_core::Scene;
-use occluview_formats::write::{MeshWriteFormat, normalize_output_path};
+use occluview_formats::write::MeshWriteFormat;
 
 use super::mesh_write_extension;
 use super::source_path_for_export_defaults;
@@ -83,12 +83,11 @@ pub(in crate::app) fn normalize_layer_export_path(
     path: PathBuf,
     fallback_format: MeshWriteFormat,
 ) -> PathBuf {
-    let path = if path.extension().is_none() {
+    if path.extension().is_none() {
         path.with_extension(mesh_write_extension(fallback_format))
     } else {
         path
-    };
-    normalize_output_path(path)
+    }
 }
 
 pub(super) fn default_layer_export_name(

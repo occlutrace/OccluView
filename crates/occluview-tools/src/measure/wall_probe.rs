@@ -2,6 +2,7 @@
 
 use glam::{Vec3, Vec3A};
 use occluview_core::SceneMesh;
+use occluview_geometry::{DUPLICATE_NORMAL_DOT, facet_contributes_normal};
 
 use crate::measure::tool::{ThicknessProbe, ThicknessReading};
 
@@ -59,9 +60,8 @@ fn surface_normal_at(
     world: &[Vec3; TRIANGLE_VERTICES],
     point: Vec3,
 ) -> Option<Vec3> {
-    let mut face = (world[1] - world[0])
-        .cross(world[2] - world[0])
-        .normalize_or_zero();
+    let cross = (world[1] - world[0]).cross(world[2] - world[0]);
+    let mut face = cross.normalize_or_zero();
     if !face.is_finite() || face.length_squared() <= 0.5 {
         return None;
     }
@@ -78,10 +78,20 @@ fn surface_normal_at(
     }
     let normal_matrix = entry.transform.matrix3.inverse().transpose();
     let interpolated = Vec3::from(normal_matrix * Vec3A::from(local)).normalize_or_zero();
-    if interpolated.is_finite() && interpolated.length_squared() > 0.5 {
-        return Some(interpolated);
+    if !interpolated.is_finite() || interpolated.length_squared() <= 0.5 {
+        return Some(face);
     }
-    Some(face)
+    // Stored normals can cancel or be fabricated; a proper face decides when they lie along it.
+    let longest_sq = (world[1] - world[0])
+        .length_squared()
+        .max((world[2] - world[1]).length_squared())
+        .max((world[0] - world[2]).length_squared());
+    if facet_contributes_normal(longest_sq, cross.length_squared())
+        && interpolated.dot(face).abs() < DUPLICATE_NORMAL_DOT
+    {
+        return Some(face);
+    }
+    Some(interpolated)
 }
 
 /// Barycentric weights of `point`, clamped and renormalized; equal thirds if degenerate.

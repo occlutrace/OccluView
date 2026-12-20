@@ -97,21 +97,21 @@ fn export_without_an_extension_uses_the_source_format() {
 }
 
 #[test]
-fn export_dialog_does_not_persist_repeated_terminal_extensions() {
+fn export_dialog_keeps_the_chosen_repeated_terminal_extensions() {
     assert_eq!(
         normalize_layer_export_path(PathBuf::from("edited.stl.stl"), MeshWriteFormat::StlBinary),
-        PathBuf::from("edited.stl")
+        PathBuf::from("edited.stl.stl")
     );
     assert_eq!(
         normalize_layer_export_path(PathBuf::from("edited.STL.StL"), MeshWriteFormat::StlBinary),
-        PathBuf::from("edited.StL")
+        PathBuf::from("edited.STL.StL")
     );
     assert_eq!(
         normalize_layer_export_path(
             PathBuf::from("case/edited.ply.ply.ply"),
             MeshWriteFormat::PlyBinaryLittleEndian,
         ),
-        PathBuf::from("case/edited.ply")
+        PathBuf::from("case/edited.ply.ply.ply")
     );
     assert_eq!(
         normalize_layer_export_path(PathBuf::from("edited.stl.obj"), MeshWriteFormat::StlBinary),
@@ -122,14 +122,14 @@ fn export_dialog_does_not_persist_repeated_terminal_extensions() {
 
 #[cfg(unix)]
 #[test]
-fn export_dialog_collapses_repeated_extension_for_non_utf8_names() {
+fn export_dialog_keeps_repeated_extensions_for_non_utf8_names() {
     use std::ffi::OsString;
     use std::os::unix::ffi::{OsStrExt, OsStringExt};
 
     let path = PathBuf::from(OsString::from_vec(b"edited\xff.stl.stl".to_vec()));
     let normalized = normalize_layer_export_path(path, MeshWriteFormat::StlBinary);
 
-    assert_eq!(normalized.as_os_str().as_bytes(), b"edited\xff.stl");
+    assert_eq!(normalized.as_os_str().as_bytes(), b"edited\xff.stl.stl");
 }
 
 #[test]

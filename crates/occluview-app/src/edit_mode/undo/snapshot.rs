@@ -44,7 +44,7 @@ pub(super) fn layer_snapshot_bytes(layer: &SceneMesh) -> usize {
 }
 
 pub(super) fn scene_mesh_snapshot_bytes_from_mesh(mesh: &Mesh) -> usize {
-    let texture_bytes = mesh.texture().map_or(0, |texture| texture.rgba.len());
+    let texture_bytes = mesh.texture().map_or(0, |texture| texture.rgba().len());
     size_of::<SceneMesh>()
         .saturating_add(size_of_val(mesh.vertices()))
         .saturating_add(size_of_val(mesh.indices()))

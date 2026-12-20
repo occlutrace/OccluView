@@ -41,7 +41,7 @@ fn a_retained_value_array_is_charged() {
 fn trailing_bytes_after_the_document_are_rejected() {
     let error = estimate_heap_bytes(b"{} x", 1024)
         .expect_err("trailing data after the JSON document must be rejected");
-    assert!(matches!(error, MetadataAdmissionError::Json(_)));
+    assert!(matches!(error, MetadataAdmissionError::Json));
 }
 
 #[test]

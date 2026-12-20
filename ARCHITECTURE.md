@@ -185,9 +185,10 @@ panicking, and they record a `UnitInterpretation` whose constructors set
 operator-confirmed unit and rescales the layer transform to millimeters.
 
 Import memory is bounded before parsing. `MAX_IMPORT_BYTES` caps one file at
-1 GiB, `IMPORT_BATCH_BUDGET_BYTES` caps one multi-file batch at 512 MiB, and
-`IMPORT_PARALLELISM` limits concurrent imports. Companion textures for PLY and
-OBJ are located beside the source file and attached after the mesh loads.
+1 GiB, `IMPORT_BATCH_BUDGET_BYTES` groups files into batches of up to 512 MiB of
+file bytes (a batch always takes its first file, so a larger file loads alone),
+and `IMPORT_PARALLELISM` limits concurrent imports. Companion textures for PLY
+and OBJ are located beside the source file and attached after the mesh loads.
 
 The export side lives under `write/` and produces binary STL, binary
 little-endian PLY, and OBJ; `glb_writer` builds a textured GLB in memory for the

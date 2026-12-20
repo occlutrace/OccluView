@@ -27,6 +27,7 @@ pub(in crate::render_thumb) struct ThumbnailFileCacheKey {
     pub(in crate::render_thumb) path: PathBuf,
     pub(in crate::render_thumb) byte_len: u64,
     pub(in crate::render_thumb) modified_nanos: u128,
+    pub(in crate::render_thumb) fingerprint: [u8; 32],
 }
 
 /// Content and extension identity. The path itself is not part of it.
@@ -45,11 +46,16 @@ pub(in crate::render_thumb) struct ThumbnailStreamCacheKey {
 }
 
 impl ThumbnailFileCacheKey {
-    pub(in crate::render_thumb) fn new(path: &Path, metadata: &ThumbnailFileMetadata) -> Self {
+    pub(in crate::render_thumb) fn new(
+        path: &Path,
+        metadata: &ThumbnailFileMetadata,
+        fingerprint: [u8; 32],
+    ) -> Self {
         Self {
             path: path.to_path_buf(),
             byte_len: metadata.byte_len,
             modified_nanos: metadata.modified_nanos,
+            fingerprint,
         }
     }
 }

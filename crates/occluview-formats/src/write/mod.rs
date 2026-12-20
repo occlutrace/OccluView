@@ -284,6 +284,9 @@ fn ensure_format_can_represent(
             "STL export requires a triangle mesh; point clouds are not supported",
         ));
     }
+    if format == MeshWriteFormat::StlBinary && mesh.triangle_count() == 0 {
+        return Err(malformed("STL export requires at least one triangle"));
+    }
     if format == MeshWriteFormat::StlBinary && u32::try_from(mesh.triangle_count()).is_err() {
         return Err(malformed("triangle count exceeds STL limit"));
     }

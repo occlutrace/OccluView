@@ -295,7 +295,16 @@ impl PreviewHandler {
             if !self.source.borrow().is_current(activation) {
                 return Err(source_changed_error());
             }
-            match read_result? {
+            let read = match read_result {
+                Ok(read) => read,
+                Err(error) => {
+                    self.source
+                        .borrow_mut()
+                        .restore_pending_stream(stream, activation);
+                    return Err(error);
+                }
+            };
+            match read {
                 StreamRead::Complete(bytes) => {
                     let state_result = PreviewSceneState::from_bytes(extension.as_deref(), &bytes);
                     if !self.source.borrow().is_current(activation) {
@@ -307,6 +316,9 @@ impl PreviewHandler {
                     oversize = Some(byte_len);
                 }
                 StreamRead::ReadFailed | StreamRead::TimedOut => {
+                    self.source
+                        .borrow_mut()
+                        .restore_pending_stream(stream, activation);
                     return Err(ShellError::Platform(
                         "reading preview stream failed".to_string(),
                     ));

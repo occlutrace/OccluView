@@ -69,6 +69,10 @@ pub(in crate::app) fn selection_batch_status(
                 message_id!("select-splits"),
                 &[("layer", &label(*id)), ("parts", &parts.to_string())],
             ),
+            SelectionBatchRefusal::TextureBudget(id, parts) => locale.tr_with(
+                message_id!("select-texture-budget"),
+                &[("layer", &label(*id)), ("parts", &parts.to_string())],
+            ),
             SelectionBatchRefusal::HistoryBudget => {
                 locale.tr(message_id!("workspace-history-budget"))
             }

@@ -43,12 +43,16 @@ fn fallback_policy_records_the_renderer_class_without_driver_metadata() {
         AdapterPolicy::FallbackOnly,
         RenderDeadline::after(Duration::from_secs(10)),
     ));
-    let error = result.as_ref().err();
-    assert!(
-        error.is_none(),
-        "the GPU test environment provides a fallback adapter: {error:?}"
-    );
-    let Some(offscreen) = result.ok() else { return };
-
+    let offscreen = match result {
+        Ok(offscreen) => offscreen,
+        Err(crate::RenderError::NoAdapter) => {
+            occluview_core::test_support::report_gpu_test_skip(
+                "fallback_policy_records_the_renderer_class_without_driver_metadata",
+                "no GPU adapter",
+            );
+            return;
+        }
+        Err(error) => panic!("fallback renderer initialization failed: {error:?}"),
+    };
     assert_eq!(offscreen.adapter_result(), AdapterResult::Fallback);
 }

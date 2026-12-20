@@ -374,7 +374,7 @@ mod seeded_round_trips {
                     }
                 }
                 if extension == "glb" {
-                    assert_eq!(restored.texture().expect("GLB texture").rgba, [255; 4]);
+                    assert_eq!(restored.texture().expect("GLB texture").rgba(), [255; 4]);
                 }
             }
         }
@@ -440,7 +440,7 @@ mod seeded_round_trips {
             .expect("MTL file");
             std::fs::write(directory.path().join("atlas.png"), png).expect("PNG file");
             let restored = occluview_formats::dispatch::read_file(&obj_path).expect("textured OBJ");
-            assert_eq!(restored.texture().expect("OBJ atlas").rgba, rgba);
+            assert_eq!(restored.texture().expect("OBJ atlas").rgba(), rgba);
             assert_eq!(restored.vertices().len(), source.vertices().len());
             for (actual, expected) in restored.vertices().iter().zip(source.vertices()) {
                 assert_eq!(actual.position, expected.position);
@@ -462,7 +462,7 @@ mod seeded_round_trips {
                     .expect("GLB")
                     .texture()
                     .expect("atlas")
-                    .rgba,
+                    .rgba(),
                 rgba
             );
         }

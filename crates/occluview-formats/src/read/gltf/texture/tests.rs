@@ -88,7 +88,7 @@ fn image_view_reads_a_valid_embedded_image() {
     let texture = resolve_material_texture(&doc, 0, &png)
         .expect("valid view")
         .expect("image");
-    assert_eq!(texture.rgba, [255, 0, 0, 255]);
+    assert_eq!(texture.rgba(), [255, 0, 0, 255]);
 }
 
 #[test]

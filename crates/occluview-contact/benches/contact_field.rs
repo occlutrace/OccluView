@@ -11,10 +11,11 @@ use std::time::Duration;
 
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use occluview_contact::{
-    CLINICAL, ContactLengthUnit, ContactScale, ContactSettings, compute_contact_field,
-    format_contact_value, format_contact_value_in, pack_field_texels,
+    CLINICAL, ContactLengthUnit, ContactReadoutText, ContactScale, ContactSettings,
+    compute_contact_field, format_contact_value_in, pack_field_texels,
 };
 use occluview_geometry::surface::{CancelFlag, Soup};
+use occluview_i18n::NumberFormat;
 
 const PLATE_CELLS: usize = 96;
 const ANTAGONIST_CELLS: usize = 100;
@@ -144,12 +145,19 @@ fn bench_contact_readout(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_secs(1));
     group.measurement_time(Duration::from_secs(5));
+    let text = ContactReadoutText {
+        micrometers: "µm".to_owned(),
+        millimeters: "mm".to_owned(),
+        inches: "in".to_owned(),
+        numbers: NumberFormat::for_tag("en"),
+    };
     group.bench_function(BenchmarkId::new("readout", "format_samples"), |b| {
         b.iter(|| {
             let mut bytes = 0_usize;
             for &value in black_box(&READOUT_SAMPLES) {
-                bytes += format_contact_value(value).len();
-                bytes += format_contact_value_in(value, ContactLengthUnit::Inches).len();
+                bytes +=
+                    format_contact_value_in(value, ContactLengthUnit::Millimeters, &text).len();
+                bytes += format_contact_value_in(value, ContactLengthUnit::Inches, &text).len();
             }
             black_box(bytes)
         });

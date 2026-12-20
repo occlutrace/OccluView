@@ -261,41 +261,6 @@ fn preserves_vertex_color_bytes_and_reports_loss_warnings() {
     assert_eq!(&bytes[color_offset..color_offset + 4], [11, 22, 33, 44]);
 }
 
-/// Sampling an image whose buffer disagrees with its size would index out of bounds and panic.
-#[test]
-fn an_image_whose_pixels_disagree_with_its_size_is_not_baked() {
-    let mut mesh = textured_triangle();
-    mesh.set_texture(MeshTexture {
-        width: 4,
-        height: 4,
-        rgba: vec![0; 8],
-    });
-
-    let mut bytes = Vec::new();
-    let written = crate::write::write_mesh(
-        &mut bytes,
-        &mesh,
-        MeshWriteFormat::PlyBinaryLittleEndian,
-        MeshWriteOptions::default(),
-    )
-    .expect("write ply");
-
-    assert!(
-        written
-            .warnings
-            .contains(&MeshWriteWarning::TextureImageNotWritten),
-        "the operator has to be told the image was dropped"
-    );
-    let header = header_text(&bytes);
-    assert!(
-        !header.contains("OccluViewTexture"),
-        "an unusable image must not be promised:\n{header}"
-    );
-    // Coordinates survive even though the image cannot travel.
-    assert!(!written.warnings.contains(&MeshWriteWarning::UvsNotWritten));
-    assert!(header.contains("property float s"));
-}
-
 /// Textured export: color on vertices, one file, no encoded image.
 #[test]
 fn an_exported_ply_carries_its_colour_on_the_vertices() {

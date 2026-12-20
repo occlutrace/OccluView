@@ -1,6 +1,7 @@
 //! Corner-weighted contact area, clusters, and penetration depth.
 
 use glam::DVec3;
+use occluview_geometry::surface::MIN_DOUBLE_AREA;
 
 use crate::PENETRATION_EPS_MM;
 use crate::components::connected_components;
@@ -77,6 +78,10 @@ pub(crate) fn compute_contact_stats(
             continue;
         }
         let area = triangle_area(first.0, second.0, third.0);
+        // The spatial index drops faces under this doubled area, so they cannot form a contact.
+        if 2.0 * area <= MIN_DOUBLE_AREA {
+            continue;
+        }
         let contribution = area * (to_f64(touching) / 3.0);
         stats.contact_area_mm2 += contribution;
         let centroid = (first.0 + second.0 + third.0) / 3.0;

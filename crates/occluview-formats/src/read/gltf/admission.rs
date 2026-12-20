@@ -153,13 +153,13 @@ pub(super) fn estimate_peak_bytes_with_limit(
                     limit: budget_limit,
                 });
             }
-            Err(retained_bytes::MetadataAdmissionError::Json(error)) => {
-                return Err(malformed(&format!("invalid JSON: {error}")));
+            Err(retained_bytes::MetadataAdmissionError::Json) => {
+                return Err(malformed("invalid JSON"));
             }
         };
 
     let doc: schema::Document = serde_json::from_slice(json_chunk)
-        .map_err(|error| malformed(&format!("invalid JSON: {error}")))?;
+        .map_err(|_| malformed("invalid JSON"))?;
     let largest_primitive = largest_primitive_bytes(&doc);
     let estimate = base_estimate
         .saturating_add(metadata_bytes)

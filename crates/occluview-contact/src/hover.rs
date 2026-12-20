@@ -1,7 +1,7 @@
 //! Surface value readouts and triangle blending.
 
 use crate::narrow::to_f32;
-use crate::{PENETRATION_EPS_MM, field_texture::FIELD_FAR_SENTINEL_MM};
+use crate::PENETRATION_EPS_MM;
 
 /// Side of touch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +43,7 @@ impl ContactReading {
 }
 
 /// Blends corner values at a triangle point, in millimeters; `None` on missing
-/// input, no measured corner, or an invalid blend.
+/// input, an unmeasured corner with non-zero weight, no weighted corner, or an invalid blend.
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],
@@ -54,23 +54,19 @@ pub fn interpolate_field_at_triangle(
     let corners = indices.get(start..start.checked_add(3)?)?;
     let mut sum = 0.0_f64;
     let mut total = 0.0_f64;
-    let mut measured = false;
     for (corner, weight) in corners.iter().zip(barycentric) {
         let vertex = usize::try_from(*corner).ok()?;
         let value = *values.get(vertex)?;
         if !weight.is_finite() || weight == 0.0 {
             continue;
         }
-        let finite = if value.is_finite() {
-            measured = true;
-            value
-        } else {
-            FIELD_FAR_SENTINEL_MM
-        };
-        sum += weight * f64::from(finite);
+        if !value.is_finite() {
+            return None;
+        }
+        sum += weight * f64::from(value);
         total += weight;
     }
-    if !measured || total <= 0.0 {
+    if total <= 0.0 {
         return None;
     }
     let blended = sum / total;

@@ -3,9 +3,11 @@
 use eframe::egui;
 use occluview_contact::{
     ContactLengthUnit, ContactReading, ContactReadingKind, ContactScale, format_contact_value_in,
+    rounds_to_zero,
 };
 
-use super::SceneContext;
+use super::{SceneContext, contact_readout_text};
+use crate::app::state_tool::ContactProbe;
 use crate::contact::{field_value_at, reading_of};
 use crate::ui::theme;
 
@@ -26,9 +28,6 @@ impl SceneContext<'_> {
         if !self.tools.contacts.is_open() || self.tools.contacts.fields().is_empty() {
             return;
         }
-        let Some(pair) = self.tools.contacts.pair() else {
-            return;
-        };
         let Some(pointer) = ctx
             .input(|input| input.pointer.hover_pos())
             .filter(|pos| response.rect.contains(*pos))
@@ -41,35 +40,10 @@ impl SceneContext<'_> {
         if ctx.input(|input| input.pointer.any_down()) {
             return;
         }
-        let (Some(camera), Some(scene)) = (self.render.camera, self.document.scene.as_ref()) else {
+        let Some(probe) = self.contact_probe_at(response.rect, pointer) else {
             return;
         };
-        let mut nearest: Option<(f32, Option<(ContactReading, f64)>)> = None;
-        for layer in [pair.subject, pair.antagonist] {
-            let (Some(entry), Some(field)) = (
-                scene.meshes().iter().find(|entry| entry.id() == layer),
-                self.tools.contacts.field_for(layer),
-            ) else {
-                continue;
-            };
-            let Some(hit) =
-                crate::viewer::pick_layer_hit(&camera, response.rect, pointer, scene, layer)
-            else {
-                continue;
-            };
-            if nearest
-                .as_ref()
-                .is_some_and(|(distance, _)| hit.distance >= *distance)
-            {
-                continue;
-            }
-            let read = field_value_at(&field.signed_mm, entry, hit.triangle_index, hit.point)
-                .and_then(|signed_mm| {
-                    reading_of(signed_mm).map(|reading| (reading, f64::from(signed_mm)))
-                });
-            nearest = Some((hit.distance, read));
-        }
-        let Some((_, Some((reading, signed_mm)))) = nearest else {
+        let Some((reading, signed_mm)) = self.contact_reading_at(&probe) else {
             return;
         };
         let accent = readout_accent(self.tools.contacts.scale(), signed_mm);
@@ -84,6 +58,110 @@ impl SceneContext<'_> {
                 unit: super::contact_length_unit(self.persistence.settings.unit_display),
             },
         );
+    }
+
+    pub(in crate::app) fn show_contact_probe(&self, ui: &mut egui::Ui, viewport: egui::Rect) {
+        let Some(probe) = self.tools.contact_probe else {
+            return;
+        };
+        let Some(camera) = self.render.camera else {
+            return;
+        };
+        let Some((pointer, _)) =
+            crate::viewer::project_world_to_viewport(&camera, viewport, probe.point)
+        else {
+            return;
+        };
+        let Some((reading, signed_mm)) = self.contact_reading_at(&probe) else {
+            return;
+        };
+        let accent = readout_accent(self.tools.contacts.scale(), signed_mm);
+        paint_readout(
+            ui,
+            Readout {
+                pointer,
+                viewport,
+                locale: &self.ui.locale,
+                reading,
+                accent,
+                unit: super::contact_length_unit(self.persistence.settings.unit_display),
+            },
+        );
+    }
+
+    pub(in crate::app) fn handle_contact_probe_key(
+        &mut self,
+        ctx: &egui::Context,
+        viewport: egui::Rect,
+    ) {
+        if !self.tools.contacts.is_open()
+            || self.ui.modal_dialog_open()
+            || self.tools.bridge_split_active()
+        {
+            return;
+        }
+        if !ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::P)) {
+            return;
+        }
+        let pinned = self
+            .tools
+            .contact_probe
+            .filter(|probe| self.contact_reading_at(probe).is_some());
+        if pinned.is_some() {
+            self.tools.contact_probe = None;
+        } else {
+            let probe = ctx
+                .input(|input| input.pointer.latest_pos())
+                .filter(|pos| viewport.contains(*pos))
+                .and_then(|pos| self.contact_probe_at(viewport, pos));
+            match probe {
+                Some(probe) => self.tools.contact_probe = Some(probe),
+                None => {
+                    self.scene_ui.status_message = Some(
+                        self.ui
+                            .locale
+                            .tr(crate::i18n::message_id!("contact-probe-none")),
+                    );
+                }
+            }
+        }
+        ctx.request_repaint();
+    }
+
+    fn contact_probe_at(&self, viewport: egui::Rect, pointer: egui::Pos2) -> Option<ContactProbe> {
+        let pair = self.tools.contacts.pair()?;
+        let (camera, scene) = (self.render.camera?, self.document.scene.as_ref()?);
+        let hit = crate::viewer::pick_scene_hit(&camera, viewport, pointer, scene)?;
+        if hit.layer_id != pair.subject && hit.layer_id != pair.antagonist {
+            return None;
+        }
+        let field = self.tools.contacts.field_for(hit.layer_id)?;
+        Some(ContactProbe {
+            layer: hit.layer_id,
+            revision: field.revision,
+            triangle_index: hit.triangle_index,
+            point: hit.point,
+        })
+    }
+
+    fn contact_reading_at(&self, probe: &ContactProbe) -> Option<(ContactReading, f64)> {
+        let scene = self.document.scene.as_ref()?;
+        let entry = scene
+            .meshes()
+            .iter()
+            .find(|entry| entry.id() == probe.layer)?;
+        let field = self
+            .tools
+            .contacts
+            .field_for(probe.layer)
+            .filter(|field| field.revision == probe.revision)?;
+        let signed_mm = field_value_at(
+            &field.signed_mm,
+            entry,
+            probe.triangle_index,
+            probe.point,
+        )?;
+        reading_of(signed_mm).map(|reading| (reading, f64::from(signed_mm)))
     }
 }
 
@@ -116,6 +194,11 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         ContactReadingKind::Penetration => "+",
         ContactReadingKind::Gap => "−",
     };
+    let sign = if rounds_to_zero(reading.magnitude_mm, unit) {
+        ""
+    } else {
+        sign
+    };
     let label = match reading.kind {
         ContactReadingKind::Penetration => {
             locale.tr(crate::i18n::message_id!("contact-readout-load"))
@@ -124,7 +207,7 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
     };
     let value = format!(
         "{label} {sign}{}",
-        format_contact_value_in(reading.magnitude_mm, unit)
+        format_contact_value_in(reading.magnitude_mm, unit, &contact_readout_text(locale))
     );
 
     let font = egui::FontId::proportional(theme::metrics::FONT_SMALL_PX);

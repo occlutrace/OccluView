@@ -172,16 +172,16 @@ pub(super) fn close_holes_changes_content(report: &MeshEditReport) -> bool {
 pub(super) fn close_holes_in_mesh(
     mesh: &Mesh,
     selection: &FaceSelection,
-    close_holes_limit_mm: Option<f32>,
+    rim_limit: Option<f32>,
 ) -> Result<CoreMeshEditResult, CoreError> {
-    fill_selected_holes_in_mesh(mesh, selection, close_holes_options(close_holes_limit_mm))
+    fill_selected_holes_in_mesh(mesh, selection, close_holes_options(rim_limit))
 }
 
-/// Close Holes options: compacts output and heals cut rims; a millimeter limit caps rim perimeters.
-fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
+/// Close Holes options: compacts output and heals cut rims; `rim_limit` is in mesh units.
+fn close_holes_options(rim_limit: Option<f32>) -> MeshEditOptions {
     MeshEditOptions {
         compact_vertices: true,
-        max_rim_perimeter_mm: close_holes_limit_mm,
+        max_rim_perimeter_mm: rim_limit,
         // Heal jagged cut rims before capping.
         heal_boundary_rims: true,
         ..MeshEditOptions::default()

@@ -179,6 +179,7 @@ impl SceneContext<'_> {
         self.sync_contacts_with_scene(ctx);
         let contact_ui_consumed = self.show_contact_bar(ui, response.rect, ctx);
         self.show_contact_hover(ui, response, ctx);
+        self.show_contact_probe(ui, response.rect);
         let bridge_ui_consumed = self.show_bridge_split_overlay(ui, response, ctx);
         let cut_ui_consumed = self.show_cut_tool_overlay(ui, response.rect, ctx);
         // A click the axis gizmo snapped on never doubles as a measure anchor, align pick
@@ -188,6 +189,7 @@ impl SceneContext<'_> {
         let measure_ui_consumed =
             self.show_measure_tool_overlay(ui, response, axis_snap.is_some(), ctx);
         self.handle_contact_escape(ctx);
+        self.handle_contact_probe_key(ctx, response.rect);
         if let Some(axis) = axis_snap
             && let Some(camera) = self.render.camera.as_mut().filter(|_| input_allowed)
         {

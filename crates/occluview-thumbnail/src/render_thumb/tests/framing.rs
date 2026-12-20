@@ -153,14 +153,7 @@ fn thumbnail_uniform_keeps_vertex_colored_mesh_colors_neutral() {
 #[test]
 fn thumbnail_uniform_ignores_an_unusable_texture() {
     let mut mesh = Mesh::empty();
-    for texture in [
-        MeshTexture::new(0, 0, Vec::new()),
-        MeshTexture {
-            width: 2,
-            height: 2,
-            rgba: vec![1, 2, 3, 4],
-        },
-    ] {
+    for texture in [MeshTexture::new(0, 0, Vec::new())] {
         mesh.set_texture(texture);
         let uniform = rendering::thumbnail_mesh_uniform(&mesh);
         assert_eq!(uniform.has_texture, 0);

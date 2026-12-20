@@ -13,6 +13,7 @@ use glam::Vec3;
 use occluview_core::MeshBuilder;
 
 use crate::error::FormatError;
+use crate::support::polygon::triangulate;
 
 pub(super) fn vertex_line<'a, I>(
     tokens: &mut I,
@@ -97,6 +98,7 @@ where
     let texcoords = data.texcoords;
 
     let mut face_vertices: Vec<u32> = Vec::with_capacity(4);
+    let mut face_points: Vec<Vec3> = Vec::with_capacity(4);
     for (corner, tok) in tokens.enumerate() {
         let mut parts = tok.split('/');
         let v_str = parts.next().unwrap_or("");
@@ -106,7 +108,7 @@ where
             return Err(FormatError::Malformed {
                 format: "OBJ",
                 offset,
-                reason: format!("too many components in face reference {tok:?}"),
+                reason: "too many components in face reference".to_string(),
             });
         }
 
@@ -139,19 +141,21 @@ where
         }
         let h = builder.push_vertex(v);
         face_vertices.push(h);
+        face_points.push(pos);
     }
 
     if face_vertices.len() < 3 {
         return Err(FormatError::Malformed {
             format: "OBJ",
             offset,
-            reason: format!("face with < 3 vertices: {raw:?}"),
+            reason: "face with < 3 vertices".to_string(),
         });
     }
 
-    let f0 = face_vertices[0];
-    for window in face_vertices[1..].windows(2) {
-        builder.push_triangle(f0, window[0], window[1]);
+    let mut triangles = Vec::new();
+    triangulate(&face_points, &mut triangles, "OBJ", offset)?;
+    for [a, b, c] in triangles {
+        builder.push_triangle(face_vertices[a], face_vertices[b], face_vertices[c]);
     }
     Ok(())
 }
@@ -161,19 +165,19 @@ fn resolve_obj_index(
     len: usize,
     offset: usize,
     corner: usize,
-    raw: &str,
+    _raw: &str,
 ) -> Result<usize, FormatError> {
     let n: i64 = s.parse().map_err(|_| FormatError::Malformed {
         format: "OBJ",
         offset,
-        reason: format!("bad index {s:?} in: {raw:?}"),
+        reason: "bad index".to_string(),
     })?;
     // On 32-bit targets narrowing an `i64` index can wrap the length check.
     if usize::try_from(n.unsigned_abs()).is_err() {
         return Err(FormatError::Malformed {
             format: "OBJ",
             offset,
-            reason: format!("index {n} does not fit this platform's usize: {raw:?}"),
+            reason: "index does not fit this platform's usize".to_string(),
         });
     }
     let idx = match n.cmp(&0) {
@@ -183,14 +187,14 @@ fn resolve_obj_index(
                 .ok_or_else(|| FormatError::Malformed {
                     format: "OBJ",
                     offset,
-                    reason: format!("negative index {n} underflows (len={len}): {raw:?}"),
+                    reason: "negative index underflows".to_string(),
                 })?
         }
         std::cmp::Ordering::Equal => {
             return Err(FormatError::Malformed {
                 format: "OBJ",
                 offset,
-                reason: format!("zero is not a valid OBJ index: {raw:?}"),
+                reason: "zero is not a valid OBJ index".to_string(),
             });
         }
     };
@@ -209,7 +213,7 @@ fn resolve_obj_index(
 fn next_finite_coordinate<'a, I>(
     tokens: &mut I,
     offset: usize,
-    raw: &str,
+    _raw: &str,
 ) -> Result<f32, FormatError>
 where
     I: Iterator<Item = &'a str>,
@@ -217,17 +221,17 @@ where
     let tok = tokens.next().ok_or_else(|| FormatError::Malformed {
         format: "OBJ",
         offset,
-        reason: format!("missing number in: {raw:?}"),
+        reason: "missing number".to_string(),
     })?;
     let value = tok.parse::<f32>().map_err(|_| FormatError::Malformed {
         format: "OBJ",
         offset,
-        reason: format!("bad number {tok:?} in: {raw:?}"),
+        reason: "bad number".to_string(),
     })?;
     crate::finite_coordinate(value, "OBJ", offset)
 }
 
-fn parse_color_channel(s: &str, offset: usize, raw: &str) -> Result<u8, FormatError> {
+fn parse_color_channel(s: &str, offset: usize, _raw: &str) -> Result<u8, FormatError> {
     // An integer clamps to `0..=255`; a finite float clamps to `0..=1` and rounds to `0..=255`.
     if let Ok(v) = s.parse::<i32>() {
         return Ok(v.clamp(0, 255) as u8);
@@ -239,7 +243,7 @@ fn parse_color_channel(s: &str, offset: usize, raw: &str) -> Result<u8, FormatEr
     Err(FormatError::Malformed {
         format: "OBJ",
         offset,
-        reason: format!("bad color channel {s:?} in: {raw:?}"),
+        reason: "bad color channel".to_string(),
     })
 }
 

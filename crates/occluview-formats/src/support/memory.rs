@@ -35,8 +35,8 @@ pub(crate) fn estimate_file_peak_bytes(
     Ok(parser_bytes.saturating_add(texture_bytes))
 }
 
-pub(crate) fn estimate_companion_peak_bytes(kind: FormatKind, _bytes: &[u8]) -> u64 {
-    if matches!(kind, FormatKind::Obj | FormatKind::Ply) {
+pub(crate) fn estimate_companion_peak_bytes(sidecar_present: bool) -> u64 {
+    if sidecar_present {
         crate::support::companions::MAX_COMPANION_IMAGE_BYTES.saturating_add(
             crate::support::texture_decode::MAX_TEXTURE_RGBA_BYTES.saturating_mul(2),
         )

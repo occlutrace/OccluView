@@ -1,7 +1,7 @@
 //! Scene actions for the empty-viewport context menu.
 
 use eframe::egui;
-use glam::Affine3A;
+use glam::{Affine3A, Vec3};
 use occluview_core::{SceneMesh, SceneMeshId};
 
 use crate::app::SceneContext;
@@ -51,7 +51,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Return every layer to the identity pose, as one undo step.
+    /// Return every layer to its unit origin (identity, scaled to its units), as one undo step.
     fn reset_layer_positions(&mut self, ctx: &egui::Context) {
         let Some(scene) = self.document.scene.clone() else {
             return;
@@ -63,7 +63,7 @@ impl SceneContext<'_> {
         if next
             .meshes()
             .iter()
-            .all(|entry| entry.transform == Affine3A::IDENTITY)
+            .all(|entry| entry.transform == unit_origin(entry))
         {
             self.scene_ui.status_message =
                 Some(self.ui.locale.tr(message_id!("scene-already-origin")));
@@ -82,11 +82,12 @@ impl SceneContext<'_> {
         let moved: Vec<SceneMeshId> = next
             .meshes()
             .iter()
-            .filter(|entry| entry.transform != Affine3A::IDENTITY)
+            .filter(|entry| entry.transform != unit_origin(entry))
             .map(SceneMesh::id)
             .collect();
         for entry in next.meshes_mut() {
-            entry.transform = Affine3A::IDENTITY;
+            let origin = unit_origin(entry);
+            entry.transform = origin;
         }
         let finish = self
             .document
@@ -112,6 +113,11 @@ impl SceneContext<'_> {
         self.scene_ui.status_message = Some(status);
         ctx.request_repaint();
     }
+}
+
+/// Placement a layer returns to: identity, scaled by its confirmed units.
+fn unit_origin(entry: &SceneMesh) -> Affine3A {
+    Affine3A::from_scale(Vec3::splat(entry.mesh_units_to_mm()))
 }
 
 #[cfg(test)]

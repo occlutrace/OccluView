@@ -14,8 +14,8 @@ pub fn infer_thumbnail_format(
         .map(normalize_extension)
         .filter(|ext| !ext.is_empty());
     match probe(extension.as_deref(), bytes) {
-        Ok(FormatKind::Threemf) => unsupported("3mf"),
-        Ok(FormatKind::Gltf) if !bytes.starts_with(b"glTF") => unsupported("gltf"),
+        Ok(FormatKind::Threemf) => Err(FormatError::Unsupported),
+        Ok(FormatKind::Gltf) if !bytes.starts_with(b"glTF") => Err(FormatError::Unsupported),
         Ok(kind) => Ok(kind),
         Err(error) => {
             if looks_like_obj_text(bytes) {
@@ -28,12 +28,6 @@ pub fn infer_thumbnail_format(
 
 fn normalize_extension(extension: &str) -> String {
     extension.trim_start_matches('.').to_ascii_lowercase()
-}
-
-fn unsupported(extension: &str) -> Result<FormatKind, FormatError> {
-    Err(FormatError::Unsupported {
-        extension: extension.to_string(),
-    })
 }
 
 fn looks_like_obj_text(bytes: &[u8]) -> bool {

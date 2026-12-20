@@ -168,6 +168,13 @@ impl SceneMesh {
         self.import_units
     }
 
+    /// Millimeters per mesh-local unit; a confirmed layer's placement carries the same scale.
+    #[inline]
+    #[must_use]
+    pub fn mesh_units_to_mm(&self) -> f32 {
+        self.import_units.scale_to_mm
+    }
+
     /// Bounds captured before unit scaling, falling back to the current mesh bounds.
     #[must_use]
     pub fn import_bbox(&self) -> Aabb {

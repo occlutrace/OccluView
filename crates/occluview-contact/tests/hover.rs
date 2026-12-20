@@ -74,14 +74,11 @@ fn a_triangle_blends_its_corners_the_way_the_shader_does() {
     assert_eq!(corner, -0.2);
 
     let mixed_values = [NO_CONTACT_MM, -0.1, 0.0];
-    let blended = interpolate_field_at_triangle(&mixed_values, &indices, 0, [0.5, 0.5, 0.0])
-        .expect("two corners are measured");
-    let expected = (FIELD_FAR_SENTINEL_MM - 0.1) / 2.0;
-    assert!(
-        (blended - expected).abs() < 1e-6,
-        "an unmeasured corner enters as the finite sentinel: {blended} against {expected}"
+    assert_eq!(
+        interpolate_field_at_triangle(&mixed_values, &indices, 0, [0.5, 0.5, 0.0]),
+        None,
+        "an unmeasured corner with weight has no reading, not the far sentinel"
     );
-    assert!(blended.is_finite(), "a NaN here would poison the readout");
 }
 
 #[test]

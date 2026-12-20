@@ -116,7 +116,7 @@ fn file_preflight_returns_only_file_metadata_and_cache_identity() {
     assert_eq!(plan.metadata, expected_metadata);
     assert_eq!(
         plan.cache_key,
-        ThumbnailFileCacheKey::new(&path, &expected_metadata),
+        cache::test_support::thumbnail_file_cache_key(&path, &expected_metadata),
         "preflight owns cache identity; the request object owns the deadline"
     );
     drop(fs::remove_file(path));

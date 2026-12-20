@@ -19,6 +19,7 @@ occluview-core = { workspace = true }
 thiserror      = { workspace = true }
 rayon          = { workspace = true }
 glam           = { workspace = true }
+earcutr        = { workspace = true }
 serde          = { workspace = true }
 serde_json     = { workspace = true }
 tracing        = { workspace = true }

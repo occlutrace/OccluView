@@ -73,6 +73,13 @@ impl<S> DeferredSource<S> {
         Some((stream, extension, self.token()))
     }
 
+    #[cfg(windows)]
+    pub(crate) fn restore_pending_stream(&mut self, stream: S, token: SourceToken) {
+        if self.is_current(token) {
+            self.pending_stream = Some(stream);
+        }
+    }
+
     pub(crate) fn clear_all(&mut self) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();

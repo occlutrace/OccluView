@@ -85,13 +85,19 @@ pub(crate) fn parse_args() -> StartupArgs {
     parse_args_from(std::env::args_os().skip(1))
 }
 
-/// Distinct lowercase extensions of `files`, sorted.
+/// Distinct lowercase extensions of `files`, sorted; names outside the open list become `other`.
 pub(crate) fn file_extensions(files: &[PathBuf]) -> Vec<String> {
     let mut extensions: Vec<String> = files
         .iter()
         .filter_map(|path| path.extension())
-        .filter_map(OsStr::to_str)
-        .map(str::to_ascii_lowercase)
+        .map(|extension| {
+            let lower = extension.to_string_lossy().to_ascii_lowercase();
+            if occluview_formats::V1_OPEN_EXTENSIONS.contains(&lower.as_str()) {
+                lower
+            } else {
+                "other".to_owned()
+            }
+        })
         .collect();
     extensions.sort();
     extensions.dedup();

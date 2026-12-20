@@ -249,8 +249,8 @@ fn sculpt_commit_preserves_authored_vertex_rows_at_coincident_positions() {
     assert_eq!(rebuilt.indices(), indices);
     assert_eq!(rebuilt.name(), source.name());
     assert_eq!(
-        rebuilt.texture().map(|texture| &texture.rgba),
-        source.texture().map(|texture| &texture.rgba)
+        rebuilt.texture().map(|texture| texture.rgba()),
+        source.texture().map(|texture| texture.rgba())
     );
     assert_ne!(rebuilt.topology_id(), source.topology_id());
     assert_ne!(rebuilt.geometry_id(), source.geometry_id());

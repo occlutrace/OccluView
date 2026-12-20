@@ -52,14 +52,23 @@ jobs:
           name: fuzz-corpus-${{ matrix.target }}
           path: fuzz/corpus/${{ matrix.target }}
           retention-days: 14
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - name: Detect fuzz crash artifacts
+        id: crash
         if: failure()
+        run: |
+          if find fuzz/artifacts -type f -print -quit 2>/dev/null | grep -q .; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure() && steps.crash.outputs.found == 'true'
         with:
           name: fuzz-artifacts-${{ matrix.target }}
           path: fuzz/artifacts/
           retention-days: 14
       - name: Open or update fuzz crash issue
-        if: failure()
+        if: failure() && steps.crash.outputs.found == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |

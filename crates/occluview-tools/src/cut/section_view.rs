@@ -257,7 +257,8 @@ impl SectionView {
         needs_render
     }
 
-    pub(super) fn mark_dirty(&mut self) {
+    /// Mark the slice stale so the next frame re-renders it.
+    pub fn mark_dirty(&mut self) {
         if self.current_frame.is_some() {
             self.slice_ready = false;
             self.needs_render = self.wants_offscreen_slice();

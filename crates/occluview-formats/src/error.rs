@@ -37,12 +37,10 @@ pub enum FormatError {
     },
 
     /// Archive entry path escapes the archive root.
-    #[error("unsafe path in {format}: {path} attempts directory traversal")]
+    #[error("unsafe path in {format}: an entry attempts directory traversal")]
     UnsafePath {
         /// Reader name for operator messages.
         format: &'static str,
-        /// Entry path as written in the archive.
-        path: String,
     },
 
     /// File exceeds the byte limit this build reads.
@@ -65,12 +63,9 @@ pub enum FormatError {
         limit: u64,
     },
 
-    /// No reader matches the file extension.
-    #[error("unsupported format (extension={extension:?})")]
-    Unsupported {
-        /// Lowercase, without leading dot.
-        extension: String,
-    },
+    /// No reader matches the file name or its content.
+    #[error("unsupported format")]
+    Unsupported,
 
     /// Format was recognized but this build does not read it.
     #[error("{format} was recognized but not read: {reason}")]

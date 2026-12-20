@@ -23,6 +23,7 @@ struct AdmittedInput {
     path: PathBuf,
     bytes: FileBytes,
     kind: FormatKind,
+    sidecar: Option<PathBuf>,
 }
 
 fn import_batches(sizes: &[u64], budget: u64, parallelism: usize) -> Vec<std::ops::Range<usize>> {
@@ -178,17 +179,27 @@ fn admit_batch(
     for (path, bytes) in inputs {
         let kind = probe_kind(bytes.extension(), bytes.as_slice())
             .map_err(|error| (path.clone(), error))?;
+        let sidecar = crate::support::companions::locate(
+            &path,
+            crate::support::companions::LocateKind::for_kind(kind),
+            bytes.as_slice(),
+        )
+        .map_err(|error| (path.clone(), error))?;
         let input_bytes = u64::try_from(bytes.as_slice().len()).unwrap_or(u64::MAX);
         let reserved_bytes =
             current_scene_bytes.saturating_add(raw_batch_bytes.saturating_sub(input_bytes));
         let estimate = estimate_file_peak_bytes(kind, bytes.as_slice(), reserved_bytes)
             .map_err(|error| (path.clone(), error))?
             .saturating_add(crate::support::memory::estimate_companion_peak_bytes(
-                kind,
-                bytes.as_slice(),
+                sidecar.is_some(),
             ));
         estimated_batch_bytes = estimated_batch_bytes.saturating_add(estimate);
-        admitted.push(AdmittedInput { path, bytes, kind });
+        admitted.push(AdmittedInput {
+            path,
+            bytes,
+            kind,
+            sidecar,
+        });
     }
     let total_estimate = current_scene_bytes.saturating_add(estimated_batch_bytes);
     check_estimate(total_estimate).map_err(|error| (first_path, error))?;
@@ -199,12 +210,10 @@ fn parse_batch(admitted: Vec<AdmittedInput>) -> Vec<PathResult<LoadedMesh>> {
     admitted
         .into_par_iter()
         .map(|input| {
-            let atlas = crate::support::companions::find(
-                &input.path,
-                crate::support::companions::LocateKind::for_kind(input.kind),
-                input.bytes.as_slice(),
-            )
-            .map_err(|error| (input.path.clone(), error))?;
+            let atlas = input
+                .sidecar
+                .as_deref()
+                .and_then(crate::support::companions::load);
             let mut loaded = dispatch_by_kind_loaded_admitted(
                 input.kind,
                 input.bytes.as_slice(),

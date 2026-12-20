@@ -210,9 +210,7 @@ fn error_class_separates_deadline_renderer_format_and_platform_errors() {
             ErrorClass::Renderer,
         ),
         (
-            ShellError::Format(occluview_formats::FormatError::Unsupported {
-                extension: "xyz".to_string(),
-            }),
+            ShellError::Format(occluview_formats::FormatError::Unsupported),
             ErrorClass::Format,
         ),
         (

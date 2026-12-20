@@ -18,22 +18,9 @@ pub(crate) const MAX_COMPANION_IMAGE_BYTES: u64 = 64 << 20;
 
 const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 
-/// Find and decode the texture this mesh names beside itself; absent or unusable yields `Ok(None)`.
-///
-/// # Errors
-/// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
-pub(crate) fn find(
-    path: &Path,
-    kind: LocateKind,
-    bytes: &[u8],
-) -> Result<Option<MeshTexture>, FormatError> {
-    let Some(image) = locate(path, kind, bytes)? else {
-        return Ok(None);
-    };
-    let Ok(image_bytes) = read_file_bytes_any_extension(&image, MAX_COMPANION_IMAGE_BYTES) else {
-        return Ok(None);
-    };
-    Ok(decode_embedded_raster(&image_bytes, "texture beside the mesh").ok())
+pub(crate) fn load(image: &Path) -> Option<MeshTexture> {
+    let image_bytes = read_file_bytes_any_extension(image, MAX_COMPANION_IMAGE_BYTES).ok()?;
+    decode_embedded_raster(&image_bytes, "texture beside the mesh").ok()
 }
 
 /// Attach `atlas` unless the mesh already has a texture or has no UVs.
@@ -46,7 +33,15 @@ pub(crate) fn attach(mesh: &mut Mesh, atlas: Option<MeshTexture>) {
     }
 }
 
-fn locate(path: &Path, kind: LocateKind, bytes: &[u8]) -> Result<Option<PathBuf>, FormatError> {
+/// Path of the existing image this mesh names beside itself, or `None`.
+///
+/// # Errors
+/// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
+pub(crate) fn locate(
+    path: &Path,
+    kind: LocateKind,
+    bytes: &[u8],
+) -> Result<Option<PathBuf>, FormatError> {
     let bytes = crate::strip_utf8_bom(bytes);
     // A command-line relative path has an empty parent; its files are in the working directory.
     let directory = match path.parent() {
@@ -132,10 +127,10 @@ fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, Forma
     Ok(None)
 }
 
-fn unsupported_material(property: &str) -> FormatError {
+fn unsupported_material() -> FormatError {
     FormatError::Deferred {
         format: "OBJ material",
-        reason: format!("unsupported material property {property}; appearance cannot be preserved"),
+        reason: "unsupported material property; appearance cannot be preserved".to_string(),
     }
 }
 
@@ -151,16 +146,16 @@ pub(crate) fn validate_material_properties(lines: &[&str]) -> Result<(), FormatE
                         .iter()
                         .any(|value| value.parse::<f64>().ok() != Some(1.0)) =>
             {
-                return Err(unsupported_material("Kd"));
+                return Err(unsupported_material());
             }
             Some("map_Kd") => validate_map_properties(&tokens[1..])?,
             Some("d") if tokens.len() != 2 || tokens[1].parse::<f64>().ok() != Some(1.0) => {
-                return Err(unsupported_material("d"));
+                return Err(unsupported_material());
             }
             Some("Tr") if tokens.len() != 2 || tokens[1].parse::<f64>().ok() != Some(0.0) => {
-                return Err(unsupported_material("Tr"));
+                return Err(unsupported_material());
             }
-            Some("map_d") => return Err(unsupported_material("map_d")),
+            Some("map_d") => return Err(unsupported_material()),
             _ => {}
         }
     }
@@ -179,7 +174,7 @@ fn validate_map_properties(mut tokens: &[&str]) -> Result<(), FormatError> {
                 || tokens[0].parse::<f64>().ok() != Some(0.0)
                 || tokens[1].parse::<f64>().ok() != Some(1.0)
             {
-                return Err(unsupported_material(option));
+                return Err(unsupported_material());
             }
             tokens = &tokens[2..];
             continue;
@@ -187,7 +182,7 @@ fn validate_map_properties(mut tokens: &[&str]) -> Result<(), FormatError> {
         let expected = match option {
             "-s" => 1.0,
             "-o" | "-t" => 0.0,
-            _ => return Err(unsupported_material(option)),
+            _ => return Err(unsupported_material()),
         };
         let mut count = 0;
         while count < 3 {
@@ -195,13 +190,13 @@ fn validate_map_properties(mut tokens: &[&str]) -> Result<(), FormatError> {
                 break;
             };
             if value.partial_cmp(&expected) != Some(std::cmp::Ordering::Equal) {
-                return Err(unsupported_material(option));
+                return Err(unsupported_material());
             }
             tokens = &tokens[1..];
             count += 1;
         }
         if count == 0 {
-            return Err(unsupported_material(option));
+            return Err(unsupported_material());
         }
     }
     Ok(())

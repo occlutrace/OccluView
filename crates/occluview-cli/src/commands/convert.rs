@@ -4,7 +4,6 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use anyhow::{Result, anyhow};
-use occluview_formats::write::normalize_output_path;
 
 use crate::export;
 use crate::{take_file_or_usage, take_path_argument};
@@ -26,8 +25,7 @@ pub(crate) fn cmd_convert(args: &mut impl Iterator<Item = OsString>) -> Result<(
         }
     }
 
-    let output =
-        normalize_output_path(output.ok_or_else(|| anyhow!("convert: missing -o <output-path>"))?);
+    let output = output.ok_or_else(|| anyhow!("convert: missing -o <output-path>"))?;
     let (format, report) = export::convert_file(&input, &output)?;
     export::print_write_warnings(&report);
     eprintln!(

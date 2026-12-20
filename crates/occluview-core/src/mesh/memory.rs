@@ -12,7 +12,7 @@ impl Mesh {
         let texture_bytes = self
             .texture
             .as_ref()
-            .map_or(0, |texture| texture.rgba.capacity());
+            .map_or(0, |texture| texture.allocation_bytes());
         let estimated_bvh_bytes = if self.kind == MeshKind::TriangleMesh && !self.indices.is_empty()
         {
             TriangleBvh::peak_memory_bytes_for_triangles(self.triangle_count())
@@ -43,7 +43,7 @@ impl Mesh {
             total = total.saturating_add(Self::gpu_buffer_capacity_bytes(wireframe_bytes));
         }
         if let Some(texture) = &self.texture {
-            total = total.saturating_add(u64::try_from(texture.rgba.len()).unwrap_or(u64::MAX));
+            total = total.saturating_add(u64::try_from(texture.rgba().len()).unwrap_or(u64::MAX));
         }
         total
     }

@@ -66,13 +66,6 @@ impl From<&EditVertex> for Vertex {
     }
 }
 
-fn mesh_has_uvs(buffers: &MeshEditBuffers) -> bool {
-    buffers
-        .vertices
-        .iter()
-        .any(|vertex| vertex.uv != [0.0, 0.0])
-}
-
 fn source_texture(source: &Mesh) -> Option<MeshTexture> {
     source.texture().cloned()
 }
@@ -152,7 +145,6 @@ fn rebuild_mesh_from_edit_buffers(
     policy: RebuildPolicy,
 ) -> Result<Mesh, CoreError> {
     let texture = source_texture(source);
-    let has_uvs = mesh_has_uvs(&buffers);
 
     let mut mesh = match buffers.topology {
         MeshTopology::PointCloud => {
@@ -174,7 +166,10 @@ fn rebuild_mesh_from_edit_buffers(
         }
     };
 
-    if let Some(texture) = texture.filter(|_| policy.keeps_texture_without_uvs() || has_uvs) {
+    mesh.inherit_uv_channel(source);
+    if let Some(texture) =
+        texture.filter(|_| policy.keeps_texture_without_uvs() || mesh.has_uvs())
+    {
         mesh.set_texture(texture);
     }
 

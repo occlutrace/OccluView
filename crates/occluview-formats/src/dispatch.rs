@@ -12,7 +12,9 @@ pub use crate::read::{
     read_file_loaded_shaded, read_file_loaded_shaded_with_limit, read_file_shaded, read_files,
     read_files_with_memory_budget, read_opened_file_bytes_with_limit,
 };
-use crate::support::memory::{check_estimate, estimate_file_peak_bytes};
+use crate::support::memory::{
+    check_estimate, estimate_companion_peak_bytes, estimate_file_peak_bytes,
+};
 use crate::units::{UnitInterpretation, policy_for};
 
 /// Read `bytes` as `kind` with reconstructed shading.
@@ -43,20 +45,19 @@ pub fn dispatch_file_bytes_loaded_shaded_with_companions(
     bytes: &FileBytes,
     shading: crate::MeshShading,
 ) -> Result<LoadedMesh, FormatError> {
-    let mut atlas = None;
-    let mut loaded = dispatch_by_extension_loaded_with_companions(
-        bytes.extension(),
+    let kind = probe_kind(bytes.extension(), bytes.as_slice())?;
+    let sidecar = crate::support::companions::locate(
+        path,
+        crate::support::companions::LocateKind::for_kind(kind),
         bytes.as_slice(),
-        shading,
-        &mut |kind| {
-            atlas = crate::support::companions::find(
-                path,
-                crate::support::companions::LocateKind::for_kind(kind),
-                bytes.as_slice(),
-            )?;
-            Ok(atlas.is_some())
-        },
     )?;
+    let file_estimate = estimate_file_peak_bytes(kind, bytes.as_slice(), 0)?;
+    check_estimate(file_estimate.saturating_add(estimate_companion_peak_bytes(sidecar.is_some())))?;
+    let atlas = sidecar
+        .as_deref()
+        .and_then(crate::support::companions::load);
+    let mut loaded =
+        dispatch_by_kind_loaded_admitted(kind, bytes.as_slice(), shading, atlas.is_some())?;
     crate::support::companions::attach(&mut loaded.mesh, atlas);
     Ok(loaded)
 }
@@ -149,37 +150,7 @@ pub fn dispatch_by_extension_loaded(
     bytes: &[u8],
     shading: crate::MeshShading,
 ) -> Result<LoadedMesh, FormatError> {
-    dispatch_by_extension_loaded_inner(extension, bytes, shading, None)
-}
-
-fn dispatch_by_extension_loaded_with_companions(
-    extension: &str,
-    bytes: &[u8],
-    shading: crate::MeshShading,
-    find_atlas: &mut dyn FnMut(FormatKind) -> Result<bool, FormatError>,
-) -> Result<LoadedMesh, FormatError> {
-    dispatch_by_extension_loaded_inner(extension, bytes, shading, Some(find_atlas))
-}
-
-fn dispatch_by_extension_loaded_inner(
-    extension: &str,
-    bytes: &[u8],
-    shading: crate::MeshShading,
-    find_atlas: Option<&mut dyn FnMut(FormatKind) -> Result<bool, FormatError>>,
-) -> Result<LoadedMesh, FormatError> {
-    let kind = probe_kind(extension, bytes)?;
-    let file_estimate = estimate_file_peak_bytes(kind, bytes, 0)?;
-    let companion_estimate = if find_atlas.is_some() {
-        crate::support::memory::estimate_companion_peak_bytes(kind, bytes)
-    } else {
-        0
-    };
-    check_estimate(file_estimate.saturating_add(companion_estimate))?;
-    let atlas_beside = match find_atlas {
-        Some(find) => find(kind)?,
-        None => false,
-    };
-    dispatch_by_kind_loaded_admitted(kind, bytes, shading, atlas_beside)
+    dispatch_by_kind_loaded(probe_kind(extension, bytes)?, bytes, shading)
 }
 
 pub(crate) fn probe_kind(extension: &str, bytes: &[u8]) -> Result<FormatKind, FormatError> {

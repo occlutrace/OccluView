@@ -13,16 +13,14 @@ use crate::error::FormatError;
 /// Read the default scene into a mesh.
 pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh, FormatError> {
     if doc.asset.version != "2.0" {
-        return Err(malformed(&format!(
-            "unsupported glTF asset version {:?} (only 2.0)",
-            doc.asset.version
-        )));
+        return Err(malformed(
+            "unsupported glTF asset version (only 2.0)",
+        ));
     }
     if !doc.extensions_required.is_empty() {
-        return Err(malformed(&format!(
-            "required glTF extensions are unsupported: {}",
-            doc.extensions_required.join(", ")
-        )));
+        return Err(malformed(
+            "required glTF extensions are unsupported",
+        ));
     }
     if doc
         .accessors

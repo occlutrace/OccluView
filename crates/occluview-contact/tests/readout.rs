@@ -1,7 +1,27 @@
 //! Readout formatting for contact magnitudes: the micrometer and millimeter
 //! thresholds, inch conversion, and placeholders for missing values.
 
-use occluview_contact::{ContactLengthUnit, format_contact_value, format_contact_value_in};
+use occluview_contact::{
+    ContactLengthUnit, ContactReadoutText, format_contact_value_in as contact_in,
+};
+use occluview_i18n::NumberFormat;
+
+fn text() -> ContactReadoutText {
+    ContactReadoutText {
+        micrometers: "µm".to_owned(),
+        millimeters: "mm".to_owned(),
+        inches: "in".to_owned(),
+        numbers: NumberFormat::for_tag("en"),
+    }
+}
+
+fn format_contact_value(magnitude_mm: f64) -> String {
+    contact_in(magnitude_mm, ContactLengthUnit::Millimeters, &text())
+}
+
+fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> String {
+    contact_in(magnitude_mm, unit, &text())
+}
 
 #[test]
 fn a_readout_is_spelled_in_the_units_a_technician_writes() {

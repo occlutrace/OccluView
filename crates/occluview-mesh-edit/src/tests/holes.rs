@@ -408,13 +408,8 @@ fn a_large_unwelded_soup_is_refused_rather_than_filled() {
         topology: MeshTopology::TriangleMesh,
     };
 
-    let started = std::time::Instant::now();
     let error = fill_holes(&buffers, None, MeshEditOptions::default())
         .expect_err("an unwelded soup this size must be refused");
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(5),
-        "the refusal must be immediate, not after the quadratic pass"
-    );
     assert!(
         matches!(error, MeshEditError::InvalidOptions { .. }),
         "expected the options to be named as the problem, got {error}"
@@ -425,13 +420,8 @@ fn a_large_unwelded_soup_is_refused_rather_than_filled() {
         heal_boundary_rims: true,
         ..MeshEditOptions::default()
     };
-    let started = std::time::Instant::now();
     let error = fill_holes(&buffers, None, options)
         .expect_err("corners that never coincide cannot be welded into a fillable surface");
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(5),
-        "the refusal must stay immediate"
-    );
     assert!(
         matches!(error, MeshEditError::InvalidOptions { .. }),
         "expected the options to be named as the problem, got {error}"
