@@ -501,8 +501,8 @@ impl SceneContext<'_> {
         }
 
         // The unit scale is left out of the rigid pose; measurement scales positions back to mm.
-        let unit_free = moving.transform
-            * Affine3A::from_scale(Vec3::splat(moving.mesh_units_to_mm().recip()));
+        let unit_free =
+            moving.transform * Affine3A::from_scale(Vec3::splat(moving.mesh_units_to_mm().recip()));
         let rigid_pose = Rigid::from_affine(&unit_free);
         if kind == AlignJobKind::Measure && rigid_pose.is_none() {
             self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-scaled")));

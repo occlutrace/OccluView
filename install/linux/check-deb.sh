@@ -140,7 +140,6 @@ for deb in "$@"; do
   require_path "$root" "usr/share/doc/occluview/NOTICE"
   require_path "$root" "usr/share/doc/occluview/THIRD-PARTY-NOTICES.md"
   require_path "$root" "usr/share/doc/occluview/THIRD-PARTY-NOTICES-NATIVE.md"
-  require_path "$root" "usr/share/doc/occluview/docs/measurements.md"
 
   gzip -t "$root/usr/share/doc/occluview/changelog.gz"
   gzip -t "$root/usr/share/man/man1/occluview.1.gz"

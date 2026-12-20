@@ -40,7 +40,6 @@ features = ["Win32_Storage_FileSystem"]
 zip = { workspace = true }
 occluview-core = { workspace = true, features = ["test-support"] }
 proptest = { workspace = true }
-criterion = { workspace = true }
 tempfile = "3.27.0"
 # Production reads PNG/JPEG only; BMP is enabled in tests to prove that the
 # byte-level allowlist refuses a valid, decodable BMP.
@@ -50,8 +49,3 @@ image = { workspace = true, features = ["bmp"] }
 name = "smoke_real_files"
 path = "examples/smoke_real_files.rs"
 
-[[bench]]
-name = "format_read"
-harness = false
-
-# 3MF is deferred: dispatch returns `FormatError::Deferred`.

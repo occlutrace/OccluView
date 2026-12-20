@@ -238,7 +238,10 @@ fn plan_layer_edit(
             let split_bytes =
                 copy_bytes.saturating_mul(u64::try_from(components.len()).unwrap_or(u64::MAX));
             if split_bytes > *texture_headroom {
-                return Ok(Err(SelectionBatchRefusal::TextureBudget(layer_id, components.len())));
+                return Ok(Err(SelectionBatchRefusal::TextureBudget(
+                    layer_id,
+                    components.len(),
+                )));
             }
             *texture_headroom -= split_bytes;
             let split = split_selection_into_meshes(&source.mesh, &components)?;

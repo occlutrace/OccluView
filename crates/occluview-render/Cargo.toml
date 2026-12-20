@@ -28,8 +28,4 @@ image     = { workspace = true }
 occluview-contact = { workspace = true }
 pollster  = { workspace = true }
 naga      = { workspace = true }
-criterion = { workspace = true }
 
-[[bench]]
-name = "render"
-harness = false

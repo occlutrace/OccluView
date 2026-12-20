@@ -142,11 +142,6 @@ version = "=0.14.0"
 reason = "earcutr 0.5 requires itertools 0.14 while egui 0.36 requires 0.15"
 
 [[bans.skip]]
-name = "itertools"
-version = "=0.13.0"
-reason = "criterion 0.8.2 (dev-only benchmarks) requires itertools 0.13 beside earcutr and egui"
-
-[[bans.skip]]
 name = "linux-raw-sys"
 version = "=0.4.15"
 reason = "winit 0.30's calloop stack retains rustix 0.38 beside current rustix 1"

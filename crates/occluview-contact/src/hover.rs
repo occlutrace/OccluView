@@ -1,7 +1,7 @@
 //! Surface value readouts and triangle blending.
 
-use crate::narrow::to_f32;
 use crate::PENETRATION_EPS_MM;
+use crate::narrow::to_f32;
 
 /// Side of touch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

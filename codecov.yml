@@ -15,7 +15,6 @@ coverage:
 ignore:
   - "fuzz/**"
   - "build/**"
-  - "crates/*/benches/**"
   - "crates/**/tests/**"
   - "crates/**/tests.rs"
   - "crates/**/test_support.rs"

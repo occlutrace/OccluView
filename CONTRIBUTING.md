@@ -38,22 +38,12 @@ mypy
 typos
 reuse lint
 lychee --no-progress --accept 200,204,206,301,302,403,429 \
-  './*.md' './docs/**/*.md' './crates/**/*.md'
+  './*.md' './crates/**/*.md'
 ```
-
-Architecture decisions are recorded in [docs/adr/](docs/adr/README.md).
 
 `scripts/check-commit-messages.py` checks the latest commit unless
 `COMMIT_BASE_SHA` and `COMMIT_HEAD_SHA` name a commit range.
 
-The benchmark suite uses Criterion and runs in release mode on a quiet machine:
-
-```bash
-cargo bench --workspace --all-features --locked --bench '*'
-python3 scripts/render-benchmarks.py --markdown docs/benchmarks.md
-```
-
-Measured numbers and machine details live in [docs/benchmarks.md](docs/benchmarks.md).
 The pull-request coverage job writes `lcov.info` and `coverage.json` artifacts
 and uploads the same report to Codecov. The baseline is measured with
 `cargo llvm-cov --workspace --lib --locked --lcov --output-path lcov.info`:
@@ -209,17 +199,6 @@ crate names; keep those lists complete when a variant is added.
 For behavior changes, add or update tests. Prefer behavioral assertions over
 source-text checks. Keep performance thresholds tied to a reproducible
 measurement.
-
-The opt-in private acceptance harness lives under
-`crates/occluview-align/tests/` (`private_acceptance/main.rs` and its
-`private-acceptance.md` contract) and runs through
-`scripts/validate-private-acceptance.sh` against a maintainer-supplied manifest
-and private corpus outside the public repository. Public CI has no corpus or
-manifest, so the acceptance test is marked `#[ignore]` and is skipped by
-ordinary `cargo test` runs, while the manifest, path, and receipt validation
-tests in the same target still run. Supplying `OCCLUVIEW_PRIVATE_MANIFEST` and
-`OCCLUVIEW_PRIVATE_CORPUS` to the script is the only way the acceptance test
-executes.
 
 GPU tests that cannot run report `SKIPPED (<reason>): <test name>` on stderr and
 return; a missing adapter uses the reason `no GPU adapter`. Setting

@@ -155,12 +155,7 @@ impl SceneContext<'_> {
             .contacts
             .field_for(probe.layer)
             .filter(|field| field.revision == probe.revision)?;
-        let signed_mm = field_value_at(
-            &field.signed_mm,
-            entry,
-            probe.triangle_index,
-            probe.point,
-        )?;
+        let signed_mm = field_value_at(&field.signed_mm, entry, probe.triangle_index, probe.point)?;
         reading_of(signed_mm).map(|reading| (reading, f64::from(signed_mm)))
     }
 }

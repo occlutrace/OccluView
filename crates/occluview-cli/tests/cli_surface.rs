@@ -227,8 +227,11 @@ fn convert_keeps_an_explicit_repeated_terminal_extension() {
     let directory = tempfile::tempdir().expect("temporary directory");
     std::fs::write(directory.path().join("scan.obj"), triangle_obj()).expect("write OBJ fixture");
     std::fs::create_dir(directory.path().join("exports")).expect("create export directory");
-    std::fs::write(directory.path().join("exports/upper.stl"), b"short destination")
-        .expect("seed short destination");
+    std::fs::write(
+        directory.path().join("exports/upper.stl"),
+        b"short destination",
+    )
+    .expect("seed short destination");
 
     let output = run(
         directory.path(),

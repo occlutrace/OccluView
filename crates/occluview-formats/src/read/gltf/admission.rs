@@ -158,8 +158,8 @@ pub(super) fn estimate_peak_bytes_with_limit(
             }
         };
 
-    let doc: schema::Document = serde_json::from_slice(json_chunk)
-        .map_err(|_| malformed("invalid JSON"))?;
+    let doc: schema::Document =
+        serde_json::from_slice(json_chunk).map_err(|_| malformed("invalid JSON"))?;
     let largest_primitive = largest_primitive_bytes(&doc);
     let estimate = base_estimate
         .saturating_add(metadata_bytes)

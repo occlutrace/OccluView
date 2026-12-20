@@ -19,14 +19,8 @@ rayon = { workspace = true }
 occluview-geometry = { workspace = true }
 
 [dev-dependencies]
-# Test-only: reads private acceptance fixtures through the formats dispatcher.
-occluview-formats = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 proptest = { workspace = true }
-criterion = { workspace = true }
 
-[[bench]]
-name = "registration"
-harness = false

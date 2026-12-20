@@ -69,7 +69,7 @@ repair a mesh or export a single layer.
 
 OccluView reads STL, PLY, OBJ and OFF coordinates as millimeters. If a GLB
 shows a unit warning, confirm meters or millimeters in the layer menu before
-measuring. The [contact map](docs/measurements.md#contacts) shows gaps and
+measuring. The contact map shows gaps and
 overlaps between surfaces. It does not measure bite force.
 
 ## Installation
@@ -81,7 +81,7 @@ overlaps between surfaces. It does not measure bite force.
 - **macOS 14+ on Apple silicon** — Build from source or check [Releases](https://github.com/occlutrace/OccluView/releases)
   for an optional signed and notarized package.
 
-OccluView [verifies update signatures](docs/adr/0003-offer-only-signed-updates.md)
+OccluView [verifies update signatures](SECURITY.md)
 and asks before downloading an installer.
 
 ## Build from source
@@ -113,7 +113,7 @@ occluview-cli close-holes scan.stl -o repaired.stl --limit-mm 2
 
 ## Project
 
-[Architecture](ARCHITECTURE.md) · [Design decisions](docs/adr/README.md) · [Measurements](docs/measurements.md) · [Benchmarks](docs/benchmarks.md) · [Changelog](CHANGELOG.md)<br>
+[Architecture](ARCHITECTURE.md) · [Changelog](CHANGELOG.md)<br>
 [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/occlutrace/OccluView/issues) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
 [Apache License 2.0](LICENSE) · [Third-party notices](docs/legal/THIRD-PARTY-NOTICES.md) · [OccluTrace](https://occlutrace.ai)

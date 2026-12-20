@@ -26,8 +26,4 @@ rayon     = { workspace = true }
 occluview-geometry = { workspace = true }
 
 [dev-dependencies]
-criterion = { workspace = true }
 
-[[bench]]
-name = "mesh_bvh"
-harness = false

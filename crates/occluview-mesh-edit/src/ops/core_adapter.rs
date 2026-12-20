@@ -167,8 +167,7 @@ fn rebuild_mesh_from_edit_buffers(
     };
 
     mesh.inherit_uv_channel(source);
-    if let Some(texture) =
-        texture.filter(|_| policy.keeps_texture_without_uvs() || mesh.has_uvs())
+    if let Some(texture) = texture.filter(|_| policy.keeps_texture_without_uvs() || mesh.has_uvs())
     {
         mesh.set_texture(texture);
     }

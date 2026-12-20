@@ -179,7 +179,8 @@ impl SceneContext<'_> {
     fn apply_best_fit(&mut self, found: &AlignmentSearchResult) {
         if found.input_check != InputCheck::Complete {
             self.tools.align.pending_fit = None;
-            self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-fail-unvalidated")));
+            self.tools.align.status =
+                Some(self.ui.locale.tr(message_id!("align-fail-unvalidated")));
             return;
         }
         let Some(best) = found.candidates.first() else {

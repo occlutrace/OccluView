@@ -30,7 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The thumbnail cache key includes a content fingerprint.
 - GPU error recovery stays available while a dialog is open, Bridge Split slice requests are
   re-armed after a failed render, and interactive Preview waits for the GPU with a deadline.
-- Scheduled Benchmarks run only the Criterion targets and the texture fuzz dictionary parses.
+- The texture fuzz dictionary parses, so the scheduled fuzz run starts.
+
+### Removed
+
+- The Criterion benchmark suite, its nightly workflow and the benchmark and measurement
+  documents, the architecture decision records, and the private acceptance harness.
 
 ## [1.2.4] - 2026-12-16
 

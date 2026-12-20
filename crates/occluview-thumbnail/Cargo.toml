@@ -24,8 +24,4 @@ sha2              = { workspace = true }
 
 [dev-dependencies]
 occluview-core = { workspace = true, features = ["test-support"] }
-criterion = { workspace = true }
 
-[[bench]]
-name = "thumbnail"
-harness = false

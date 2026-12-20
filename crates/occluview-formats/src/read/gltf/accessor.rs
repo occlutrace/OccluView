@@ -19,7 +19,9 @@ pub(super) fn read_f32_vec3(
 ) -> Result<Vec<[f32; 3]>, FormatError> {
     let acc = accessor(doc, acc_idx)?;
     if acc.component_type != 5126 {
-        return Err(malformed("FLOAT (5126) required, got an unsupported component_type"));
+        return Err(malformed(
+            "FLOAT (5126) required, got an unsupported component_type",
+        ));
     }
     if acc.element_type != "VEC3" {
         return Err(malformed("VEC3 required, got an unsupported element type"));

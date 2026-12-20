@@ -5,8 +5,8 @@ use occluview_contact::{ContactStats, format_contact_value_in};
 use occluview_core::SceneMeshId;
 
 use super::SceneContext;
-use super::{contact_length_unit, contact_readout_text};
 use super::status_hint_key;
+use super::{contact_length_unit, contact_readout_text};
 use crate::app::workspace::id::SceneKey;
 use crate::contact::antagonist_candidates;
 use crate::contact::state::{ContactPair, ContactStatus};
@@ -230,11 +230,7 @@ fn paint_stats(
         ),
         (
             message_id!("contact-stats-deepest"),
-            format_contact_value_in(
-                stats.deepest_mm,
-                depth_unit,
-                &contact_readout_text(locale),
-            ),
+            format_contact_value_in(stats.deepest_mm, depth_unit, &contact_readout_text(locale)),
         ),
         (
             message_id!("contact-stats-balance"),

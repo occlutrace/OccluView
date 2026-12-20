@@ -32,7 +32,14 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
         positions.push(position);
         builder.push_vertex(Vertex::at(position));
     }
-    read_ascii_faces(&mut lexer, f_count, v_count, bytes.len(), &positions, &mut builder)?;
+    read_ascii_faces(
+        &mut lexer,
+        f_count,
+        v_count,
+        bytes.len(),
+        &positions,
+        &mut builder,
+    )?;
 
     match lexer.next_token() {
         Ok(_) => return Err(malformed_ascii("data remains after the declared elements")),

@@ -20,9 +20,7 @@ pub use law::{
     CLINICAL, ContactLaw, ContactScale, LOAD_MAX_MM, LOAD_MIN_MM, MAX_CONTACT_STOPS, StopTable,
     TIGHTNESS,
 };
-pub use readout::{
-    ContactLengthUnit, ContactReadoutText, format_contact_value_in, rounds_to_zero,
-};
+pub use readout::{ContactLengthUnit, ContactReadoutText, format_contact_value_in, rounds_to_zero};
 pub use stats::ContactStats;
 
 /// No measurement; infinite so it is never mistaken for one.
