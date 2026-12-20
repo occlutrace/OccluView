@@ -115,7 +115,7 @@ fn mislabeled_extension_falls_back_to_magic() {
 #[test]
 fn unknown_extension_is_unsupported() {
     let res = dispatch_by_extension("xyz", &[0u8; 4]);
-    assert!(matches!(res, Err(FormatError::Unsupported { .. })));
+    assert!(matches!(res, Err(FormatError::Unsupported)));
 }
 
 #[test]

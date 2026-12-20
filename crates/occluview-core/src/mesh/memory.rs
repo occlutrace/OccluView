@@ -12,7 +12,7 @@ impl Mesh {
         let texture_bytes = self
             .texture
             .as_ref()
-            .map_or(0, |texture| texture.allocation_bytes());
+            .map_or(0, super::texture::MeshTexture::allocation_bytes);
         let estimated_bvh_bytes = if self.kind == MeshKind::TriangleMesh && !self.indices.is_empty()
         {
             TriangleBvh::peak_memory_bytes_for_triangles(self.triangle_count())

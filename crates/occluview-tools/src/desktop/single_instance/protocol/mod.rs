@@ -539,11 +539,13 @@ fn decode_native_path(bytes: &[u8]) -> Result<PathBuf> {
     }
     #[cfg(windows)]
     {
-        if bytes.len() % 2 != 0 {
+        if !bytes.len().is_multiple_of(2) {
             request_error!("single-instance UTF-16 path has an odd byte length");
         }
         let units = bytes
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
             .collect::<Vec<_>>();
         Ok(PathBuf::from(std::ffi::OsString::from_wide(&units)))

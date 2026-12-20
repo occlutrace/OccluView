@@ -6,7 +6,7 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 use super::bounded_capacity;
 use crate::error::FormatError;
-use crate::support::polygon::triangulate;
+use crate::support::polygon::FaceTriangulator;
 
 /// Read ASCII OFF bytes; any BOM is already stripped.
 pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
@@ -23,23 +23,14 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
         .from_input_of(bytes.len());
     let mut lexer = Lexer::new(lines, bytes.len());
 
-    let mut positions = Vec::with_capacity(bounded_capacity::<Vec3>(v_count, bytes.len()));
     for _ in 0..v_count {
         let x = lexer.next_f32()?;
         let y = lexer.next_f32()?;
         let z = lexer.next_f32()?;
         let position = Vec3::new(x, y, z);
-        positions.push(position);
         builder.push_vertex(Vertex::at(position));
     }
-    read_ascii_faces(
-        &mut lexer,
-        f_count,
-        v_count,
-        bytes.len(),
-        &positions,
-        &mut builder,
-    )?;
+    read_ascii_faces(&mut lexer, f_count, v_count, bytes.len(), &mut builder)?;
 
     match lexer.next_token() {
         Ok(_) => return Err(malformed_ascii("data remains after the declared elements")),
@@ -107,11 +98,9 @@ fn read_ascii_faces(
     f_count: usize,
     v_count: usize,
     data_len: usize,
-    positions: &[Vec3],
     builder: &mut MeshBuilder,
 ) -> Result<(), FormatError> {
-    let mut triangles = Vec::new();
-    let mut points: Vec<Vec3> = Vec::new();
+    let mut triangulator = FaceTriangulator::default();
     for _ in 0..f_count {
         let n = lexer.next_u32()? as usize;
         if n < 3 {
@@ -127,12 +116,7 @@ fn read_ascii_faces(
             super::validate_face_index(idx, k, v_count)?;
             idxs.push(idx);
         }
-        points.clear();
-        points.extend(idxs.iter().map(|&idx| positions[idx as usize]));
-        triangulate(&points, &mut triangles, "OFF (ascii)", 0)?;
-        for &[a, b, c] in &triangles {
-            builder.push_triangle(idxs[a], idxs[b], idxs[c]);
-        }
+        triangulator.push_face(builder, &idxs, "OFF (ascii)", 0)?;
     }
     Ok(())
 }

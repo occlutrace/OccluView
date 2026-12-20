@@ -11,7 +11,7 @@ use windows::Win32::System::Registry::{
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
 use windows::core::{HSTRING, PCWSTR, h};
 
-/// Rewrite owned mesh type names under HKCU and HKLM and broadcast SHCNE_ASSOCCHANGED;
+/// Rewrite owned mesh type names under HKCU and HKLM and broadcast `SHCNE_ASSOCCHANGED`;
 /// absent or unwritable keys are skipped.
 pub fn notify_shell_associations_changed() {
     refresh_owned_type_names();
@@ -38,7 +38,7 @@ fn refresh_owned_type_names() {
             let path = HSTRING::from(format!("Software\\Classes\\{progid}"));
             let mut key = HKEY::default();
             // SAFETY: valid path and output handle; existing owned keys only.
-            let status = unsafe { RegOpenKeyExW(root, &path, None, KEY_SET_VALUE, &mut key) };
+            let status = unsafe { RegOpenKeyExW(root, &path, None, KEY_SET_VALUE, &raw mut key) };
             if status.0 != 0 {
                 continue;
             }

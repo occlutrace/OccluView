@@ -8,7 +8,7 @@ fn variant_name(error: &FormatError) -> &'static str {
         FormatError::UnsafePath { .. } => "UnsafePath",
         FormatError::TooLarge { .. } => "TooLarge",
         FormatError::MemoryBudgetExceeded { .. } => "MemoryBudgetExceeded",
-        FormatError::Unsupported { .. } => "Unsupported",
+        FormatError::Unsupported => "Unsupported",
         FormatError::Deferred { .. } => "Deferred",
         FormatError::Core(_) => "Core",
         FormatError::Io(_) => "Io",

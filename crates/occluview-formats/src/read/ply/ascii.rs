@@ -13,7 +13,7 @@ use super::FaceTexCoords;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
 use super::plan::FieldPlan;
 use crate::error::FormatError;
-use crate::support::polygon::triangulate;
+use crate::support::polygon::FaceTriangulator;
 
 /// Read an ASCII PLY using the requested vertex shading mode.
 pub(super) fn read_shaded(
@@ -41,7 +41,6 @@ pub(super) fn read_shaded(
     // Elements are read in declaration order; face texcoord lists apply after all rows.
     let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
     let data_len = parsed.data.len();
-    let mut positions = Vec::new();
     for element in &parsed.elements {
         match element.name.as_str() {
             "vertex" => {
@@ -51,17 +50,9 @@ pub(super) fn read_shaded(
                     &mut builder,
                     parsed.flip_uv_v,
                     data_len,
-                    &mut positions,
                 )?;
             }
-            "face" => read_faces(
-                &mut tokens,
-                element,
-                &mut builder,
-                &mut uvs,
-                data_len,
-                &positions,
-            )?,
+            "face" => read_faces(&mut tokens, element, &mut builder, &mut uvs, data_len)?,
             other => skip_element(&mut tokens, element, other, data_len)?,
         }
     }
@@ -91,7 +82,6 @@ fn read_vertices<'a, I>(
     builder: &mut MeshBuilder,
     flip_v: bool,
     data_len: usize,
-    positions: &mut Vec<Vec3>,
 ) -> Result<(), FormatError>
 where
     I: Iterator<Item = &'a str>,
@@ -115,7 +105,6 @@ where
             let tok = tokens.next().ok_or(truncated(data_len))?;
             apply_scalar(tok, *ty, *route, &mut fields)?;
         }
-        positions.push(Vec3::from_array(fields.position));
         let mut v = Vertex::at(Vec3::from_array(fields.position));
         if has_nonzero_normal(&fields.normal) {
             v = v.with_normal(Vec3::from_array(fields.normal));
@@ -165,7 +154,6 @@ fn read_faces<'a, I>(
     builder: &mut MeshBuilder,
     uvs: &mut FaceTexCoords,
     data_len: usize,
-    positions: &[Vec3],
 ) -> Result<(), FormatError>
 where
     I: Iterator<Item = &'a str>,
@@ -202,8 +190,7 @@ where
 
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
-    let mut triangles: Vec<[usize; 3]> = Vec::with_capacity(2);
-    let mut points: Vec<Vec3> = Vec::with_capacity(4);
+    let mut triangulator = FaceTriangulator::default();
     let mut ignored = VertexFields::default();
     let texcoord_prop_idx = element
         .properties
@@ -230,18 +217,7 @@ where
                 for _ in 0..n {
                     corners.push(read_u32_token(tokens, *elem_ty, data_len)?);
                 }
-                if n >= 3 {
-                    points.clear();
-                    points.extend(
-                        corners
-                            .iter()
-                            .map(|&c| positions.get(c as usize).copied().unwrap_or(Vec3::ZERO)),
-                    );
-                    triangulate(&points, &mut triangles, "PLY (ascii)", 0)?;
-                    for &[a, b, c] in &triangles {
-                        builder.push_triangle(corners[a], corners[b], corners[c]);
-                    }
-                }
+                triangulator.push_face(builder, &corners, "PLY (ascii)", 0)?;
             } else if Some(i) == texcoord_prop_idx {
                 for _ in 0..n {
                     coords.push(read_texcoord_token(tokens, *elem_ty, data_len)?);
@@ -254,7 +230,7 @@ where
             }
         }
         if texcoord_prop_idx.is_some() {
-            uvs.face(&corners, &coords, &triangles)?;
+            uvs.face(&corners, &coords, triangulator.triangles())?;
         }
     }
     Ok(())

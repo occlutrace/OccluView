@@ -153,12 +153,10 @@ fn thumbnail_uniform_keeps_vertex_colored_mesh_colors_neutral() {
 #[test]
 fn thumbnail_uniform_ignores_an_unusable_texture() {
     let mut mesh = Mesh::empty();
-    for texture in [MeshTexture::new(0, 0, Vec::new())] {
-        mesh.set_texture(texture);
-        let uniform = rendering::thumbnail_mesh_uniform(&mesh);
-        assert_eq!(uniform.has_texture, 0);
-        assert_tint_eq(uniform.tint, DEFAULT_UNTEXTURED_MESH_TINT);
-    }
+    mesh.set_texture(MeshTexture::new(0, 0, Vec::new()));
+    let uniform = rendering::thumbnail_mesh_uniform(&mesh);
+    assert_eq!(uniform.has_texture, 0);
+    assert_tint_eq(uniform.tint, DEFAULT_UNTEXTURED_MESH_TINT);
 }
 
 /// Facet normals are axis aligned; a welded average would not be.

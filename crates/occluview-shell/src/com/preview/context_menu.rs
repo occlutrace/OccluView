@@ -208,11 +208,11 @@ impl PreviewHandler {
 
         // TPM_RETURNCMD packs the id into BOOL; ids are positive, 0 means none.
         let selected_id = u32::try_from(selection.0).unwrap_or(0);
-        if selected_id != 0 {
-            if let Some(command) = PreviewMenuCommand::from_id(selected_id) {
-                // Best-effort preview command, the context-menu path has no error channel.
-                let _ = self.run_menu_command(hwnd, command);
-            }
+        if selected_id != 0
+            && let Some(command) = PreviewMenuCommand::from_id(selected_id)
+        {
+            // Best-effort preview command, the context-menu path has no error channel.
+            let _ = self.run_menu_command(hwnd, command);
         }
     }
 

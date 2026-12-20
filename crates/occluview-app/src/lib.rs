@@ -41,7 +41,7 @@ pub use bootstrap::main_entry;
 
 pub(crate) use startup::{StartupArgs, file_extensions, parse_args};
 
-/// Windows AppUserModelID for the process, jump list, and installer shortcut.
+/// Windows `AppUserModelID` for the process, jump list, and installer shortcut.
 #[cfg(windows)]
 pub(crate) use occluview_tools::APP_USER_MODEL_ID;
 

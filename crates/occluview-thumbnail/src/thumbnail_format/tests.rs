@@ -184,6 +184,6 @@ fn unread_containers_are_rejected_without_an_extension_hint() {
 fn unknown_input_is_rejected() {
     assert!(matches!(
         infer_thumbnail_format(None, b"not a mesh"),
-        Err(FormatError::Unsupported { .. })
+        Err(FormatError::Unsupported)
     ));
 }

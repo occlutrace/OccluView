@@ -29,7 +29,7 @@ fn threemf_stream_is_rejected_before_rendering() {
     );
     assert!(matches!(
         res,
-        Err(ThumbnailError::Format(FormatError::Unsupported { .. }))
+        Err(ThumbnailError::Format(FormatError::Unsupported))
     ));
 }
 

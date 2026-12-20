@@ -175,16 +175,12 @@ struct Readout<'a> {
     unit: ContactLengthUnit,
 }
 
-fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
-    let Readout {
-        pointer,
-        viewport,
-        locale,
-        reading,
-        accent,
-        unit,
-    } = readout;
-    // Displayed sign marks depth; the field stores gaps as positive.
+/// Label, sign and value of a reading; the field stores gaps as positive, depth is shown with `+`.
+fn readout_text(
+    locale: &crate::i18n::LocaleManager,
+    reading: ContactReading,
+    unit: ContactLengthUnit,
+) -> String {
     let sign = match reading.kind {
         ContactReadingKind::Penetration => "+",
         ContactReadingKind::Gap => "−",
@@ -200,10 +196,22 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         }
         ContactReadingKind::Gap => locale.tr(crate::i18n::message_id!("contact-readout-gap")),
     };
-    let value = format!(
+    format!(
         "{label} {sign}{}",
         format_contact_value_in(reading.magnitude_mm, unit, &contact_readout_text(locale))
-    );
+    )
+}
+
+fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
+    let Readout {
+        pointer,
+        viewport,
+        locale,
+        reading,
+        accent,
+        unit,
+    } = readout;
+    let value = readout_text(locale, reading, unit);
 
     let font = egui::FontId::proportional(theme::metrics::FONT_SMALL_PX);
     let galley = ui

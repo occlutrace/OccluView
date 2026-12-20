@@ -37,7 +37,7 @@ pub(super) fn placeholder_kind_for_error(error: &ThumbnailError) -> PlaceholderK
             | FormatError::Truncated { .. }
             | FormatError::Malformed { .. }
             | FormatError::Core(_) => PlaceholderKind::Corrupt,
-            FormatError::Unsupported { .. }
+            FormatError::Unsupported
             | FormatError::Deferred { .. }
             | FormatError::UnsafePath { .. }
             | FormatError::TooLarge { .. }

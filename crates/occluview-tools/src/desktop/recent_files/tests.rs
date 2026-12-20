@@ -313,13 +313,13 @@ fn native_windows_utf16_round_trip_without_splitting_a_scene_group() {
     use std::os::windows::ffi::OsStringExt;
 
     let native_path = PathBuf::from(OsString::from_wide(&[
-        b'u' as u16,
-        b'p' as u16,
+        u16::from(b'u'),
+        u16::from(b'p'),
         0xd800,
-        b'.' as u16,
-        b's' as u16,
-        b't' as u16,
-        b'l' as u16,
+        u16::from(b'.'),
+        u16::from(b's'),
+        u16::from(b't'),
+        u16::from(b'l'),
     ]));
     let unicode_path = PathBuf::from(r"C:\cases\lower.stl");
     let mut recent = RecentFiles::new(3);
@@ -360,13 +360,13 @@ fn native_serialization_keeps_scene_pairs_whole_at_the_entry_limit() {
         use std::ffi::OsString;
         use std::os::windows::ffi::OsStringExt;
         PathBuf::from(OsString::from_wide(&[
-            b's' as u16,
-            b'c' as u16,
+            u16::from(b's'),
+            u16::from(b'c'),
             0xd800,
-            b'.' as u16,
-            b's' as u16,
-            b't' as u16,
-            b'l' as u16,
+            u16::from(b'.'),
+            u16::from(b's'),
+            u16::from(b't'),
+            u16::from(b'l'),
         ]))
     };
     let scene = vec![native_path, PathBuf::from("lower.stl")];

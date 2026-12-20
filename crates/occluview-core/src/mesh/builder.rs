@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
+use glam::Vec3;
+
 use super::{Mesh, Vertex};
 use crate::error::CoreError;
 
@@ -155,6 +157,16 @@ impl MeshBuilder {
                 }
             }
         }
+    }
+
+    /// Position of a vertex pushed earlier, `None` when the index is out of range or the vertex
+    /// was dropped over budget.
+    #[inline]
+    #[must_use]
+    pub fn vertex_position(&self, index: u32) -> Option<Vec3> {
+        self.vertices
+            .get(index as usize)
+            .map(|vertex| Vec3::from_array(vertex.position))
     }
 
     /// Append one triangle; over the byte budget it is dropped and finalization fails.

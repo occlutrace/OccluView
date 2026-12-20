@@ -203,10 +203,10 @@ fn handle_nc_create(hwnd: HWND, lparam: LPARAM) -> LRESULT {
 }
 
 fn handle_nc_destroy(hwnd: HWND) {
-    if let Some(handler) = preview_handler_from_hwnd(hwnd) {
-        if handler.preview_hwnd.get() == hwnd {
-            handler.preview_hwnd.set(HWND::default());
-        }
+    if let Some(handler) = preview_handler_from_hwnd(hwnd)
+        && handler.preview_hwnd.get() == hwnd
+    {
+        handler.preview_hwnd.set(HWND::default());
     }
     // SAFETY: clearing the slot this wndproc set at WM_NCCREATE.
     unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) };

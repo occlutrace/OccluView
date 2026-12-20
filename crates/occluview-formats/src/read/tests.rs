@@ -126,10 +126,7 @@ fn read_file_missing_extension_is_unsupported() {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("noext");
     std::fs::write(&path, b"x").expect("write");
-    assert!(matches!(
-        read_file(&path),
-        Err(FormatError::Unsupported { .. })
-    ));
+    assert!(matches!(read_file(&path), Err(FormatError::Unsupported)));
 }
 
 #[test]
@@ -139,7 +136,7 @@ fn read_file_bytes_missing_extension_is_unsupported() {
     std::fs::write(&path, b"x").expect("write");
     assert!(matches!(
         read_file_bytes(&path),
-        Err(FormatError::Unsupported { .. })
+        Err(FormatError::Unsupported)
     ));
 }
 

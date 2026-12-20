@@ -2,6 +2,8 @@
 
 use glam::{DVec3, Vec3};
 
+use occluview_core::MeshBuilder;
+
 use crate::error::FormatError;
 
 /// Triangulates `points` into `out`, keeping the face outline and winding.
@@ -43,8 +45,8 @@ pub(crate) fn triangulate(
         offset,
         reason: "polygon face cannot be triangulated".to_string(),
     })?;
-    for ear in ears.chunks_exact(3) {
-        let mut tri = [ear[0], ear[1], ear[2]];
+    for &[a, b, c] in ears.as_chunks::<3>().0 {
+        let mut tri = [a, b, c];
         if (at(tri[1]) - at(tri[0]))
             .cross(at(tri[2]) - at(tri[0]))
             .dot(normal)
@@ -55,4 +57,43 @@ pub(crate) fn triangulate(
         out.push(tri);
     }
     Ok(())
+}
+
+/// Reusable buffers for triangulating faces whose corners index vertices already in a builder.
+#[derive(Default)]
+pub(crate) struct FaceTriangulator {
+    points: Vec<Vec3>,
+    triangles: Vec<[usize; 3]>,
+}
+
+impl FaceTriangulator {
+    /// Pushes the triangles of the face with corner indices `corners` into `builder`.
+    pub(crate) fn push_face(
+        &mut self,
+        builder: &mut MeshBuilder,
+        corners: &[u32],
+        format: &'static str,
+        offset: usize,
+    ) -> Result<(), FormatError> {
+        self.triangles.clear();
+        if corners.len() < 3 {
+            return Ok(());
+        }
+        self.points.clear();
+        self.points.extend(
+            corners
+                .iter()
+                .map(|&corner| builder.vertex_position(corner).unwrap_or(Vec3::ZERO)),
+        );
+        triangulate(&self.points, &mut self.triangles, format, offset)?;
+        for &[a, b, c] in &self.triangles {
+            builder.push_triangle(corners[a], corners[b], corners[c]);
+        }
+        Ok(())
+    }
+
+    /// Triangles of the last face, as indices into its corners.
+    pub(crate) fn triangles(&self) -> &[[usize; 3]] {
+        &self.triangles
+    }
 }

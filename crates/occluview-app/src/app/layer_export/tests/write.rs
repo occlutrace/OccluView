@@ -88,7 +88,7 @@ fn write_layer_export_reports_a_missing_layer_at_the_largest_index_without_overf
 }
 
 #[test]
-fn write_layer_export_uses_current_edited_mesh_snapshot() -> Result<()> {
+fn write_layer_export_refuses_an_edited_mesh_without_triangles() -> Result<()> {
     let mut scene = exportable_scene()?;
     let layer_id = scene.meshes()[0].id();
     let selection = FaceSelection::new(vec![true]);
@@ -106,19 +106,14 @@ fn write_layer_export_uses_current_edited_mesh_snapshot() -> Result<()> {
         action: LayerContextAction::ExportLayer,
     };
 
-    let report = write_layer_export_to_path(&scene, request, &path, &LocaleManager::for_tests())?;
-
-    assert_eq!(report.format, MeshWriteFormat::StlBinary);
-    assert!(path.exists());
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 0);
-    let bytes = std::fs::read(&path)?;
-    assert!(bytes.len() >= 84, "binary stl header should exist");
-    let Ok(count_bytes) = <[u8; 4]>::try_from(&bytes[80..84]) else {
-        return Err(anyhow::anyhow!("could not read binary stl triangle count"));
-    };
-    let triangle_count = u32::from_le_bytes(count_bytes);
-    assert_eq!(triangle_count, 0);
-    drop(std::fs::remove_file(path));
+    let error = write_layer_export_to_path(&scene, request, &path, &LocaleManager::for_tests())
+        .expect_err("an STL without triangles is refused");
+    assert!(
+        format!("{error:#}").contains("at least one triangle"),
+        "the refusal names the cause: {error:#}"
+    );
+    assert!(!path.exists(), "a refused export leaves no file behind");
     Ok(())
 }
 
