@@ -16,7 +16,7 @@ $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]:
 $diagnosticDirectory = Join-Path $localLow "OccluView\diagnostics"
 $eventLog = Join-Path $diagnosticDirectory "shell-events.jsonl"
 $legacyLog = Join-Path $diagnosticDirectory "preview-failures.jsonl"
-$availableLogs = @($eventLog, $legacyLog) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
+$availableLogs = @(@($eventLog, $legacyLog) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
 if ($availableLogs.Count -eq 0) {
     throw "No OccluView shell diagnostic log was found for the current user."
 }

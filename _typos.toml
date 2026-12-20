@@ -15,7 +15,9 @@ nd = "nd"
 Ot = "Ot"
 Paeth = "Paeth"
 parm = "parm"
+sice = "sice"
 
 [default.extend-words]
 Ot = "Ot"
+sice = "sice"
 unparseable = "unparseable"
