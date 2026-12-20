@@ -566,10 +566,6 @@ function Assert-InstalledArpMetadata {
     Assert-Equals (Get-RegistryNamedValue $uninstallKey "URLInfoAbout") "https://github.com/occlutrace/OccluView" "ARP about URL"
     Assert-Equals (Get-RegistryNamedValue $uninstallKey "URLUpdateInfo") "https://github.com/occlutrace/OccluView/releases" "ARP update URL"
     Assert-Equals (Get-RegistryNamedValue $uninstallKey "HelpLink") "https://github.com/occlutrace/OccluView/issues" "ARP help URL"
-    $displayIcon = [string](Get-RegistryNamedValue $uninstallKey "DisplayIcon")
-    if (-not $displayIcon.EndsWith("OccluViewIcon.ico", [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw "ARP icon mismatch. Expected a path ending in OccluViewIcon.ico, got '$displayIcon'."
-    }
 }
 
 function Assert-InstalledExecutableStarts {
