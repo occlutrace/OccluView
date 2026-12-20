@@ -346,7 +346,7 @@
             <RegistryKey Root="HKLM" Key="Software\Classes\SystemFileAssociations\.glb\shell\OccluView.Edit\command">
               <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]occluview.exe&quot; &quot;%1&quot;" />
             </RegistryKey>
-            <RegistryKey Root="HKLM" Key="Software\Classes\Applications\occluview.exe">
+            <RegistryKey Root="HKLM" Key="Software\Classes\Applications\occluview.exe" ForceDeleteOnUninstall="yes">
               <RegistryValue Type="string" Value="$(var.ProductName)" />
               <RegistryValue Name="FriendlyAppName" Type="string" Value="$(var.ProductName)" />
             </RegistryKey>
