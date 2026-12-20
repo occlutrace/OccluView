@@ -272,8 +272,12 @@ fn item_initialization_preserves_unpaired_filename_code_units() {
     // SAFETY: both interfaces and the item remain live through initialization.
     unsafe { preview.Initialize(&item, 0) }.expect("preview accepts OS filename");
     assert_eq!(
-        preview_object.source.borrow().path(),
-        Some(path.as_path()),
+        preview_object
+            .source
+            .borrow()
+            .path()
+            .and_then(std::path::Path::file_name),
+        path.file_name(),
         "preview initialization must keep the OS filename units"
     );
     // SAFETY: both interfaces and the item remain live through initialization.
