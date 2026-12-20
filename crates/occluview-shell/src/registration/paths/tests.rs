@@ -17,5 +17,5 @@ fn app_exe_path_requires_the_executable_beside_the_dll() {
     fs::write(dir.join(crate::APP_EXE_NAME), b"exe").expect("exe fixture should be written");
     assert_eq!(app_exe_path(&dll), sibling_path(&dll, crate::APP_EXE_NAME));
 
-    let _ = fs::remove_dir_all(&dir);
+    drop(fs::remove_dir_all(&dir));
 }

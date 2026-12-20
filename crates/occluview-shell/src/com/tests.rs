@@ -2,7 +2,7 @@ use std::sync::atomic::Ordering;
 
 use windows::Win32::Foundation::E_POINTER;
 use windows::Win32::System::Com::IClassFactory;
-use windows::core::{BOOL, GUID, HSTRING};
+use windows::core::{GUID, HSTRING};
 
 use super::{
     DllGetClassObject, OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_PREVIEW_GUID, OCCLUVIEW_THUMBNAIL_CLSID,
@@ -31,7 +31,7 @@ fn com_entry_returns_the_fallback_when_the_body_panics() {
 #[test]
 fn clsid_strings_match_the_guids_the_server_answers() {
     fn guid_from_clsid(clsid: &str) -> GUID {
-        let digits: String = clsid.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+        let digits: String = clsid.chars().filter(char::is_ascii_hexdigit).collect();
         GUID::from_u128(u128::from_str_radix(&digits, 16).expect("32 hex digits"))
     }
 
@@ -51,14 +51,14 @@ fn thumbnail_server_lock_keeps_the_dll_loaded() {
     let factory: IClassFactory = ThumbnailProvider::new().into();
     let before = SERVER_LOCKS.load(Ordering::Acquire);
     // SAFETY: the object is live and the flag is a plain COM BOOL.
-    unsafe { factory.LockServer(BOOL(1)) }.expect("lock server");
+    unsafe { factory.LockServer(true) }.expect("lock server");
     assert_eq!(
         SERVER_LOCKS.load(Ordering::Acquire),
         before + 1,
         "LockServer(TRUE) must hold the DLL"
     );
     // SAFETY: the lock above is released exactly once.
-    unsafe { factory.LockServer(BOOL(0)) }.expect("unlock server");
+    unsafe { factory.LockServer(false) }.expect("unlock server");
     assert_eq!(
         SERVER_LOCKS.load(Ordering::Acquire),
         before,

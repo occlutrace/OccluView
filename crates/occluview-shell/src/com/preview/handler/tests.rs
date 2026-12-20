@@ -44,7 +44,7 @@ impl IShellItem_Impl for ReentrantItem_Impl {
         (self.this.initialize_new_source)();
         let path = [111_u16, 108, 100, 46, 111, 98, 106, 0];
         // SAFETY: COM allocation holds all UTF-16 units, including NUL.
-        let allocation = unsafe { CoTaskMemAlloc(std::mem::size_of_val(&path)) }.cast::<u16>();
+        let allocation = unsafe { CoTaskMemAlloc(size_of_val(&path)) }.cast::<u16>();
         if allocation.is_null() {
             return Err(e_fail());
         }
@@ -236,7 +236,7 @@ fn initialize_with_file_rejects_a_null_path() {
     let object = ComObject::new(PreviewHandler::new());
     let initialize: IInitializeWithFile = object.to_interface();
     // SAFETY: null is the rejected input under test.
-    assert!(unsafe { initialize.Initialize(&PCWSTR::null(), 0) }.is_err());
+    assert!(unsafe { initialize.Initialize(PCWSTR::null(), 0) }.is_err());
     assert!(object.source.borrow().path().is_none());
 }
 
@@ -278,8 +278,8 @@ fn item_initialization_preserves_unpaired_filename_code_units() {
     );
     // SAFETY: both interfaces and the item remain live through initialization.
     unsafe { thumbnail.Initialize(&item, 0) }.expect("thumbnail accepts OS filename");
-    let _ = std::fs::remove_file(path);
-    let _ = std::fs::remove_dir(directory);
+    drop(std::fs::remove_file(path));
+    drop(std::fs::remove_dir(directory));
 }
 
 #[test]
@@ -303,7 +303,7 @@ fn create_instance_nulls_the_out_pointer_when_it_rejects_aggregation() {
 #[test]
 fn pointer_mapping_uses_the_render_cap_for_an_oversized_pane() {
     let handler = PreviewHandler::new();
-    *handler.rect.borrow_mut() = windows::Win32::Foundation::RECT {
+    *handler.rect.borrow_mut() = RECT {
         left: 0,
         top: 0,
         right: 3000,
@@ -332,7 +332,7 @@ fn an_oversized_pane_fills_the_strips_the_render_cap_leaves() {
     );
     assert_eq!(
         uncovered_preview_rects(3000, 1000, 2048, 1000),
-        vec![windows::Win32::Foundation::RECT {
+        vec![RECT {
             left: 2048,
             top: 0,
             right: 3000,
@@ -342,7 +342,7 @@ fn an_oversized_pane_fills_the_strips_the_render_cap_leaves() {
     );
     assert_eq!(
         uncovered_preview_rects(1000, 3000, 1000, 2048),
-        vec![windows::Win32::Foundation::RECT {
+        vec![RECT {
             left: 0,
             top: 2048,
             right: 1000,
@@ -378,13 +378,13 @@ fn set_window_keeps_the_previous_parent_when_reparenting_fails() {
     let handler = ComObject::new(PreviewHandler::new());
     handler
         .preview_hwnd
-        .set(windows::Win32::Foundation::HWND(2));
+        .set(HWND(std::ptr::without_provenance_mut(2)));
     let preview: IPreviewHandler = handler.to_interface();
     // SAFETY: the preview interface and handler stay live for the duration of the call.
     let result = unsafe {
         preview.SetWindow(
-            windows::Win32::Foundation::HWND(1),
-            &windows::Win32::Foundation::RECT {
+            HWND(std::ptr::without_provenance_mut(1)),
+            &RECT {
                 left: 0,
                 top: 0,
                 right: 10,
@@ -399,7 +399,7 @@ fn set_window_keeps_the_previous_parent_when_reparenting_fails() {
 #[test]
 fn preview_size_saturates_an_extreme_rectangle() {
     let handler = PreviewHandler::new();
-    *handler.rect.borrow_mut() = windows::Win32::Foundation::RECT {
+    *handler.rect.borrow_mut() = RECT {
         left: i32::MIN,
         top: i32::MIN,
         right: i32::MAX,
@@ -411,7 +411,7 @@ fn preview_size_saturates_an_extreme_rectangle() {
 #[test]
 fn extreme_pane_rectangle_is_clamped_to_i32_window_dimensions() {
     let handler = PreviewHandler::new();
-    *handler.rect.borrow_mut() = windows::Win32::Foundation::RECT {
+    *handler.rect.borrow_mut() = RECT {
         left: i32::MIN,
         top: i32::MIN,
         right: i32::MAX,
@@ -423,7 +423,7 @@ fn extreme_pane_rectangle_is_clamped_to_i32_window_dimensions() {
 #[test]
 fn an_expired_preview_stream_deadline_returns_timed_out() {
     let stream: IStream = OversizeStream.into();
-    let deadline = std::time::Instant::now()
+    let deadline = Instant::now()
         .checked_sub(std::time::Duration::from_secs(1))
         .expect("monotonic clock has elapsed");
     let result = read_preview_stream_until(&stream, deadline)
@@ -436,7 +436,7 @@ fn initializing_a_source_clears_a_stale_drag() {
     let handler = PreviewHandler::new();
     handler.begin_drag(PreviewDragMode::Orbit, POINT { x: 0, y: 0 });
     handler.drag_moved.set(true);
-    handler.initialize_path(std::path::PathBuf::from("next.obj"));
+    handler.initialize_path(PathBuf::from("next.obj"));
     assert_eq!(handler.drag_mode.get(), PreviewDragMode::None);
     assert!(!handler.drag_moved.get());
 }

@@ -52,7 +52,7 @@ fn thumbnail_initialize_with_file_rejects_a_null_path() {
     let provider = ComObject::new(ThumbnailProvider::new());
     let initialize: IInitializeWithFile = provider.to_interface();
     // SAFETY: null is the rejected input under test.
-    assert!(unsafe { initialize.Initialize(&PCWSTR::null(), 0) }.is_err());
+    assert!(unsafe { initialize.Initialize(PCWSTR::null(), 0) }.is_err());
     assert!(provider.source.borrow().path().is_none());
 }
 

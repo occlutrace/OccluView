@@ -50,7 +50,7 @@ pub(crate) fn shared_shell_offscreen() -> Result<Arc<Offscreen>, ShellError> {
 #[cfg(windows)]
 pub(crate) fn prewarm_shared_shell_offscreen() {
     // Best-effort prewarm, the next caller initializes or reports the error.
-    let _ = shared_shell_offscreen();
+    drop(shared_shell_offscreen());
 }
 
 /// Retire the shared renderer after a failed render; a concurrent replacement is kept.

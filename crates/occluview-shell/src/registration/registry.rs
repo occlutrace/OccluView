@@ -5,7 +5,7 @@ use windows::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyW, RegDeleteTreeW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
     RegSetValueExW,
 };
-use windows::core::{HSTRING, PCWSTR};
+use windows::core::{HRESULT, HSTRING, PCWSTR};
 
 /// Owned registry key handle closed on drop.
 pub(super) struct RegistryKey(HKEY);
@@ -20,7 +20,8 @@ impl Drop for RegistryKey {
     fn drop(&mut self) {
         // Best-effort Win32 registry handle close on drop.
         // SAFETY: this guard owns the handle returned by a successful open/create.
-        let _ = unsafe { RegCloseKey(self.0) };
+        let status = unsafe { RegCloseKey(self.0) };
+        drop(HRESULT::from_win32(status.0).ok());
     }
 }
 
@@ -82,18 +83,9 @@ pub(super) fn set_string(
     let byte_len = (units.len() + 1) * 2;
     // SAFETY: `value`'s buffer is valid for byte_len bytes; the trailing NUL is in HSTRING's
     // allocation.
-    let r = unsafe {
-        RegSetValueExW(
-            hkey,
-            name_pcwstr,
-            None,
-            REG_SZ,
-            Some(std::slice::from_raw_parts(
-                units.as_ptr().cast::<u8>(),
-                byte_len,
-            )),
-        )
-    };
+    let bytes = unsafe { std::slice::from_raw_parts(units.as_ptr().cast::<u8>(), byte_len) };
+    // SAFETY: `hkey` is an open key and `name_pcwstr` and `bytes` are valid for the call.
+    let r = unsafe { RegSetValueExW(hkey, name_pcwstr, None, REG_SZ, Some(bytes)) };
     if r.0 == ERROR_SUCCESS {
         Ok(())
     } else {

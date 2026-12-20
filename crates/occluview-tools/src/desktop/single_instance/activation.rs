@@ -34,12 +34,15 @@ use x11rb::protocol::xproto::{
 };
 
 /// X11 client message format for 32-bit data words.
+#[cfg(target_os = "linux")]
 const X11_CLIENT_MESSAGE_FORMAT_32: u8 = 32;
 
 /// X11 client message format for 8-bit property data.
+#[cfg(target_os = "linux")]
 const X11_CLIENT_MESSAGE_FORMAT_8: u8 = 8;
 
 /// Byte length of one startup-notification client message chunk.
+#[cfg(target_os = "linux")]
 const STARTUP_INFO_CHUNK_BYTES: usize = 20;
 
 /// Top-level window activation target captured at startup.

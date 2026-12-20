@@ -365,7 +365,7 @@ impl PreviewHandler {
         if let Some(previous) = self.preview_bitmap.borrow_mut().replace(hbmp) {
             // Best-effort Win32 bitmap handle close for the replaced bitmap.
             // SAFETY: the previous bitmap was allocated by this module.
-            let _ = unsafe { DeleteObject(HGDIOBJ(previous.0)) };
+            drop(unsafe { DeleteObject(HGDIOBJ(previous.0)) }.ok());
         }
     }
 
@@ -373,7 +373,7 @@ impl PreviewHandler {
         if let Some(previous) = self.preview_bitmap.borrow_mut().take() {
             // Best-effort Win32 bitmap handle close for the preview bitmap.
             // SAFETY: the bitmap was allocated by this module.
-            let _ = unsafe { DeleteObject(HGDIOBJ(previous.0)) };
+            drop(unsafe { DeleteObject(HGDIOBJ(previous.0)) }.ok());
         }
     }
 
@@ -433,7 +433,7 @@ impl PreviewHandler {
             unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) };
             // Best-effort Win32 window cleanup for the owned preview child.
             // SAFETY: `hwnd` is a child window created by this object.
-            let _ = unsafe { DestroyWindow(hwnd) };
+            drop(unsafe { DestroyWindow(hwnd) });
         }
         self.clear_preview_bitmap();
     }
@@ -537,7 +537,7 @@ impl PreviewHandler {
                 let blit_height = height.min(MAX_OFFSCREEN_EDGE);
                 // Best-effort Win32 paint blit, a failed blit is ignored in this cycle.
                 // SAFETY: both DCs are valid for this paint cycle.
-                let _ = unsafe {
+                drop(unsafe {
                     BitBlt(
                         hdc,
                         0,
@@ -549,20 +549,20 @@ impl PreviewHandler {
                         0,
                         SRCCOPY,
                     )
-                };
+                });
                 covered = (blit_width, blit_height);
                 // Best-effort Win32 GDI cleanup restoring the previous bitmap object.
                 // SAFETY: restore the previous selected object before deleting the DC.
                 let _ = unsafe { SelectObject(memory_dc, previous) };
                 // Best-effort Win32 GDI handle close for the temporary memory DC.
                 // SAFETY: the temporary memory DC was created above.
-                let _ = unsafe { DeleteDC(memory_dc) };
+                drop(unsafe { DeleteDC(memory_dc) }.ok());
             }
         }
         paint_uncovered_preview(hdc, width, height, covered);
         // Best-effort Win32 cleanup completing the paint cycle.
         // SAFETY: completes the paint cycle begun with BeginPaint above.
-        let _ = unsafe { EndPaint(hwnd, &paint) };
+        drop(unsafe { EndPaint(hwnd, &paint) }.ok());
     }
 }
 
@@ -585,7 +585,7 @@ fn paint_uncovered_preview(hdc: HDC, width: u32, height: u32, covered: (u32, u32
     }
     // Best-effort Win32 GDI handle close for the temporary brush.
     // SAFETY: `brush` was created above and the fills are done.
-    let _ = unsafe { DeleteObject(HGDIOBJ(brush.0)) };
+    drop(unsafe { DeleteObject(HGDIOBJ(brush.0)) }.ok());
 }
 
 fn uncovered_preview_rects(

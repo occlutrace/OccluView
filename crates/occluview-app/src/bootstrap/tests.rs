@@ -7,7 +7,10 @@
 )]
 
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
+use std::path::Path;
+use std::path::PathBuf;
+#[cfg(not(windows))]
 use std::time::Instant;
 
 use eframe::egui_wgpu::wgpu;
@@ -23,6 +26,7 @@ use super::graphics::{
     live_msaa_override, live_sample_count_for, select_live_sample_count,
     validate_graphics_environment_values,
 };
+#[cfg(not(windows))]
 use super::notice::*;
 use super::*;
 

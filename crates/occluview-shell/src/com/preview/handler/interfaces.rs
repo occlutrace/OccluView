@@ -107,7 +107,7 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
         }
         // Best-effort Win32 focus set, failure is ignored.
         // SAFETY: `target` is the preview child or host parent.
-        let _ = unsafe { SetKeyboardFocus(Some(target)) };
+        drop(unsafe { SetKeyboardFocus(Some(target)) });
         Ok(())
     }
 

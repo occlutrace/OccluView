@@ -72,7 +72,7 @@ impl PopupMenu {
                 };
                 // Best-effort Win32 menu insert, a failed separator is ignored.
                 // SAFETY: `handle` is live and `info` is a valid separator.
-                let _ = unsafe { InsertMenuItemW(self.handle, u32::MAX, true, &info) };
+                drop(unsafe { InsertMenuItemW(self.handle, u32::MAX, true, &info) });
             }
             PreviewMenuEntry::Command(command) => {
                 if (command == PreviewMenuCommand::Open && !context.can_open)
@@ -123,23 +123,23 @@ impl PopupMenu {
         };
         // Best-effort Win32 menu insert, a failed item is ignored.
         // SAFETY: `handle` is live; `info` and `label` outlive the call, which copies.
-        let _ = unsafe { InsertMenuItemW(self.handle, u32::MAX, true, &info) };
+        drop(unsafe { InsertMenuItemW(self.handle, u32::MAX, true, &info) });
     }
 
     fn set_default(&self, id: u32) {
         // Best-effort Win32 default-item selection, failure is ignored.
         // SAFETY: sets the default item by command id.
-        let _ = unsafe { SetMenuDefaultItem(self.handle, id, 0) };
+        drop(unsafe { SetMenuDefaultItem(self.handle, id, 0) });
     }
 
     fn destroy(self) {
         // Best-effort Win32 menu handle close.
         // SAFETY: destroy the menu, then the icon bitmaps it referenced.
-        let _ = unsafe { DestroyMenu(self.handle) };
+        drop(unsafe { DestroyMenu(self.handle) });
         for bitmap in self.icons {
             // Best-effort Win32 bitmap handle close.
             // SAFETY: each bitmap was created here; the menu is gone.
-            let _ = unsafe { DeleteObject(HGDIOBJ(bitmap.0)) };
+            drop(unsafe { DeleteObject(HGDIOBJ(bitmap.0)) }.ok());
         }
     }
 }
@@ -183,7 +183,7 @@ impl PreviewHandler {
         let mut screen_point = client_point;
         // Best-effort Win32 coordinate conversion, failure falls back to client coordinates.
         // SAFETY: `hwnd` is the preview window; `screen_point` is a valid out-param.
-        let _ = unsafe { ClientToScreen(hwnd, &mut screen_point) };
+        drop(unsafe { ClientToScreen(hwnd, &mut screen_point) }.ok());
 
         let flags =
             TPM_RETURNCMD.0 | TPM_NONOTIFY.0 | TPM_LEFTALIGN.0 | TPM_TOPALIGN.0 | TPM_RIGHTBUTTON.0;
@@ -212,18 +212,18 @@ impl PreviewHandler {
             && let Some(command) = PreviewMenuCommand::from_id(selected_id)
         {
             // Best-effort preview command, the context-menu path has no error channel.
-            let _ = self.run_menu_command(hwnd, command);
+            drop(self.run_menu_command(hwnd, command));
         }
     }
 
     pub(super) fn key_fit_view(&self, hwnd: HWND) {
         // Best-effort preview command, the keyboard shortcut has no error channel.
-        let _ = self.run_menu_command(hwnd, PreviewMenuCommand::FitView);
+        drop(self.run_menu_command(hwnd, PreviewMenuCommand::FitView));
     }
 
     pub(super) fn key_toggle_wireframe(&self, hwnd: HWND) {
         // Best-effort preview command, the keyboard shortcut has no error channel.
-        let _ = self.run_menu_command(hwnd, PreviewMenuCommand::ToggleWireframe);
+        drop(self.run_menu_command(hwnd, PreviewMenuCommand::ToggleWireframe));
     }
 
     fn run_menu_command(

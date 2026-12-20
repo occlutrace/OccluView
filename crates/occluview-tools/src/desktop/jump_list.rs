@@ -33,40 +33,48 @@ use crate::i18n::os::SystemLocaleSource;
 /// Replace the app's shell Jump List with `recent`'s entries in one
 /// localized recent-scans category; an empty list deletes the Jump List. COM is
 /// initialized for the calling thread for the duration of the call.
+///
+/// # Errors
+/// Returns the first COM or Shell failure while publishing.
 pub fn publish_recent_files(recent: &RecentFiles) -> windows::core::Result<()> {
     let items = recent.jump_list_items(recent.entries().len().max(1));
     let _apartment = ComApartment::init()?;
 
-    // SAFETY: COM is initialized for this thread; the CLSIDs are the documented shell classes.
-    unsafe {
-        let destination_list: ICustomDestinationList =
-            CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER)?;
-        if items.is_empty() {
-            destination_list.DeleteList(&HSTRING::from(APP_USER_MODEL_ID))?;
-            return Ok(());
-        }
-        let category = localized_recent_scans_category();
-        let exe_path = std::env::current_exe().map_err(|error| {
-            windows::core::Error::new(
-                windows::Win32::Foundation::E_FAIL,
-                format!("could not determine the OccluView executable path: {error}"),
-            )
-        })?;
-        destination_list.SetAppID(&HSTRING::from(APP_USER_MODEL_ID))?;
-        let mut min_slots = 0;
-        let _removed: IObjectArray = destination_list.BeginList(&raw mut min_slots)?;
-
-        let collection: IObjectCollection =
-            CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)?;
-        for item in items {
-            let link = shell_link_for_item(&exe_path, &item)?;
-            collection.AddObject(&link)?;
-        }
-
-        let object_array: IObjectArray = collection.cast()?;
-        destination_list.AppendCategory(&HSTRING::from(category), &object_array)?;
-        destination_list.CommitList()?;
+    // SAFETY: COM is initialized for this thread; the CLSID is the documented shell class.
+    let destination_list: ICustomDestinationList =
+        unsafe { CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER) }?;
+    if items.is_empty() {
+        // SAFETY: `destination_list` is live and the AppID string outlives the call.
+        unsafe { destination_list.DeleteList(&HSTRING::from(APP_USER_MODEL_ID)) }?;
+        return Ok(());
     }
+    let category = localized_recent_scans_category();
+    let exe_path = std::env::current_exe().map_err(|error| {
+        windows::core::Error::new(
+            windows::Win32::Foundation::E_FAIL,
+            format!("could not determine the OccluView executable path: {error}"),
+        )
+    })?;
+    // SAFETY: `destination_list` is live and the AppID string outlives the call.
+    unsafe { destination_list.SetAppID(&HSTRING::from(APP_USER_MODEL_ID)) }?;
+    let mut min_slots = 0;
+    // SAFETY: `min_slots` is a live out-parameter for the duration of the call.
+    let _removed: IObjectArray = unsafe { destination_list.BeginList(&raw mut min_slots) }?;
+
+    // SAFETY: COM is initialized for this thread; the CLSID is the documented shell class.
+    let collection: IObjectCollection =
+        unsafe { CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER) }?;
+    for item in items {
+        let link = shell_link_for_item(&exe_path, &item)?;
+        // SAFETY: `collection` is live and `link` outlives the call, which copies it.
+        unsafe { collection.AddObject(&link) }?;
+    }
+
+    let object_array: IObjectArray = collection.cast()?;
+    // SAFETY: `destination_list` is live; the category and array outlive the call.
+    unsafe { destination_list.AppendCategory(&HSTRING::from(category), &object_array) }?;
+    // SAFETY: `destination_list` is live and the list was begun above.
+    unsafe { destination_list.CommitList() }?;
 
     Ok(())
 }
@@ -82,21 +90,21 @@ fn shell_link_for_item(exe_path: &Path, item: &JumpListItem) -> windows::core::R
     let link: IShellLinkW = unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)? };
     let exe_path = hstring_from_path(exe_path);
     let arguments = HSTRING::from_wide(&item.arguments);
-    // SAFETY: The HSTRINGs outlive each call and are copied by IShellLink.
-    unsafe {
-        link.SetPath(&exe_path)?;
-        link.SetArguments(&arguments)?;
-        link.SetDescription(&HSTRING::from(&item.tooltip))?;
-        link.SetIconLocation(&exe_path, 0)?;
-    }
+    // SAFETY: The HSTRING outlives the call, which copies it into the link.
+    unsafe { link.SetPath(&exe_path) }?;
+    // SAFETY: The HSTRING outlives the call, which copies it into the link.
+    unsafe { link.SetArguments(&arguments) }?;
+    // SAFETY: The HSTRING outlives the call, which copies it into the link.
+    unsafe { link.SetDescription(&HSTRING::from(&item.tooltip)) }?;
+    // SAFETY: The HSTRING outlives the call, which copies it into the link.
+    unsafe { link.SetIconLocation(&exe_path, 0) }?;
 
     let property_store: IPropertyStore = link.cast()?;
     let title = OwnedPropVariant::from_bstr(&item.title);
     // SAFETY: `title` owns the PROPVARIANT allocation until this function returns.
-    unsafe {
-        property_store.SetValue(&PKEY_Title, title.as_raw())?;
-        property_store.Commit()?;
-    }
+    unsafe { property_store.SetValue(&PKEY_Title, title.as_raw()) }?;
+    // SAFETY: the title value was set on this store above.
+    unsafe { property_store.Commit() }?;
 
     Ok(link)
 }
@@ -136,7 +144,7 @@ impl Drop for OwnedPropVariant {
     fn drop(&mut self) {
         // Win32 cleanup return intentionally ignored in Drop.
         // SAFETY: this value was constructed with a BSTR in PROPVARIANT form.
-        let _ = unsafe { PropVariantClear(&raw mut self.0) };
+        drop(unsafe { PropVariantClear(&raw mut self.0) });
     }
 }
 

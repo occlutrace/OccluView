@@ -137,6 +137,7 @@ impl From<x11rb::errors::ReplyOrIdError> for SingleInstanceError {
 
 trait Context<T> {
     fn context(self, context: &'static str) -> Result<T>;
+    #[cfg(not(windows))]
     fn with_context<F: FnOnce() -> String>(self, context: F) -> Result<T>;
 }
 
@@ -145,6 +146,7 @@ impl<T> Context<T> for Option<T> {
         self.ok_or_else(|| SingleInstanceError::missing(context))
     }
 
+    #[cfg(not(windows))]
     fn with_context<F: FnOnce() -> String>(self, context: F) -> Result<T> {
         self.ok_or_else(|| SingleInstanceError::missing(context()))
     }
@@ -158,6 +160,7 @@ where
         self.map_err(|error| SingleInstanceError::external(context, error))
     }
 
+    #[cfg(not(windows))]
     fn with_context<F: FnOnce() -> String>(self, context: F) -> Result<T> {
         self.map_err(|error| SingleInstanceError::external(context(), error))
     }
@@ -239,7 +242,7 @@ impl Drop for SingleInstance {
         if let Some(handle) = self.handle.take() {
             // Win32 cleanup return intentionally ignored.
             // SAFETY: handle was returned by CreateMutexW and is owned here.
-            let _ = unsafe { CloseHandle(handle) };
+            drop(unsafe { CloseHandle(handle) });
         }
 
         #[cfg(not(windows))]

@@ -25,7 +25,7 @@ fn format_icon_value_prefers_sibling_icon_when_present() {
     let value = format_icon_value(&HSTRING::from(app_path.to_string_lossy().as_ref()));
     assert_eq!(value, HSTRING::from(icon_path.to_string_lossy().as_ref()));
 
-    let _ = fs::remove_dir_all(&temp_dir);
+    drop(fs::remove_dir_all(&temp_dir));
 }
 
 #[test]

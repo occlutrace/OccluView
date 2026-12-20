@@ -2,7 +2,9 @@
 //! meshes, named pipes, and files that change between metadata and read.
 
 use std::fs;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 
 use occluview_formats::{FormatError, FormatKind};
 use occluview_render::{RenderDeadline, ThumbnailSpec};

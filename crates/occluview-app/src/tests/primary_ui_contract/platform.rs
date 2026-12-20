@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 use roxmltree::{Document, Node};
 
 use super::*;
+#[cfg(windows)]
+use crate::APP_USER_MODEL_ID;
 
 const MACOS_CONTENT_TYPES: [(&str, &str); 5] = [
     ("stl", "public.standard-tesselated-geometry-format"),

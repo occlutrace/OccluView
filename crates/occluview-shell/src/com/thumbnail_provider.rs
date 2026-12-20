@@ -329,11 +329,10 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                     );
                     return Err(e_pointer());
                 }
-                // SAFETY: both pointers were checked non-null and are caller-owned out-slots.
-                unsafe {
-                    *phbmp = HBITMAP::default();
-                    *pdwalpha = WTS_ALPHATYPE::default();
-                }
+                // SAFETY: `phbmp` was checked non-null and is a caller-owned out-slot.
+                unsafe { *phbmp = HBITMAP::default() };
+                // SAFETY: `pdwalpha` was checked non-null and is a caller-owned out-slot.
+                unsafe { *pdwalpha = WTS_ALPHATYPE::default() };
                 let result = self.this.render_to_hbitmap(
                     cx,
                     #[cfg(feature = "diagnostic-logs")]

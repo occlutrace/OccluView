@@ -77,7 +77,7 @@ pub(super) fn create_top_down_bgra_dib(
     if bits.is_null() {
         // Best-effort Win32 handle close before returning the allocation error.
         // SAFETY: `hbmp` was just allocated above and is not owned elsewhere.
-        let _ = unsafe { DeleteObject(HGDIOBJ(hbmp.0)) };
+        drop(unsafe { DeleteObject(HGDIOBJ(hbmp.0)) }.ok());
         return Err(e_fail());
     }
     // SAFETY: CreateDIBSection allocated exactly `width*height*4` bytes and `bgra` is that long.

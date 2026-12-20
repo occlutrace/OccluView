@@ -86,7 +86,7 @@ pub(crate) fn record_shell_failure(
 fn enqueue_diagnostic_event(event: Event) {
     if let Some(sender) = DIAGNOSTIC_SENDER.get() {
         // Diagnostics are best-effort, a full queue or closed receiver drops the event.
-        let _ = sender.try_send(event);
+        sender.try_send(event).ok();
     }
 }
 
@@ -114,7 +114,7 @@ fn diagnostic_sender() -> Option<&'static mpsc::SyncSender<Event>> {
         })
         .ok()?;
     // The init mutex is held and the slot is empty, so the set succeeds.
-    let _ = DIAGNOSTIC_SENDER.set(sender);
+    drop(DIAGNOSTIC_SENDER.set(sender));
     DIAGNOSTIC_SENDER.get()
 }
 
@@ -134,7 +134,7 @@ fn write_shell_event(event: Event) {
         .join("diagnostics")
         .join("shell-events.jsonl");
     // Diagnostics are best-effort, log write errors are ignored.
-    let _ = append_diagnostic_line(&log, &event.json_line());
+    drop(append_diagnostic_line(&log, &event.json_line()));
 }
 
 fn diagnostics_opt_in() -> bool {

@@ -17,6 +17,10 @@ fn a_missing_apps_use_light_theme_value_means_light() {
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "the background alpha is an exact constant"
+)]
 fn background_and_canvas_colors_describe_the_same_pane_color() {
     for theme in [PreviewTheme::Light, PreviewTheme::Dark] {
         let background = theme.background_srgb();

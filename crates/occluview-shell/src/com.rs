@@ -79,16 +79,20 @@ fn spawn_renderer_warmup(class: &GUID) {
     if *class == OCCLUVIEW_THUMBNAIL_GUID {
         THUMBNAIL_RENDERER_WARMUP.get_or_init(|| {
             // Best-effort warmup thread, failures fall back to lazy renderer setup.
-            let _ = std::thread::Builder::new()
-                .name("occluview-thumbnail-warmup".to_string())
-                .spawn(occluview_thumbnail::render_thumb::prewarm_thumbnail_renderer);
+            drop(
+                std::thread::Builder::new()
+                    .name("occluview-thumbnail-warmup".to_string())
+                    .spawn(occluview_thumbnail::render_thumb::prewarm_thumbnail_renderer),
+            );
         });
     } else if *class == OCCLUVIEW_PREVIEW_GUID {
         PREVIEW_RENDERER_WARMUP.get_or_init(|| {
             // Best-effort warmup thread, failures fall back to lazy renderer setup.
-            let _ = std::thread::Builder::new()
-                .name("occluview-preview-warmup".to_string())
-                .spawn(crate::offscreen_factory::prewarm_shared_shell_offscreen);
+            drop(
+                std::thread::Builder::new()
+                    .name("occluview-preview-warmup".to_string())
+                    .spawn(crate::offscreen_factory::prewarm_shared_shell_offscreen),
+            );
         });
     }
 }
@@ -158,7 +162,8 @@ pub(crate) fn query_hkcu_dword(subkey: PCWSTR, value_name: PCWSTR) -> Option<u32
     };
     // Best-effort Win32 registry handle close.
     // SAFETY: `key` was opened successfully above.
-    let _ = unsafe { RegCloseKey(key) };
+    let close = unsafe { RegCloseKey(key) };
+    drop(HRESULT::from_win32(close.0).ok());
     (query.0 == ERROR_SUCCESS && value_type == REG_DWORD && byte_len >= 4)
         .then(|| u32::from_le_bytes(bytes))
 }
@@ -167,9 +172,11 @@ fn lock_server(flock: bool) {
     if flock {
         SERVER_LOCKS.fetch_add(1, Ordering::AcqRel);
     } else {
-        let _ = SERVER_LOCKS.fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-            Some(count.saturating_sub(1))
-        });
+        SERVER_LOCKS
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+                Some(count.saturating_sub(1))
+            })
+            .ok();
     }
 }
 

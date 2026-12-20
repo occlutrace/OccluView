@@ -120,33 +120,33 @@ fn unregister_all() -> windows::core::Result<()> {
     unregister_clsid()?;
     unregister_preview_handler_clsid()?;
     // Best-effort cleanup of the approved shell extension value.
-    let _ = unregister_approved_shell_extension();
+    drop(unregister_approved_shell_extension());
     // Best-effort cleanup of the preview handlers list value.
-    let _ = unregister_preview_handlers_list();
+    drop(unregister_preview_handlers_list());
     for &ext in SUPPORTED_EXTENSIONS {
         unregister_extension_entries(ext, app_path.as_ref(), &dll_path);
     }
     // Best-effort cleanup of the legacy ProgID tree.
-    let _ = delete_tree(&HSTRING::from(LEGACY_OCCLUVIEW_PROGID));
+    drop(delete_tree(&HSTRING::from(LEGACY_OCCLUVIEW_PROGID)));
     notify_shell_associations_changed();
     Ok(())
 }
 
 fn unregister_extension_entries(ext: &str, app_path: Option<&HSTRING>, dll_path: &HSTRING) {
     // Best-effort cleanup of the extension registration.
-    let _ = unregister_extension(ext);
+    drop(unregister_extension(ext));
     // Best-effort cleanup of the preview extension registration.
-    let _ = unregister_preview_extension(ext);
+    drop(unregister_preview_extension(ext));
     // Best-effort cleanup of the system extension registration.
-    let _ = unregister_system_extension(ext);
+    drop(unregister_system_extension(ext));
     // Best-effort cleanup of the system preview extension registration.
-    let _ = unregister_system_preview_extension(ext);
+    drop(unregister_system_preview_extension(ext));
     // Best-effort cleanup of the Open-with registration.
-    let _ = unregister_open_with(ext);
+    drop(unregister_open_with(ext));
     // Best-effort cleanup of the extension fallback registration.
-    let _ = unregister_extension_fallback(ext, app_path, dll_path);
+    drop(unregister_extension_fallback(ext, app_path, dll_path));
     // Best-effort cleanup of the ProgID registration.
-    let _ = unregister_progid(ext);
+    drop(unregister_progid(ext));
 }
 
 /// Notify Explorer that file associations changed.

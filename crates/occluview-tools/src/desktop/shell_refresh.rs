@@ -9,7 +9,7 @@ use windows::Win32::System::Registry::{
     RegSetValueExW,
 };
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
-use windows::core::{HSTRING, PCWSTR, h};
+use windows::core::{HRESULT, HSTRING, PCWSTR, h};
 
 /// Rewrite owned mesh type names under HKCU and HKLM and broadcast `SHCNE_ASSOCCHANGED`;
 /// absent or unwritable keys are skipped.
@@ -48,16 +48,20 @@ fn refresh_owned_type_names() {
                 unsafe { std::slice::from_raw_parts(label.as_ptr().cast::<u8>(), label.len() * 2) };
             // Shell type-name refresh is best effort; a failed write is skipped.
             // SAFETY: key is open for writing, name and value are valid.
-            let _ =
+            let written =
                 unsafe { RegSetValueExW(key, h!("FriendlyTypeName"), None, REG_SZ, Some(bytes)) };
+            drop(HRESULT::from_win32(written.0).ok());
             if replace_default {
                 // Best-effort write; the existing default description stays on failure.
                 // SAFETY: a null value name writes the default description.
-                let _ = unsafe { RegSetValueExW(key, PCWSTR::null(), None, REG_SZ, Some(bytes)) };
+                let written =
+                    unsafe { RegSetValueExW(key, PCWSTR::null(), None, REG_SZ, Some(bytes)) };
+                drop(HRESULT::from_win32(written.0).ok());
             }
             // Win32 cleanup return intentionally ignored.
             // SAFETY: this function owns the opened handle.
-            let _ = unsafe { RegCloseKey(key) };
+            let closed = unsafe { RegCloseKey(key) };
+            drop(HRESULT::from_win32(closed.0).ok());
         }
     }
 }

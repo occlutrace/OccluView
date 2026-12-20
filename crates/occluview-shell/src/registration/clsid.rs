@@ -86,11 +86,11 @@ pub(super) fn register_approved_shell_extension() -> windows::core::Result<()> {
 
 pub(super) fn unregister_approved_shell_extension() -> windows::core::Result<()> {
     // Best-effort cleanup of the thumbnail entry, the preview deletion reports failure.
-    let _ = delete_value_at(
+    drop(delete_value_at(
         HKEY_LOCAL_MACHINE,
         &HSTRING::from(APPROVED_SHELL_EXTENSIONS_KEY),
         Some(&HSTRING::from(OCCLUVIEW_THUMBNAIL_CLSID)),
-    );
+    ));
     delete_value_at(
         HKEY_LOCAL_MACHINE,
         &HSTRING::from(APPROVED_SHELL_EXTENSIONS_KEY),

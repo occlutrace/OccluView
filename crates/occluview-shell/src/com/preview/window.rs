@@ -106,7 +106,7 @@ unsafe fn preview_window_proc_body(
                 return None;
             }
             // Best-effort drag update, the window procedure has no error channel.
-            let _ = handler.update_drag(point_from_lparam(lparam));
+            drop(handler.update_drag(point_from_lparam(lparam)));
             Some(LRESULT(0))
         }),
         WM_RBUTTONUP => with_handler(hwnd, |handler| {
@@ -116,46 +116,30 @@ unsafe fn preview_window_proc_body(
             }
             Some(LRESULT(0))
         }),
-        WM_KEYDOWN => {
-            if is_auto_repeat(lparam) {
-                Some(LRESULT(0))
-            } else {
-                with_handler(hwnd, |handler| match wparam.0 as u32 {
-                    VK_F => {
-                        handler.key_fit_view(hwnd);
-                        Some(LRESULT(0))
-                    }
-                    VK_W => {
-                        handler.key_toggle_wireframe(hwnd);
-                        Some(LRESULT(0))
-                    }
-                    _ => None,
-                })
-            }
-        }
+        WM_KEYDOWN => handle_key_down(hwnd, wparam, lparam),
         WM_MBUTTONUP => with_handler(hwnd, |handler| {
             let point = point_from_lparam(lparam);
             if !finish_pointer_drag(&handler) {
                 // Best-effort focus action, the window procedure has no error channel.
-                let _ = handler.focus_preview_point(point);
+                drop(handler.focus_preview_point(point));
             }
             Some(LRESULT(0))
         }),
         WM_LBUTTONDBLCLK => with_handler(hwnd, |handler| {
             // Best-effort double-click focus action, no error channel in the window procedure.
-            let _ = handler.focus_preview_point(point_from_lparam(lparam));
+            drop(handler.focus_preview_point(point_from_lparam(lparam)));
             Some(LRESULT(0))
         }),
         WM_MOUSEWHEEL => with_handler(hwnd, |handler| {
             let delta = wheel_delta_from_wparam(wparam);
             // Best-effort wheel zoom, the window procedure has no error channel.
-            let _ = handler.zoom_preview(f32::from(delta));
+            drop(handler.zoom_preview(f32::from(delta)));
             Some(LRESULT(0))
         }),
         WM_SIZE => with_handler(hwnd, |handler| {
             if handler.preview_bitmap.borrow().is_some() {
                 // Best-effort resize redraw, the window procedure has no error channel.
-                let _ = handler.render_preview_now();
+                drop(handler.render_preview_now());
             }
             Some(LRESULT(0))
         }),
@@ -164,7 +148,7 @@ unsafe fn preview_window_proc_body(
             handler.drag_moved.set(false);
             // Best-effort Win32 mouse capture release.
             // SAFETY: set on this thread for this window.
-            let _ = unsafe { ReleaseCapture() };
+            drop(unsafe { ReleaseCapture() });
             Some(LRESULT(0))
         }),
         WM_NCDESTROY => {
@@ -185,6 +169,23 @@ fn with_handler(
     handle: impl FnOnce(windows::core::ComObject<PreviewHandler>) -> Option<LRESULT>,
 ) -> Option<LRESULT> {
     preview_handler_from_hwnd(hwnd).and_then(handle)
+}
+
+fn handle_key_down(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
+    if is_auto_repeat(lparam) {
+        return Some(LRESULT(0));
+    }
+    with_handler(hwnd, |handler| match wparam.0 as u32 {
+        VK_F => {
+            handler.key_fit_view(hwnd);
+            Some(LRESULT(0))
+        }
+        VK_W => {
+            handler.key_toggle_wireframe(hwnd);
+            Some(LRESULT(0))
+        }
+        _ => None,
+    })
 }
 
 fn handle_nc_create(hwnd: HWND, lparam: LPARAM) -> LRESULT {
@@ -237,16 +238,18 @@ fn preview_handler_from_hwnd(hwnd: HWND) -> Option<windows::core::ComObject<Prev
 fn begin_pointer_drag(handler: &PreviewHandler, hwnd: HWND, mode: PreviewDragMode, point: POINT) {
     handler.begin_drag(mode, point);
     // Best-effort Win32 focus change, failure is ignored before capture.
-    // SAFETY: `hwnd` is the live preview child; focus and capture act on it only.
-    let _ = unsafe { SetKeyboardFocus(Some(hwnd)) };
-    unsafe { SetCapture(hwnd) }; // SAFETY: released on the owning thread.
+    // SAFETY: `hwnd` is the live preview child; focus acts on it only.
+    drop(unsafe { SetKeyboardFocus(Some(hwnd)) });
+    // SAFETY: `hwnd` is the live preview child; the capture is released on this thread.
+    unsafe { SetCapture(hwnd) };
 }
 
 fn finish_pointer_drag(handler: &PreviewHandler) -> bool {
     let dragged = handler.drag_moved.get();
     handler.end_drag();
     // Best-effort Win32 mouse capture release.
-    let _ = unsafe { ReleaseCapture() }; // SAFETY: set on this thread for this window.
+    // SAFETY: set on this thread for this window.
+    drop(unsafe { ReleaseCapture() });
     dragged
 }
 

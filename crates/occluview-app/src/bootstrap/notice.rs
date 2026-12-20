@@ -15,6 +15,7 @@ use std::time::Instant;
 use super::StartupText;
 
 /// Poll interval while waiting for the fatal notice to close, in milliseconds.
+#[cfg(not(windows))]
 const NOTICE_POLL_INTERVAL_MS: u64 = 50;
 
 pub(super) fn show_fatal_notice(report_path: Option<&Path>, details: &str, text: &StartupText) {

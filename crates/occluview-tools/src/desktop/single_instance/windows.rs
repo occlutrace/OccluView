@@ -54,14 +54,16 @@ const PIPE_NAME: &str = "OccluTrace.OccluView.OpenRequests";
 
 fn current_user_sid_string() -> Option<String> {
     let mut token = HANDLE::default();
+    // SAFETY: the pseudo-handle from GetCurrentProcess is valid for the call.
+    let process = unsafe { GetCurrentProcess() };
     // SAFETY: `token` is an out-parameter this function owns and closes below.
-    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) }.is_err() {
+    if unsafe { OpenProcessToken(process, TOKEN_QUERY, &raw mut token) }.is_err() {
         return None;
     }
     let sid_text = read_token_user_sid(token);
     // Win32 cleanup return intentionally ignored.
     // SAFETY: `token` came from OpenProcessToken and is owned here.
-    let _ = unsafe { CloseHandle(token) };
+    drop(unsafe { CloseHandle(token) });
     sid_text
 }
 
@@ -69,7 +71,7 @@ fn read_token_user_sid(token: HANDLE) -> Option<String> {
     let mut needed = 0u32;
     // The probing call is expected to fail; `needed` is its useful output.
     // SAFETY: the probing call is documented to fail with the required size.
-    let _ = unsafe { GetTokenInformation(token, TokenUser, None, 0, &raw mut needed) };
+    drop(unsafe { GetTokenInformation(token, TokenUser, None, 0, &raw mut needed) });
     if needed == 0 {
         return None;
     }
@@ -244,7 +246,7 @@ pub(super) fn send_pipe_open_request(request: &OpenRequest) -> Result<()> {
     };
     // Win32 cleanup return intentionally ignored.
     // SAFETY: `pipe` was returned by CreateFileW and is owned here.
-    let _ = unsafe { CloseHandle(pipe) };
+    drop(unsafe { CloseHandle(pipe) });
     write_result.context("writing single-instance pipe request")?;
     if usize::try_from(bytes_written).ok() != Some(payload.len()) {
         request_error!(
@@ -304,7 +306,7 @@ fn serve_one_pipe_request() -> Result<Option<OpenRequest>> {
         if unsafe { GetLastError() } != ERROR_PIPE_CONNECTED {
             // Win32 cleanup return intentionally ignored.
             // SAFETY: `pipe` is valid and owned here.
-            let _ = unsafe { CloseHandle(pipe) };
+            drop(unsafe { CloseHandle(pipe) });
             return Err(error).context("connecting single-instance pipe");
         }
     }
@@ -312,10 +314,10 @@ fn serve_one_pipe_request() -> Result<Option<OpenRequest>> {
     let read_result = read_pipe_message(pipe);
     // Win32 cleanup return intentionally ignored.
     // SAFETY: `pipe` is valid and owned here.
-    let _ = unsafe { DisconnectNamedPipe(pipe) };
+    drop(unsafe { DisconnectNamedPipe(pipe) });
     // Win32 cleanup return intentionally ignored.
     // SAFETY: `pipe` is valid and owned here.
-    let _ = unsafe { CloseHandle(pipe) };
+    drop(unsafe { CloseHandle(pipe) });
     let buffer = read_result.context("reading single-instance pipe request")?;
     if buffer.is_empty() {
         return Ok(None);
