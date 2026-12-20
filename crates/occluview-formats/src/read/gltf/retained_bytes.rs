@@ -10,6 +10,9 @@ use serde::{Deserialize, Deserializer};
 use super::schema;
 
 // First Vec growth allocates four slots for the element sizes charged here.
+/// Fixed refusal text for glTF records written as JSON arrays.
+pub(super) const POSITIONAL_RECORD_MESSAGE: &str = "glTF records must use JSON objects";
+
 const VEC_FIRST_CAPACITY: u64 = 4;
 // BTreeMap nodes hold at most 2 * B - 1 key/value pairs and 2 * B children, with B = 6.
 const BTREE_DEGREE: u64 = 6;
@@ -22,8 +25,19 @@ const BTREE_MAX_CHILDREN: u64 = 2 * BTREE_DEGREE;
 pub(super) enum MetadataAdmissionError {
     /// JSON syntax or glTF record-shape error from the scan; the text is not kept.
     Json,
+    /// A glTF record was written as a JSON array instead of an object.
+    PositionalRecord,
     /// The estimate crossed the budget, with its total.
     BudgetExceeded(u64),
+}
+
+/// Maps a scan error to a fixed category; the error text itself may quote file content.
+fn classify_scan_error(error: &serde_json::Error) -> MetadataAdmissionError {
+    if error.to_string().starts_with(POSITIONAL_RECORD_MESSAGE) {
+        MetadataAdmissionError::PositionalRecord
+    } else {
+        MetadataAdmissionError::Json
+    }
 }
 
 /// Estimate dynamic storage retained by the typed document without building it.
@@ -45,14 +59,14 @@ pub(super) fn estimate_heap_bytes(
         vector_slot: None,
     }
     .deserialize(&mut deserializer);
-    if scan_result.is_err() {
+    if let Err(error) = scan_result {
         return match budget.exceeded {
             Some(estimate) => Err(MetadataAdmissionError::BudgetExceeded(estimate)),
-            None => Err(MetadataAdmissionError::Json),
+            None => Err(classify_scan_error(&error)),
         };
     }
-    if deserializer.end().is_err() {
-        return Err(MetadataAdmissionError::Json);
+    if let Err(error) = deserializer.end() {
+        return Err(classify_scan_error(&error));
     }
     Ok(budget.used)
 }
@@ -454,9 +468,7 @@ impl<'de> Visitor<'de> for ScanVisitor<'_> {
             Schema::Sequence(kind) => kind,
             Schema::Value => SequenceKind::Value,
             Schema::Object(_) => {
-                return Err(<A::Error as de::Error>::custom(
-                    "glTF records must use JSON objects",
-                ));
+                return Err(<A::Error as de::Error>::custom(POSITIONAL_RECORD_MESSAGE));
             }
             _ => return Self::skip_sequence(sequence),
         };

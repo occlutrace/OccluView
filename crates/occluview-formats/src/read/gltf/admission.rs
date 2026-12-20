@@ -156,6 +156,9 @@ pub(super) fn estimate_peak_bytes_with_limit(
             Err(retained_bytes::MetadataAdmissionError::Json) => {
                 return Err(malformed("invalid JSON"));
             }
+            Err(retained_bytes::MetadataAdmissionError::PositionalRecord) => {
+                return Err(malformed(retained_bytes::POSITIONAL_RECORD_MESSAGE));
+            }
         };
 
     let doc: schema::Document =

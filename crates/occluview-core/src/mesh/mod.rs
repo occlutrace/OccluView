@@ -306,10 +306,12 @@ impl Mesh {
         self.has_uvs
     }
 
-    /// Keep the UV channel that `source` declares, even when every UV is zero.
+    /// Keep a UV channel that `source` declares while every UV is zero. A channel whose only
+    /// non-zero UVs were edited away is not kept.
     #[inline]
     pub fn inherit_uv_channel(&mut self, source: &Self) {
-        self.has_uvs |= source.has_uvs;
+        let declared_zero = source.has_uvs && source.vertices.iter().all(|v| v.uv == [0.0, 0.0]);
+        self.has_uvs |= declared_zero;
     }
 
     /// Attached texture, if one was set.

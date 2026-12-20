@@ -115,3 +115,5 @@ build_msi_restores_environment_on_early_failure
 Write-Host "build_msi_restores_environment_on_early_failure passed."
 build_msi_removes_environment_variables_that_were_absent
 Write-Host "build_msi_removes_environment_variables_that_were_absent passed."
+
+exit 0
