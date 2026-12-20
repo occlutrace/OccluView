@@ -249,6 +249,29 @@ def verify_release_assets(
         validate_manifest(manifest, target.tag, target.repo, primaries, folder)
 
 
+def upload_assets(upload_url: str, assets_dir: Path, names: list[str], kept: set[str]) -> None:
+    """Upload every release file that is not already published and kept."""
+    base_url = upload_url.split("{", 1)[0]
+    for name in names:
+        if name in kept:
+            continue
+        subprocess.run(
+            [
+                "gh",
+                "api",
+                base_url + "?" + urlencode({"name": name}),
+                "--method",
+                "POST",
+                "--header",
+                "Content-Type: application/octet-stream",
+                "--input",
+                str(assets_dir / name),
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True)
@@ -309,25 +332,7 @@ def main() -> None:
                 },
             )
         validate_source(target.repo, release, target.tag, target.source_sha, republish)
-        upload_url = release["upload_url"].split("{", 1)[0]
-        for name in names:
-            if name in kept:
-                continue
-            subprocess.run(
-                [
-                    "gh",
-                    "api",
-                    upload_url + "?" + urlencode({"name": name}),
-                    "--method",
-                    "POST",
-                    "--header",
-                    "Content-Type: application/octet-stream",
-                    "--input",
-                    str(args.assets_dir / name),
-                ],
-                check=True,
-                stdout=subprocess.DEVNULL,
-            )
+        upload_assets(release["upload_url"], args.assets_dir, names, kept)
 
     if release is None:
         raise SystemExit("No draft exists for this release; hand off its source first.")

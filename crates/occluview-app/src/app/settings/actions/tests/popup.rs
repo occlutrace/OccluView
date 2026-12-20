@@ -70,7 +70,7 @@ fn settings_show_no_text_about_the_save_format() -> anyhow::Result<()> {
 #[test]
 fn macos_settings_offer_a_selectable_smooth_scroll_action() -> anyhow::Result<()> {
     let ctx = egui::Context::default();
-    let locale = crate::i18n::LocaleManager::for_tests();
+    let locale = LocaleManager::for_tests();
     let settings = Settings::default();
     let run = |events| {
         run_toolbar_frame_at_with_settings(&ctx, events, &locale, tall_screen(), &settings)
