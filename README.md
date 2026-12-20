@@ -27,7 +27,7 @@ CLI for batch work and Windows Explorer thumbnails and previews.
 
 | Align and compare | Inspect contacts | Sculpt and repair |
 | --- | --- | --- |
-| Place matching points on two scans and review deviation on a millimeter color map. | Measure occlusal gap and penetration with contact bands, hover readouts, and local statistics. | Shape detail with adjustable brushes, split bridges with a separator disc, and repair holes or non-manifold geometry. |
+| Place matching points on two scans and review deviation on a millimeter color map. | Measure occlusal gap and penetration with contact bands, hover readouts (press P to pin one), and local statistics. | Shape detail with adjustable brushes, split bridges with a separator disc, and repair holes or non-manifold geometry. |
 
 - **Two independent scenes:** keep related scans side by side and move layers between them with full undo.
 - **Mesh editing:** select, cut, crop, separate, orient, and clean up scan geometry without leaving the workspace.
@@ -77,10 +77,10 @@ Silicon with macOS 14 or later. Other targets are not published or supported.
 
 | Format | Open | Export | Notes |
 | --- | --- | --- | --- |
-| STL | Yes | Yes | Binary STL export. |
+| STL | Yes | Yes | Binary STL export; ASCII files with several solids are read in full. |
 | PLY | Yes | Yes | Binary export; imported textures can name a companion image. |
 | OBJ | Yes | Yes | Imported textures can use a material library; export bakes color per vertex. |
-| GLB | Yes | No | `.gltf` JSON is not read; the formats library API writes textured GLB. |
+| GLB | Yes | No | `.gltf` JSON is not read; the formats library API writes textured GLB with positions in millimeters. |
 | OFF | Yes | No | |
 
 ## Command line
