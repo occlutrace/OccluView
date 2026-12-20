@@ -560,13 +560,16 @@ function Assert-InstalledArpMetadata {
 
     $uninstallKey = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$ProductCode"
     Assert-Equals (Get-RegistryNamedValue $uninstallKey "DisplayName") $productName "ARP DisplayName"
-    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPNOREPAIR") "1" "ARP no repair"
-    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPCOMMENTS") "Advanced Mesh Repair and Mesh Editing for dental CAD scans." "ARP comments"
-    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPCONTACT") "Dental Cloud Technologies" "ARP contact"
-    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPURLINFOABOUT") "https://github.com/occlutrace/OccluView" "ARP about URL"
-    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPURLUPDATEINFO") "https://github.com/occlutrace/OccluView/releases" "ARP update URL"
-    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPHELPLINK") "https://github.com/occlutrace/OccluView/issues" "ARP help URL"
-    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPPRODUCTICON") "OccluViewIcon.ico" "ARP icon"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "NoRepair") "1" "ARP no repair"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "Comments") "Advanced Mesh Repair and Mesh Editing for dental CAD scans." "ARP comments"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "Contact") "Dental Cloud Technologies" "ARP contact"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "URLInfoAbout") "https://github.com/occlutrace/OccluView" "ARP about URL"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "URLUpdateInfo") "https://github.com/occlutrace/OccluView/releases" "ARP update URL"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "HelpLink") "https://github.com/occlutrace/OccluView/issues" "ARP help URL"
+    $displayIcon = [string](Get-RegistryNamedValue $uninstallKey "DisplayIcon")
+    if (-not $displayIcon.EndsWith("OccluViewIcon.ico", [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "ARP icon mismatch. Expected a path ending in OccluViewIcon.ico, got '$displayIcon'."
+    }
 }
 
 function Assert-InstalledExecutableStarts {
