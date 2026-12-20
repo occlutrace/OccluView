@@ -104,7 +104,7 @@ limit applies to the perimeter of each opening, in millimeters.
 
 ```sh
 occluview-cli info upper.stl lower.stl
-occluview-cli thumbnail crown.ply -o crown.png --size 1024
+occluview-cli thumbnail crown.ply -o crown-thumb.png --size 1024
 occluview-cli convert crown.ply -o crown.stl
 occluview-cli close-holes scan.stl -o repaired.stl --limit-mm 2
 ```

@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Press `P` in the contact view to pin the reading at the pointer.
+- Release packaging runs the reusable checks on the release commit before publishing.
+
+### Changed
+
+- Close Holes, Repair and the Sculpt depth limit apply millimeter thresholds through one
+  mesh-unit factor, so models stored in meters behave like the same model in millimeters.
+- Contact hover and contact map treat a missing measurement as no data instead of a gap.
+- Separate refuses copies that would exceed the memory budget.
+- The import memory estimate reserves sidecar texture space only when a sidecar exists.
+
+### Fixed
+
+- Exports keep the requested file name and no longer replace the input when the name repeats the extension.
+- ASCII STL files with several solids load every solid; concave polygon faces are triangulated
+  without adding surface; STL export refuses a mesh with no triangles.
+- Texture size and pixel data can no longer disagree; editing keeps a declared UV channel.
+- Import diagnostics no longer contain text taken from the file.
+- The thumbnail cache key includes a content fingerprint.
+- GPU error recovery stays available while a dialog is open, Bridge Split slice requests are
+  re-armed after a failed render, and interactive Preview waits for the GPU with a deadline.
+- Scheduled Benchmarks run only the Criterion targets and the texture fuzz dictionary parses.
+
 ## [1.2.4] - 2026-12-16
 
 ### Added

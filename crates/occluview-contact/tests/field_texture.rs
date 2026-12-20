@@ -1,5 +1,6 @@
 //! Packing the field for the GPU. Finite values round-trip bit for bit;
-//! non-finite becomes [`FIELD_FAR_SENTINEL_MM`].
+//! non-finite becomes positive infinity (no measurement) and padding holds
+//! [`FIELD_FAR_SENTINEL_MM`].
 
 #![allow(
     clippy::unwrap_used,
@@ -40,7 +41,7 @@ fn every_measured_value_survives_the_round_trip() {
         let want = if expected.is_finite() {
             *expected
         } else {
-            FIELD_FAR_SENTINEL_MM
+            f32::INFINITY
         };
         assert_eq!(
             decoded.to_bits(),
