@@ -2,7 +2,8 @@
 
 use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
 use occluview_align::{
-    AlignmentInputError, Confidence, FitRejection, InputField, Orientation, Rigid,
+    AlignmentInputError, Completion, Confidence, FitRejection, InputField, Orientation,
+    RefinementTermination, Rigid,
 };
 
 use crate::align::markings::MaskCommand;
@@ -263,6 +264,33 @@ fn a_scaled_correction_quaternion_cannot_move_the_scan() {
     assert!(scene.tools.align.fitted.is_none());
     assert_eq!(layer_pose(&app, moving), Affine3A::IDENTITY);
     assert!(status_is(&app, message_id!("align-reject-nonfinite")));
+}
+
+/// A search that did not complete, or produced only its unrefined start pose, must not land a fit.
+#[test]
+fn an_unfinished_search_cannot_land_a_fit() {
+    for no_surface in [true, false] {
+        let (mut app, moving, _) = app_with_a_pair("unfinished-search-refused");
+        let mut result = candidate_result(Rigid::new(DQuat::IDENTITY, DVec3::X));
+        let case = if no_surface {
+            result.completion = Completion::NoUsableSurface;
+            "no usable surface"
+        } else {
+            result.candidates[0].refinement = RefinementTermination::NotStarted;
+            "unrefined start pose"
+        };
+        let mut scene = app.active_context().unwrap();
+        scene.land_fit_for_tests(AlignOutcome::Candidates(result));
+
+        assert_eq!(scene.document.edit_mode.undo_len(), 0, "{case}");
+        assert!(scene.tools.align.fitted.is_none(), "{case}");
+        assert!(scene.tools.align.pending_fit.is_none(), "{case}");
+        assert_eq!(layer_pose(&app, moving), Affine3A::IDENTITY, "{case}");
+        assert!(
+            !status_is(&app, message_id!("align-status-refined")),
+            "{case}"
+        );
+    }
 }
 
 /// A correction that leaves the pose where it is must not add a history step.
