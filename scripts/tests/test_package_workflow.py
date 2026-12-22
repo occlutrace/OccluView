@@ -47,6 +47,9 @@ class PackageWorkflowTests(unittest.TestCase):
         notes = step_body(workflow, "Write release notes")
         self.assertIn("occluview-shell-revision.json", notes)
         self.assertIn("Explorer shell:", notes)
+        # While the pin lags, the notes say that the shell fixes do not ship with this release.
+        self.assertIn("commits_behind", notes)
+        self.assertIn("ship in a later release, after verification in Explorer", notes)
 
     def test_signing_cleanup_removes_temporary_secret_files(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
