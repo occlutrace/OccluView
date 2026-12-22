@@ -23,6 +23,7 @@ mod hover;
 mod layout;
 mod probe;
 mod reading;
+mod readout;
 
 pub(super) fn triangle(x: f32, z: f32) -> Mesh {
     Mesh::new(

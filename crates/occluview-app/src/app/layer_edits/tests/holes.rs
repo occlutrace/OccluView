@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use glam::Vec3;
 
-use occluview_core::{CoreError, Mesh, Scene, SceneMesh, ScenePickHit};
+use occluview_core::{
+    CoreError, Mesh, Scene, SceneMesh, ScenePickHit, SourceUnit, UnitInterpretation, Vertex,
+};
 use occluview_mesh_edit::{FaceSelection, MeshEditReport};
 
 use crate::app::layer_edits::{
@@ -320,4 +322,80 @@ fn mesh_editor_close_holes_applies_the_rim_perimeter_limit() {
             .any(|(_, report)| report.skipped_oversize_rims > 0),
         "a 1.0 mm rim limit must skip the oversize tube rims"
     );
+}
+
+fn scene_with_confirmed_meters_tube() -> Option<Scene> {
+    let millimeters = scene_with_a_tube()?;
+    let tube = &millimeters.meshes()[0].mesh;
+    let in_meters = tube
+        .vertices()
+        .iter()
+        .map(|vertex| Vertex {
+            position: vertex.position.map(|value| value / 1000.0),
+            ..*vertex
+        })
+        .collect();
+    // As a glTF reader builds it.
+    let meters = Mesh::new_in_unit(1000.0, None, in_meters, tube.indices().to_vec()).ok()?;
+    let mut entry = SceneMesh::new(meters).with_import_units(UnitInterpretation::ambiguous_gltf());
+    if !entry.confirm_import_units(SourceUnit::Meters) {
+        return None;
+    }
+    let mut scene = Scene::new();
+    scene.add(entry);
+    Some(scene)
+}
+
+fn close_all_tube_rims(scene: &mut Scene, limit_mm: f32) -> (MeshEditReport, usize) {
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    let entry = scene.meshes()[0].clone();
+    assert!(edit_mode.begin_face_selection(&entry, scene));
+    assert!(edit_mode.select_all_faces());
+    let outcome = apply_visible_selected_face_mesh_edit_action_with_limit(
+        scene,
+        &mut edit_mode,
+        LayerContextAction::CloseHoles,
+        Some(limit_mm),
+    )
+    .expect("close holes must run");
+    assert!(outcome.apply.scene_changed);
+    let report = outcome
+        .holes
+        .into_iter()
+        .find(|(layer_id, _)| *layer_id == entry.id())
+        .expect("the edited layer must report its rims")
+        .1;
+    let boundary = boundary_edge_count(scene.meshes()[0].mesh.indices());
+    (report, boundary)
+}
+
+#[test]
+fn mesh_editor_close_holes_treats_confirmed_meters_like_millimeters() {
+    let Some(mut millimeters) = scene_with_a_tube() else {
+        panic!("the tube fixture must build; a test that returns here asserts nothing");
+    };
+    let Some(mut meters) = scene_with_confirmed_meters_tube() else {
+        panic!("confirming meters must rescale the tube mesh");
+    };
+
+    // Top rim perimeter is 8 * 2 * 0.5 * sin(pi / 8) = 3.06 mm and bottom rim is
+    // 8 * 2 * 4.0 * sin(pi / 8) = 24.49 mm, so a 10 mm cap closes only the top rim.
+    let (mm_report, mm_boundary) = close_all_tube_rims(&mut millimeters, 10.0);
+    let (meter_report, meter_boundary) = close_all_tube_rims(&mut meters, 10.0);
+
+    assert_eq!(mm_report.filled_holes, 1);
+    assert_eq!(mm_report.skipped_oversize_rims, 1);
+    assert_eq!(mm_report.skipped_border_rims, 0);
+    assert_eq!(mm_boundary, 8);
+    assert_eq!(
+        meter_report.filled_holes, 1,
+        "confirmed meters close the same rim"
+    );
+    assert_eq!(
+        meter_report.skipped_oversize_rims, 1,
+        "confirmed meters skip the same oversize rim"
+    );
+    assert_eq!(meter_report.skipped_border_rims, 0);
+    assert_eq!(meter_report.output_triangles, mm_report.output_triangles);
+    assert_eq!(meter_boundary, mm_boundary);
 }

@@ -2,15 +2,29 @@
 
 use std::sync::Arc;
 
-use occluview_core::{OverlayKind, SceneMeshId};
+use occluview_core::{Mesh, OverlayKind, SceneMeshId, Vertex};
 use occluview_render::PreparedSceneTopology;
 
 use super::super::SceneContext;
 use super::super::state_document::DocumentState;
 use super::layer_of;
 
+use crate::align::geometry_cache::PaintedVertexCache;
 use crate::align::state::AlignOverlay;
 use crate::ui::palette::RGBA_CHANNELS;
+
+/// What a partial repaint uploads: the painted cache's own vertex array and the indices that
+/// changed, so a brush dab never copies the whole layer.
+fn sparse_upload<'a>(
+    painted: &'a mut PaintedVertexCache,
+    mesh: &Mesh,
+    colors: &[[u8; RGBA_CHANNELS]],
+    touched: &[u32],
+) -> Option<(&'a [Vertex], Vec<usize>)> {
+    let vertices = painted.patch(mesh, colors, touched)?;
+    let indices = touched.iter().map(|index| *index as usize).collect();
+    Some((vertices, indices))
+}
 
 /// Opacity of the fixed layer during a deviation preview.
 const GHOST_OPACITY: f32 = 0.16;
@@ -103,14 +117,15 @@ impl SceneContext<'_> {
         drop(scene);
 
         let shared = write_overlay_colors(self.document, layer, &mut slot.1, touched, patched);
-        let Some(painted) = self.tools.align.painted.patch(&mesh, &shared, touched) else {
+        let Some((vertices, indices)) =
+            sparse_upload(&mut self.tools.align.painted, &mesh, &shared, touched)
+        else {
             return false;
         };
-        let indices: Vec<usize> = touched.iter().map(|index| *index as usize).collect();
         let Ok(viewport) = live_viewport.lock() else {
             return false;
         };
-        if !viewport.write_scene_vertices_sparse(&topology, painted, &indices) {
+        if !viewport.write_scene_vertices_sparse(&topology, vertices, &indices) {
             return false;
         }
         self.render.invalidation.overlay_tools_changed();

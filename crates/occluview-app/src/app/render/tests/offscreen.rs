@@ -42,6 +42,7 @@ pub(super) fn frame_or_gpu_skip(
         !offscreen_initialized,
         "an initialized offscreen path must produce a frame"
     );
+    super::gpu_skip::require_missing_adapter(&super::gpu_skip::adapter_probe());
     occluview_core::test_support::report_gpu_test_skip(test_name, "no GPU adapter");
     None
 }

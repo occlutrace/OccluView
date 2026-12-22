@@ -216,6 +216,9 @@ fn an_extension_added_after_the_dialog_never_replaces_a_file() -> Result<()> {
     std::fs::create_dir_all(&directory)?;
     let existing = directory.join("scan.stl");
     std::fs::write(&existing, b"keep me")?;
+    // The dialog may have asked about this one and been told to replace it; it is another file.
+    let other = directory.join("scan");
+    std::fs::write(&other, b"not a mesh")?;
     let mesh = (*exportable_scene()?.meshes()[0].mesh).clone();
     let format = MeshWriteFormat::StlBinary;
 
@@ -224,6 +227,7 @@ fn an_extension_added_after_the_dialog_never_replaces_a_file() -> Result<()> {
     let (written, _) = target.write(&mesh, format, &LocaleManager::for_tests())?;
     assert_eq!(std::fs::read(&existing)?, b"keep me");
     assert_eq!(written, directory.join("scan (2).stl"));
+    assert_eq!(std::fs::read(&other)?, b"not a mesh");
 
     // The dialog asked about a name it returned whole, so that one is replaced.
     let confirmed = ExportTarget::from_dialog(existing.clone(), format);

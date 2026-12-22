@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use occluview_core::{Mesh, OverlayKind, Scene, SceneMesh};
+use occluview_core::{Mesh, OverlayKind, Scene, SceneMesh, SourceUnit, UnitInterpretation};
 use occluview_mesh_edit::{MeshEditWarning, RepairReport};
 
 use crate::app::OccluViewApp;
@@ -295,4 +295,84 @@ fn repair_layer_request_records_one_undo_marks_unsaved_and_sets_repaired_status(
         status.starts_with("Repaired "),
         "unexpected status {status:?}"
     );
+}
+
+/// A clean tetrahedron whose A-B seam uses duplicated vertices shifted by 2e-5 mm.
+fn split_seam_tetrahedron(unit_scale: f32) -> Option<Mesh> {
+    let edge = 100.0 * unit_scale;
+    let gap = 2.0e-5 * unit_scale;
+    Mesh::new(
+        Some("split seam tetra".into()),
+        vec![
+            vertex(0.0, 0.0, 0.0),
+            vertex(edge, 0.0, 0.0),
+            vertex(0.0, edge, 0.0),
+            vertex(0.0, 0.0, edge),
+            vertex(gap, 0.0, 0.0),
+            vertex(edge + gap, 0.0, 0.0),
+        ],
+        vec![4, 2, 5, 4, 5, 3, 1, 2, 3, 0, 3, 2],
+    )
+    .ok()
+}
+
+fn repair_one_layer(entry: SceneMesh) -> (RepairReport, usize) {
+    let mut scene = Scene::new();
+    scene.add(entry);
+    let repair_request = request(&scene, 0, LayerContextAction::RepairMesh);
+    let outcome = apply_layer_repair_action(&mut scene, repair_request).expect("repair must run");
+    let LayerRepairOutcome::Repaired(report) = outcome else {
+        panic!("the split seam tetrahedron must be repaired");
+    };
+    let triangles = scene.meshes()[0].mesh.triangle_count();
+    (report, triangles)
+}
+
+#[test]
+fn repair_welds_a_seam_in_millimeters_after_confirming_meters() {
+    let Some(millimeter_mesh) = split_seam_tetrahedron(1.0) else {
+        panic!("the millimeter fixture must build");
+    };
+    let Some(meter_mesh) = split_seam_tetrahedron(0.001) else {
+        panic!("the meter fixture must build");
+    };
+    let mut entry =
+        SceneMesh::new(meter_mesh).with_import_units(UnitInterpretation::ambiguous_gltf());
+    assert!(
+        entry.confirm_import_units(SourceUnit::Meters),
+        "fixture: meters confirmation must rescale the mesh"
+    );
+
+    // The 2e-5 mm seam is inside the default 1e-4 mm weld step but outside a
+    // 1e-7 mm step produced by dividing the epsilon by a stale meter scale.
+    // The confirmed layer itself goes in, with the unit record a repair could misuse.
+    let (mm_report, mm_triangles) = repair_one_layer(SceneMesh::new(millimeter_mesh));
+    let (meter_report, meter_triangles) = repair_one_layer(entry);
+
+    assert_eq!(mm_report.input_vertices, 6);
+    assert_eq!(mm_report.welded_vertices, 2);
+    assert_eq!(mm_report.output_vertices, 4);
+    assert_eq!(mm_report.output_triangles, 4);
+    assert_eq!(mm_report.filled_holes, 0);
+    assert_eq!(mm_triangles, 4);
+    assert_eq!(
+        meter_report.welded_vertices, 2,
+        "confirmed meters weld the same seam"
+    );
+    assert_eq!(meter_report.output_vertices, 4);
+    assert_eq!(meter_report.output_triangles, 4);
+    assert_eq!(meter_report.filled_holes, 0);
+    assert_eq!(
+        meter_report.removed_duplicate_triangles,
+        mm_report.removed_duplicate_triangles
+    );
+    assert_eq!(
+        meter_report.reoriented_triangles,
+        mm_report.reoriented_triangles
+    );
+    assert_eq!(
+        meter_report.removed_debris_components,
+        mm_report.removed_debris_components
+    );
+    assert_eq!(meter_triangles, mm_triangles);
 }
