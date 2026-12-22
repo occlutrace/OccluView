@@ -2,9 +2,7 @@
 
 use glam::{Vec3, Vec3A};
 use occluview_core::SceneMesh;
-use occluview_geometry::{
-    DUPLICATE_NORMAL_DOT, facet_contributes_normal, triangle_barycentric_weights,
-};
+use occluview_geometry::{DUPLICATE_NORMAL_DOT, triangle_barycentric_weights};
 
 use crate::measure::tool::{ThicknessProbe, ThicknessReading};
 
@@ -13,6 +11,10 @@ const SELF_HIT_EPS_MM: f32 = 1.0e-3;
 
 /// Number of vertices in one triangle.
 const TRIANGLE_VERTICES: usize = 3;
+
+/// A facet narrower than this many coordinate rounding steps has no direction of its own; wider
+/// than that, the rounding error of its normal stays under about six degrees.
+const RESOLVED_FACET_STEPS: f64 = 10.0;
 
 /// Equal barycentric weight assigned to a degenerate triangle.
 const DEGENERATE_WEIGHT: f32 = 1.0 / 3.0;
@@ -83,17 +85,24 @@ fn surface_normal_at(
     if !interpolated.is_finite() || interpolated.length_squared() <= 0.5 {
         return Some(face);
     }
-    // Stored normals can cancel or be fabricated; a proper face decides when they lie along it.
-    let longest_sq = (world[1] - world[0])
-        .length_squared()
-        .max((world[2] - world[1]).length_squared())
-        .max((world[0] - world[2]).length_squared());
-    if facet_contributes_normal(longest_sq, cross.length_squared())
-        && interpolated.dot(face).abs() < DUPLICATE_NORMAL_DOT
-    {
+    // Stored normals can cancel or be fabricated; a resolved face decides when they lie along it.
+    if facet_direction_is_resolved(world) && interpolated.dot(face).abs() < DUPLICATE_NORMAL_DOT {
         return Some(face);
     }
     Some(interpolated)
+}
+
+/// Whether a facet is wide enough for its corners to fix its direction: its width is above
+/// [`RESOLVED_FACET_STEPS`] rounding steps of its coordinates.
+fn facet_direction_is_resolved(world: &[Vec3; TRIANGLE_VERTICES]) -> bool {
+    let [a, b, c] = world.map(Vec3::as_dvec3);
+    let twice_area = (b - a).cross(c - a).length();
+    let longest = (b - a).length().max((c - b).length()).max((a - c).length());
+    let magnitude = world
+        .iter()
+        .map(|corner| corner.abs().max_element())
+        .fold(0.0_f32, f32::max);
+    twice_area > RESOLVED_FACET_STEPS * f64::from(magnitude * f32::EPSILON) * longest
 }
 
 /// Barycentric weights of `point`, clamped and renormalized; equal thirds if degenerate.
