@@ -11,7 +11,7 @@ use crate::layer_actions::{
 use crate::ui::accessibility;
 use crate::ui::icons::{self, AppIcon};
 use crate::ui::palette::RGBA_CHANNELS;
-use crate::ui::theme::{ThemeTokens, metrics, paint_focus_ring};
+use crate::ui::theme::{self, ThemeTokens, metrics, paint_focus_ring};
 
 /// Lowest row opacity shown in the opacity slider.
 const OPACITY_MIN: f32 = 0.1;
@@ -167,6 +167,13 @@ pub(super) fn show_layer_row(
         params.ids.label
     );
     accessibility::button(&row_hit, &row_actions_label, true, None);
+    paint_focus_ring(
+        ui.painter(),
+        &row_hit,
+        row_rect,
+        metrics::RADIUS_CELL_PX,
+        tokens.accent(),
+    );
 
     let mut edit = RowEditState {
         visible: params.state.visible,
@@ -398,6 +405,13 @@ fn show_label_control(
         true,
         Some(params.ids.focused),
     );
+    paint_focus_ring(
+        ui.painter(),
+        &label_response,
+        label_response.rect,
+        metrics::RADIUS_CELL_PX,
+        ThemeTokens::from_ui(ui).accent(),
+    );
     let focused_layer_id = label_response.clicked().then_some(params.ids.layer_id);
     // Primary only: a secondary drag would arm a drag with no release.
     let drag_started = label_response.drag_started_by(egui::PointerButton::Primary);
@@ -529,7 +543,7 @@ fn tint_swatch(
         .add_enabled_ui(enabled, |ui| {
             ui.add_sized(
                 [LAYER_ROW_TINT_WIDTH_PX, LAYER_ROW_CONTROL_HEIGHT_PX],
-                swatch,
+                theme::RingedButton::around(swatch),
             )
         })
         .inner;

@@ -34,6 +34,11 @@ verification in Explorer.
 
 ### Fixed
 
+- Button labels stay readable while a button is focused or pressed; they turned dark on a dark
+  fill.
+- Keyboard focus is visible on layer rows and names, the colour swatch, filled buttons and
+  collapsing headers, and Tab no longer stops on the 3D view or a dialog surface, which showed
+  nothing.
 - Shift+F10 on a focused layer row or layer name opens the layer menu anchored to the row, with
   Tab and Shift+Tab moving between enabled items, Enter or Space activating one, and Escape
   restoring focus to the opener.

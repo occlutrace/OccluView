@@ -4,6 +4,9 @@ use egui;
 
 use crate::settings::ThemePreference;
 
+mod focus;
+pub use focus::{RingedButton, paint_disclosure_icon};
+
 /// Named UI metrics in logical points, shared by the app chrome and overlays.
 pub mod metrics {
     // Shared radii.
@@ -550,14 +553,16 @@ pub fn dialog_header(ui: &mut egui::Ui, title: &str, icon: crate::ui::icons::App
 }
 
 /// Build a filled primary button using the theme accent.
-pub fn primary_button(theme: ThemeTokens, label: &str) -> egui::Button<'_> {
-    egui::Button::new(egui::RichText::new(label).strong().color(theme.on_accent()))
-        .fill(theme.accent())
-        .corner_radius(RADIUS_CONTROL)
-        .min_size(egui::vec2(
-            metrics::BUTTON_MIN_WIDTH_PX,
-            metrics::BUTTON_HEIGHT_PX,
-        ))
+pub fn primary_button(theme: ThemeTokens, label: &str) -> RingedButton<'_> {
+    RingedButton::on_accent(
+        egui::Button::new(egui::RichText::new(label).strong().color(theme.on_accent()))
+            .fill(theme.accent())
+            .corner_radius(RADIUS_CONTROL)
+            .min_size(egui::vec2(
+                metrics::BUTTON_MIN_WIDTH_PX,
+                metrics::BUTTON_HEIGHT_PX,
+            )),
+    )
 }
 
 /// Draw a vertical divider with its surrounding spacing.
@@ -633,9 +638,12 @@ pub fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
     visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0_f32, tokens.text());
     visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(4);
 
-    visuals.widgets.active.weak_bg_fill = accent;
+    // Buttons, selected rows and header frames keep the theme ink (`override_text_color`), so
+    // their focused and pressed fill is a tint it stays readable on. `bg_fill` stays solid: check
+    // marks, radio dots and slider handles are drawn on it in `on_accent`.
+    visuals.widgets.active.weak_bg_fill = accent.gamma_multiply(0.28);
     visuals.widgets.active.bg_fill = accent;
-    visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0_f32, accent);
+    visuals.widgets.active.bg_stroke = egui::Stroke::new(metrics::FOCUS_STROKE_PX, accent);
     visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0_f32, tokens.on_accent());
     visuals.widgets.active.corner_radius = egui::CornerRadius::same(4);
 

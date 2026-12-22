@@ -146,3 +146,87 @@ fn focused_eye_control_paints_an_accent_focus_ring() {
         "a focused eye control must paint an accent focus ring inside its rect"
     );
 }
+
+/// Whether the frame in which Tab moves focus to the first widget of `add` paints a focus ring.
+fn tab_paints_a_ring(add: impl Fn(&mut egui::Ui, &mut LayerRowSink<'_>)) -> bool {
+    let ctx = egui::Context::default();
+    let mut context_request = None;
+    let mut scene_action: Option<LayerOverlaySceneAction> = None;
+    let tab = egui::Event::Key {
+        key: egui::Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(320.0, 60.0),
+            )),
+            focused: true,
+            events: vec![tab],
+            ..Default::default()
+        },
+        |ui| {
+            let mut sink = LayerRowSink {
+                context_request: &mut context_request,
+                scene_action: &mut scene_action,
+            };
+            add(ui, &mut sink);
+        },
+    );
+    output.textures_delta.clear();
+
+    let accent = ThemeTokens::from_context(&ctx).accent();
+    output.shapes.iter().any(|clipped| match &clipped.shape {
+        egui::Shape::Rect(rect) => {
+            rect.stroke.color == accent
+                && (rect.stroke.width - metrics::FOCUS_STROKE_PX).abs() <= 0.01
+        }
+        _ => false,
+    })
+}
+
+#[test]
+fn a_focused_layer_row_paints_a_ring() {
+    let locale = LocaleManager::for_tests();
+    let mesh = SceneMesh::new(Mesh::empty());
+
+    assert!(tab_paints_a_ring(|ui, sink| {
+        let mut row = row_params(&locale, mesh.id());
+        row.row_width = 300.0;
+        show_layer_row(ui, row, sink);
+    }));
+}
+
+#[test]
+fn a_focused_layer_name_paints_a_ring() {
+    let locale = LocaleManager::for_tests();
+    let mesh = SceneMesh::new(Mesh::empty());
+    let params = row_params(&locale, mesh.id());
+
+    assert!(tab_paints_a_ring(|ui, sink| {
+        let anchor = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 20.0));
+        show_label_control(ui, &params, true, anchor, sink);
+    }));
+}
+
+#[test]
+fn a_focused_tint_swatch_paints_a_ring() {
+    let locale = LocaleManager::for_tests();
+    let mesh = SceneMesh::new(Mesh::empty());
+    let params = row_params(&locale, mesh.id());
+
+    assert!(tab_paints_a_ring(|ui, sink| {
+        let mut edit = RowEditState {
+            visible: true,
+            opacity: 1.0,
+            tint: [1.0; RGBA_CHANNELS],
+            tint_clicked: false,
+            changed: false,
+        };
+        show_tint_control(ui, &params, &mut edit, sink);
+    }));
+}

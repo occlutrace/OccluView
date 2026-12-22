@@ -761,7 +761,10 @@ fn tall_button(ui: &mut egui::Ui, width: f32, label: &str, primary: bool) -> egu
         )
         .fill(theme::ThemeTokens::from_ui(ui).accent())
         .corner_radius(CHIP_ROUNDING);
-        ui.add(button.min_size(egui::vec2(width, metrics::ROW_HEIGHT_COMPACT_PX)))
+        ui.add(
+            theme::RingedButton::on_accent(button)
+                .min_size(egui::vec2(width, metrics::ROW_HEIGHT_COMPACT_PX)),
+        )
     } else {
         let text = egui::RichText::new(label)
             .size(metrics::FONT_TOOLBAR_PX)
