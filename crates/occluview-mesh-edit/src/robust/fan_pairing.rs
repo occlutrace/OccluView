@@ -2,8 +2,8 @@
 
 use glam::DVec3;
 
-use super::disjoint_set::DisjointSet;
 use super::{RobustCsgError, invalid_input};
+use crate::model::disjoint_set::DisjointSet;
 
 /// Absolute tie tolerance on the summed `1 - dot` face radial cost of two pairings.
 const FAN_PAIRING_TIE_TOLERANCE: f64 = 1.0e-10;

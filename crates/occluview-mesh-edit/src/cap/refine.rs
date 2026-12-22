@@ -6,7 +6,7 @@ use glam::{DVec3, Vec2, Vec3};
 
 use super::lawson::CapMesh;
 use super::support::{TakenTriangles, average_f32};
-use crate::model::numeric::{basis_from_normal, count_as_f32, narrow_f64_to_f32};
+use crate::model::numeric::{count_as_f32, project_ring_to_plane};
 use crate::{EditVertex, GeneratedVertexPolicy};
 
 const BISECT_LENGTH_FACTOR: f32 = std::f32::consts::SQRT_2;
@@ -104,44 +104,18 @@ pub(crate) fn refine_cap(
 }
 
 fn project_to_rim_plane(rim: &[Vec3]) -> Vec<Vec2> {
-    let rim_len = rim.len();
-    let mut centroid = DVec3::ZERO;
-    for &point in rim {
-        centroid += point.as_dvec3();
-    }
-    centroid /= f64::from(count_as_f32(rim_len.max(1)));
-
-    // Newell normal about the centroid avoids far-origin cancellation.
-    let mut normal = DVec3::ZERO;
-    let mut scale = 0.0_f64;
-    for index in 0..rim_len {
-        let current = rim[index].as_dvec3() - centroid;
-        scale = scale.max(current.abs().max_element());
-        let next = rim[(index + 1) % rim_len].as_dvec3() - centroid;
-        normal.x += (current.y - next.y) * (current.z + next.z);
-        normal.y += (current.z - next.z) * (current.x + next.x);
-        normal.z += (current.x - next.x) * (current.y + next.y);
-    }
-    let normal_limit = scale * scale * scale * scale * f64::EPSILON;
-    let normal = if normal.is_finite() && normal.length_squared() > normal_limit {
-        normal.normalize().as_vec3()
-    } else {
-        Vec3::Z
+    let points: Vec<DVec3> = rim.iter().map(|point| point.as_dvec3()).collect();
+    let Some(projected) = project_ring_to_plane(&points, Some(Vec3::Z)) else {
+        return Vec::new();
     };
-    let (tangent_u, tangent_v) = basis_from_normal(normal);
-    let (tangent_u, tangent_v) = (tangent_u.as_dvec3(), tangent_v.as_dvec3());
-    let mut projected = Vec::with_capacity(rim_len);
-    for &point in rim {
-        let relative = point.as_dvec3() - centroid;
-        let x = relative.dot(tangent_u);
-        let y = relative.dot(tangent_v);
-        let (x, y) = (narrow_f64_to_f32(x), narrow_f64_to_f32(y));
+    let mut uv = Vec::with_capacity(projected.len());
+    for [x, y] in projected {
         if !x.is_finite() || !y.is_finite() {
             return Vec::new();
         }
-        projected.push(Vec2::new(x, y));
+        uv.push(Vec2::new(x, y));
     }
-    projected
+    uv
 }
 
 fn average_vec2(a: Vec2, b: Vec2) -> Vec2 {

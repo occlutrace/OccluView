@@ -1,20 +1,20 @@
 //! Union-find with path compression and union by rank for grouping mesh connectivity.
 //! Indices passed to root or union must be below the length supplied at construction.
 
-pub(super) struct DisjointSet {
+pub(crate) struct DisjointSet {
     parent: Vec<usize>,
     rank: Vec<u8>,
 }
 
 impl DisjointSet {
-    pub(super) fn new(length: usize) -> Self {
+    pub(crate) fn new(length: usize) -> Self {
         Self {
             parent: (0..length).collect(),
             rank: vec![0; length],
         }
     }
 
-    pub(super) fn root(&mut self, value: usize) -> usize {
+    pub(crate) fn root(&mut self, value: usize) -> usize {
         let mut root = value;
         while self.parent[root] != root {
             root = self.parent[root];
@@ -29,7 +29,7 @@ impl DisjointSet {
     }
 
     /// Merge the sets containing `left` and `right`; panics if either index is out of range.
-    pub(super) fn union(&mut self, left: usize, right: usize) {
+    pub(crate) fn union(&mut self, left: usize, right: usize) {
         let left = self.root(left);
         let right = self.root(right);
         if left != right {

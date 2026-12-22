@@ -1,5 +1,6 @@
 //! Edge-connected component labeling for selected mesh faces.
 
+use crate::model::disjoint_set::DisjointSet;
 use crate::{
     FaceSelection, MeshEditBuffers, MeshEditError, topology::weld_soup_topology,
     validate_face_edit_buffers, validate_selection_against_triangle_count,
@@ -36,7 +37,7 @@ pub fn selected_connected_components(
         .filter_map(|(triangle, &selected)| selected.then_some(triangle))
         .collect();
 
-    let mut union_find = UnionFind::new(dense.len());
+    let mut union_find = DisjointSet::new(dense.len());
     union_shared_edges(indices, &dense, &mut union_find)?;
     Ok(group_by_root(&dense, &mut union_find))
 }
@@ -44,7 +45,7 @@ pub fn selected_connected_components(
 fn union_shared_edges(
     indices: &[u32],
     dense: &[usize],
-    union_find: &mut UnionFind,
+    union_find: &mut DisjointSet,
 ) -> Result<(), MeshEditError> {
     let mut edges: Vec<(u64, usize)> = Vec::with_capacity(dense.len() * 3);
     for (dense_id, &triangle) in dense.iter().enumerate() {
@@ -77,11 +78,11 @@ fn union_shared_edges(
     Ok(())
 }
 
-fn group_by_root(dense: &[usize], union_find: &mut UnionFind) -> Vec<Vec<usize>> {
+fn group_by_root(dense: &[usize], union_find: &mut DisjointSet) -> Vec<Vec<usize>> {
     let mut root_slot = vec![usize::MAX; dense.len()];
     let mut components: Vec<Vec<usize>> = Vec::new();
     for (dense_id, &triangle) in dense.iter().enumerate() {
-        let root = union_find.find(dense_id);
+        let root = union_find.root(dense_id);
         let slot = if root_slot[root] == usize::MAX {
             let slot = components.len();
             root_slot[root] = slot;
@@ -98,43 +99,6 @@ fn group_by_root(dense: &[usize], union_find: &mut UnionFind) -> Vec<Vec<usize>>
 fn packed_edge_key(a: u32, b: u32) -> u64 {
     let (lo, hi) = (a.min(b), a.max(b));
     (u64::from(lo) << 32) | u64::from(hi)
-}
-
-struct UnionFind {
-    parent: Vec<usize>,
-    size: Vec<usize>,
-}
-
-impl UnionFind {
-    fn new(count: usize) -> Self {
-        Self {
-            parent: (0..count).collect(),
-            size: vec![1; count],
-        }
-    }
-
-    fn find(&mut self, mut node: usize) -> usize {
-        while self.parent[node] != node {
-            let grandparent = self.parent[self.parent[node]];
-            self.parent[node] = grandparent;
-            node = grandparent;
-        }
-        node
-    }
-
-    fn union(&mut self, a: usize, b: usize) {
-        let (root_a, root_b) = (self.find(a), self.find(b));
-        if root_a == root_b {
-            return;
-        }
-        let (larger, smaller) = if self.size[root_a] >= self.size[root_b] {
-            (root_a, root_b)
-        } else {
-            (root_b, root_a)
-        };
-        self.parent[smaller] = larger;
-        self.size[larger] += self.size[smaller];
-    }
 }
 
 #[cfg(test)]
