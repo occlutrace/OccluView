@@ -84,3 +84,17 @@ fn raise_target_without_handle_does_not_activate() {
     assert!(!target.try_activate(Some("occluview_TIME1")));
     assert!(!target.try_activate(None));
 }
+
+#[test]
+fn startup_remove_message_escapes_backslashes() {
+    // Key-value strings use backslash as the escape byte, so a literal
+    // backslash must be sent as `\\` (freedesktop.org startup protocol).
+    let token = r"occluview\host_TIME1234567";
+    let chunks = startup_info_chunks(token);
+    let mut bytes = Vec::new();
+    for (_, data) in &chunks {
+        bytes.extend_from_slice(data);
+    }
+    let expected = b"remove: ID=\"occluview\\\\host_TIME1234567\"\0";
+    assert_eq!(&bytes[..expected.len()], expected.as_slice());
+}
