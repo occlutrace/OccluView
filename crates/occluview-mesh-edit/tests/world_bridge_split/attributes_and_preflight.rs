@@ -328,3 +328,38 @@ fn bridge_split_normalization_refuses_near_coincident_cracks() {
         ))
     ));
 }
+
+/// A rim is as long as its edges are in millimeters, whichever axis the placement stretches.
+#[test]
+fn bridge_split_measures_an_import_rim_along_its_own_edges() {
+    let source = textured_cube();
+    let open_cube = |removed: usize| {
+        let mut indices = source.indices().to_vec();
+        indices.drain(removed * 3..removed * 3 + 3);
+        let vertices = source
+            .vertices()
+            .iter()
+            .map(|vertex| Vertex {
+                position: (Vec3::from_array(vertex.position) * 0.1).to_array(),
+                ..*vertex
+            })
+            .collect();
+        Mesh::new(None, vertices, indices).expect("open cube")
+    };
+    let closed = |mesh: &Mesh, z_stretch: f32| {
+        bridge_split_mesh_in_world(
+            mesh,
+            Affine3A::from_scale(Vec3::new(1.0, 1.0, z_stretch)),
+            request(Vec3::ZERO, Vec3::X),
+        )
+        .expect("split")
+        .report
+        .parts_closed
+    };
+
+    // Missing from the face z = const: its edges keep 0.2 + 0.2 + 0.283 = 0.683 mm under a z
+    // stretch, inside the 2 mm limit.
+    assert!(closed(&open_cube(0), 4.0));
+    // Missing from the face y = const: under z times 5 its rim is 0.2 + 1.0 + 1.020 = 2.22 mm.
+    assert!(!closed(&open_cube(4), 5.0));
+}

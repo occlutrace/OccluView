@@ -3,7 +3,7 @@
 //! drop debris components, fill rim holes, then orient the filled shells. No vertex
 //! moves; rims over `tiny_hole_max_edges` stay open; an unchanged run returns an exact clone.
 
-use glam::DVec3;
+use glam::{DVec3, Mat3};
 
 use super::holes::fill_holes_with_outcome;
 use super::{
@@ -227,6 +227,7 @@ fn run_fill_pass(
         attribute_policy: options.attribute_policy,
         // Edge count only: no perimeter cap and no scan-border guard.
         max_rim_perimeter_mm: None,
+        units_to_mm: Mat3::IDENTITY,
         protect_scan_border: false,
         heal_boundary_rims: false,
     };

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use glam::{Affine3A, DAffine3, DMat3, DVec3, Vec3};
+use glam::{Affine3A, DAffine3, DMat3, DVec3, Mat3, Vec3};
 use occluview_core::{CoreError, Mesh};
 use thiserror::Error;
 
@@ -89,12 +89,13 @@ pub enum CoreBridgeSplitError {
 pub fn prepare_bridge_split_source(
     source: Arc<Mesh>,
 ) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError> {
-    prepare_with_rim_limit(source, MAX_AUTOMATIC_IMPORT_RIM_PERIMETER_MM)
+    prepare_measured(source, Mat3::IDENTITY)
 }
 
-fn prepare_with_rim_limit(
+/// Prepare `source`, measuring its import rims through `units_to_mm`.
+fn prepare_measured(
     source: Arc<Mesh>,
-    max_rim_perimeter: f32,
+    units_to_mm: Mat3,
 ) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError> {
     #[cfg(feature = "robust-csg")]
     if robust::supports(&source) {
@@ -105,16 +106,15 @@ fn prepare_with_rim_limit(
             });
         }
 
-        let source =
-            match normalize_bridge_split_input_with_policy(&source, max_rim_perimeter, true) {
-                Ok(normalized) => normalized.map_or(source, Arc::new),
-                // An open or unrepairable surface is still valid surface-split input.
-                Err(CoreBridgeSplitError::Kernel(_) | CoreBridgeSplitError::Core(_)) => source,
-                Err(error) => return Err(error),
-            };
+        let source = match normalize_bridge_split_input_with_policy(&source, units_to_mm, true) {
+            Ok(normalized) => normalized.map_or(source, Arc::new),
+            // An open or unrepairable surface is still valid surface-split input.
+            Err(CoreBridgeSplitError::Kernel(_) | CoreBridgeSplitError::Core(_)) => source,
+            Err(error) => return Err(error),
+        };
         let robust = robust::prepare(&source).ok().map(Arc::new);
         if robust.is_none() {
-            let source = match normalized_source(Arc::clone(&source), max_rim_perimeter) {
+            let source = match normalized_source(Arc::clone(&source), units_to_mm) {
                 Ok(normalized) => normalized,
                 Err(CoreBridgeSplitError::Kernel(_) | CoreBridgeSplitError::Core(_)) => source,
                 Err(error) => return Err(error),
@@ -127,7 +127,7 @@ fn prepare_with_rim_limit(
         return Ok(PreparedBridgeSplitSource { source, robust });
     }
 
-    let source = match normalized_source(Arc::clone(&source), max_rim_perimeter) {
+    let source = match normalized_source(Arc::clone(&source), units_to_mm) {
         Ok(normalized) => normalized,
         Err(CoreBridgeSplitError::Kernel(_) | CoreBridgeSplitError::Core(_)) => source,
         Err(error) => return Err(error),
@@ -141,9 +141,9 @@ fn prepare_with_rim_limit(
 
 fn normalized_source(
     source: Arc<Mesh>,
-    max_rim_perimeter: f32,
+    units_to_mm: Mat3,
 ) -> Result<Arc<Mesh>, CoreBridgeSplitError> {
-    normalize_bridge_split_input_with_policy(&source, max_rim_perimeter, false)
+    normalize_bridge_split_input_with_policy(&source, units_to_mm, false)
         .map(|normalized| normalized.map_or(source, Arc::new))
 }
 
@@ -154,12 +154,12 @@ fn normalized_source(
 /// Returns the validation or repair error when the input cannot be normalized to a
 /// valid split mesh.
 pub fn normalize_bridge_split_input(source: &Mesh) -> Result<Option<Mesh>, CoreBridgeSplitError> {
-    normalize_bridge_split_input_with_policy(source, MAX_AUTOMATIC_IMPORT_RIM_PERIMETER_MM, false)
+    normalize_bridge_split_input_with_policy(source, Mat3::IDENTITY, false)
 }
 
 fn normalize_bridge_split_input_with_policy(
     source: &Mesh,
-    max_rim_perimeter: f32,
+    units_to_mm: Mat3,
     allow_multiple_components: bool,
 ) -> Result<Option<Mesh>, CoreBridgeSplitError> {
     let buffers = mesh_edit_buffers_from_mesh(source);
@@ -186,7 +186,7 @@ fn normalize_bridge_split_input_with_policy(
     if !repair_report_is_safe_for_bridge_split(&repaired.report) {
         return Err(input_error.into());
     }
-    let filled = fill_small_import_rims(&repaired.mesh, max_rim_perimeter)?;
+    let filled = fill_small_import_rims(&repaired.mesh, units_to_mm)?;
     let valid = if allow_multiple_components {
         validate_bridge_split_request(request)
             .and_then(|()| validate_bridge_split_part(&filled).map(|_| ()))
@@ -219,16 +219,7 @@ pub fn bridge_split_mesh_in_world(
 ) -> Result<CoreBridgeSplitResult, CoreBridgeSplitError> {
     validate_bridge_split_request(request)?;
     validate_transform(transform)?;
-    let matrix = transform.matrix3;
-    let mm_per_local = matrix
-        .x_axis
-        .length()
-        .max(matrix.y_axis.length())
-        .max(matrix.z_axis.length());
-    let prepared = prepare_with_rim_limit(
-        Arc::new(source.clone()),
-        MAX_AUTOMATIC_IMPORT_RIM_PERIMETER_MM / mm_per_local,
-    )?;
+    let prepared = prepare_measured(Arc::new(source.clone()), Mat3::from(transform.matrix3))?;
     bridge_split_prepared_mesh_in_world(&prepared, transform, request)
 }
 
@@ -437,17 +428,18 @@ fn repair_report_is_safe_for_bridge_split(report: &RepairReport) -> bool {
         && report.warnings.is_empty()
 }
 
-/// Fill rims up to `max_rim_perimeter`, in the units of `mesh`.
+/// Fill the import rims shorter than [`MAX_AUTOMATIC_IMPORT_RIM_PERIMETER_MM`] in millimeters.
 fn fill_small_import_rims(
     mesh: &MeshEditBuffers,
-    max_rim_perimeter: f32,
+    units_to_mm: Mat3,
 ) -> Result<MeshEditBuffers, CoreBridgeSplitError> {
     fill_holes(
         mesh,
         None,
         MeshEditOptions {
             max_boundary_loop: MAX_AUTOMATIC_IMPORT_RIM_EDGES,
-            max_rim_perimeter_mm: Some(max_rim_perimeter),
+            max_rim_perimeter_mm: Some(MAX_AUTOMATIC_IMPORT_RIM_PERIMETER_MM),
+            units_to_mm,
             protect_scan_border: false,
             ..MeshEditOptions::default()
         },
