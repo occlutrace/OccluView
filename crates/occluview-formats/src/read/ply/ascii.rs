@@ -1,5 +1,5 @@
 //! PLY ASCII data reader: reads the data section into a [`Mesh`]; face `texcoord`
-//! lists become [`FaceTexCoords`].
+//! lists become [`super::FaceTexCoords`].
 #![expect(
     clippy::cast_sign_loss,
     clippy::cast_possible_truncation,
@@ -9,11 +9,10 @@
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-use super::FaceTexCoords;
+use super::Faces;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
 use super::plan::FieldPlan;
 use crate::error::FormatError;
-use crate::support::polygon::FaceTriangulator;
 
 /// Read an ASCII PLY using the requested vertex shading mode.
 pub(super) fn read_shaded(
@@ -39,7 +38,12 @@ pub(super) fn read_shaded(
     };
 
     // Elements are read in declaration order; face texcoord lists apply after all rows.
-    let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
+    let mut faces = Faces::new(
+        &parsed.elements,
+        "PLY (ascii)",
+        parsed.keep_corner_uvs,
+        parsed.flip_uv_v,
+    );
     let data_len = parsed.data.len();
     for element in &parsed.elements {
         match element.name.as_str() {
@@ -52,10 +56,11 @@ pub(super) fn read_shaded(
                     data_len,
                 )?;
             }
-            "face" => read_faces(&mut tokens, element, &mut builder, &mut uvs, data_len)?,
+            "face" => read_faces(&mut tokens, element, &mut builder, &mut faces, data_len)?,
             other => skip_element(&mut tokens, element, other, data_len)?,
         }
     }
+    faces.finish(&mut builder)?;
     if tokens.next().is_some() {
         return Err(FormatError::Malformed {
             format: "PLY (ascii)",
@@ -63,7 +68,7 @@ pub(super) fn read_shaded(
             reason: "data remains after the declared elements".to_string(),
         });
     }
-    uvs.apply(&mut builder);
+    faces.apply(&mut builder);
 
     shading.build(builder).map_err(FormatError::Core)
 }
@@ -152,7 +157,7 @@ fn read_faces<'a, I>(
     tokens: &mut I,
     element: &Element,
     builder: &mut MeshBuilder,
-    uvs: &mut FaceTexCoords,
+    faces: &mut Faces,
     data_len: usize,
 ) -> Result<(), FormatError>
 where
@@ -190,7 +195,6 @@ where
 
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
-    let mut triangulator = FaceTriangulator::default();
     let mut ignored = VertexFields::default();
     let texcoord_prop_idx = element
         .properties
@@ -217,7 +221,6 @@ where
                 for _ in 0..n {
                     corners.push(read_u32_token(tokens, *elem_ty, data_len)?);
                 }
-                triangulator.push_face(builder, &corners, "PLY (ascii)", 0)?;
             } else if Some(i) == texcoord_prop_idx {
                 for _ in 0..n {
                     coords.push(read_texcoord_token(tokens, *elem_ty, data_len)?);
@@ -229,9 +232,8 @@ where
                 }
             }
         }
-        if texcoord_prop_idx.is_some() {
-            uvs.face(&corners, &coords, triangulator.triangles())?;
-        }
+        let face_coords = texcoord_prop_idx.map(|_| coords.as_slice());
+        faces.push_face(builder, &corners, face_coords, 0)?;
     }
     Ok(())
 }

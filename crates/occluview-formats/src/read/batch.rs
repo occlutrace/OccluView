@@ -56,6 +56,17 @@ pub fn read_files(paths: &[PathBuf]) -> Result<Scene, (PathBuf, FormatError)> {
     read_files_with_memory_budget(paths, 0)
 }
 
+/// Read multiple files into a scene in the order given, also returning each file's detected
+/// format in the same order; `formats[i]` describes `scene.meshes()[i]`.
+///
+/// # Errors
+/// Returns the failing path with the [`FormatError`] that stopped the import.
+pub fn read_files_with_formats(
+    paths: &[PathBuf],
+) -> Result<(Scene, Vec<FormatKind>), (PathBuf, FormatError)> {
+    read_files_internal(paths, 0)
+}
+
 /// Read files into a scene in the order given, reserving `retained_scene_bytes` for caller layers.
 ///
 /// # Errors
@@ -64,9 +75,17 @@ pub fn read_files_with_memory_budget(
     paths: &[PathBuf],
     retained_scene_bytes: u64,
 ) -> Result<Scene, (PathBuf, FormatError)> {
+    read_files_internal(paths, retained_scene_bytes).map(|(scene, _)| scene)
+}
+
+fn read_files_internal(
+    paths: &[PathBuf],
+    retained_scene_bytes: u64,
+) -> Result<(Scene, Vec<FormatKind>), (PathBuf, FormatError)> {
     let mut scene = Scene::new();
+    let mut formats = Vec::with_capacity(paths.len());
     let Some(first_path) = paths.first() else {
-        return Ok(scene);
+        return Ok((scene, formats));
     };
     check_estimate(retained_scene_bytes).map_err(|error| (first_path.clone(), error))?;
 
@@ -93,12 +112,13 @@ pub fn read_files_with_memory_budget(
         let meshes = parse_batch(admitted);
         for result in meshes {
             let loaded = result?;
+            formats.push(loaded.kind);
             scene.add(SceneMesh::new(loaded.mesh).with_import_units(loaded.units));
         }
     }
     let final_estimate = retained_scene_bytes.saturating_add(scene.estimated_memory_bytes());
     check_estimate(final_estimate).map_err(|error| (first_path.clone(), error))?;
-    Ok(scene)
+    Ok((scene, formats))
 }
 
 fn file_sizes(paths: &[PathBuf]) -> Vec<u64> {

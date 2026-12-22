@@ -9,11 +9,10 @@
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-use super::FaceTexCoords;
+use super::Faces;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
 use super::plan::FieldPlan;
 use crate::error::FormatError;
-use crate::support::polygon::FaceTriangulator;
 
 pub(super) fn read_le_shaded(
     parsed: &ParsedHeader<'_>,
@@ -195,11 +194,16 @@ fn read_endian(
         builder_init.as_point_cloud()
     };
 
-    let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
+    let mut faces = Faces::new(
+        &parsed.elements,
+        "PLY (binary)",
+        parsed.keep_corner_uvs,
+        parsed.flip_uv_v,
+    );
     for element in &parsed.elements {
         match element.name.as_str() {
             "vertex" => read_vertices(&mut cursor, element, &mut builder, parsed.flip_uv_v)?,
-            "face" => read_faces(&mut cursor, element, &mut builder, &mut uvs)?,
+            "face" => read_faces(&mut cursor, element, &mut builder, &mut faces)?,
             _ => {
                 return Err(FormatError::Malformed {
                     format: "PLY (binary)",
@@ -209,6 +213,7 @@ fn read_endian(
             }
         }
     }
+    faces.finish(&mut builder)?;
 
     if cursor.pos != parsed.data.len() {
         return Err(FormatError::Malformed {
@@ -217,7 +222,7 @@ fn read_endian(
             reason: "data remains after the declared elements".to_string(),
         });
     }
-    uvs.apply(&mut builder);
+    faces.apply(&mut builder);
 
     shading.build(builder).map_err(FormatError::Core)
 }
@@ -305,7 +310,7 @@ fn read_faces(
     cursor: &mut Cursor<'_>,
     element: &Element,
     builder: &mut MeshBuilder,
-    uvs: &mut FaceTexCoords,
+    faces: &mut Faces,
 ) -> Result<(), FormatError> {
     let indices_prop_idx = element
         .properties
@@ -343,7 +348,6 @@ fn read_faces(
 
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
-    let mut triangulator = FaceTriangulator::default();
     let texcoord_prop_idx = element
         .properties
         .iter()
@@ -352,6 +356,7 @@ fn read_faces(
     for _ in 0..element.count {
         corners.clear();
         coords.clear();
+        let mut face_offset = cursor.pos;
         for (i, prop) in element.properties.iter().enumerate() {
             match prop {
                 Property::Scalar { ty, .. } => {
@@ -366,7 +371,7 @@ fn read_faces(
                         for _ in 0..poly_n {
                             corners.push(read_u32_field(cursor, *elem_ty)?);
                         }
-                        triangulator.push_face(builder, &corners, "PLY (binary)", cursor.pos)?;
+                        face_offset = cursor.pos;
                     } else if Some(i) == texcoord_prop_idx {
                         for _ in 0..poly_n {
                             coords.push(match cursor.read_scalar(*elem_ty)? {
@@ -383,9 +388,8 @@ fn read_faces(
                 }
             }
         }
-        if texcoord_prop_idx.is_some() {
-            uvs.face(&corners, &coords, triangulator.triangles())?;
-        }
+        let face_coords = texcoord_prop_idx.map(|_| coords.as_slice());
+        faces.push_face(builder, &corners, face_coords, face_offset)?;
     }
     Ok(())
 }
