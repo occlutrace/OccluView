@@ -7,7 +7,7 @@ use anyhow::{Context, Result, anyhow};
 
 use occluview_core::{SourceUnit, UnitInterpretation};
 use occluview_formats::FormatKind;
-use occluview_formats::dispatch::{read_file_loaded, read_files};
+use occluview_formats::dispatch::{read_file_loaded, read_files_with_formats};
 
 use crate::print_usage;
 
@@ -39,12 +39,18 @@ pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> 
         return cmd_info_one(&files[0]);
     }
 
-    let scene = read_files(&files).map_err(|(path, e)| anyhow!("{}: {}", path.display(), e))?;
+    let (scene, formats) = read_files_with_formats(&files)
+        .map_err(|(path, e)| anyhow!("{}: {}", path.display(), e))?;
 
     for (i, entry) in scene.meshes().iter().enumerate() {
         let mesh = &entry.mesh;
         let bbox = mesh.bbox_uncached();
         let unit = bbox_unit(entry.import_units());
+        let format = formats
+            .get(i)
+            .copied()
+            .map(format_label)
+            .unwrap_or("unknown");
         let bbox_text = if bbox.is_empty() {
             "empty".to_string()
         } else {
@@ -52,7 +58,7 @@ pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> 
             format!("{:.1}x{:.1}x{:.1} {unit}", w.as_mm(), h.as_mm(), d.as_mm())
         };
         println!(
-            "[{}/{}] {}  verts={} tris={} kind={} units=[{}] bbox={bbox_text}",
+            "[{}/{}] {}  format={format} verts={} tris={} kind={} units=[{}] bbox={bbox_text}",
             i + 1,
             scene.meshes().len(),
             files
@@ -103,14 +109,7 @@ fn cmd_info_one(file: &Path) -> Result<()> {
     let unit = bbox_unit(loaded.units);
 
     println!("File:       {}", file.display());
-    let format = match loaded.kind {
-        FormatKind::Stl => "stl",
-        FormatKind::Ply => "ply",
-        FormatKind::Obj => "obj",
-        FormatKind::Gltf => "glb",
-        FormatKind::Threemf => "3mf",
-        FormatKind::Off => "off",
-    };
+    let format = format_label(loaded.kind);
     println!("Format:     {format}");
     println!("Units:      {}", loaded.units);
     println!(
@@ -156,6 +155,18 @@ fn cmd_info_one(file: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// Short lowercase label for a detected format.
+fn format_label(kind: FormatKind) -> &'static str {
+    match kind {
+        FormatKind::Stl => "stl",
+        FormatKind::Ply => "ply",
+        FormatKind::Obj => "obj",
+        FormatKind::Gltf => "glb",
+        FormatKind::Threemf => "3mf",
+        FormatKind::Off => "off",
+    }
 }
 
 /// Bbox suffix; the import policy never scales glTF, so declared meters stay source units.

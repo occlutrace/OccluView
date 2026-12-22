@@ -405,3 +405,11 @@ fn malformed_ascii_off_names_the_ascii_reader() {
         "{error:?}"
     );
 }
+
+#[test]
+fn ascii_off_face_color_is_accepted() {
+    // Geomview OFF allows an optional RGB face color after the vertex indices.
+    let text = b"OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2 255 0 0\n";
+    let mesh = read(text).expect("a colored ASCII OFF face is a valid OFF file");
+    assert_eq!(mesh.triangle_count(), 1);
+}
