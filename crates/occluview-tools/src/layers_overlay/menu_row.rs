@@ -36,20 +36,30 @@ pub(super) fn menu_item_state(
         ui.allocate_exact_size(egui::vec2(width, metrics::MENU_ROW_HEIGHT_PX), sense);
 
     let hovered = enabled && response.hovered();
+    let focused = enabled && response.has_focus();
+    let highlighted = hovered || focused;
     let fg = if !enabled {
         ui.visuals().weak_text_color()
-    } else if hovered {
+    } else if highlighted {
         tokens.accent()
     } else {
         tokens.text()
     };
 
     let painter = ui.painter();
-    if hovered {
+    if highlighted {
         painter.rect_filled(
             rect,
             metrics::RADIUS_CELL_PX,
             tokens.accent().gamma_multiply(MENU_HOVER_FILL_OPACITY),
+        );
+    }
+    if focused {
+        painter.rect_stroke(
+            rect,
+            metrics::RADIUS_CELL_PX,
+            egui::Stroke::new(metrics::FOCUS_STROKE_PX, tokens.accent()),
+            egui::StrokeKind::Inside,
         );
     }
     let icon_center = egui::pos2(

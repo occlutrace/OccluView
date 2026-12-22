@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A focused enabled row in the Layers context menu shows the hover highlight and a focus ring.
 - Flip normals in the layer menu turns the whole layer even when some faces are marked.
 - Exporting a moved layer keeps a declared UV channel whose values are all zero.
 - Fit and focus in the Explorer preview frame and pick the scene like the main viewer.
