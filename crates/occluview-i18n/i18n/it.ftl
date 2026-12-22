@@ -904,6 +904,7 @@ align-fail-no-surface-moving = La scansione mobile non ha superficie utile
 align-fail-recolor = Misura scartata prima di colorare
 align-fail-unobservable = La superficie non consente una mappa di calore affidabile
 align-fail-unvalidated = La corrispondenza migliore non è partita: le scansioni sono troppo grandi o la verifica ha impiegato troppo tempo
+align-fail-incomplete = Il matching preciso non è terminato. Eseguilo di nuovo.
 align-reject-toofew = Aggiungi frecce o avvicina le scansioni
 align-reject-toomany = Usa al massimo 128 coppie di frecce
 align-reject-unpaired = Completa entrambi i lati di ogni freccia
