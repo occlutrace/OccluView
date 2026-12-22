@@ -32,6 +32,23 @@ fn memory_estimate_accounts_for_facets_on_the_same_line() {
 }
 
 #[test]
+fn reads_every_solid_block() {
+    let second = SINGLE_FACET.replace("example", "second");
+    let text = format!("{SINGLE_FACET}{second}");
+    let mesh = read(text.as_bytes()).expect("two solid blocks");
+    assert_eq!(
+        mesh.triangle_count(),
+        2,
+        "each solid block contributes its facet"
+    );
+    assert_eq!(
+        mesh.vertices().len(),
+        6,
+        "each of the two facets contributes three vertices"
+    );
+}
+
+#[test]
 fn reads_solid_names_containing_spaces() {
     let text = SINGLE_FACET.replace("solid example", "solid upper jaw archive");
     assert_eq!(

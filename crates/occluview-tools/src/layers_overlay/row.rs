@@ -591,3 +591,6 @@ fn tint_swatch(
         });
     (changed, response)
 }
+
+#[cfg(test)]
+mod tests;
