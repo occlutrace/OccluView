@@ -398,3 +398,40 @@ fn thin_triangle_closest_point_stays_on_the_probe_foot() {
         }
     }
 }
+
+#[test]
+fn a_thin_triangle_answers_the_same_for_every_vertex_order() {
+    // h = 2^-10, so every input is exact. P = A/4 + B/2 + C/4 lies strictly inside the face.
+    let h = 2.0_f64.powi(-10);
+    let corners = [
+        DVec3::new(0.0, 0.0, 0.0),
+        DVec3::new(1024.0, 0.0, 0.0),
+        DVec3::new(1024.0, h, 0.0),
+    ];
+    let point = DVec3::new(768.0, h / 4.0, 0.0);
+    let share = [0.25, 0.5, 0.25];
+
+    for order in [
+        [0, 1, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [0, 2, 1],
+        [2, 1, 0],
+        [1, 0, 2],
+    ] {
+        let [a, b, c] = order.map(|index| corners[index]);
+        let (closest, feature) = closest_feature_on_triangle(point, a, b, c);
+        assert_eq!(feature, ClosestTriangleFeature::Face, "order {order:?}");
+        assert!(
+            (closest - point).length() < 1e-9,
+            "order {order:?}: {closest:?}"
+        );
+        let weights = triangle_barycentric_weights(point, [a, b, c]).expect("usable plane");
+        for (slot, corner) in order.into_iter().enumerate() {
+            assert!(
+                (weights[slot] - share[corner]).abs() < 1e-9,
+                "order {order:?}: {weights:?}"
+            );
+        }
+    }
+}

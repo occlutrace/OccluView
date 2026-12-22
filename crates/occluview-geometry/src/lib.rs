@@ -226,23 +226,39 @@ pub fn accumulate_smooth_normals(
     normals
 }
 
-/// Squared sine of the corner angle at `a` at or below which a triangle has no usable plane.
-/// A sine of `1e-6` puts the third corner within a millionth of an edge length of the line
-/// through the other two, finer than `f32` scan coordinates resolve.
+/// Squared sine of the largest corner angle at or below which a triangle has no usable plane.
+/// Such a triangle is flat to within a millionth of its longest edge, finer than `f32` scan
+/// coordinates resolve.
 const MIN_PLANE_SIN_SQ: f64 = 1e-12;
 
 /// Barycentric weights of the projection of `point` onto the plane of triangle `(a, b, c)`,
-/// all in one frame. Returns `None` for non-finite input or a triangle without a usable
-/// plane: a corner angle at `a` whose squared sine is at most `1e-12`.
+/// all in one frame. Returns `None` for non-finite input or a triangle without a usable plane:
+/// the squared sine of its largest corner angle is at most `1e-12`. The verdict does not
+/// depend on the order of the corners.
 #[must_use]
 pub fn triangle_barycentric_weights(point: DVec3, triangle: [DVec3; 3]) -> Option<[f64; 3]> {
-    let [a, b, c] = triangle;
-    if !point.is_finite() || !a.is_finite() || !b.is_finite() || !c.is_finite() {
+    if !point.is_finite() || triangle.iter().any(|corner| !corner.is_finite()) {
         return None;
     }
-    let v0 = b - a;
-    let v1 = c - a;
-    let v2 = point - a;
+    let [a, b, c] = triangle;
+    // Work from the corner opposite the longest edge: it has the largest angle, so its two edges
+    // carry the least rounding and the same sine comes out for every vertex order.
+    let opposite = [
+        (c - b).length_squared(),
+        (a - c).length_squared(),
+        (b - a).length_squared(),
+    ];
+    let anchor = if opposite[0] >= opposite[1] && opposite[0] >= opposite[2] {
+        0
+    } else if opposite[1] >= opposite[2] {
+        1
+    } else {
+        2
+    };
+    let (next, last) = ((anchor + 1) % 3, (anchor + 2) % 3);
+    let v0 = triangle[next] - triangle[anchor];
+    let v1 = triangle[last] - triangle[anchor];
+    let v2 = point - triangle[anchor];
     // The rounding error of a cross product grows with one over the sine of the angle; the Gram
     // determinant `d00 * d11 - d01 * d01` loses digits with the sine squared.
     let normal = v0.cross(v1);
@@ -252,11 +268,14 @@ pub fn triangle_barycentric_weights(point: DVec3, triangle: [DVec3; 3]) -> Optio
     {
         return None;
     }
-    let weight_b = v2.cross(v1).dot(normal) / area_sq;
-    let weight_c = v0.cross(v2).dot(normal) / area_sq;
-    let weight_a = 1.0 - weight_b - weight_c;
-    (weight_a.is_finite() && weight_b.is_finite() && weight_c.is_finite())
-        .then_some([weight_a, weight_b, weight_c])
+    let mut weights = [0.0; 3];
+    weights[next] = v2.cross(v1).dot(normal) / area_sq;
+    weights[last] = v0.cross(v2).dot(normal) / area_sq;
+    weights[anchor] = 1.0 - weights[next] - weights[last];
+    weights
+        .iter()
+        .all(|weight| weight.is_finite())
+        .then_some(weights)
 }
 
 /// Which part of a triangle contains its closest point.
