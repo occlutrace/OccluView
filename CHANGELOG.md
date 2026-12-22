@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An alignment search that found no pose no longer looks successful, a rejected measurement leaves
   the color scale alone, and the click that only activates the window no longer starts a drag.
 - Opening a file over a loaded scene no longer counts both against the memory budget.
+- Alignment queries the surface in batches, so concurrent runs no longer overflow a worker stack.
 - The cut ruler refuses a point that is off the section plane.
 - A glTF written in meters keeps its shading: vertex normals are no longer averaged across two
   millimeters, and a mesh without normals no longer gets the same normal on every vertex.
