@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+The Windows installer still carries the Explorer shell of an earlier revision. The Explorer
+preview and thumbnail fixes listed here are in the source and ship in a later release, after
+verification in Explorer.
+
 ### Added
 
 - Press `P` in the contact view to pin the reading at the pointer.
@@ -30,7 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Keyboard focus shows a ring on the layer eye toggle, the contact close button, the cut panel close button and the recent files button.
+- Shift+F10 on a focused layer row or layer name opens the layer menu anchored to the row, with
+  Tab and Shift+Tab moving between enabled items, Enter or Space activating one, and Escape
+  restoring focus to the opener.
+- Arrow keys move the contact probe while the pointer rests over the view, P pins the keyboard
+  point, moving the pointer returns control to it, and the readout follows the keyboard point.
+- Keyboard focus shows a ring on the layer eye toggle, the contact close button, the cut panel
+  close button and the recent files button.
 - A focused enabled row in the Layers context menu shows the hover highlight and a focus ring.
 - Flip normals in the layer menu turns the whole layer even when some faces are marked.
 - Exporting a moved layer keeps a declared UV channel whose values are all zero.
@@ -45,7 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stroke, and an undo step that no longer matches the surface is refused.
 - An alignment search that found no pose no longer looks successful, a rejected measurement leaves
   the color scale alone, and the click that only activates the window no longer starts a drag.
-- Opening a file over a loaded scene no longer counts both against the memory budget.
+- Opening a file over a loaded scene counts the old scene, still in memory while the file is
+  read, only beyond 1 GiB, so the peak stays within 3 GiB.
 - Alignment queries the surface in batches, so concurrent runs no longer overflow a worker stack.
 - Saving a layer or a scene never replaces a file the save dialog did not ask about.
 - Bridge Split measures small openings along their own edges under a stretched placement.
@@ -53,6 +64,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   millimeters, including models smaller than a millimeter.
 - A ray that runs along an axis hits a surface lying on the border of its bounding box.
 - Thickness is read across the wall on very thin facets.
+- Editing a mesh keeps the texture channel its file declares, even when the coordinates that
+  remain are all zero.
+- The Explorer preview gives up on a graphics driver that does not answer instead of hanging,
+  and reads the file again after a failed attempt.
+- A thumbnail follows a change anywhere in a file that keeps its size and time.
+- Republishing a release keeps the update manifest in place when an upload fails.
 - The cut ruler refuses a point that is off the section plane.
 - A glTF written in meters keeps its shading: vertex normals are no longer averaged across two
   millimeters, and a mesh without normals no longer gets the same normal on every vertex.
@@ -70,6 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Criterion benchmark suite, its nightly workflow and the benchmark and measurement
   documents, the architecture decision records, and the private acceptance harness.
+  Its timings depended on the machine and gated nothing; the performance limits are asserted
+  by ignored tests that are run on request.
 
 ## [1.2.4] - 2026-12-16
 
