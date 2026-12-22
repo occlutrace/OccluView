@@ -149,6 +149,7 @@ fn macos_trackpad_hints_follow_the_selected_scroll_action() {
         reason = "Hint catalogue tests build the embedded English catalog with expect."
     )]
     use super::macos_navigation_line_key;
+    use crate::i18n::message_id;
 
     let catalog = crate::i18n::catalog::Catalog::build("en").expect("en builds");
     let navigation = ALL_SECTIONS
