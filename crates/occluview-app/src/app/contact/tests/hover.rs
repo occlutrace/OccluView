@@ -157,16 +157,17 @@ fn hovering_the_reading_panels_paints_no_field_readout() {
 
 fn hover_readout_texts(
     name: &str,
-    subject_z: f32,
-    antagonist_z: f32,
+    layers: &[f32],
     subject_signed: f32,
     antagonist_signed: f32,
 ) -> (OccluViewApp, Vec<String>) {
     let mut app = test_app(name);
     let mut scene = Scene::new();
-    let subject = scene.add(SceneMesh::new(square(subject_z)));
+    let subject = scene.add(SceneMesh::new(square(layers[0])));
     let subject_id = scene.meshes()[subject].id();
-    scene.add(SceneMesh::new(square(antagonist_z)));
+    for z in &layers[1..] {
+        scene.add(SceneMesh::new(square(*z)));
+    }
     let mut camera = home_camera_for_scene(&scene);
     camera.zoom_by(0.3);
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
@@ -233,7 +234,7 @@ fn hover_readout_texts(
 
 #[test]
 fn hovering_an_occluded_subject_reads_the_nearer_antagonist() {
-    let (app, texts) = hover_readout_texts("contact-hover-nearest", -0.4, 0.0, -0.05, 0.05);
+    let (app, texts) = hover_readout_texts("contact-hover-nearest", &[-0.4, 0.0], -0.05, 0.05);
     let gap = app.ui.locale.tr(message_id!("contact-readout-gap"));
     let depth = app.ui.locale.tr(message_id!("contact-readout-load"));
     assert!(
@@ -250,8 +251,7 @@ fn hovering_an_occluded_subject_reads_the_nearer_antagonist() {
 fn an_unmeasured_near_surface_hides_the_reading_behind_it() {
     let (app, texts) = hover_readout_texts(
         "contact-hover-unmeasured-near",
-        0.0,
-        -0.4,
+        &[0.0, -0.4],
         f32::INFINITY,
         0.05,
     );
@@ -262,6 +262,21 @@ fn an_unmeasured_near_surface_hides_the_reading_behind_it() {
             .iter()
             .all(|text| !text.contains(&gap) && !text.contains(&depth)),
         "a nearer surface without a reading must not expose the one behind it: {texts:?}"
+    );
+}
+
+#[test]
+fn an_opaque_layer_in_front_of_the_pair_hides_the_hover_reading() {
+    // The third square is nearest the camera: what the pointer is on is not part of the pair.
+    let (app, texts) =
+        hover_readout_texts("contact-hover-front-layer", &[-0.4, 0.0, 0.4], -0.05, 0.05);
+    let gap = app.ui.locale.tr(message_id!("contact-readout-gap"));
+    let depth = app.ui.locale.tr(message_id!("contact-readout-load"));
+    assert!(
+        texts
+            .iter()
+            .all(|text| !text.contains(&gap) && !text.contains(&depth)),
+        "a reading behind an opaque layer must not be shown: {texts:?}"
     );
 }
 
@@ -355,7 +370,7 @@ fn a_hidden_layer_does_not_paint_the_pinned_readout() {
     );
 }
 
-fn keyboard_probe_app() -> OccluViewApp {
+pub(super) fn keyboard_probe_app() -> OccluViewApp {
     let mut app = test_app("contact-keyboard-probe");
     let mut scene = Scene::new();
     let subject = scene.add(SceneMesh::new(square(0.0)));

@@ -187,7 +187,7 @@ pub(super) fn show_layer_row(
             ui.spacing_mut().item_spacing.x = 0.0;
             show_eye_control(ui, &params, tokens, &mut edit, &mut *sink);
             let (focused, dragging) =
-                show_label_control(ui, &params, tokens, edit.visible, &mut *sink);
+                show_label_control(ui, &params, edit.visible, row_rect, &mut *sink);
             focused_layer_id = focused;
             drag_started = dragging;
             show_opacity_control(ui, &params, &mut edit, &mut *sink);
@@ -195,7 +195,7 @@ pub(super) fn show_layer_row(
             show_remove_control(ui, &params, tokens, edit.visible, &mut *sink);
         },
     );
-    attach_row_menu(row_hit, edit.visible, &params, sink);
+    attach_row_menu(row_hit, edit.visible, &params, sink, Some(row_rect));
 
     LayerRowInteraction {
         edit: edit.changed.then_some(LayerRowChange {
@@ -282,6 +282,7 @@ fn attach_row_menu(
     visible: bool,
     params: &LayerRowParams<'_>,
     sink: &mut LayerRowSink<'_>,
+    keyboard_anchor: Option<egui::Rect>,
 ) {
     let target = layer_menu_target(&params.state, &params.ids, visible);
     attach_layer_context_menu(
@@ -292,6 +293,7 @@ fn attach_row_menu(
             scene_tabs: params.scene_tabs,
             scene_action: &mut *sink.scene_action,
             locale: params.locale,
+            keyboard_anchor,
         },
     );
 }
@@ -341,17 +343,18 @@ fn show_eye_control(
         edit.visible = !visible;
         edit.changed = true;
     }
-    attach_row_menu(eye_response, edit.visible, params, sink);
+    attach_row_menu(eye_response, edit.visible, params, sink, None);
     ui.add_space(LAYER_ROW_GAP_PX);
 }
 
 fn show_label_control(
     ui: &mut egui::Ui,
     params: &LayerRowParams<'_>,
-    tokens: ThemeTokens,
     visible: bool,
+    keyboard_anchor: egui::Rect,
     sink: &mut LayerRowSink<'_>,
 ) -> (Option<SceneMeshId>, bool) {
+    let tokens = ThemeTokens::from_ui(ui);
     let warning_width = if params.state.unverified_units_extent.is_some() {
         metrics::LAYER_ROW_WARNING_WIDTH_PX
     } else {
@@ -406,7 +409,7 @@ fn show_label_control(
         (Some(hover), false) => label_response.on_hover_text(hover),
         (None, _) => label_response,
     };
-    attach_row_menu(label_response, visible, params, sink);
+    attach_row_menu(label_response, visible, params, sink, Some(keyboard_anchor));
     ui.add_space(LAYER_ROW_GAP_PX);
     (focused_layer_id, drag_started)
 }
@@ -442,7 +445,7 @@ fn show_opacity_control(
         f64::from(edit.opacity),
     );
     edit.changed |= slider_response.changed();
-    attach_row_menu(slider_response, edit.visible, params, sink);
+    attach_row_menu(slider_response, edit.visible, params, sink, None);
     ui.add_space(LAYER_ROW_GAP_PX);
 }
 
@@ -458,7 +461,7 @@ fn show_tint_control(
         edit.changed = true;
         edit.tint_clicked = true;
     }
-    attach_row_menu(swatch_response, edit.visible, params, sink);
+    attach_row_menu(swatch_response, edit.visible, params, sink, None);
     ui.add_space(LAYER_ROW_REMOVE_GAP_PX);
 }
 
@@ -505,7 +508,7 @@ fn show_remove_control(
             action: LayerContextAction::Remove,
         });
     }
-    attach_row_menu(remove_response, visible, params, sink);
+    attach_row_menu(remove_response, visible, params, sink, None);
 }
 
 /// A color swatch opening a named palette popup. Returns whether a preset was

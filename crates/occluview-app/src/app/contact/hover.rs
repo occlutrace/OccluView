@@ -31,19 +31,23 @@ impl SceneContext<'_> {
         if !self.tools.contacts.is_open() || self.tools.contacts.fields().is_empty() {
             return;
         }
-        let Some(pointer) = ctx
+        let keyboard_point = self
+            .tools
+            .contact_probe_cursor
+            .filter(|pos| response.rect.contains(*pos));
+        let pointer = ctx
             .input(|input| input.pointer.hover_pos())
-            .filter(|pos| response.rect.contains(*pos))
-        else {
+            .filter(|pos| response.rect.contains(*pos));
+        let Some(position) = keyboard_point.or(pointer) else {
             return;
         };
-        if !self.pointer_on_bare_viewport(ctx, response.rect, pointer) {
+        if !self.pointer_on_bare_viewport(ctx, response.rect, position) {
             return;
         }
-        if ctx.input(|input| input.pointer.any_down()) {
+        if keyboard_point.is_none() && ctx.input(|input| input.pointer.any_down()) {
             return;
         }
-        let Some(probe) = self.contact_probe_at(response.rect, pointer) else {
+        let Some(probe) = self.contact_probe_at(response.rect, position) else {
             return;
         };
         let Some((reading, signed_mm)) = self.contact_reading_at(&probe) else {
@@ -55,7 +59,7 @@ impl SceneContext<'_> {
             ui,
             Readout {
                 id,
-                pointer,
+                pointer: position,
                 viewport: response.rect,
                 locale: &self.ui.locale,
                 reading,
@@ -107,12 +111,13 @@ impl SceneContext<'_> {
         {
             return;
         }
+        if pointer_moved(ctx) {
+            self.tools.contact_probe_cursor = None;
+        }
         let pointer_in_viewport = ctx
             .input(|input| input.pointer.latest_pos())
             .filter(|pos| viewport.contains(*pos));
-        if pointer_in_viewport.is_none() {
-            self.nudge_contact_probe_cursor(ctx, viewport);
-        }
+        self.nudge_contact_probe_cursor(ctx, viewport, pointer_in_viewport);
         if !ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::P)) {
             return;
         }
@@ -123,8 +128,10 @@ impl SceneContext<'_> {
         if pinned.is_some() {
             self.tools.contact_probe = None;
         } else {
-            let position =
-                pointer_in_viewport.unwrap_or_else(|| self.keyboard_probe_point(viewport));
+            let position = match self.tools.contact_probe_cursor {
+                Some(cursor) => cursor,
+                None => pointer_in_viewport.unwrap_or_else(|| self.keyboard_probe_point(viewport)),
+            };
             match self.contact_probe_at(viewport, position) {
                 Some(probe) => self.tools.contact_probe = Some(probe),
                 None => {
@@ -149,7 +156,12 @@ impl SceneContext<'_> {
         point
     }
 
-    fn nudge_contact_probe_cursor(&mut self, ctx: &egui::Context, viewport: egui::Rect) {
+    fn nudge_contact_probe_cursor(
+        &mut self,
+        ctx: &egui::Context,
+        viewport: egui::Rect,
+        pointer: Option<egui::Pos2>,
+    ) {
         if ctx.egui_wants_keyboard_input() {
             return;
         }
@@ -169,7 +181,10 @@ impl SceneContext<'_> {
         if delta == egui::Vec2::ZERO {
             return;
         }
-        let point = clamp_to_viewport(viewport, self.keyboard_probe_point(viewport) + delta);
+        let start = self.tools.contact_probe_cursor.unwrap_or_else(|| {
+            clamp_to_viewport(viewport, pointer.unwrap_or_else(|| viewport.center()))
+        });
+        let point = clamp_to_viewport(viewport, start + delta);
         self.tools.contact_probe_cursor = Some(point);
         ctx.request_repaint();
     }
@@ -214,6 +229,18 @@ fn clamp_to_viewport(viewport: egui::Rect, point: egui::Pos2) -> egui::Pos2 {
         point.x.clamp(viewport.left(), viewport.right()),
         point.y.clamp(viewport.top(), viewport.bottom()),
     )
+}
+
+/// True when the pointer changed position this frame, including its first move into the window.
+fn pointer_moved(ctx: &egui::Context) -> bool {
+    ctx.input(|input| {
+        input.pointer.delta() != egui::Vec2::ZERO
+            || input
+                .raw
+                .events
+                .iter()
+                .any(|event| matches!(event, egui::Event::PointerMoved(_)))
+    })
 }
 
 fn readout_accent(scale: ContactScale, signed_mm: f64) -> Option<egui::Color32> {

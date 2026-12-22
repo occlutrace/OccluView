@@ -151,7 +151,8 @@ pub(super) struct ToolState {
     pub(super) align: AlignState,
     pub(super) contacts: ContactState,
     pub(super) contact_probe: Option<ContactProbe>,
-    /// Viewport point the keyboard probe uses when no pointer is in the viewport.
+    /// Viewport point the keyboard probe uses while keyboard navigation is active; `None` while
+    /// the pointer drives the probe.
     pub(super) contact_probe_cursor: Option<egui::Pos2>,
     pub(super) editor_tab: EditorTab,
 }

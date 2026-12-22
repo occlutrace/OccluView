@@ -9,7 +9,7 @@ use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::ui::icons::AppIcon;
 use crate::ui::theme::{self, metrics};
 
-use super::menu_row::{menu_item, menu_item_state, menu_title};
+use super::menu_row::{focus_first_row, menu_item, menu_item_state, menu_title, take_row_focus};
 use super::{CONTEXT_MENU_WIDTH_PX, LayerOverlaySceneAction, LayerSceneTabs};
 
 /// Mesh editing capabilities for one layer menu.
@@ -79,6 +79,8 @@ pub(super) struct LayerMenuContext<'a> {
     pub(super) scene_tabs: Option<&'a LayerSceneTabs<'a>>,
     pub(super) scene_action: &'a mut Option<LayerOverlaySceneAction>,
     pub(super) locale: &'a LocaleManager,
+    /// Row rectangle, for a control that opens the menu from the keyboard.
+    pub(super) keyboard_anchor: Option<egui::Rect>,
 }
 
 /// Attach the layer context menu to a widget response (row controls / row body).
@@ -92,13 +94,53 @@ pub(super) fn attach_layer_context_menu(
         scene_tabs,
         scene_action,
         locale,
+        keyboard_anchor,
     } = context;
-    response.context_menu(|ui| {
+    let popup_id = egui::Popup::default_response_id(&response);
+    row_menu(&response, keyboard_anchor).show(|ui| {
         show_layer_context_menu(ui, target, context_request, locale);
         if let Some(scene_tabs) = scene_tabs {
             show_layer_transfer_action(ui, target.layer_id, scene_tabs, scene_action, locale);
         }
     });
+    let ctx = &response.ctx;
+    let from_keyboard = popup_id.with(KEYBOARD_ANCHOR);
+    if ctx
+        .data(|data| data.get_temp::<egui::Rect>(from_keyboard))
+        .is_some()
+        && !egui::Popup::is_id_open(ctx, popup_id)
+    {
+        ctx.data_mut(|data| data.remove::<egui::Rect>(from_keyboard));
+        // Escape hands the focus back to the control that opened the menu.
+        if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+            response.request_focus();
+        }
+    }
+}
+
+/// Temp data: the row a keyboard-opened menu hangs from.
+const KEYBOARD_ANCHOR: &str = "keyboard-anchor";
+
+/// The context menu of `response`. Shift+F10 on the focused control opens it too, anchored at
+/// its row instead of the pointer, with the first item focused.
+fn row_menu(response: &egui::Response, keyboard_anchor: Option<egui::Rect>) -> egui::Popup<'_> {
+    let ctx = &response.ctx;
+    let popup_id = egui::Popup::default_response_id(response);
+    let from_keyboard = popup_id.with(KEYBOARD_ANCHOR);
+    let opening = response.has_focus()
+        && keyboard_anchor.is_some()
+        && ctx.input_mut(|input| input.consume_key(egui::Modifiers::SHIFT, egui::Key::F10));
+    if let Some(anchor) = keyboard_anchor.filter(|_| opening) {
+        ctx.data_mut(|data| data.insert_temp(from_keyboard, anchor));
+        focus_first_row(ctx);
+    }
+    let menu = egui::Popup::context_menu(response);
+    match ctx.data(|data| data.get_temp::<egui::Rect>(from_keyboard)) {
+        Some(anchor) => menu
+            .anchor(anchor)
+            .open_memory(opening.then_some(egui::SetOpenCommand::Bool(true))),
+        None => menu,
+    }
 }
 
 fn show_layer_transfer_action(
@@ -192,8 +234,9 @@ fn show_unit_actions(
             LayerContextAction::ConfirmMeters,
         ),
     ] {
-        if ui
-            .button(locale.tr(key))
+        let button = ui.button(locale.tr(key));
+        take_row_focus(&button);
+        if button
             .on_hover_text(locale.tr(message_id!("layer-units-source-scope")))
             .clicked()
         {
@@ -444,3 +487,6 @@ fn layer_menu_button(
     }
     response
 }
+
+#[cfg(test)]
+mod tests;
