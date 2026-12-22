@@ -1,12 +1,13 @@
 //! Preview scene pointer handling: orbit, pan, zoom, focus, and fit-view camera updates.
 
-use glam::{Vec2, Vec3};
-use occluview_core::{
-    BBOX_FRAME_FILL, Camera, MIN_ORTHOGRAPHIC_HEIGHT_MM, orbit_delta_from_pointer_motion,
-    zoom_factor_from_scroll,
-};
+use glam::Vec2;
+use occluview_core::{orbit_delta_from_pointer_motion, zoom_factor_from_scroll};
 
 use super::PreviewSceneState;
+
+/// A focus move this short is rounding in the picked point: each focus moves the eye, so the same
+/// pointer does not give back the same bits.
+const FOCUS_NOISE_MM: f32 = 1e-3;
 
 impl PreviewSceneState {
     pub(crate) fn orbit_drag_delta(&mut self, drag_delta_px: Vec2, viewport_px: [u16; 2]) -> bool {
@@ -45,33 +46,19 @@ impl PreviewSceneState {
 
     pub(crate) fn fit_view(&mut self) -> bool {
         let bbox = self.scene.bbox();
-        if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
-            return false;
-        }
-        let radius = (0.5 * bbox.size().length()).max(1.0);
-        let half_fov = 0.5 * self.camera.fovy;
-        let orthographic_height = (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
-        let distance = if half_fov > 1e-5 {
-            radius / half_fov.tan() / BBOX_FRAME_FILL
-        } else {
-            radius * 2.0
-        };
-        if !orthographic_height.is_finite() || !distance.is_finite() {
-            return false;
-        }
-        self.camera.focus_on(bbox.center());
-        self.camera.orthographic_height = orthographic_height;
-        self.camera.distance = distance;
-        self.camera.fit_clip_planes_to_bbox(bbox);
-        true
+        let fovy = self.camera.fovy;
+        self.camera.fit_occlusal(bbox, fovy)
     }
 
     pub(crate) fn focus_pointer(&mut self, pointer_px: Vec2, viewport_px: [u16; 2]) -> bool {
         let viewport = Vec2::new(f32::from(viewport_px[0]), f32::from(viewport_px[1]));
-        let Some((origin, direction)) = viewport_ray(&self.camera, viewport, pointer_px) else {
+        let bbox = self.scene.bbox();
+        let ray = self
+            .camera
+            .viewport_ray_for_bbox(pointer_px, viewport, bbox);
+        let Some((origin, direction)) = ray else {
             return false;
         };
-        let bbox = self.scene.bbox();
         let Some(target) = self
             .scene
             .pick_ray(origin, direction)
@@ -79,36 +66,16 @@ impl PreviewSceneState {
         else {
             return false;
         };
-        let before = self.camera;
+        // Panning moves the target off the orbit pivot, so either one can call for the move.
+        let moved = target
+            .distance(self.camera.target)
+            .max(target.distance(self.camera.orbit_pivot));
+        if moved <= FOCUS_NOISE_MM {
+            return false;
+        }
         self.camera.focus_on(target);
-        self.camera != before
+        true
     }
-}
-
-fn viewport_ray(camera: &Camera, viewport_px: Vec2, pointer_px: Vec2) -> Option<(Vec3, Vec3)> {
-    let width = viewport_px.x;
-    let height = viewport_px.y;
-    if width <= 0.0 || height <= 0.0 || !pointer_px.is_finite() {
-        return None;
-    }
-
-    let x = (pointer_px.x / width) * 2.0 - 1.0;
-    let y = 1.0 - (pointer_px.y / height) * 2.0;
-    let eye = camera.eye();
-    let forward = camera.view_direction();
-    if forward.length_squared() <= f32::EPSILON {
-        return None;
-    }
-    let up = camera.view_up();
-    let right = forward.cross(up).normalize_or_zero();
-    if right.length_squared() <= f32::EPSILON || up.length_squared() <= f32::EPSILON {
-        return None;
-    }
-
-    let half_height = camera.orthographic_height * 0.5;
-    let half_width = half_height * (width / height);
-    let origin = eye + right * x * half_width + up * y * half_height;
-    Some((origin, forward))
 }
 
 #[cfg(test)]
