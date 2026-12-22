@@ -43,7 +43,7 @@ pub use file::{
     render_thumbnail_file_or_placeholder_with_timeout, try_render_thumbnail_file,
     try_render_thumbnail_file_with_request,
 };
-pub use loading::thumbnail_mesh_is_renderable;
+pub use loading::{select_thumbnail_mesh, thumbnail_mesh_is_renderable};
 pub use outcome::ThumbnailAttempt;
 pub use request::{DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailRenderRequest, prewarm_thumbnail_renderer};
 pub use stream::{

@@ -17,7 +17,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 pub(super) use inflight::render_coalesced_thumbnail_by;
 pub(super) use job::{
     ThumbnailJobOutcome, ThumbnailJobProgress, run_thumbnail_job_by_deadline,
-    run_thumbnail_job_with_permit,
+    run_thumbnail_job_with_permit, send_thumbnail_job_finished,
 };
 pub(super) use job_gate::{ThumbnailJobGate, ThumbnailJobPermit};
 pub(super) use renderer_pool::ThumbnailRendererPool;

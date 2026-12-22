@@ -5,7 +5,7 @@ use std::path::Path;
 
 use occluview_core::{Camera, Mesh, Scene, SceneMesh};
 use occluview_formats::dispatch::{
-    dispatch_by_kind, read_file_bytes_with_limit, read_file_loaded_shaded_with_limit,
+    dispatch_by_kind_loaded, read_file_bytes_with_limit, read_file_loaded_shaded_with_limit,
 };
 use occluview_formats::{FormatKind, MeshShading};
 use occluview_thumbnail::fast_thumb::{
@@ -14,7 +14,7 @@ use occluview_thumbnail::fast_thumb::{
 use occluview_thumbnail::fidelity::{
     FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes, full_fidelity_file_bytes_for_extension,
 };
-use occluview_thumbnail::render_thumb::{MAX_THUMBNAIL_INPUT_BYTES, thumbnail_mesh_is_renderable};
+use occluview_thumbnail::render_thumb::{MAX_THUMBNAIL_INPUT_BYTES, select_thumbnail_mesh};
 use occluview_thumbnail::thumbnail_format::infer_thumbnail_format;
 
 use crate::ShellError;
@@ -81,46 +81,12 @@ fn single_mesh_scene(mesh: Mesh) -> Scene {
     scene
 }
 
-fn load_preview_mesh(
-    prefer_full_fidelity: bool,
-    read_full: impl FnOnce() -> Result<Mesh, ShellError>,
-    read_fast: impl FnOnce() -> Option<Mesh>,
-) -> Result<Mesh, ShellError> {
-    if prefer_full_fidelity {
-        match read_full() {
-            Ok(mesh) if thumbnail_mesh_is_renderable(&mesh) => return Ok(mesh),
-            full_result => {
-                if let Some(mesh) = read_fast()
-                    && thumbnail_mesh_is_renderable(&mesh)
-                {
-                    return Ok(mesh);
-                }
-                return match full_result {
-                    Ok(_) => Err(non_renderable_preview_error()),
-                    Err(error) => Err(error),
-                };
-            }
-        }
-    }
-    if let Some(mesh) = read_fast()
-        && thumbnail_mesh_is_renderable(&mesh)
-    {
-        return Ok(mesh);
-    }
-    let mesh = read_full()?;
-    if thumbnail_mesh_is_renderable(&mesh) {
-        Ok(mesh)
-    } else {
-        Err(non_renderable_preview_error())
-    }
-}
-
 fn non_renderable_preview_error() -> ShellError {
     ShellError::Platform("preview input has no renderable geometry".to_string())
 }
 
 fn load_preview_mesh_from_file(path: &Path, byte_len: u64) -> Result<Mesh, ShellError> {
-    load_preview_mesh(
+    select_thumbnail_mesh(
         preview_prefers_full_fidelity_parse(path, byte_len),
         || {
             read_file_loaded_shaded_with_limit(
@@ -128,21 +94,25 @@ fn load_preview_mesh_from_file(path: &Path, byte_len: u64) -> Result<Mesh, Shell
                 MeshShading::Reconstructed,
                 MAX_THUMBNAIL_INPUT_BYTES as u64,
             )
-            .map(|loaded| loaded.mesh)
             .map_err(ShellError::from)
         },
         || {
             let bytes = read_file_bytes_with_limit(path, MAX_THUMBNAIL_INPUT_BYTES as u64).ok()?;
             try_read_fast_thumbnail_mesh(Some(bytes.extension()), bytes.as_slice())
         },
+        |_| non_renderable_preview_error(),
     )
 }
 
 fn load_preview_mesh_from_bytes_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, ShellError> {
-    load_preview_mesh(
+    select_thumbnail_mesh(
         preview_prefers_full_fidelity_kind(kind, bytes.len() as u64),
-        || dispatch_by_kind(kind, bytes).map_err(ShellError::from),
+        || {
+            dispatch_by_kind_loaded(kind, bytes, MeshShading::Reconstructed)
+                .map_err(ShellError::from)
+        },
         || try_read_fast_thumbnail_mesh_for_kind(kind, bytes),
+        |_| non_renderable_preview_error(),
     )
 }
 
