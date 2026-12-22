@@ -117,6 +117,29 @@ fn mesh_edit_layer_action_rejects_point_cloud_without_mutating_scene() {
 }
 
 #[test]
+fn layer_invert_normals_flips_every_triangle_despite_a_marked_face() {
+    let Some(mut scene) = scene_with_two_triangles() else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    select_face_at(&scene, &mut context.document.edit_mode, 0, Vec3::ZERO);
+
+    let request = request(&scene, 0, LayerContextAction::InvertNormals);
+    let apply = apply_layer_context_action_with_status(&mut context, &mut scene, &[], request);
+
+    assert!(apply.scene_changed);
+    assert_eq!(
+        scene.meshes()[0].mesh.indices(),
+        &[0, 2, 1, 3, 5, 4],
+        "the layer action must flip every triangle, not only the marked one"
+    );
+}
+
+#[test]
 fn mesh_edit_layer_action_ignores_stale_layer_identity_without_mutating_scene() {
     let Some(mut scene) = scene_with_islands() else {
         panic!("required test setup or expected result was missing");

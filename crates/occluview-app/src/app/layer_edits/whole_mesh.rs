@@ -42,10 +42,8 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
         return LayerContextApply::default();
     };
 
-    let selection = if matches!(
-        request.action,
-        LayerContextAction::CloseHoles | LayerContextAction::InvertNormals
-    ) {
+    // Close Holes fills around the marked faces; Invert Normals flips the whole layer.
+    let selection = if request.action == LayerContextAction::CloseHoles {
         app.document
             .edit_mode
             .selected_faces_for_layer(request.layer_id)
