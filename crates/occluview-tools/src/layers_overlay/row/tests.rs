@@ -49,7 +49,7 @@ fn focused_remove_control_paints_an_accent_focus_ring() {
     let params = row_params(&locale, mesh.id());
     let mut context_request = None;
     let mut scene_action: Option<LayerOverlaySceneAction> = None;
-    let output = ctx.run_ui(
+    let mut output = ctx.run_ui(
         egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -74,6 +74,8 @@ fn focused_remove_control_paints_an_accent_focus_ring() {
             show_remove_control(ui, &params, tokens, true, &mut sink);
         },
     );
+
+    output.textures_delta.clear();
 
     let accent = ThemeTokens::from_context(&ctx).accent();
     assert!(
