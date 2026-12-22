@@ -11,11 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Press `P` in the contact view to pin the reading at the pointer.
 - Release packaging runs the reusable checks on the release commit before publishing.
+- `occluview-cli convert` and `close-holes` accept `--units mm|m` for glTF files.
 
 ### Changed
 
-- Close Holes, Repair and the Sculpt depth limit apply millimeter thresholds through one
-  mesh-unit factor, so models stored in meters behave like the same model in millimeters.
+- Confirming meters for an ambiguous GLB stores the mesh in millimeters and keeps the
+  layer placement. Close Holes, Repair and the Sculpt depth limit apply millimeter
+  thresholds directly.
 - Contact hover and contact map treat a missing measurement as no data instead of a gap.
 - Separate refuses copies that would exceed the memory budget.
 - The import memory estimate reserves sidecar texture space only when a sidecar exists.

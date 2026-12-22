@@ -69,8 +69,8 @@ repair a mesh or export a single layer.
 
 OccluView reads STL, PLY, OBJ and OFF coordinates as millimeters. If a GLB
 shows a unit warning, confirm meters or millimeters in the layer menu before
-measuring. The contact map shows gaps and
-overlaps between surfaces. It does not measure bite force.
+measuring. Confirmed meters are stored as millimeters. The contact map shows
+gaps and overlaps between surfaces. It does not measure bite force.
 
 ## Installation
 
@@ -100,12 +100,16 @@ desktop app or use `occluview-cli` for batch work.
 <summary>Command-line examples</summary>
 
 Run these examples with the build directory on your `PATH`. The hole repair
-limit applies to the perimeter of each opening, in millimeters.
+limit applies to the perimeter of each opening, in millimeters. `convert` and
+`close-holes` require `--units mm|m` for a GLB because glTF declares meters
+while scanner exports often store millimeters. Confirmed meters are stored as
+millimeters.
 
 ```sh
 occluview-cli info upper.stl lower.stl
 occluview-cli thumbnail crown.ply -o crown-thumb.png --size 1024
 occluview-cli convert crown.ply -o crown.stl
+occluview-cli convert model.glb -o model.stl --units m
 occluview-cli close-holes scan.stl -o repaired.stl --limit-mm 2
 ```
 

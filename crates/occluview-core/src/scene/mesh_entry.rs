@@ -168,13 +168,6 @@ impl SceneMesh {
         self.import_units
     }
 
-    /// Millimeters per mesh-local unit; a confirmed layer's placement carries the same scale.
-    #[inline]
-    #[must_use]
-    pub fn mesh_units_to_mm(&self) -> f32 {
-        self.import_units.scale_to_mm
-    }
-
     /// Bounds captured before unit scaling, falling back to the current mesh bounds.
     #[must_use]
     pub fn import_bbox(&self) -> Aabb {
@@ -190,10 +183,12 @@ impl SceneMesh {
     }
 
     /// Confirm an explicit source unit for an `Ambiguous` or operator-confirmed layer,
-    /// rescale the placement and record the new scale. Returns `false` for an assumed
-    /// or certain layer, a unitless request, a stored scale that is not positive and
-    /// finite, a repeated operator-confirmed scale, or a rescaled transform or bound
-    /// that is not finite; a `false` result leaves the layer untouched.
+    /// rewrite the mesh in millimeters and record the new scale; the placement stays, so
+    /// every tool sees the same geometry as for a file saved in millimeters. Returns
+    /// `false` for an assumed or certain layer, a unitless request, a stored scale that is
+    /// not positive and finite, a repeated operator-confirmed scale, or a rescaled vertex
+    /// that is not finite in the mesh or in the world; a `false` result leaves the layer
+    /// untouched.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
         if !matches!(
@@ -214,23 +209,15 @@ impl SceneMesh {
         if !previous.is_finite() || previous <= 0.0 {
             return false;
         }
-        let transform = self.transform * Affine3A::from_scale(Vec3::splat(scale_to_mm / previous));
-        if !transform.is_finite() {
-            return false;
-        }
-        if !self.mesh.vertices().is_empty() {
-            let bounds = self.mesh.bbox();
-            for x in [bounds.min.x, bounds.max.x] {
-                for y in [bounds.min.y, bounds.max.y] {
-                    for z in [bounds.min.z, bounds.max.z] {
-                        if !transform.transform_point3(Vec3::new(x, y, z)).is_finite() {
-                            return false;
-                        }
-                    }
-                }
+        if scale_to_mm.to_bits() != previous.to_bits() {
+            let Some(mesh) = self.mesh.scaled(scale_to_mm / previous) else {
+                return false;
+            };
+            if !world_corners_are_finite(&mesh, self.transform) {
+                return false;
             }
+            self.mesh = Arc::new(mesh);
         }
-        self.transform = transform;
         self.import_units.scale_to_mm = scale_to_mm;
         self.import_units.confidence = UnitConfidence::ConfirmedByOperator;
         true
@@ -377,6 +364,19 @@ impl SceneMesh {
             import_bbox: self.import_bbox,
         }
     }
+}
+
+/// Whether every corner of the mesh box is finite after `placement`.
+fn world_corners_are_finite(mesh: &Mesh, placement: Affine3A) -> bool {
+    let bounds = mesh.bbox();
+    mesh.vertices().is_empty()
+        || [bounds.min.x, bounds.max.x].into_iter().all(|x| {
+            [bounds.min.y, bounds.max.y].into_iter().all(|y| {
+                [bounds.min.z, bounds.max.z]
+                    .into_iter()
+                    .all(|z| placement.transform_point3(Vec3::new(x, y, z)).is_finite())
+            })
+        })
 }
 
 impl Default for SceneMesh {

@@ -4,8 +4,9 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 
-use occluview_core::UnitConfidence;
-use occluview_formats::dispatch::read_file_loaded;
+use occluview_core::{Mesh, SceneMesh, SourceUnit, UnitConfidence};
+use occluview_formats::dispatch::{LoadedMesh, read_file_loaded};
+use occluview_formats::units::{GlbScaleRecommendation, recommend_glb_scale};
 use occluview_formats::write::{
     MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_mesh_overwrite,
 };
@@ -13,16 +14,16 @@ use occluview_mesh_edit::{
     CLOSE_HOLES_EDGE_CEILING, MeshEditOptions, MeshEditReport, fill_holes_in_mesh,
 };
 
-/// Load `input`, close holes, and write `output`; `limit_mm` caps the rim perimeter.
+/// Load `input`, close holes, and write `output` in millimeters; `limit_mm` caps the rim
+/// perimeter and `units` settles a file whose unit is ambiguous.
 pub(crate) fn close_holes_file(
     input: &Path,
     output: &Path,
     limit_mm: Option<f32>,
+    units: Option<SourceUnit>,
 ) -> Result<(MeshEditReport, MeshWriteReport)> {
     let format = ExportFormat::from_output_path(output, "close-holes")?;
-    let loaded = read_file_loaded(input).with_context(|| format!("loading {}", input.display()))?;
-    warn_ambiguous_units(loaded.units);
-    let mesh = loaded.mesh;
+    let mesh = read_millimeters(input, "close-holes", units)?;
 
     let mut options = MeshEditOptions {
         compact_vertices: true,
@@ -87,11 +88,15 @@ impl ExportFormat {
     }
 }
 
-pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat, MeshWriteReport)> {
+/// Load `input` and write it to `output` in millimeters; `units` settles a file whose unit
+/// is ambiguous.
+pub(crate) fn convert_file(
+    input: &Path,
+    output: &Path,
+    units: Option<SourceUnit>,
+) -> Result<(ExportFormat, MeshWriteReport)> {
     let format = ExportFormat::from_output_path(output, "convert")?;
-    let loaded = read_file_loaded(input).with_context(|| format!("loading {}", input.display()))?;
-    warn_ambiguous_units(loaded.units);
-    let mesh = loaded.mesh;
+    let mesh = read_millimeters(input, "convert", units)?;
     let report = write_mesh_overwrite(
         output,
         &mesh,
@@ -102,12 +107,37 @@ pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat,
     Ok((format, report))
 }
 
-fn warn_ambiguous_units(units: occluview_formats::units::UnitInterpretation) {
-    if units.confidence == UnitConfidence::Ambiguous {
-        eprintln!(
-            "Warning: ambiguous units: GLB declares meters but may already be millimeters; coordinates kept as-is"
-        );
+/// Read a mesh whose coordinates are millimeters, refusing a file that leaves its unit open.
+fn read_millimeters(input: &Path, verb: &str, units: Option<SourceUnit>) -> Result<Mesh> {
+    let loaded = read_file_loaded(input).with_context(|| format!("loading {}", input.display()))?;
+    millimeter_mesh(loaded, units).with_context(|| format!("{verb}: {}", input.display()))
+}
+
+fn millimeter_mesh(loaded: LoadedMesh, units: Option<SourceUnit>) -> Result<Mesh> {
+    if loaded.units.confidence != UnitConfidence::Ambiguous {
+        if units.is_some_and(|unit| unit != SourceUnit::Millimeters) {
+            bail!("--units m applies to glTF only; this file is read as millimeters");
+        }
+        return Ok(loaded.mesh);
     }
+    let Some(unit) = units else {
+        let extent = loaded.mesh.bbox().size().max_element();
+        let hint = match recommend_glb_scale(extent) {
+            GlbScaleRecommendation::MetersToMillimeters => "this looks like meters",
+            GlbScaleRecommendation::KeepAsMillimeters => "this looks like millimeters",
+            GlbScaleRecommendation::Unclear => "the size does not settle it",
+        };
+        bail!(
+            "ambiguous units: glTF declares meters, but scanner exports usually carry \
+             millimeters; the largest side is {extent} in file units and {hint}. \
+             Pass --units m or --units mm"
+        );
+    };
+    let mut layer = SceneMesh::new(loaded.mesh).with_import_units(loaded.units);
+    if !layer.confirm_import_units(unit) {
+        bail!("the coordinates do not fit in millimeters");
+    }
+    Ok(std::sync::Arc::unwrap_or_clone(layer.mesh))
 }
 
 pub(crate) fn print_write_warnings(report: &MeshWriteReport) {

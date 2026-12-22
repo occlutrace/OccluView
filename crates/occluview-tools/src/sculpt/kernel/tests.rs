@@ -11,7 +11,7 @@ fn prepare_accepts_a_whole_triangle_mesh() {
         indices: vec![0, 1, 2],
         topology: MeshTopology::TriangleMesh,
     };
-    assert!(BrushSession::prepare(&buffers, 1.0).is_ok());
+    assert!(BrushSession::prepare(&buffers).is_ok());
 }
 
 #[test]
@@ -22,7 +22,7 @@ fn prepare_rejects_a_point_cloud() {
         topology: MeshTopology::PointCloud,
     };
     assert!(matches!(
-        BrushSession::prepare(&buffers, 1.0),
+        BrushSession::prepare(&buffers),
         Err(MeshEditError::MalformedMesh { .. })
     ));
 }
@@ -35,7 +35,7 @@ fn prepare_rejects_a_triangle_mesh_without_triangles() {
         topology: MeshTopology::TriangleMesh,
     };
     assert!(matches!(
-        BrushSession::prepare(&buffers, 1.0),
+        BrushSession::prepare(&buffers),
         Err(MeshEditError::MalformedMesh { .. })
     ));
 }
@@ -52,7 +52,7 @@ fn prepare_rejects_an_index_count_that_is_not_whole_triangles() {
         topology: MeshTopology::TriangleMesh,
     };
     assert!(matches!(
-        BrushSession::prepare(&buffers, 1.0),
+        BrushSession::prepare(&buffers),
         Err(MeshEditError::MalformedMesh { .. })
     ));
 }
@@ -69,7 +69,7 @@ fn prepare_rejects_an_index_past_the_last_vertex() {
         topology: MeshTopology::TriangleMesh,
     };
     assert!(matches!(
-        BrushSession::prepare(&buffers, 1.0),
+        BrushSession::prepare(&buffers),
         Err(MeshEditError::MalformedMesh { .. })
     ));
 }
@@ -86,7 +86,7 @@ fn prepare_rejects_a_non_finite_vertex_position() {
         topology: MeshTopology::TriangleMesh,
     };
     assert!(matches!(
-        BrushSession::prepare(&buffers, 1.0),
+        BrushSession::prepare(&buffers),
         Err(MeshEditError::MalformedMesh { .. })
     ));
 }
