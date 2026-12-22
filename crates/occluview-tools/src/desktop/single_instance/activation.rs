@@ -409,7 +409,7 @@ fn x11_remove_startup_notification(token: &str) -> Result<()> {
 fn startup_info_message(token: &str) -> Vec<u8> {
     let mut message = b"remove: ID=\"".to_vec();
     for &byte in token.as_bytes() {
-        if byte == b'"' {
+        if byte == b'"' || byte == b'\\' {
             message.push(b'\\');
         }
         message.push(byte);
