@@ -48,7 +48,13 @@ pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
         1.0
     } else if ramp.scale_mm.is_finite() && ramp.scale_mm > 0.0 {
         let low = ramp.min_mm.max(0.0).min(ramp.scale_mm);
-        ((magnitude - low) / (ramp.scale_mm - low).max(f64::EPSILON)).clamp(0.0, 1.0)
+        if magnitude <= low {
+            0.0
+        } else if ramp.scale_mm > low {
+            ((magnitude - low) / (ramp.scale_mm - low)).clamp(0.0, 1.0)
+        } else {
+            1.0
+        }
     } else if magnitude == 0.0 {
         0.0
     } else {
