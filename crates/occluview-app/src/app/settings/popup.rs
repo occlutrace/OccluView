@@ -8,7 +8,10 @@ use crate::i18n::{LocaleManager, MessageId};
 use crate::measure::overlay::ruler_line_angle_key;
 #[cfg(target_os = "macos")]
 use crate::settings::ScrollBehavior;
-use crate::settings::{RulerLineAngle, Settings, ThemePreference, UnitDisplay, ViewportBackground};
+use crate::settings::{
+    RulerLineAngle, SCULPT_SENSITIVITY_MAX, SCULPT_SENSITIVITY_MIN, Settings, ThemePreference,
+    UI_SCALE_MAX, UI_SCALE_MIN, UnitDisplay, ViewportBackground,
+};
 use crate::ui::icons::AppIcon;
 use crate::ui::theme;
 use crate::ui::toolbar_toggle::{ToolbarToggle, toolbar_toggle};
@@ -40,12 +43,6 @@ const SETTINGS_SCROLL_TRIGGER_RESERVE: f32 = 130.0;
 const SETTINGS_SCROLL_MIN_HEIGHT: f32 = 200.0;
 /// Font size of settings notes and section labels in points.
 const SETTINGS_NOTE_FONT_SIZE: f32 = 10.5;
-/// Minimum UI scale in the settings slider.
-const SETTINGS_UI_SCALE_MIN: f32 = 0.85;
-/// Maximum UI scale in the settings slider.
-const SETTINGS_UI_SCALE_MAX: f32 = 1.5;
-/// Minimum sensitivity in settings sliders.
-const SETTINGS_SENSITIVITY_MIN: f32 = 0.25;
 /// Height of the settings popup header row in points.
 const SETTINGS_HEADER_HEIGHT: f32 = 22.0;
 /// Size of the settings popup header icon in points.
@@ -114,8 +111,7 @@ pub(in crate::app::settings) enum SettingsAction {
     OpenShortcuts,
 }
 
-/// Scrollable Settings popup with a fixed width, anchored below `trigger`.
-/// Returns at most one `SettingsAction` per frame.
+/// Input bundle for one [`settings_popup`] frame.
 pub(in crate::app::settings) struct SettingsPopupInput<'a> {
     pub(in crate::app::settings) settings: &'a Settings,
     pub(in crate::app::settings) locale: &'a LocaleManager,
@@ -124,6 +120,8 @@ pub(in crate::app::settings) struct SettingsPopupInput<'a> {
     pub(in crate::app::settings) language_save_error: Option<&'a str>,
 }
 
+/// Scrollable Settings popup with a fixed width, anchored below `trigger`.
+/// Returns at most one `SettingsAction` per frame.
 pub(in crate::app::settings) fn settings_popup(
     trigger: &egui::Response,
     input: SettingsPopupInput<'_>,
@@ -227,7 +225,7 @@ fn appearance_section(
         SliderRow {
             label: &locale.tr(message_id!("settings-scale")),
             value: settings.ui_scale,
-            range: SETTINGS_UI_SCALE_MIN..=SETTINGS_UI_SCALE_MAX,
+            range: UI_SCALE_MIN..=UI_SCALE_MAX,
             suffix: "×",
             tooltip: &locale.tr(message_id!("settings-scale-hint")),
         },
@@ -348,7 +346,7 @@ fn scene_camera_rows(
         SliderRow {
             label: &locale.tr(message_id!("settings-orbit")),
             value: settings.orbit_sensitivity,
-            range: SETTINGS_SENSITIVITY_MIN..=crate::settings::SCULPT_SENSITIVITY_MAX,
+            range: SCULPT_SENSITIVITY_MIN..=SCULPT_SENSITIVITY_MAX,
             suffix: "×",
             tooltip: &locale.tr(message_id!("settings-orbit-hint")),
         },
@@ -361,7 +359,7 @@ fn scene_camera_rows(
         SliderRow {
             label: &locale.tr(message_id!("settings-zoom")),
             value: settings.zoom_sensitivity,
-            range: SETTINGS_SENSITIVITY_MIN..=crate::settings::SCULPT_SENSITIVITY_MAX,
+            range: SCULPT_SENSITIVITY_MIN..=SCULPT_SENSITIVITY_MAX,
             suffix: "×",
             tooltip: &locale.tr(message_id!("settings-zoom-hint")),
         },
@@ -509,10 +507,7 @@ fn theme_key(option: ThemePreference) -> MessageId {
 }
 
 fn unit_key(option: UnitDisplay) -> MessageId {
-    match option {
-        UnitDisplay::Millimeters => message_id!("unit-mm-suffix"),
-        UnitDisplay::Inches => message_id!("unit-inches-suffix"),
-    }
+    option.suffix_message()
 }
 
 #[cfg(target_os = "macos")]

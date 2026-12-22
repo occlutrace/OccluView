@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::{MessageId, message_id};
+
 /// Number of RGBA channels in a linear viewport background color.
 const LINEAR_RGBA_CHANNELS: usize = 4;
 
@@ -89,6 +91,14 @@ pub enum UnitDisplay {
 impl UnitDisplay {
     /// All unit choices in display order.
     pub const OPTIONS: [Self; 2] = [Self::Millimeters, Self::Inches];
+
+    /// Message id of the localized suffix shown beside lengths in this unit.
+    pub fn suffix_message(self) -> MessageId {
+        match self {
+            Self::Millimeters => message_id!("unit-mm-suffix"),
+            Self::Inches => message_id!("unit-inches-suffix"),
+        }
+    }
 }
 
 /// How a ruler line selects its angle.
