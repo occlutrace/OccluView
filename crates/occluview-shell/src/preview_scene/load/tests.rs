@@ -1,5 +1,7 @@
 use std::fs::File;
 
+use occluview_formats::dispatch::dispatch_by_kind;
+
 use super::*;
 use crate::preview_scene::test_support::{
     binary_stl_triangle, noisy_obj_with_early_faces, obj_with_early_faces, valid_obj_tiles,
