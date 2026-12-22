@@ -374,12 +374,9 @@ pub const ALL_SECTIONS: &[HintSection] = &[
     },
 ];
 
-const fn contextual_line_key(context: HintContext, _scroll_behavior: ScrollBehavior) -> MessageId {
+const fn contextual_line_key(context: HintContext, scroll_behavior: ScrollBehavior) -> MessageId {
     match context {
-        #[cfg(target_os = "macos")]
-        HintContext::Navigation => macos_navigation_line_key(_scroll_behavior),
-        #[cfg(not(target_os = "macos"))]
-        HintContext::Navigation => message_id!("help-hintline-navigation"),
+        HintContext::Navigation => navigation_line_key(scroll_behavior),
         HintContext::MeshEditing => message_id!("help-hintline-mesh-editing"),
         HintContext::Sculpt => message_id!("help-hintline-sculpt"),
         HintContext::Align => message_id!("help-hintline-align"),
@@ -387,6 +384,17 @@ const fn contextual_line_key(context: HintContext, _scroll_behavior: ScrollBehav
         HintContext::Measure => message_id!("help-hintline-measure"),
         HintContext::Contacts => message_id!("help-hintline-contacts"),
     }
+}
+
+#[cfg(target_os = "macos")]
+const fn navigation_line_key(scroll_behavior: ScrollBehavior) -> MessageId {
+    macos_navigation_line_key(scroll_behavior)
+}
+
+/// The scroll setting changes the navigation line only on macOS.
+#[cfg(not(target_os = "macos"))]
+const fn navigation_line_key(_: ScrollBehavior) -> MessageId {
+    message_id!("help-hintline-navigation")
 }
 
 #[cfg(target_os = "macos")]
