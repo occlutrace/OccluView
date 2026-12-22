@@ -9,10 +9,13 @@ use occluview_contact::{
 use super::{SceneContext, contact_readout_text};
 use crate::app::state_tool::ContactProbe;
 use crate::contact::{field_value_at, reading_of};
-use crate::ui::theme;
+use crate::ui::{accessibility, theme};
 
 /// Horizontal offset of the contact readout from the pointer in points.
 const READOUT_OFFSET: f32 = 14.0;
+
+/// Distance one arrow key press moves the keyboard probe point, in points.
+const PROBE_KEY_STEP_POINTS: f32 = theme::metrics::SPACE_L;
 
 /// Opacity of the hover readout background.
 const READOUT_BACKGROUND_OPACITY: f32 = 0.94;
@@ -47,9 +50,11 @@ impl SceneContext<'_> {
             return;
         };
         let accent = readout_accent(self.tools.contacts.scale(), signed_mm);
+        let id = ui.id().with((self.scene_key, "contact-hover-readout"));
         paint_readout(
             ui,
             Readout {
+                id,
                 pointer,
                 viewport: response.rect,
                 locale: &self.ui.locale,
@@ -76,9 +81,11 @@ impl SceneContext<'_> {
             return;
         };
         let accent = readout_accent(self.tools.contacts.scale(), signed_mm);
+        let id = ui.id().with((self.scene_key, "contact-pinned-readout"));
         paint_readout(
             ui,
             Readout {
+                id,
                 pointer,
                 viewport,
                 locale: &self.ui.locale,
@@ -100,6 +107,12 @@ impl SceneContext<'_> {
         {
             return;
         }
+        let pointer_in_viewport = ctx
+            .input(|input| input.pointer.latest_pos())
+            .filter(|pos| viewport.contains(*pos));
+        if pointer_in_viewport.is_none() {
+            self.nudge_contact_probe_cursor(ctx, viewport);
+        }
         if !ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::P)) {
             return;
         }
@@ -110,11 +123,9 @@ impl SceneContext<'_> {
         if pinned.is_some() {
             self.tools.contact_probe = None;
         } else {
-            let probe = ctx
-                .input(|input| input.pointer.latest_pos())
-                .filter(|pos| viewport.contains(*pos))
-                .and_then(|pos| self.contact_probe_at(viewport, pos));
-            match probe {
+            let position =
+                pointer_in_viewport.unwrap_or_else(|| self.keyboard_probe_point(viewport));
+            match self.contact_probe_at(viewport, position) {
                 Some(probe) => self.tools.contact_probe = Some(probe),
                 None => {
                     self.scene_ui.status_message = Some(
@@ -125,6 +136,41 @@ impl SceneContext<'_> {
                 }
             }
         }
+        ctx.request_repaint();
+    }
+
+    fn keyboard_probe_point(&mut self, viewport: egui::Rect) -> egui::Pos2 {
+        let point = self
+            .tools
+            .contact_probe_cursor
+            .unwrap_or_else(|| viewport.center());
+        let point = clamp_to_viewport(viewport, point);
+        self.tools.contact_probe_cursor = Some(point);
+        point
+    }
+
+    fn nudge_contact_probe_cursor(&mut self, ctx: &egui::Context, viewport: egui::Rect) {
+        if ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        let mut delta = egui::Vec2::ZERO;
+        if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowLeft)) {
+            delta.x -= PROBE_KEY_STEP_POINTS;
+        }
+        if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowRight)) {
+            delta.x += PROBE_KEY_STEP_POINTS;
+        }
+        if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp)) {
+            delta.y -= PROBE_KEY_STEP_POINTS;
+        }
+        if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)) {
+            delta.y += PROBE_KEY_STEP_POINTS;
+        }
+        if delta == egui::Vec2::ZERO {
+            return;
+        }
+        let point = clamp_to_viewport(viewport, self.keyboard_probe_point(viewport) + delta);
+        self.tools.contact_probe_cursor = Some(point);
         ctx.request_repaint();
     }
 
@@ -150,6 +196,9 @@ impl SceneContext<'_> {
             .meshes()
             .iter()
             .find(|entry| entry.id() == probe.layer)?;
+        if !entry.visible {
+            return None;
+        }
         let field = self
             .tools
             .contacts
@@ -160,12 +209,21 @@ impl SceneContext<'_> {
     }
 }
 
+fn clamp_to_viewport(viewport: egui::Rect, point: egui::Pos2) -> egui::Pos2 {
+    egui::pos2(
+        point.x.clamp(viewport.left(), viewport.right()),
+        point.y.clamp(viewport.top(), viewport.bottom()),
+    )
+}
+
 fn readout_accent(scale: ContactScale, signed_mm: f64) -> Option<egui::Color32> {
     let [red, green, blue, alpha] = scale.color_at(signed_mm);
     (alpha > 0).then(|| egui::Color32::from_rgb(red, green, blue))
 }
 
 struct Readout<'a> {
+    /// Stable widget id for this chip's accessibility node.
+    id: egui::Id,
     pointer: egui::Pos2,
     viewport: egui::Rect,
     locale: &'a crate::i18n::LocaleManager,
@@ -173,6 +231,15 @@ struct Readout<'a> {
     /// Ramp color; `None` outside the painted band.
     accent: Option<egui::Color32>,
     unit: ContactLengthUnit,
+}
+
+fn readout_label(locale: &crate::i18n::LocaleManager, reading: ContactReading) -> String {
+    match reading.kind {
+        ContactReadingKind::Penetration => {
+            locale.tr(crate::i18n::message_id!("contact-readout-load"))
+        }
+        ContactReadingKind::Gap => locale.tr(crate::i18n::message_id!("contact-readout-gap")),
+    }
 }
 
 /// Label, sign and value of a reading; the field stores gaps as positive, depth is shown with `+`.
@@ -190,12 +257,7 @@ fn readout_text(
     } else {
         sign
     };
-    let label = match reading.kind {
-        ContactReadingKind::Penetration => {
-            locale.tr(crate::i18n::message_id!("contact-readout-load"))
-        }
-        ContactReadingKind::Gap => locale.tr(crate::i18n::message_id!("contact-readout-gap")),
-    };
+    let label = readout_label(locale, reading);
     format!(
         "{label} {sign}{}",
         format_contact_value_in(reading.magnitude_mm, unit, &contact_readout_text(locale))
@@ -204,6 +266,7 @@ fn readout_text(
 
 fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
     let Readout {
+        id,
         pointer,
         viewport,
         locale,
@@ -211,12 +274,13 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         accent,
         unit,
     } = readout;
+    let label = readout_label(locale, reading);
     let value = readout_text(locale, reading, unit);
 
     let font = egui::FontId::proportional(theme::metrics::FONT_SMALL_PX);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(value, font, theme::ThemeTokens::from_ui(ui).text());
+    let galley =
+        ui.painter()
+            .layout_no_wrap(value.clone(), font, theme::ThemeTokens::from_ui(ui).text());
     let padding = egui::vec2(theme::metrics::SPACE_M, theme::metrics::SPACE_XS);
     let swatch_width = theme::metrics::SPACE_2XS;
     let swatch_gap = theme::metrics::SPACE_S;
@@ -239,6 +303,8 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         .y
         .clamp(viewport.top() + theme::metrics::SPACE_XS, max_y);
     let chip = egui::Rect::from_min_size(origin, size);
+    let response = ui.interact(chip, id, egui::Sense::hover());
+    accessibility::read_only_text(&response, &label, &value);
 
     let painter = ui.painter();
     painter.rect_filled(
