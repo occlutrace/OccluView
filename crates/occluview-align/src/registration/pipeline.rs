@@ -256,7 +256,7 @@ impl Search<'_> {
     }
 
     /// Seat and shortlist on fine clouds; returns rounds taken and the best support
-    /// among shortlist starts dropped by the rival share filter.
+    /// among starts dropped by the shortlist, the pose cap, or the rival share filter.
     fn seat_fine(&self, starts: &mut Vec<Start>) -> (u64, f64) {
         let reaches = self.fine_reaches();
         let mut rounds = 0;
@@ -282,10 +282,13 @@ impl Search<'_> {
             );
         }
         let most = self.settings.top_k.clamp(1, 5);
-        shortlist(starts, &self.moving_coarse, SAME_MM, most);
+        let mut behind = shortlist(starts, &self.moving_coarse, SAME_MM, most);
+        for start in starts.iter().skip(most) {
+            behind = behind.max(start.support);
+        }
         starts.truncate(most);
         let best = starts.first().map_or(0.0, |start| start.support);
-        let (mut behind, mut rank) = (0f64, 0usize);
+        let mut rank = 0usize;
         starts.retain(|start| {
             rank += 1;
             let keep = rank == 1
