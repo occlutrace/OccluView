@@ -23,13 +23,13 @@ const DEFAULT_SCULPT_RADII_MM: [f32; SCULPT_RADII_COUNT] = [0.75, 0.5, 0.5];
 /// Default sculpt strengths.
 const DEFAULT_SCULPT_STRENGTHS: [f32; 2] = [0.35, 0.15];
 /// Smallest clamped sculpt sensitivity.
-const SCULPT_SENSITIVITY_MIN: f32 = 0.25;
+pub(crate) const SCULPT_SENSITIVITY_MIN: f32 = 0.25;
 /// Largest clamped sculpt sensitivity multiplier; a domain value, not a layout step.
 pub(crate) const SCULPT_SENSITIVITY_MAX: f32 = 4.0_f32;
 /// Smallest clamped UI scale.
-const UI_SCALE_MIN: f32 = 0.85;
+pub(crate) const UI_SCALE_MIN: f32 = 0.85;
 /// Largest clamped UI scale.
-const UI_SCALE_MAX: f32 = 1.5;
+pub(crate) const UI_SCALE_MAX: f32 = 1.5;
 /// Legacy sculpt size span used for radius migration.
 const LEGACY_SCULPT_SIZE_SPAN: f32 = 99.0;
 /// Minimum legacy sculpt radius in millimeters.

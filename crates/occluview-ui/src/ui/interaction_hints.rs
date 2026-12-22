@@ -28,7 +28,8 @@ impl HintRow {
 /// One help section: title key and its gesture rows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct HintSection {
-    key: MessageId,
+    /// Catalog key rendering the section title.
+    pub key: MessageId,
     /// Gesture rows shown under the section title.
     pub rows: &'static [HintRow],
 }

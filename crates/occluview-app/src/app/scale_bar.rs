@@ -4,7 +4,7 @@ use eframe::egui;
 use occluview_core::Camera;
 
 use crate::align::drag::mm_per_pixel;
-use crate::i18n::{LocaleManager, message_id};
+use crate::i18n::LocaleManager;
 use crate::settings::{UnitDisplay, ViewportBackground};
 use crate::ui::scale_bar::ScaleBar;
 use crate::ui::theme::{viewport_ink, viewport_ink_halo};
@@ -75,10 +75,7 @@ pub(super) fn paint_scale_bar(ui: &egui::Ui, paint: ScaleBarPaint<'_>) {
 }
 
 fn scale_bar_unit_suffix(unit: UnitDisplay, locale: &LocaleManager) -> String {
-    locale.tr(match unit {
-        UnitDisplay::Millimeters => message_id!("unit-mm-suffix"),
-        UnitDisplay::Inches => message_id!("unit-inches-suffix"),
-    })
+    locale.tr(unit.suffix_message())
 }
 
 #[cfg(test)]
