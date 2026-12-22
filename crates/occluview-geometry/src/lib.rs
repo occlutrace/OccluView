@@ -226,6 +226,34 @@ pub fn accumulate_smooth_normals(
     normals
 }
 
+/// Barycentric weights of `point` relative to triangle `(a, b, c)` in one frame.
+/// Returns `None` for non-finite input or when the squared cross-product magnitude is
+/// at most `f64::EPSILON` times the product of the squared edge lengths from `a`.
+#[must_use]
+pub fn triangle_barycentric_weights(point: DVec3, triangle: [DVec3; 3]) -> Option<[f64; 3]> {
+    let [a, b, c] = triangle;
+    if !point.is_finite() || !a.is_finite() || !b.is_finite() || !c.is_finite() {
+        return None;
+    }
+    let v0 = b - a;
+    let v1 = c - a;
+    let v2 = point - a;
+    let d00 = v0.dot(v0);
+    let d01 = v0.dot(v1);
+    let d11 = v1.dot(v1);
+    let d20 = v2.dot(v0);
+    let d21 = v2.dot(v1);
+    let denominator = d00 * d11 - d01 * d01;
+    if !denominator.is_finite() || denominator.abs() <= f64::EPSILON * d00 * d11 {
+        return None;
+    }
+    let weight_b = (d11 * d20 - d01 * d21) / denominator;
+    let weight_c = (d00 * d21 - d01 * d20) / denominator;
+    let weight_a = 1.0 - weight_b - weight_c;
+    (weight_a.is_finite() && weight_b.is_finite() && weight_c.is_finite())
+        .then_some([weight_a, weight_b, weight_c])
+}
+
 /// Which part of a triangle contains its closest point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClosestTriangleFeature {
@@ -238,8 +266,8 @@ pub enum ClosestTriangleFeature {
 }
 
 /// Closest point on triangle `a b c` and the feature that holds it. Inputs and output
-/// share one frame. A degenerate triangle falls back to a corner or edge point that is
-/// not necessarily closest; no branch divides by zero.
+/// share one frame. A triangle without a usable plane yields a corner or edge point that
+/// is not necessarily closest; no branch divides by zero.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,
@@ -293,11 +321,49 @@ pub fn closest_feature_on_triangle(
         }
         return (b, Corner(1));
     }
+    let area_sq = ab.cross(ac).length_squared();
+    let edges_sq = ab.length_squared() * ac.length_squared();
     let total = va + vb + vc;
-    if total <= 0.0 {
-        return (a, Corner(0));
+    // Below this width the plane weights are rounding noise, and an edge point is nearer
+    // than the width of the sliver to the true closest point.
+    let has_plane = area_sq > f64::EPSILON * edges_sq && total > 0.0 && total.is_finite();
+    if !has_plane {
+        return closest_feature_on_edges(point, [a, b, c]);
     }
     (a + ab * (vb / total) + ac * (vc / total), Face)
+}
+
+/// Closest point on the three edges of a triangle; an edge whose squared length is zero or
+/// not finite counts as its start corner.
+fn closest_feature_on_edges(point: DVec3, corners: [DVec3; 3]) -> (DVec3, ClosestTriangleFeature) {
+    use ClosestTriangleFeature::{Corner, Edge};
+
+    let mut best = (corners[0], Corner(0));
+    let mut best_sq = point.distance_squared(corners[0]);
+    for (edge, next) in [(0u8, 1u8), (1, 2), (2, 0)] {
+        let start = corners[usize::from(edge)];
+        let end = corners[usize::from(next)];
+        let along = end - start;
+        let length_sq = along.length_squared();
+        let t = if length_sq > 0.0 && length_sq.is_finite() {
+            ((point - start).dot(along) / length_sq).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let (candidate, feature) = if t <= 0.0 {
+            (start, Corner(edge))
+        } else if t >= 1.0 {
+            (end, Corner(next))
+        } else {
+            (start + along * t, Edge(edge))
+        };
+        let distance_sq = point.distance_squared(candidate);
+        if distance_sq < best_sq {
+            best = (candidate, feature);
+            best_sq = distance_sq;
+        }
+    }
+    best
 }
 
 /// Closest point on triangle `a b c`; see [`closest_feature_on_triangle`] for degenerate input.

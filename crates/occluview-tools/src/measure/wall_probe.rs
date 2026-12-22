@@ -2,7 +2,9 @@
 
 use glam::{Vec3, Vec3A};
 use occluview_core::SceneMesh;
-use occluview_geometry::{DUPLICATE_NORMAL_DOT, facet_contributes_normal};
+use occluview_geometry::{
+    DUPLICATE_NORMAL_DOT, facet_contributes_normal, triangle_barycentric_weights,
+};
 
 use crate::measure::tool::{ThicknessProbe, ThicknessReading};
 
@@ -95,32 +97,32 @@ fn surface_normal_at(
 }
 
 /// Barycentric weights of `point`, clamped and renormalized; equal thirds if degenerate.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "clamped weights are normalized to [0, 1] before narrowing to f32"
+)]
 fn barycentric_weights(
     point: Vec3,
     corner_a: Vec3,
     corner_b: Vec3,
     corner_c: Vec3,
 ) -> [f32; TRIANGLE_VERTICES] {
-    let edge0 = corner_b - corner_a;
-    let edge1 = corner_c - corner_a;
-    let to_point = point - corner_a;
-    let d00 = edge0.dot(edge0);
-    let d01 = edge0.dot(edge1);
-    let d11 = edge1.dot(edge1);
-    let d20 = to_point.dot(edge0);
-    let d21 = to_point.dot(edge1);
-    let denom = d00 * d11 - d01 * d01;
-    if !denom.is_finite() || denom.abs() <= f32::EPSILON * d00 * d11 {
+    let Some(weights) = triangle_barycentric_weights(
+        point.as_dvec3(),
+        [
+            corner_a.as_dvec3(),
+            corner_b.as_dvec3(),
+            corner_c.as_dvec3(),
+        ],
+    ) else {
+        return [DEGENERATE_WEIGHT; TRIANGLE_VERTICES];
+    };
+    let clamped = weights.map(|weight| weight.clamp(0.0, 1.0));
+    let sum = clamped[0] + clamped[1] + clamped[2];
+    if !sum.is_finite() || sum <= f64::from(f32::EPSILON) {
         return [DEGENERATE_WEIGHT; TRIANGLE_VERTICES];
     }
-    let weight_b = ((d11 * d20 - d01 * d21) / denom).clamp(0.0, 1.0);
-    let weight_c = ((d00 * d21 - d01 * d20) / denom).clamp(0.0, 1.0);
-    let weight_a = (1.0 - weight_b - weight_c).clamp(0.0, 1.0);
-    let sum = weight_a + weight_b + weight_c;
-    if !sum.is_finite() || sum <= f32::EPSILON {
-        return [DEGENERATE_WEIGHT; TRIANGLE_VERTICES];
-    }
-    [weight_a / sum, weight_b / sum, weight_c / sum]
+    clamped.map(|weight| (weight / sum) as f32)
 }
 
 /// Nearest exit along `direction` past the entry triangle and `SELF_HIT_EPS_MM`.

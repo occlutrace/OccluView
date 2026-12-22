@@ -298,3 +298,32 @@ fn closest_segment_parameter_survives_endpoints_beyond_f32_difference_range() {
     assert!((t - 0.5).abs() <= f32::EPSILON, "t = {t}");
     assert_eq!(distance_sq, 0.0);
 }
+
+#[test]
+fn degenerate_triangle_never_takes_the_face_branch() {
+    // c = -6b exactly: a, b, c are collinear and the triangle has zero area.
+    let a = DVec3::ZERO;
+    let b = DVec3::new(-1.0, -2.5, -1.0);
+    let c = DVec3::new(6.0, 15.0, 6.0);
+    let query = DVec3::new(-1.4106891780666704, -1.353097616125197, -3.3825840602403057);
+    let (closest, feature) = closest_feature_on_triangle(query, a, b, c);
+    assert!(
+        matches!(
+            feature,
+            ClosestTriangleFeature::Corner(_) | ClosestTriangleFeature::Edge(_)
+        ),
+        "a degenerate triangle must fall back to a corner or edge, got {feature:?} at {closest:?}"
+    );
+    // The foot on the line through b lies at t = 0.99103 of a-b, 2.6758352 mm away.
+    assert!((query.distance(closest) - 2.675_835_203_368).abs() < 1e-9);
+
+    let huge_a = DVec3::ZERO;
+    let huge_b = DVec3::new(1.0e200, 0.0, 0.0);
+    let huge_c = DVec3::new(2.0e200, 0.0, 0.0);
+    let query = DVec3::new(0.5e200, 1.0e150, 0.0);
+    let (closest, feature) = closest_feature_on_triangle(query, huge_a, huge_b, huge_c);
+    assert!(
+        closest.is_finite(),
+        "degenerate fallback must be a point, got {closest:?} ({feature:?})"
+    );
+}
