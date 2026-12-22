@@ -99,7 +99,8 @@ fn rebuild_mesh_with_metadata(
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
 ) -> Result<Mesh, CoreError> {
-    let mut mesh = Mesh::new(source.name().map(str::to_owned), vertices, indices)?;
+    let name = source.name().map(str::to_owned);
+    let mut mesh = Mesh::new_like(source, name, vertices, indices)?;
     mesh.inherit_uv_channel(source);
     if let Some(texture) = source.texture()
         && mesh.has_uvs()

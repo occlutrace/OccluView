@@ -108,8 +108,8 @@ fn core_result_from_robust_parts(
     request: BridgeSplitRequest,
 ) -> Result<CoreBridgeSplitResult, CoreBridgeSplitError> {
     let inverse = affine.inverse();
-    let part_a = mesh_from_robust_part(parts[0], source.name(), "Part A", inverse)?;
-    let part_b = mesh_from_robust_part(parts[1], source.name(), "Part B", inverse)?;
+    let part_a = mesh_from_robust_part(parts[0], source, "Part A", inverse)?;
+    let part_b = mesh_from_robust_part(parts[1], source, "Part B", inverse)?;
     let positive_buffers = mesh_edit_buffers_from_mesh(&part_a);
     let negative_buffers = mesh_edit_buffers_from_mesh(&part_b);
     validate_restored_finite_result(&positive_buffers, &negative_buffers, affine, request)?;
@@ -200,7 +200,7 @@ fn robust_world_mesh_from_buffers(
 
 fn mesh_from_robust_part(
     part: &RobustMeshPart,
-    source_name: Option<&str>,
+    source: &Mesh,
     suffix: &str,
     inverse: DAffine3,
 ) -> Result<Mesh, CoreBridgeSplitError> {
@@ -225,8 +225,13 @@ fn mesh_from_robust_part(
                 .map_err(|_| conversion("robust CSG index exceeds u32::MAX".to_string()))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Mesh::new(Some(part_name(source_name, suffix)), vertices, indices)
-        .map_err(CoreBridgeSplitError::from)
+    Mesh::new_like(
+        source,
+        Some(part_name(source.name(), suffix)),
+        vertices,
+        indices,
+    )
+    .map_err(CoreBridgeSplitError::from)
 }
 
 /// Column-major 4x3: basis columns then translation.

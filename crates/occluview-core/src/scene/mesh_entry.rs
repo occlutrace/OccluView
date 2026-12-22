@@ -209,8 +209,8 @@ impl SceneMesh {
         if !previous.is_finite() || previous <= 0.0 {
             return false;
         }
-        if scale_to_mm.to_bits() != previous.to_bits() {
-            let Some(mesh) = self.mesh.scaled(scale_to_mm / previous) else {
+        if scale_to_mm.to_bits() != previous.to_bits() || !self.mesh.is_in_millimeters() {
+            let Some(mesh) = self.mesh.in_millimeters(scale_to_mm / previous) else {
                 return false;
             };
             if !world_corners_are_finite(&mesh, self.transform) {

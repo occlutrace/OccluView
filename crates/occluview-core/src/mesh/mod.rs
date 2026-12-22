@@ -102,6 +102,8 @@ pub struct Mesh {
     has_vertex_colors: bool,
     has_uvs: bool,
     kind: MeshKind,
+    /// Millimeters per coordinate unit, for the physical distance normal smoothing joins at.
+    mm_per_unit: f32,
     texture: Option<MeshTexture>,
     cached_bbox: Arc<OnceLock<Aabb>>,
     cached_principal_frame: Option<PrincipalFrame>,
@@ -122,6 +124,7 @@ impl Mesh {
             has_vertex_colors: false,
             has_uvs: false,
             kind: MeshKind::default(),
+            mm_per_unit: 1.0,
             texture: None,
             cached_bbox: Arc::new(OnceLock::from(Aabb::EMPTY)),
             cached_principal_frame: None,
@@ -144,6 +147,7 @@ impl Mesh {
             has_vertex_colors: summary.has_vertex_colors,
             has_uvs: summary.has_uvs,
             kind: MeshKind::PointCloud,
+            mm_per_unit: 1.0,
             texture: None,
             cached_bbox: summary.bbox,
             cached_principal_frame,
@@ -166,7 +170,46 @@ impl Mesh {
         vertices: Vec<Vertex>,
         indices: Vec<u32>,
     ) -> Result<Self, CoreError> {
-        Self::new_with_normal_policy(name, vertices, indices, MeshNormalPolicy::RepairForEditing)
+        Self::new_in_unit(1.0, name, vertices, indices)
+    }
+
+    /// [`Mesh::new`] for coordinates in a unit of `mm_per_unit` millimeters, so that positions
+    /// are joined for smoothing at the same physical distance whatever the unit.
+    ///
+    /// # Errors
+    /// Same shape errors as [`Mesh::new`].
+    pub fn new_in_unit(
+        mm_per_unit: f32,
+        name: Option<String>,
+        vertices: Vec<Vertex>,
+        indices: Vec<u32>,
+    ) -> Result<Self, CoreError> {
+        let repair = MeshNormalPolicy::RepairForEditing;
+        Self::new_with_normal_policy(name, vertices, indices, repair, mm_per_unit)
+    }
+
+    /// [`Mesh::new`] for geometry derived from `source`, in its unit.
+    ///
+    /// # Errors
+    /// Same shape errors as [`Mesh::new`].
+    pub fn new_like(
+        source: &Self,
+        name: Option<String>,
+        vertices: Vec<Vertex>,
+        indices: Vec<u32>,
+    ) -> Result<Self, CoreError> {
+        Self::new_in_unit(source.mm_per_unit, name, vertices, indices)
+    }
+
+    /// Whether one coordinate unit is one millimeter.
+    #[must_use]
+    pub fn is_in_millimeters(&self) -> bool {
+        self.mm_per_unit.to_bits() == 1.0_f32.to_bits()
+    }
+
+    /// Take the unit of `source` for a mesh derived from it without normal repair.
+    pub fn inherit_unit(&mut self, source: &Self) {
+        self.mm_per_unit = source.mm_per_unit;
     }
 
     /// Build a triangle mesh without normal repair, keeping every authored normal as supplied and
@@ -179,7 +222,8 @@ impl Mesh {
         vertices: Vec<Vertex>,
         indices: Vec<u32>,
     ) -> Result<Self, CoreError> {
-        Self::new_with_normal_policy(name, vertices, indices, MeshNormalPolicy::PreserveAuthored)
+        let preserve = MeshNormalPolicy::PreserveAuthored;
+        Self::new_with_normal_policy(name, vertices, indices, preserve, 1.0)
     }
 
     fn new_with_normal_policy(
@@ -187,10 +231,11 @@ impl Mesh {
         mut vertices: Vec<Vertex>,
         indices: Vec<u32>,
         normal_policy: MeshNormalPolicy,
+        mm_per_unit: f32,
     ) -> Result<Self, CoreError> {
         Self::validate_shape(&vertices, &indices)?;
         if !indices.is_empty() && matches!(normal_policy, MeshNormalPolicy::RepairForEditing) {
-            normals::repair_vertex_normals(&mut vertices, &indices);
+            normals::repair_vertex_normals(&mut vertices, &indices, mm_per_unit);
         }
         let summary = VertexSummary::of(&vertices);
         let cached_principal_frame =
@@ -202,6 +247,7 @@ impl Mesh {
             has_vertex_colors: summary.has_vertex_colors,
             has_uvs: summary.has_uvs,
             kind: MeshKind::TriangleMesh,
+            mm_per_unit,
             texture: None,
             cached_bbox: summary.bbox,
             cached_principal_frame,
@@ -234,6 +280,7 @@ impl Mesh {
             has_vertex_colors: summary.has_vertex_colors,
             has_uvs: summary.has_uvs,
             kind: MeshKind::TriangleMesh,
+            mm_per_unit: 1.0,
             texture: None,
             cached_bbox: summary.bbox,
             cached_principal_frame: None,
@@ -264,15 +311,16 @@ impl Mesh {
         Ok(())
     }
 
-    /// Copy with every position multiplied by `factor` and fresh ids; normals, colors, UVs, the UV
-    /// flag and the texture stay as they are. `None` when `factor` is not positive and finite or a
-    /// scaled position is not finite.
+    /// Copy restated in millimeters, with fresh ids: every position multiplied by `factor`, and
+    /// normals of positions that coincide at that size joined. Colors, UVs, the UV flag and the
+    /// texture stay as they are. `None` when `factor` is not positive and finite or a scaled
+    /// position is not finite.
     #[must_use]
-    pub fn scaled(&self, factor: f32) -> Option<Self> {
+    pub fn in_millimeters(&self, factor: f32) -> Option<Self> {
         if !factor.is_finite() || factor <= 0.0 {
             return None;
         }
-        let vertices: Vec<Vertex> = self
+        let mut vertices: Vec<Vertex> = self
             .vertices
             .iter()
             .map(|vertex| Vertex {
@@ -286,6 +334,11 @@ impl Mesh {
         {
             return None;
         }
+        // Positions read in a finer unit were joined at too short a distance.
+        let joined_finer = (self.mm_per_unit / factor).to_bits() != 1.0_f32.to_bits();
+        if joined_finer && !self.indices.is_empty() {
+            normals::smooth_duplicate_position_normals(&mut vertices, 1.0);
+        }
         let cached_bbox = VertexSummary::of(&vertices).bbox;
         Some(Self {
             name: self.name.clone(),
@@ -294,6 +347,7 @@ impl Mesh {
             has_vertex_colors: self.has_vertex_colors,
             has_uvs: self.has_uvs,
             kind: self.kind,
+            mm_per_unit: 1.0,
             texture: self.texture.clone(),
             cached_bbox,
             cached_principal_frame: self.cached_principal_frame.map(|frame| PrincipalFrame {

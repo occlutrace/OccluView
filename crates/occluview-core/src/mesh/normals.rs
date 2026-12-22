@@ -29,13 +29,13 @@ pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     write_smoothed_normals(vertices, indices);
 }
 
-pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
+pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32], mm_per_unit: f32) {
     if vertices
         .iter()
         .all(|vertex| !normal_is_usable(vertex.normal))
     {
         write_smoothed_normals(vertices, indices);
-        smooth_duplicate_position_normals(vertices);
+        smooth_duplicate_position_normals(vertices, mm_per_unit);
         return;
     }
 
@@ -68,7 +68,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
                 }
             }
         }
-        smooth_duplicate_position_normals(vertices);
+        smooth_duplicate_position_normals(vertices, mm_per_unit);
         return;
     }
 
@@ -82,7 +82,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
             };
         }
     }
-    smooth_duplicate_position_normals(vertices);
+    smooth_duplicate_position_normals(vertices, mm_per_unit);
 }
 
 fn write_smoothed_normals(vertices: &mut [Vertex], indices: &[u32]) {
@@ -104,7 +104,7 @@ fn smooth_normals(vertices: &[Vertex], indices: &[u32]) -> Vec<Vec3> {
     })
 }
 
-fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
+pub(super) fn smooth_duplicate_position_normals(vertices: &mut [Vertex], mm_per_unit: f32) {
     if vertices.is_empty() {
         return;
     }
@@ -112,12 +112,11 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     if u32::try_from(vertices.len()).is_err() {
         return;
     }
-    let to_mm = grouping_scale(vertices);
     let mut keyed: Vec<([i32; 3], u32)> = vertices
         .iter()
         .enumerate()
         .map(|(index, vertex)| {
-            let position_mm = Vec3::from_array(vertex.position) * to_mm;
+            let position_mm = Vec3::from_array(vertex.position) * mm_per_unit;
             #[allow(
                 clippy::cast_possible_truncation,
                 reason = "the length was just checked against u32::MAX"
@@ -184,25 +183,6 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
         if smooth_normal_is_usable(normal) {
             vertex.normal = normal.to_array();
         }
-    }
-}
-
-/// Factor from file units to millimeters for grouping positions. A mesh under one unit across
-/// reads as meters, as in the glTF unit suggestion; grouping its raw coordinates would join
-/// vertices two millimeters apart.
-fn grouping_scale(vertices: &[Vertex]) -> f32 {
-    let (low, high) = vertices
-        .iter()
-        .map(|vertex| Vec3::from_array(vertex.position))
-        .filter(|position| position.is_finite())
-        .fold(
-            (Vec3::INFINITY, Vec3::NEG_INFINITY),
-            |(low, high), position| (low.min(position), high.max(position)),
-        );
-    if (high - low).max_element() < 1.0 {
-        1000.0
-    } else {
-        1.0
     }
 }
 
