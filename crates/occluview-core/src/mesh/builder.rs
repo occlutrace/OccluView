@@ -199,7 +199,9 @@ impl MeshBuilder {
         } else {
             build(self.name, self.vertices, self.indices)?
         };
-        mesh.has_uvs |= self.uvs_declared;
+        if self.uvs_declared {
+            mesh.declare_uvs();
+        }
         Ok(mesh)
     }
 

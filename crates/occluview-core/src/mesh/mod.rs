@@ -101,6 +101,8 @@ pub struct Mesh {
     indices: Vec<u32>,
     has_vertex_colors: bool,
     has_uvs: bool,
+    /// The source says it carries texture coordinates, so zeros are coordinates too.
+    uvs_declared: bool,
     kind: MeshKind,
     /// Millimeters per coordinate unit, for the physical distance normal smoothing joins at.
     mm_per_unit: f32,
@@ -123,6 +125,7 @@ impl Mesh {
             indices: Vec::new(),
             has_vertex_colors: false,
             has_uvs: false,
+            uvs_declared: false,
             kind: MeshKind::default(),
             mm_per_unit: 1.0,
             texture: None,
@@ -146,6 +149,7 @@ impl Mesh {
             indices: Vec::new(),
             has_vertex_colors: summary.has_vertex_colors,
             has_uvs: summary.has_uvs,
+            uvs_declared: false,
             kind: MeshKind::PointCloud,
             mm_per_unit: 1.0,
             texture: None,
@@ -246,6 +250,7 @@ impl Mesh {
             indices,
             has_vertex_colors: summary.has_vertex_colors,
             has_uvs: summary.has_uvs,
+            uvs_declared: false,
             kind: MeshKind::TriangleMesh,
             mm_per_unit,
             texture: None,
@@ -279,6 +284,7 @@ impl Mesh {
             indices,
             has_vertex_colors: summary.has_vertex_colors,
             has_uvs: summary.has_uvs,
+            uvs_declared: false,
             kind: MeshKind::TriangleMesh,
             mm_per_unit: 1.0,
             texture: None,
@@ -346,6 +352,7 @@ impl Mesh {
             indices: self.indices.clone(),
             has_vertex_colors: self.has_vertex_colors,
             has_uvs: self.has_uvs,
+            uvs_declared: self.uvs_declared,
             kind: self.kind,
             mm_per_unit: 1.0,
             texture: self.texture.clone(),
@@ -402,12 +409,19 @@ impl Mesh {
         self.has_uvs
     }
 
-    /// Keep a UV channel that `source` declares while every UV is zero. A channel whose only
-    /// non-zero UVs were edited away is not kept.
+    /// Keep the UV channel `source` declares, whatever values survived the edit. A channel only
+    /// found by its non-zero coordinates goes with them.
     #[inline]
     pub fn inherit_uv_channel(&mut self, source: &Self) {
-        let declared_zero = source.has_uvs && source.vertices.iter().all(|v| v.uv == [0.0, 0.0]);
-        self.has_uvs |= declared_zero;
+        if source.uvs_declared {
+            self.declare_uvs();
+        }
+    }
+
+    /// Mark the mesh as carrying texture coordinates, even all-zero ones.
+    pub(crate) fn declare_uvs(&mut self) {
+        self.uvs_declared = true;
+        self.has_uvs = true;
     }
 
     /// Attached texture, if one was set.
