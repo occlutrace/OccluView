@@ -47,6 +47,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the color scale alone, and the click that only activates the window no longer starts a drag.
 - Opening a file over a loaded scene no longer counts both against the memory budget.
 - Alignment queries the surface in batches, so concurrent runs no longer overflow a worker stack.
+- Saving a layer or a scene never replaces a file the save dialog did not ask about.
+- Bridge Split measures small openings along their own edges under a stretched placement.
+- Normal smoothing joins positions at the same physical distance for a model in meters and in
+  millimeters, including models smaller than a millimeter.
+- A ray that runs along an axis hits a surface lying on the border of its bounding box.
+- Thickness is read across the wall on very thin facets.
 - The cut ruler refuses a point that is off the section plane.
 - A glTF written in meters keeps its shading: vertex normals are no longer averaged across two
   millimeters, and a mesh without normals no longer gets the same normal on every vertex.
