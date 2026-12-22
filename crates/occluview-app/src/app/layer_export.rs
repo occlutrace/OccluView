@@ -312,15 +312,20 @@ pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
 
     let name = entry.mesh.name().map(str::to_owned);
     if entry.mesh.is_point_cloud() {
-        return Mesh::point_cloud(name, vertices);
+        let mut posed = Mesh::point_cloud(name, vertices);
+        posed.inherit_uv_channel(&entry.mesh);
+        return posed;
     }
     let Ok(mut posed) = Mesh::new(
         name.clone(),
         vertices.clone(),
         entry.mesh.indices().to_vec(),
     ) else {
-        return Mesh::point_cloud(name, vertices);
+        let mut posed = Mesh::point_cloud(name, vertices);
+        posed.inherit_uv_channel(&entry.mesh);
+        return posed;
     };
+    posed.inherit_uv_channel(&entry.mesh);
     if let Some(texture) = entry.mesh.texture() {
         posed.set_texture(texture.clone());
     }
