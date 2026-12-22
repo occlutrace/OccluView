@@ -436,6 +436,28 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
     );
 }
 
+/// A measurement that cannot be shown must not adopt any part of its result.
+#[test]
+fn a_rejected_measurement_does_not_rewrite_the_display_scale() {
+    let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-rejected-measure-scale");
+    app.workspace.scenes[0].tools.align.settings.scale_mm = 0.04;
+    let stats = DeviationStats {
+        measured: 4,
+        unmeasured: Unmeasured::default(),
+        summary: None,
+    };
+
+    let colors = placeholder_colors(&app, moving_id);
+    app.active_context()
+        .expect("live test scene")
+        .apply_measured_outcome(colors, stats, Some(observability_fixture()), 0.08);
+
+    assert_eq!(
+        app.workspace.scenes[0].tools.align.settings.scale_mm, 0.04,
+        "a measurement the map refused must leave the display scale it did not paint"
+    );
+}
+
 pub(super) fn wait_until_idle(app: &OccluViewApp) -> bool {
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     let worker = app.workspace.scenes[0]

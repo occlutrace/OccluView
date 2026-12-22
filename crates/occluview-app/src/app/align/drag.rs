@@ -82,6 +82,10 @@ impl SceneContext<'_> {
         response: &egui::Response,
         ctx: &egui::Context,
     ) -> bool {
+        // An open drag ends when the viewport loses its input, so it cannot resume later.
+        if !self.input_allowed {
+            return self.finish_align_drag();
+        }
         // Manually tab only: in Automatically a press is a landmark and egui would turn a
         // click into a drag.
         if self.tools.align.tab != crate::align::panel::AlignTab::Manually {

@@ -6,8 +6,8 @@ use eframe::egui;
 use glam::{Affine3A, DAffine3};
 
 use occluview_align::{
-    AlignmentInput, AlignmentSearchResult, Confidence, MeshInput, Rigid, SearchControl,
-    SearchSettings, Soup, search_alignment,
+    AlignmentInput, AlignmentSearchResult, Completion, Confidence, MeshInput,
+    RefinementTermination, Rigid, SearchControl, SearchSettings, Soup, search_alignment,
 };
 use occluview_core::{Scene, SceneMeshId};
 
@@ -45,8 +45,8 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
     (app, moving_id, fixed_id)
 }
 
-/// A search result whose first candidate carries `pose`; confidence and evidence stay
-/// from the empty-mesh search.
+/// A completed search result whose first candidate carries `pose` and finished seating;
+/// confidence and evidence stay from the empty-mesh search.
 pub(in crate::app::align) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
     let soup = Soup {
         positions: &[],
@@ -70,7 +70,9 @@ pub(in crate::app::align) fn candidate_result(pose: Rigid) -> AlignmentSearchRes
         &SearchControl::default(),
     )
     .unwrap();
+    result.completion = Completion::Complete;
     result.candidates[0].pose = pose;
+    result.candidates[0].refinement = RefinementTermination::StepSmall;
     result
 }
 
