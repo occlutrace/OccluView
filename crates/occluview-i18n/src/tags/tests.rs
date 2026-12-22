@@ -120,3 +120,22 @@ fn canonicalize_normalizes_suffixes_and_rejects_malformed_tags() {
     assert_canonicalize_rejects_invalid_extension_suffixes();
     assert_canonicalize_rejects_invalid_tags();
 }
+
+#[test]
+fn canonicalize_rejects_shape_invalid_subtags() {
+    assert_eq!(
+        canonicalize("en-US-GB"),
+        None,
+        "two region subtags are shape-invalid"
+    );
+    assert_eq!(
+        canonicalize("en-US-Latn"),
+        None,
+        "a script after a region is shape-invalid"
+    );
+    assert_eq!(
+        canonicalize("en-ab1c"),
+        None,
+        "a four-character variant must start with a digit"
+    );
+}
