@@ -1,6 +1,6 @@
 //! Clip bridge meshes and surfaces by the separator slab and record cut lineage.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use glam::DVec3;
 
@@ -8,7 +8,9 @@ use super::attributes::{VertexAttributeKey, interpolate_vertex};
 use super::lineage::{ClipProvenance, SourceLineage, VertexLineage, build_source_lineage};
 use super::validate::{NormalizedBridgeSplitRequest, normalize_request, prepare_bridge_split};
 use crate::model::numeric::finite_f64_to_f32;
-use crate::topology::{CanonicalTopology, TopologyWeldPolicy, canonical_topology};
+use crate::topology::{
+    CanonicalTopology, TopologyWeldPolicy, canonical_position_key, canonical_topology,
+};
 use crate::{
     BridgeSplitError, BridgeSplitReport, BridgeSplitRequest, EditVertex, MeshEditBuffers,
     MeshEditError, MeshTopology, validate_face_edit_buffers,
@@ -187,16 +189,36 @@ impl PartBuilder {
     }
 
     fn finish(self) -> (MeshEditBuffers, Vec<[u32; 2]>, ClipProvenance) {
+        let position_key =
+            |index: u32| canonical_position_key(self.vertices[index as usize].position);
+        let mut triangle_edges = HashSet::with_capacity(self.indices.len());
+        for triangle in self.indices.as_chunks::<3>().0 {
+            for corner in 0..3 {
+                triangle_edges.insert((
+                    position_key(triangle[corner]),
+                    position_key(triangle[(corner + 1) % 3]),
+                ));
+            }
+        }
+        let mut cut_edges = Vec::with_capacity(self.cut_edges.len());
+        let mut cut_edge_lineages = Vec::with_capacity(self.cut_edge_lineages.len());
+        for (edge, lineage) in self.cut_edges.into_iter().zip(self.cut_edge_lineages) {
+            // Only boundary edges of the emitted triangles belong to the cut rim.
+            if !triangle_edges.contains(&(position_key(edge[1]), position_key(edge[0]))) {
+                cut_edges.push(edge);
+                cut_edge_lineages.push(lineage);
+            }
+        }
         (
             MeshEditBuffers {
                 vertices: self.vertices,
                 indices: self.indices,
                 topology: MeshTopology::TriangleMesh,
             },
-            self.cut_edges,
+            cut_edges,
             ClipProvenance {
                 corner_lineages: self.corner_lineages,
-                cut_edge_lineages: self.cut_edge_lineages,
+                cut_edge_lineages,
             },
         )
     }

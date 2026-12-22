@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use glam::Vec3;
 
 use super::{FaceSelection, MeshEditBuffers};
+use crate::model::disjoint_set::DisjointSet;
 
 /// Needle threshold: shortest altitude under this fraction of the longest edge.
 const NEEDLE_ALTITUDE_FRACTION: f32 = 0.02;
@@ -171,7 +172,7 @@ fn weld_boundary_vertices(
         grid.entry(grid_cell(p, tol)).or_default().push(v);
     }
 
-    let mut parent: Vec<u32> = identity();
+    let mut sets = DisjointSet::new(vertex_count);
     let tol_sq = tol * tol;
     for &v in &boundary {
         let pv = Vec3::from_array(mesh.vertices[v as usize].position);
@@ -198,7 +199,7 @@ fn weld_boundary_vertices(
                         }
                         let pw = Vec3::from_array(mesh.vertices[w as usize].position);
                         if (pw - pv).length_squared() <= tol_sq {
-                            uf_union(&mut parent, v, w);
+                            sets.union(v as usize, w as usize);
                         }
                     }
                 }
@@ -206,11 +207,15 @@ fn weld_boundary_vertices(
         }
     }
 
+    let mut representative = vec![usize::MAX; vertex_count];
     let mut welded = 0_usize;
     for &v in &boundary {
-        let root = uf_find(&mut parent, v);
-        if root != v {
-            remap[v as usize] = root;
+        let root = sets.root(v as usize);
+        let lowest = &mut representative[root];
+        if *lowest == usize::MAX {
+            *lowest = v as usize;
+        } else {
+            remap[v as usize] = u32::try_from(*lowest).unwrap_or(u32::MAX);
             welded += 1;
         }
     }
@@ -270,21 +275,4 @@ fn grid_cell(p: Vec3, tol: f32) -> [i64; 3] {
         (p.y / tol).floor() as i64,
         (p.z / tol).floor() as i64,
     ]
-}
-
-fn uf_find(parent: &mut [u32], mut node: u32) -> u32 {
-    while parent[node as usize] != node {
-        parent[node as usize] = parent[parent[node as usize] as usize];
-        node = parent[node as usize];
-    }
-    node
-}
-
-fn uf_union(parent: &mut [u32], a: u32, b: u32) {
-    let ra = uf_find(parent, a);
-    let rb = uf_find(parent, b);
-    if ra != rb {
-        let (low, high) = (ra.min(rb), ra.max(rb));
-        parent[high as usize] = low;
-    }
 }
