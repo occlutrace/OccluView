@@ -32,6 +32,15 @@ fi
 
 cargo check --locked --profile release-unwind -p occluview-app
 
+# The tag starts the build and publication, so hand off only a commit whose packages built.
+verified="$(gh run list --repo "$release_repo" --workflow manual-verification.yml \
+  --commit "$release_sha" --status success --limit 1 --json databaseId --jq length)"
+if [[ "$verified" != 1 ]]; then
+  echo "No successful Manual verification of $release_sha. Run it on this commit first:" >&2
+  echo "  gh workflow run manual-verification.yml --repo $release_repo --ref <branch>" >&2
+  exit 1
+fi
+
 # Tag and push; package.yml builds and publishes on hosted runners.
 gh workflow enable package.yml --repo "$release_repo"
 git tag -a "$release_tag" "$release_sha" -m "OccluView $release_version"

@@ -44,6 +44,9 @@ mkdir -p "$work/bin"
 cat > "$work/bin/gh" <<'SH'
 #!/bin/sh
 printf '%s\n' "$*" >> "$GH_LOG"
+case "$1 $2" in
+  "run list") echo "${VERIFIED_RUNS:-1}" ;;
+esac
 SH
 chmod 0755 "$work/bin/gh"
 cat > "$work/bin/cargo" <<'SH'
@@ -176,10 +179,23 @@ test_failing_release_check_prevents_tagging() {
   fi
 }
 
+test_unverified_commit_is_not_tagged() {
+  new_fixture "$work/unverified"
+  local status=0
+  VERIFIED_RUNS=0 run_release "$fixture" handoff > "$work/stdout" 2> "$work/stderr" || status=$?
+  [[ $status -ne 0 ]] || fail "a commit without a verified build was handed off"
+  if git --git-dir "$origin" rev-parse --verify refs/tags/v1.2.3 >/dev/null 2>&1; then
+    fail "a commit without a verified build was tagged"
+  fi
+  grep -q -- "--commit $(git -C "$fixture" rev-parse HEAD)" "$gh_log" \
+    || fail "the verification of this commit was not asked for"
+}
+
 test_invalid_usage_is_rejected
 test_dirty_worktree_is_rejected
 test_handoff_tags_and_pushes_source
 test_existing_remote_tag_is_rejected
 test_resume_uses_the_tagged_source
 test_failing_release_check_prevents_tagging
+test_unverified_commit_is_not_tagged
 echo "release handoff tests passed."
