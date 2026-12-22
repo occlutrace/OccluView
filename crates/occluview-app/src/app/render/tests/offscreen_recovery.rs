@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::app::test_support::{named_scene, test_app};
 
-use super::offscreen::render_frame;
+use super::offscreen::{frame_or_gpu_skip, render_frame};
 
 #[test]
 fn a_second_viewport_frame_does_not_log_at_info() {
@@ -18,11 +18,14 @@ fn a_second_viewport_frame_does_not_log_at_info() {
         .render
         .invalidation
         .scene_geometry_changed();
-    if render_frame(&mut app, &ctx).is_none() {
-        occluview_core::test_support::report_gpu_test_skip(
-            "a_second_viewport_frame_does_not_log_at_info",
-            "no GPU adapter",
-        );
+    let frame = render_frame(&mut app, &ctx);
+    if frame_or_gpu_skip(
+        "a_second_viewport_frame_does_not_log_at_info",
+        app.workspace.scenes[0].render.offscreen.is_some(),
+        frame,
+    )
+    .is_none()
+    {
         return;
     }
 
@@ -124,14 +127,16 @@ fn retrying_a_graphics_fault_reuploads_the_live_scene_and_overlay() {
 fn retrying_a_graphics_fault_clears_the_offscreen_renderer_fault() {
     let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let mut app = test_app("offscreen-retry-clears-renderer-fault");
-    let Some(offscreen) =
-        pollster::block_on(occluview_render::Offscreen::new_prefer_hardware()).ok()
-    else {
-        occluview_core::test_support::report_gpu_test_skip(
-            "retrying_a_graphics_fault_clears_the_offscreen_renderer_fault",
-            "no GPU adapter",
-        );
-        return;
+    let offscreen = match pollster::block_on(occluview_render::Offscreen::new_prefer_hardware()) {
+        Ok(offscreen) => offscreen,
+        Err(occluview_render::RenderError::NoAdapter) => {
+            occluview_core::test_support::report_gpu_test_skip(
+                "retrying_a_graphics_fault_clears_the_offscreen_renderer_fault",
+                "no GPU adapter",
+            );
+            return;
+        }
+        Err(error) => panic!("offscreen renderer initialization failed: {error:?}"),
     };
     let device = offscreen.renderer().device();
     drop(device.create_texture(&eframe::wgpu::TextureDescriptor {
@@ -167,5 +172,39 @@ fn retrying_a_graphics_fault_clears_the_offscreen_renderer_fault() {
             .renderer()
             .is_gpu_faulted(),
         "the retry must clear the offscreen renderer fault latch too, or the next frame re-latches the same Surface error"
+    );
+}
+
+#[test]
+fn an_initialized_offscreen_path_without_a_frame_does_not_skip() {
+    assert!(
+        frame_or_gpu_skip("offscreen-uninitialized", false, None).is_none(),
+        "an uninitialized offscreen path gives no frame, which the caller treats as a skip"
+    );
+
+    let panicked =
+        std::panic::catch_unwind(|| frame_or_gpu_skip("offscreen-initialized", true, None));
+    let message = panicked
+        .err()
+        .map(|payload| match payload.downcast_ref::<String>() {
+            Some(message) => message.clone(),
+            None => payload
+                .downcast_ref::<&str>()
+                .map(|message| (*message).to_owned())
+                .unwrap_or_default(),
+        });
+    assert_eq!(
+        message.as_deref(),
+        Some("an initialized offscreen path must produce a frame"),
+        "an initialized offscreen path that produced no frame must fail, not report a GPU skip"
+    );
+    assert_eq!(
+        frame_or_gpu_skip(
+            "offscreen-initialized-with-frame",
+            true,
+            Some(vec![1, 2, 3])
+        ),
+        Some(vec![1, 2, 3]),
+        "an initialized offscreen path that produced a frame returns it"
     );
 }
