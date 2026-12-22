@@ -2,6 +2,7 @@
 //! Below the format budget the canonical reader runs first; above it the fast surrogate.
 
 use std::path::Path;
+use std::time::Instant;
 
 use occluview_core::{Camera, Mesh, Scene, SceneMesh};
 use occluview_formats::dispatch::{
@@ -14,11 +15,13 @@ use occluview_thumbnail::fast_thumb::{
 use occluview_thumbnail::fidelity::{
     FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes, full_fidelity_file_bytes_for_extension,
 };
-use occluview_thumbnail::render_thumb::{MAX_THUMBNAIL_INPUT_BYTES, select_thumbnail_mesh};
+use occluview_thumbnail::render_thumb::{
+    DEFAULT_THUMBNAIL_TIMEOUT, MAX_THUMBNAIL_INPUT_BYTES, select_thumbnail_mesh,
+};
 use occluview_thumbnail::thumbnail_format::infer_thumbnail_format;
 
 use crate::ShellError;
-use crate::offscreen_factory::shared_shell_offscreen;
+use crate::offscreen_factory::shared_shell_offscreen_by;
 
 use super::PreviewSceneState;
 use super::render::prepared_scene_sources;
@@ -64,7 +67,8 @@ impl PreviewSceneState {
 
         let bbox = scene.bbox();
         let camera = Camera::default().frame_occlusal(bbox, PREVIEW_FOV_RADIANS);
-        let offscreen = shared_shell_offscreen()?;
+        let deadline = Instant::now() + DEFAULT_THUMBNAIL_TIMEOUT;
+        let offscreen = shared_shell_offscreen_by(deadline)?;
         let prepared_scene = offscreen.prepare_scene(&prepared_scene_sources(&scene));
         Ok(Self {
             scene,
