@@ -3,7 +3,7 @@
     reason = "Fixture setup asserts fixed test inputs with expect."
 )]
 
-use super::{native_drop_paths, workspace_memory_error};
+use super::{native_drop_paths, reader_reserved_bytes, workspace_memory_error};
 use crate::scene_loading::SceneLoadMode;
 use eframe::egui;
 use std::{
@@ -193,4 +193,15 @@ fn replace_within_workspace_budget_is_not_refused() {
         summary.is_none(),
         "a Replace that fits the remaining workspace budget must not be refused: {summary:?}"
     );
+}
+
+#[test]
+fn a_replaced_scene_beyond_its_headroom_still_counts_while_the_file_is_read() {
+    let limit = occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
+    let gib = 1_u64 << 30;
+    assert_eq!(limit, 2 * gib);
+    // Up to 1 GiB of the replaced scene leaves the reader's count: the peak stays under 3 GiB.
+    assert_eq!(reader_reserved_bytes(limit, gib / 2), limit - gib / 2);
+    // Of 1.5 GiB, the 0.5 GiB beyond that stays counted: 2 - 1.5 + 0.5.
+    assert_eq!(reader_reserved_bytes(limit, gib + gib / 2), gib);
 }

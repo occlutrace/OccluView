@@ -37,6 +37,18 @@ fn load_scene(
     )
 }
 
+/// Memory a replaced scene, still loaded while its replacement is read, may take beyond the
+/// import budget.
+const REPLACE_HEADROOM_BYTES: u64 = occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES / 2;
+
+/// Bytes the reader counts as taken while it reads a file over `replaced`: what stays in the
+/// workspace, plus what the replaced scene holds beyond its headroom.
+fn reader_reserved_bytes(workspace: u64, replaced: u64) -> u64 {
+    workspace
+        .saturating_sub(replaced)
+        .saturating_add(replaced.saturating_sub(REPLACE_HEADROOM_BYTES))
+}
+
 fn workspace_memory_error(
     retained_scene_bytes: u64,
     replaced_scene_bytes: u64,
@@ -391,7 +403,8 @@ impl SceneContext<'_> {
         let load_paths = paths.clone();
         let retained_scene_bytes = u64::try_from(self.workspace_retained_bytes).unwrap_or(u64::MAX);
         let retained_scene_bytes = match mode {
-            SceneLoadMode::Replace => retained_scene_bytes.saturating_sub(
+            SceneLoadMode::Replace => reader_reserved_bytes(
+                retained_scene_bytes,
                 self.document
                     .scene
                     .as_deref()

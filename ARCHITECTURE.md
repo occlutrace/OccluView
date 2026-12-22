@@ -194,6 +194,10 @@ file bytes (a batch always takes its first file, so a larger file loads alone),
 and `IMPORT_PARALLELISM` limits concurrent imports. Companion textures for PLY
 and OBJ are located beside the source file and attached after the mesh loads.
 
+The workspace and the import being read share `SCENE_IMPORT_MEMORY_BUDGET_BYTES`
+(2 GiB). While a file replaces a loaded scene, that scene is still in memory; up
+to half the budget of it is allowed on top, so the peak stays within 3 GiB.
+
 The export side lives under `write/` and produces binary STL, binary
 little-endian PLY, and OBJ; `glb_writer` builds a textured GLB in memory for the
 library API. PLY and OBJ bake an attached atlas into per-vertex color when the
