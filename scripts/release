@@ -30,6 +30,8 @@ if [[ -n "$remote_tag" ]]; then
   exit 1
 fi
 
+cargo check --locked --profile release-unwind -p occluview-app
+
 # Tag and push; package.yml builds and publishes on hosted runners.
 gh workflow enable package.yml --repo "$release_repo"
 git tag -a "$release_tag" "$release_sha" -m "OccluView $release_version"

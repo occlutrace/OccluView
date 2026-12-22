@@ -46,6 +46,17 @@ cat > "$work/bin/gh" <<'SH'
 printf '%s\n' "$*" >> "$GH_LOG"
 SH
 chmod 0755 "$work/bin/gh"
+cat > "$work/bin/cargo" <<'SH'
+#!/bin/sh
+exit 0
+SH
+chmod 0755 "$work/bin/cargo"
+mkdir -p "$work/fail-bin"
+cat > "$work/fail-bin/cargo" <<'SH'
+#!/bin/sh
+exit 1
+SH
+chmod 0755 "$work/fail-bin/cargo"
 
 gh_log="$work/gh.log"
 publish_log="$work/publish.log"
@@ -60,7 +71,7 @@ run_release() {
     GIT_CONFIG_SYSTEM=/dev/null \
     GH_LOG="$gh_log" \
     PUBLISH_LOG="$publish_log" \
-    PATH="$work/bin:$PATH" \
+    PATH="${RELEASE_PATH:-$work/bin}:$PATH" \
     bash scripts/release "$@")
 }
 
@@ -151,9 +162,24 @@ assert args == [
 PY
 }
 
+test_failing_release_check_prevents_tagging() {
+  new_fixture "$work/failing"
+  local status=0
+  RELEASE_PATH="$work/fail-bin" \
+    run_release "$fixture" handoff > "$work/stdout" 2> "$work/stderr" || status=$?
+  [[ $status -ne 0 ]] || fail "a failing release check still handed off"
+  if git -C "$fixture" rev-parse --verify refs/tags/v1.2.3 >/dev/null 2>&1; then
+    fail "a failing release check still created the release tag"
+  fi
+  if git --git-dir "$origin" rev-parse --verify refs/tags/v1.2.3 >/dev/null 2>&1; then
+    fail "a failing release check still pushed the release tag"
+  fi
+}
+
 test_invalid_usage_is_rejected
 test_dirty_worktree_is_rejected
 test_handoff_tags_and_pushes_source
 test_existing_remote_tag_is_rejected
 test_resume_uses_the_tagged_source
+test_failing_release_check_prevents_tagging
 echo "release handoff tests passed."
