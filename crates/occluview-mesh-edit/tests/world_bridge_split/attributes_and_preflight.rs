@@ -186,6 +186,45 @@ fn bridge_split_normalization_refuses_large_open_rims() {
     ));
 }
 
+/// The 2 mm import limit is a physical length: the same cube stored in meters behind a
+/// ×1000 placement keeps its 6.8 mm opening and still loses a 0.68 mm pinhole.
+#[test]
+fn bridge_split_measures_import_rims_in_millimeters_for_a_metre_source() {
+    let source = textured_cube();
+    let mut indices = source.indices().to_vec();
+    indices.drain(..3);
+    let stored = |size: f32| {
+        let vertices = source
+            .vertices()
+            .iter()
+            .map(|vertex| Vertex {
+                position: (Vec3::from_array(vertex.position) * size).to_array(),
+                ..*vertex
+            })
+            .collect();
+        Mesh::new(None, vertices, indices.clone()).expect("open cube")
+    };
+    let metres = Affine3A::from_scale(Vec3::splat(1000.0));
+
+    for (size_mm, closed) in [(1.0, false), (0.1, true)] {
+        let in_millimeters = bridge_split_mesh_in_world(
+            &stored(size_mm),
+            Affine3A::IDENTITY,
+            request(Vec3::ZERO, Vec3::X),
+        )
+        .expect("millimeter source");
+        let in_metres = bridge_split_mesh_in_world(
+            &stored(size_mm * 0.001),
+            metres,
+            request(Vec3::ZERO, Vec3::X),
+        )
+        .expect("metre source");
+
+        assert_eq!(in_millimeters.report.parts_closed, closed);
+        assert_eq!(in_metres.report, in_millimeters.report);
+    }
+}
+
 #[test]
 fn bridge_split_uses_surface_fallback_for_large_open_rims() {
     let source = textured_cube();

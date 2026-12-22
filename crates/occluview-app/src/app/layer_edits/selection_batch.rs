@@ -385,9 +385,7 @@ fn apply_visible_close_holes(
                 SelectionBatchRefusal::StaleSelection,
             ));
         }
-        let mm_per_unit = source.mesh_units_to_mm();
-        let rim_limit = close_holes_limit_mm.map(|limit_mm| limit_mm / mm_per_unit);
-        let repaired = close_holes_in_mesh(&source.mesh, &selection, rim_limit)?;
+        let repaired = close_holes_in_mesh(&source.mesh, &selection, close_holes_limit_mm)?;
         holes.push((layer_id, repaired.report.clone()));
         if close_holes_changes_content(&repaired.report) {
             planned.push(PlannedEdit::Replace {

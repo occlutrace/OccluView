@@ -264,6 +264,48 @@ impl Mesh {
         Ok(())
     }
 
+    /// Copy with every position multiplied by `factor` and fresh ids; normals, colors, UVs, the UV
+    /// flag and the texture stay as they are. `None` when `factor` is not positive and finite or a
+    /// scaled position is not finite.
+    #[must_use]
+    pub fn scaled(&self, factor: f32) -> Option<Self> {
+        if !factor.is_finite() || factor <= 0.0 {
+            return None;
+        }
+        let vertices: Vec<Vertex> = self
+            .vertices
+            .iter()
+            .map(|vertex| Vertex {
+                position: vertex.position.map(|value| value * factor),
+                ..*vertex
+            })
+            .collect();
+        if vertices
+            .iter()
+            .any(|vertex| !Vec3::from_array(vertex.position).is_finite())
+        {
+            return None;
+        }
+        let cached_bbox = VertexSummary::of(&vertices).bbox;
+        Some(Self {
+            name: self.name.clone(),
+            vertices,
+            indices: self.indices.clone(),
+            has_vertex_colors: self.has_vertex_colors,
+            has_uvs: self.has_uvs,
+            kind: self.kind,
+            texture: self.texture.clone(),
+            cached_bbox,
+            cached_principal_frame: self.cached_principal_frame.map(|frame| PrincipalFrame {
+                centroid: frame.centroid * factor,
+                axes: frame.axes,
+            }),
+            topology_id: next_mesh_topology_id(),
+            geometry_id: next_mesh_geometry_id(),
+            bvh: Arc::new(OnceLock::new()),
+        })
+    }
+
     /// Optional name supplied by the source.
     #[inline]
     #[must_use]

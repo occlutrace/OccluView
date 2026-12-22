@@ -49,7 +49,7 @@ fn an_unsupported_output_names_the_calling_command() {
 #[test]
 fn unsupported_output_extension_is_rejected_before_loading_the_input() {
     let missing = Path::new("missing.obj");
-    let convert_error = convert_file(missing, Path::new("out.glb"))
+    let convert_error = convert_file(missing, Path::new("out.glb"), None)
         .expect_err("unsupported output extension")
         .to_string();
     assert!(convert_error.starts_with("convert: "), "{convert_error}");
@@ -57,7 +57,7 @@ fn unsupported_output_extension_is_rejected_before_loading_the_input() {
         convert_error.contains("unsupported output format"),
         "{convert_error}"
     );
-    let close_error = close_holes_file(missing, Path::new("out.glb"), None)
+    let close_error = close_holes_file(missing, Path::new("out.glb"), None, None)
         .expect_err("unsupported output extension")
         .to_string();
     assert!(close_error.starts_with("close-holes: "), "{close_error}");
@@ -88,7 +88,7 @@ fn convert_file_routes_through_writer_format_mapping() {
     )
     .expect("seed input obj");
 
-    let (format, report) = convert_file(&input, &output).expect("convert");
+    let (format, report) = convert_file(&input, &output, None).expect("convert");
     assert_eq!(format, ExportFormat::Ply);
     assert!(
         !report.warnings.contains(&MeshWriteWarning::UvsNotWritten),

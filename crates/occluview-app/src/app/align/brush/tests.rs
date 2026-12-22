@@ -447,3 +447,5 @@ fn a_mask_command_clears_rejected_pairs() {
         "outlier marks of a fit revoked by a mask change must go"
     );
 }
+
+mod unit_confirmed;

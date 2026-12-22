@@ -1,6 +1,6 @@
 //! Tests for scene mesh unit interpretation and confirmation.
 
-use glam::Vec3;
+use glam::{Affine3A, Quat, Vec3};
 
 use crate::mesh::{Mesh, Vertex};
 use crate::test_support::simple_triangle_mesh;
@@ -9,18 +9,32 @@ use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
 use super::*;
 
 #[test]
-fn unit_confirmation_scales_the_placement_and_records_the_factor() {
+fn unit_confirmation_rewrites_the_mesh_in_millimeters_and_keeps_the_placement() {
+    let placement = Affine3A::from_rotation_translation(
+        Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+        Vec3::new(7.0, 8.0, 9.0),
+    );
     let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
-        .with_import_units(UnitInterpretation::ambiguous_gltf());
+        .with_import_units(UnitInterpretation::ambiguous_gltf())
+        .with_transform(placement);
+    let metre_geometry = entry.mesh.geometry_id();
+    let metre_topology = entry.mesh.topology_id();
 
     assert!(entry.confirm_import_units(SourceUnit::Meters));
+    assert_eq!(entry.transform, placement);
+    assert_eq!(entry.mesh.vertices()[1].position, [1000.0, 0.0, 0.0]);
+    assert_eq!(entry.mesh.bbox().max, Vec3::new(1000.0, 1000.0, 0.0));
+    assert_ne!(entry.mesh.geometry_id(), metre_geometry);
+    assert_ne!(entry.mesh.topology_id(), metre_topology);
     assert_eq!(entry.import_units().scale_to_mm, 1000.0);
     assert_eq!(
         entry.import_units().confidence,
         UnitConfidence::ConfirmedByOperator
     );
-    let scaled = entry.transform.transform_point3(Vec3::X);
-    assert!((scaled.x - 1000.0).abs() < 1e-3);
+    let world = entry
+        .transform
+        .transform_point3(Vec3::from_array(entry.mesh.vertices()[1].position));
+    assert!((world - Vec3::new(7.0, 1008.0, 9.0)).length() < 1e-3);
     assert_eq!(entry.import_bbox().max.x, 1.0);
     assert!(!entry.confirm_import_units(SourceUnit::Meters));
 }
@@ -94,7 +108,7 @@ fn unit_confirmation_rescales_from_one_confirmed_unit_to_another() {
         entry.import_units().confidence,
         UnitConfidence::ConfirmedByOperator
     );
-    assert!((entry.transform.transform_point3(Vec3::X).x - 1.0).abs() < 1e-4);
+    assert!((entry.mesh.vertices()[1].position[0] - 1.0).abs() < 1e-6);
 }
 
 #[test]

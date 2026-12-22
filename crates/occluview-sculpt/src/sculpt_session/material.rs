@@ -1,31 +1,11 @@
 //! Material coordinates: the opening-surface point each live vertex stands for.
 
 use glam::DVec3;
+use occluview_geometry::triangle_barycentric_weights;
 
 use super::SculptSession;
 use super::TopoJournal;
 use super::kernel::MaterialEdit;
-
-fn plane_barycentric(point: DVec3, triangle: [DVec3; 3]) -> Option<[f64; 3]> {
-    let (v0, v1, v2) = (
-        (triangle[1] - triangle[0]),
-        (triangle[2] - triangle[0]),
-        (point - triangle[0]),
-    );
-    let (d00, d01, d11) = (v0.dot(v0), v0.dot(v1), v1.dot(v1));
-    let (d20, d21) = (v2.dot(v0), v2.dot(v1));
-    let denominator = d00 * d11 - d01 * d01;
-    if !denominator.is_finite() || denominator.abs() <= 1e-24 {
-        return None;
-    }
-    let v = (d11 * d20 - d01 * d21) / denominator;
-    let w = (d00 * d21 - d01 * d20) / denominator;
-    let weights = [1.0 - v - w, v, w];
-    weights
-        .iter()
-        .all(|weight| weight.is_finite())
-        .then_some(weights)
-}
 
 impl SculptSession {
     pub(super) fn star_material(&self, group: u32, target: DVec3) -> Option<DVec3> {
@@ -34,7 +14,9 @@ impl SculptSession {
             let Some(corners) = self.topology.triangle(triangle) else {
                 continue;
             };
-            let Some(weights) = plane_barycentric(target, corners.map(|g| self.group_v(g))) else {
+            let Some(weights) =
+                triangle_barycentric_weights(target, corners.map(|g| self.group_v(g)))
+            else {
                 continue;
             };
             let inside = weights[0].min(weights[1]).min(weights[2]);

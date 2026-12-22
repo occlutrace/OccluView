@@ -216,7 +216,6 @@ impl SculptTool {
         // An `Arc<Scene>` here would conflict with in-place scene edits.
         let mesh = entry.mesh.clone();
         let transform = entry.transform;
-        let mm_per_local = entry.mesh_units_to_mm();
         drop(scene);
 
         let spawned = thread::Builder::new()
@@ -231,7 +230,7 @@ impl SculptTool {
                 let scale = uniform_scale_factor(&transform).unwrap_or(1.0);
                 let prepared = {
                     let buffers = mesh_edit_buffers_from_mesh(&mesh);
-                    BrushSession::prepare(&buffers, mm_per_local)
+                    BrushSession::prepare(&buffers)
                         .map_err(|error| SculptPreparationError::Prepare(error.to_string()))
                 };
                 let result = prepared.map(move |session| {

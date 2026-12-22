@@ -32,10 +32,11 @@ Dependencies point down the ranks. `occluview-geometry`, `occluview-i18n`, and
 `occluview-update` are leaves; none of them depends on another workspace crate.
 
 `occluview-sculpt` and `occluview-core` depend only on `occluview-geometry`.
-`occluview-mesh-edit` depends on core and geometry. `occluview-align` and
-`occluview-contact` depend on geometry; the formats entry in align's manifest
-is a dev-dependency. `occluview-formats` depends on core, and
-`occluview-render` depends on core and geometry; contact is a dev-dependency.
+`occluview-mesh-edit` depends on core and geometry. `occluview-align` depends
+on geometry; `occluview-contact` depends on geometry and i18n; the formats
+entry in align's manifest is a dev-dependency. `occluview-formats` depends on
+core, and `occluview-render` depends on core and geometry; contact is a
+dev-dependency.
 `occluview-thumbnail` depends on core, formats, and render. `occluview-shell`
 depends on core, render, formats, i18n, thumbnail, and geometry. `occluview-ui`
 depends on core, formats, and i18n. `occluview-tools` depends on `occluview-ui`
@@ -182,7 +183,10 @@ and 3MF by the ZIP local-file header. The dispatcher then selects the reader for
 the detected kind. Readers return `FormatError` for malformed input rather than
 panicking, and they record a `UnitInterpretation` whose constructors set
 `scale_to_mm` to `1.0`. Only `SceneMesh::confirm_import_units` applies an
-operator-confirmed unit and rescales the layer transform to millimeters.
+operator-confirmed unit. It rewrites the mesh vertices in millimeters and keeps the
+layer transform. In the CLI, `convert` and `close-holes` take `--units mm|m` to settle
+an ambiguous glTF, refuse that file without the flag, and store confirmed meters as
+millimeters.
 
 Import memory is bounded before parsing. `MAX_IMPORT_BYTES` caps one file at
 1 GiB, `IMPORT_BATCH_BUDGET_BYTES` groups files into batches of up to 512 MiB of
