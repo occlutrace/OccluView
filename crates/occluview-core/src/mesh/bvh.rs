@@ -6,7 +6,7 @@
     reason = "triangle ordinals fit u32 and ray-math notation uses a/b/c and u/v"
 )]
 
-use glam::Vec3;
+use glam::{DVec3, Vec3};
 use rayon::prelude::*;
 
 use crate::bbox::normalized_direction;
@@ -154,7 +154,7 @@ impl TriangleBvh {
         if self.nodes.is_empty() {
             return None;
         }
-        let inv_dir = Vec3::new(
+        let inv_dir = DVec3::new(
             finite_inverse(direction.x),
             finite_inverse(direction.y),
             finite_inverse(direction.z),
@@ -170,7 +170,10 @@ impl TriangleBvh {
             let Some(entry) = ray_box_entry(ray.query.origin, inv_dir, node.min, node.max) else {
                 continue;
             };
-            if best.as_ref().is_some_and(|hit| entry > hit.distance) {
+            if best
+                .as_ref()
+                .is_some_and(|hit| entry > f64::from(hit.distance))
+            {
                 continue;
             }
             if node.is_leaf {
@@ -341,25 +344,32 @@ fn vertex_position(vertices: &[Vertex], raw: u32) -> Vec3 {
     Vec3::from_array(vertices[raw as usize].position)
 }
 
-fn finite_inverse(value: f32) -> f32 {
-    const NEAR_ZERO_RECIPROCAL: f32 = 1.0e30;
-    if value.abs() > f32::EPSILON {
-        1.0 / value
-    } else if value.is_sign_negative() {
-        -NEAR_ZERO_RECIPROCAL
+fn finite_inverse(value: f32) -> f64 {
+    const ZERO_RECIPROCAL: f64 = 1.0e30;
+    let value = f64::from(value);
+    if value == 0.0 {
+        if value.is_sign_negative() {
+            -ZERO_RECIPROCAL
+        } else {
+            ZERO_RECIPROCAL
+        }
     } else {
-        NEAR_ZERO_RECIPROCAL
+        1.0 / value
     }
 }
 
-fn ray_box_entry(origin: Vec3, inv_dir: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
-    let t0 = (min - origin) * inv_dir;
-    let t1 = (max - origin) * inv_dir;
+fn ray_box_entry(origin: Vec3, inv_dir: DVec3, min: Vec3, max: Vec3) -> Option<f64> {
+    let origin = origin.as_dvec3();
+    let t0 = (min.as_dvec3() - origin) * inv_dir;
+    let t1 = (max.as_dvec3() - origin) * inv_dir;
     let tmin = t0.min(t1);
     let tmax = t0.max(t1);
     let enter = tmin.x.max(tmin.y).max(tmin.z);
     let exit = tmax.x.min(tmax.y).min(tmax.z);
-    (exit >= enter.max(0.0)).then(|| enter.max(0.0))
+    // Three rounded operations bound each slab parameter; the slack keeps the box from
+    // refusing a ray the triangle test accepts on the box border.
+    let slack = 4.0 * f64::EPSILON * enter.abs().max(exit.abs());
+    (exit + slack >= enter.max(0.0)).then(|| (enter - slack).max(0.0))
 }
 
 fn ray_triangle(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, Vec3)> {

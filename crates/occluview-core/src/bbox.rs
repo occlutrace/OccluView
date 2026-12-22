@@ -179,6 +179,12 @@ pub(crate) fn normalized_direction(direction: Vec3) -> Option<Vec3> {
     if !length.is_finite() || length <= 0.0 {
         return None;
     }
+    // Re-normalizing a direction already unit to f32 precision moves it by an ulp, which is
+    // enough to miss a border hit the triangle test accepts; keep such directions unchanged.
+    let unit_length = f64::from(scale) * f64::from(length);
+    if (unit_length - 1.0).abs() <= 4.0 * f64::from(f32::EPSILON) {
+        return Some(direction);
+    }
     let normalized = scaled / length;
     normalized.is_finite().then_some(normalized)
 }
