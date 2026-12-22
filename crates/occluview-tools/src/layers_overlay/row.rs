@@ -11,7 +11,7 @@ use crate::layer_actions::{
 use crate::ui::accessibility;
 use crate::ui::icons::{self, AppIcon};
 use crate::ui::palette::RGBA_CHANNELS;
-use crate::ui::theme::{ThemeTokens, metrics};
+use crate::ui::theme::{ThemeTokens, metrics, paint_focus_ring};
 
 /// Lowest row opacity shown in the opacity slider.
 const OPACITY_MIN: f32 = 0.1;
@@ -322,6 +322,13 @@ fn show_eye_control(
             tokens.text_muted()
         },
     );
+    paint_focus_ring(
+        ui.painter(),
+        &eye_response,
+        eye_rect,
+        metrics::RADIUS_CELL_PX,
+        tokens.accent(),
+    );
     let eye_hint = if visible {
         params.locale.tr(message_id!("layers-row-hide"))
     } else {
@@ -476,14 +483,13 @@ fn show_remove_control(
             tokens.text_muted()
         },
     );
-    if remove_response.has_focus() {
-        ui.painter().rect_stroke(
-            remove_rect,
-            metrics::RADIUS_CELL_PX,
-            egui::Stroke::new(metrics::FOCUS_STROKE_PX, tokens.accent()),
-            egui::StrokeKind::Inside,
-        );
-    }
+    paint_focus_ring(
+        ui.painter(),
+        &remove_response,
+        remove_rect,
+        metrics::RADIUS_CELL_PX,
+        tokens.accent(),
+    );
     let remove_label = format!(
         "{}: {}",
         params.locale.tr(message_id!("layers-row-remove")),

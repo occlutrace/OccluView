@@ -55,11 +55,12 @@ pub(super) fn menu_item_state(
         );
     }
     if focused {
-        painter.rect_stroke(
+        theme::paint_focus_ring(
+            painter,
+            &response,
             rect,
             metrics::RADIUS_CELL_PX,
-            egui::Stroke::new(metrics::FOCUS_STROKE_PX, tokens.accent()),
-            egui::StrokeKind::Inside,
+            tokens.accent(),
         );
     }
     let icon_center = egui::pos2(

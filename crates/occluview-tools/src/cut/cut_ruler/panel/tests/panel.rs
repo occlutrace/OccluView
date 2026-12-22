@@ -292,3 +292,43 @@ fn thickness_click_with_no_contour_places_nothing() {
     );
     assert!(ruler.thickness_reading_mm().is_some());
 }
+
+#[test]
+fn focused_close_button_paints_an_accent_focus_ring() {
+    let ctx = egui::Context::default();
+    let locale = crate::i18n::LocaleManager::for_tests();
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(120.0, 60.0),
+            )),
+            focused: true,
+            events: vec![egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        },
+        |ui| {
+            let _ = draw_close_button(ui, &locale);
+        },
+    );
+    output.textures_delta.clear();
+
+    let accent = theme::ThemeTokens::from_context(&ctx).accent();
+    assert!(
+        output.shapes.iter().any(|clipped| match &clipped.shape {
+            egui::Shape::Rect(rect) => {
+                rect.stroke.color == accent
+                    && (rect.stroke.width - theme::metrics::FOCUS_STROKE_PX).abs() <= 0.01
+                    && rect.stroke_kind == egui::StrokeKind::Inside
+            }
+            _ => false,
+        }),
+        "a focused cut panel close button must paint an accent focus ring inside its rect"
+    );
+}

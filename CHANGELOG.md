@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keyboard focus shows a ring on the layer eye toggle, the contact close button, the cut panel close button and the recent files button.
 - A focused enabled row in the Layers context menu shows the hover highlight and a focus ring.
 - Flip normals in the layer menu turns the whole layer even when some faces are marked.
 - Exporting a moved layer keeps a declared UV channel whose values are all zero.

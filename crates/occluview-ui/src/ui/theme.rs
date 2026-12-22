@@ -436,6 +436,24 @@ pub fn viewport_ink_halo(viewport_is_dark: bool) -> egui::Color32 {
     }
 }
 
+/// Paint the accent focus ring inside `rect` when `response` has focus.
+pub fn paint_focus_ring(
+    painter: &egui::Painter,
+    response: &egui::Response,
+    rect: egui::Rect,
+    corner_radius: f32,
+    accent: egui::Color32,
+) {
+    if response.has_focus() {
+        painter.rect_stroke(
+            rect,
+            corner_radius,
+            egui::Stroke::new(metrics::FOCUS_STROKE_PX, accent),
+            egui::StrokeKind::Inside,
+        );
+    }
+}
+
 /// Corner radius, in points, of primary buttons and link rows.
 pub const RADIUS_CONTROL: f32 = metrics::RADIUS_CONTROL_PX;
 

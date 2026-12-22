@@ -15,7 +15,7 @@ use crate::align::settings::AlignSettings;
 use crate::align::tool::AlignTool;
 use crate::ui::chip::{CHIP_HEIGHT, CHIP_ROUNDING, ChipState, chip, compact_icon_chip};
 use crate::ui::icons::AppIcon;
-use crate::ui::theme::{self, metrics};
+use crate::ui::theme::{self, metrics, paint_focus_ring};
 
 /// Width of the Align panel window in points.
 const WINDOW_WIDTH: f32 = 320.0;
@@ -294,14 +294,13 @@ fn tab_strip(ui: &mut egui::Ui, tab: &mut AlignTab, locale: &crate::i18n::Locale
                     theme.accent().gamma_multiply(TAB_HOVER_FILL_OPACITY),
                 );
             }
-            if response.has_focus() {
-                painter.rect_stroke(
-                    rect,
-                    metrics::RADIUS_CELL_PX,
-                    egui::Stroke::new(metrics::FOCUS_STROKE_PX, theme.accent()),
-                    egui::StrokeKind::Inside,
-                );
-            }
+            paint_focus_ring(
+                painter,
+                &response,
+                rect,
+                metrics::RADIUS_CELL_PX,
+                theme.accent(),
+            );
             painter.text(
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
@@ -706,14 +705,7 @@ fn paint_fit_button_surface(
             theme.accent().gamma_multiply(HOVER_FILL_OPACITY),
         );
     }
-    if response.has_focus() {
-        painter.rect_stroke(
-            rect,
-            CHIP_ROUNDING,
-            egui::Stroke::new(metrics::FOCUS_STROKE_PX, theme.accent()),
-            egui::StrokeKind::Inside,
-        );
-    }
+    paint_focus_ring(painter, response, rect, CHIP_ROUNDING, theme.accent());
 }
 
 fn paint_fit_button_border(

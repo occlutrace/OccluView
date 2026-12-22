@@ -352,6 +352,13 @@ fn paint_close_control(
             theme::ThemeTokens::from_ui(ui).text_weak()
         },
     );
+    theme::paint_focus_ring(
+        ui.painter(),
+        &close_response,
+        close_rect,
+        theme::metrics::RADIUS_CELL_PX,
+        theme::ThemeTokens::from_ui(ui).accent(),
+    );
     if close_response
         .on_hover_text(locale.tr(crate::i18n::message_id!("contact-close-hint")))
         .clicked()
@@ -615,3 +622,6 @@ pub(in crate::app) fn occupied_contact_bar_rect(
 ) -> Option<egui::Rect> {
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_bar_occupied_rect", scene_key))))
 }
+
+#[cfg(test)]
+mod tests;
