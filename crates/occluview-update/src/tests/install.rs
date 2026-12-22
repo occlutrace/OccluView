@@ -163,3 +163,35 @@ fn a_launcher_that_exits_nonzero_is_reported_as_a_launch_failure() {
         "a launcher that exits nonzero must not be reported as a started installer: {result:?}"
     );
 }
+
+/// A shell command of this platform.
+fn shell(script: &str) -> std::process::Command {
+    let (program, flag) = if cfg!(windows) {
+        ("cmd", "/C")
+    } else {
+        ("sh", "-c")
+    };
+    let mut command = std::process::Command::new(program);
+    command.args([flag, script]);
+    command
+}
+
+#[test]
+fn a_launcher_that_fails_at_once_is_not_reported_as_started() {
+    let settle = std::time::Duration::from_secs(20);
+    let result = crate::install::spawn_and_watch(shell("exit 3"), settle);
+    assert!(
+        matches!(result, Err(UpdateError::Io(_))),
+        "exit status 3 is a failed launch: {result:?}"
+    );
+    assert!(crate::install::spawn_and_watch(shell("exit 0"), settle).is_ok());
+
+    // One still running after the watch ends counts as started.
+    let slow = if cfg!(windows) {
+        "ping -n 3 127.0.0.1 >NUL"
+    } else {
+        "sleep 2"
+    };
+    let settle = std::time::Duration::from_millis(100);
+    assert!(crate::install::spawn_and_watch(shell(slow), settle).is_ok());
+}

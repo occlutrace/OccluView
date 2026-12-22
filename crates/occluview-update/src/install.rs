@@ -67,9 +67,7 @@ fn run_installer_command(mut command: std::process::Command) -> Result<(), Updat
     if status.success() {
         Ok(())
     } else {
-        Err(UpdateError::Io(std::io::Error::other(
-            "the system installer did not start",
-        )))
+        Err(launch_failed())
     }
 }
 
@@ -90,13 +88,38 @@ pub(super) fn macos_installer_command(
     Ok(command)
 }
 
+/// How long the installer may take to fail before it counts as started. It shows its own
+/// window and stays running, so only an early exit is a failed launch.
+#[cfg(target_os = "windows")]
+const INSTALLER_SETTLE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Start `command` and report a launcher that exits with a failure within `settle`.
+#[cfg(any(target_os = "windows", test))]
+pub(super) fn spawn_and_watch(
+    mut command: std::process::Command,
+    settle: std::time::Duration,
+) -> Result<(), UpdateError> {
+    let mut child = command.spawn().map_err(UpdateError::Io)?;
+    let started = std::time::Instant::now();
+    loop {
+        match child.try_wait().map_err(UpdateError::Io)? {
+            Some(status) if status.success() => return Ok(()),
+            Some(_) => return Err(launch_failed()),
+            None if started.elapsed() >= settle => return Ok(()),
+            None => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows", test))]
+fn launch_failed() -> UpdateError {
+    UpdateError::Io(std::io::Error::other("the system installer did not start"))
+}
+
 pub(super) fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
     #[cfg(target_os = "windows")]
     {
-        windows_installer_command(installer)?
-            .spawn()
-            .map_err(UpdateError::Io)?;
-        Ok(())
+        spawn_and_watch(windows_installer_command(installer)?, INSTALLER_SETTLE)
     }
     #[cfg(target_os = "linux")]
     {
