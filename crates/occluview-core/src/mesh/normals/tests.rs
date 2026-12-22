@@ -219,6 +219,8 @@ fn sort_based_matches_brute_force_with_disagreeing_normals_across_threshold() {
         Vertex::at(base).with_normal(agree_b),
         Vertex::at(base).with_normal(disagree),
         Vertex::at(base + Vec3::new(0.0007, -0.0004, 0.0002)).with_normal(agree_a),
+        // Far from the group: the mesh reads as millimeters, so the near-duplicate stays in it.
+        Vertex::at(base + Vec3::new(4.0, 0.0, 0.0)).with_normal(disagree),
     ];
 
     let mut expected = vertices.clone();
@@ -289,4 +291,52 @@ fn a_flat_facet_field_on_a_curved_mesh_is_replaced_by_the_smoothed_normals() {
         apex.dot(Vec3::Z) > 0.99,
         "the smoothed normal at the apex already pointed along +Z, got {apex:?}"
     );
+}
+
+/// Two facets half a millimeter apart, written in `unit` millimeters per file unit.
+fn neighbouring_facets(unit: f32, normals: [Vec3; 2]) -> Vec<Vertex> {
+    [
+        ([0.0, 0.0, 0.0], 0),
+        ([0.2, 0.0, 0.0], 0),
+        ([0.0, 0.2, 0.0], 0),
+        ([0.5, 0.0, 0.0], 1),
+        ([0.7, 0.0, 0.0], 1),
+        ([0.5, 0.0, 0.2], 1),
+    ]
+    .map(|(position, facet): ([f32; 3], usize)| {
+        Vertex::at(Vec3::from_array(position) / unit).with_normal(normals[facet])
+    })
+    .to_vec()
+}
+
+#[test]
+fn a_mesh_in_meters_keeps_the_normals_of_facets_half_a_millimeter_apart() {
+    let authored = [Vec3::Z, Vec3::new(0.0, -1.0, 1.0).normalize()];
+    for unit in [1.0, 1000.0] {
+        let mut vertices = neighbouring_facets(unit, authored);
+        repair_vertex_normals(&mut vertices, &[0, 1, 2, 3, 4, 5]);
+        for (index, vertex) in vertices.iter().enumerate() {
+            let got = Vec3::from_array(vertex.normal);
+            assert!(
+                got.dot(authored[index / 3]) > 0.999,
+                "unit {unit}: vertex {index} came out at {got:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_mesh_in_meters_gets_smooth_normals_from_its_faces() {
+    for unit in [1.0, 1000.0] {
+        let mut vertices = neighbouring_facets(unit, [Vec3::ZERO; 2]);
+        repair_vertex_normals(&mut vertices, &[0, 1, 2, 3, 4, 5]);
+        for (index, vertex) in vertices.iter().enumerate() {
+            let facet = [Vec3::Z, Vec3::NEG_Y][index / 3];
+            let got = Vec3::from_array(vertex.normal);
+            assert!(
+                got.dot(facet) > 0.999,
+                "unit {unit}: vertex {index} came out at {got:?}"
+            );
+        }
+    }
 }

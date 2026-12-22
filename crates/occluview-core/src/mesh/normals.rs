@@ -13,8 +13,10 @@ fn normal_is_usable(normal: [f32; 3]) -> bool {
     n.is_finite() && n.length_squared() > f32::EPSILON
 }
 
+/// A sum of area-weighted face normals scales with the square of the file unit, so only a sum
+/// that vanished is unusable.
 fn smooth_normal_is_usable(normal: Vec3) -> bool {
-    normal.is_finite() && normal.length_squared() > f32::EPSILON
+    normal.is_finite() && normal.length_squared() > f32::MIN_POSITIVE
 }
 
 pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
@@ -110,15 +112,17 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     if u32::try_from(vertices.len()).is_err() {
         return;
     }
+    let to_mm = grouping_scale(vertices);
     let mut keyed: Vec<([i32; 3], u32)> = vertices
         .iter()
         .enumerate()
         .map(|(index, vertex)| {
+            let position_mm = Vec3::from_array(vertex.position) * to_mm;
             #[allow(
                 clippy::cast_possible_truncation,
                 reason = "the length was just checked against u32::MAX"
             )]
-            (position_key(vertex.position), index as u32)
+            (position_key(position_mm.to_array()), index as u32)
         })
         .collect();
     keyed.par_sort_unstable();
@@ -180,6 +184,25 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
         if smooth_normal_is_usable(normal) {
             vertex.normal = normal.to_array();
         }
+    }
+}
+
+/// Factor from file units to millimeters for grouping positions. A mesh under one unit across
+/// reads as meters, as in the glTF unit suggestion; grouping its raw coordinates would join
+/// vertices two millimeters apart.
+fn grouping_scale(vertices: &[Vertex]) -> f32 {
+    let (low, high) = vertices
+        .iter()
+        .map(|vertex| Vec3::from_array(vertex.position))
+        .filter(|position| position.is_finite())
+        .fold(
+            (Vec3::INFINITY, Vec3::NEG_INFINITY),
+            |(low, high), position| (low.min(position), high.max(position)),
+        );
+    if (high - low).max_element() < 1.0 {
+        1000.0
+    } else {
+        1.0
     }
 }
 

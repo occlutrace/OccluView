@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the color scale alone, and the click that only activates the window no longer starts a drag.
 - Opening a file over a loaded scene no longer counts both against the memory budget.
 - The cut ruler refuses a point that is off the section plane.
+- A glTF written in meters keeps its shading: vertex normals are no longer averaged across two
+  millimeters, and a mesh without normals no longer gets the same normal on every vertex.
 - Exports keep the requested file name and no longer replace the input when the name repeats the extension.
 - ASCII STL files with several solids load every solid; concave polygon faces are triangulated
   without adding surface; STL export refuses a mesh with no triangles.
