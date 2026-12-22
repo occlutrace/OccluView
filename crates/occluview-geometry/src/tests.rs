@@ -298,3 +298,103 @@ fn closest_segment_parameter_survives_endpoints_beyond_f32_difference_range() {
     assert!((t - 0.5).abs() <= f32::EPSILON, "t = {t}");
     assert_eq!(distance_sq, 0.0);
 }
+
+#[test]
+fn degenerate_triangle_never_takes_the_face_branch() {
+    // c = -6b exactly: a, b, c are collinear and the triangle has zero area.
+    let a = DVec3::ZERO;
+    let b = DVec3::new(-1.0, -2.5, -1.0);
+    let c = DVec3::new(6.0, 15.0, 6.0);
+    let query = DVec3::new(
+        -1.410_689_178_066_670_4,
+        -1.353_097_616_125_197,
+        -3.382_584_060_240_305_7,
+    );
+    let (closest, feature) = closest_feature_on_triangle(query, a, b, c);
+    assert!(
+        matches!(
+            feature,
+            ClosestTriangleFeature::Corner(_) | ClosestTriangleFeature::Edge(_)
+        ),
+        "a degenerate triangle must fall back to a corner or edge, got {feature:?} at {closest:?}"
+    );
+    // The foot on the line through b lies at t = 0.99103 of a-b, 2.6758352 mm away.
+    assert!((query.distance(closest) - 2.675_835_203_368).abs() < 1e-9);
+
+    let huge_a = DVec3::ZERO;
+    let huge_b = DVec3::new(1.0e200, 0.0, 0.0);
+    let huge_c = DVec3::new(2.0e200, 0.0, 0.0);
+    let query = DVec3::new(0.5e200, 1.0e150, 0.0);
+    let (closest, feature) = closest_feature_on_triangle(query, huge_a, huge_b, huge_c);
+    assert!(
+        closest.is_finite(),
+        "degenerate fallback must be a point, got {closest:?} ({feature:?})"
+    );
+}
+
+/// Corners of one listing and the probe point's weights in that order.
+type WeighedTriangle = ([DVec3; 3], [f64; 3]);
+
+/// A thin triangle `(0, b, c)` in a tilted plane whose corners and probe point are exact in
+/// `f64` while their dot products round, listed from each corner in turn with the probe
+/// point's weights in that order.
+fn thin_triangles(width: f64) -> (DVec3, [WeighedTriangle; 3]) {
+    let stretch = 1.0 + (-13.0_f64).exp2() + (-31.0_f64).exp2();
+    let along = DVec3::new(2.0, 3.0, 6.0) * stretch;
+    let across = DVec3::new(3.0, -6.0, 2.0) * width;
+    let (a, b, c) = (DVec3::ZERO, along, along * 0.8125 + across);
+    // 0.25 a + 0.25 b + 0.5 c
+    let probe = along * 0.65625 + across * 0.5;
+    (
+        probe,
+        [
+            ([a, b, c], [0.25, 0.25, 0.5]),
+            ([b, c, a], [0.25, 0.5, 0.25]),
+            ([c, a, b], [0.5, 0.25, 0.25]),
+        ],
+    )
+}
+
+#[test]
+fn thin_triangle_weights_match_the_exact_values() {
+    // Corner sines from 2.5e-5 down to 1.2e-6.
+    for width in [(-18.0_f64).exp2(), (-20.0_f64).exp2()] {
+        let (probe, orders) = thin_triangles(width);
+        for (triangle, expected) in orders {
+            let weights = triangle_barycentric_weights(probe, triangle).expect("a usable plane");
+            for (got, want) in weights.into_iter().zip(expected) {
+                assert!((got - want).abs() < 1e-9, "width {width}: {weights:?}");
+            }
+        }
+    }
+    // Corner sines from 8e-7 down to 1.8e-8: no usable plane.
+    for width in [(-23.0_f64).exp2(), (-26.0_f64).exp2()] {
+        let (probe, orders) = thin_triangles(width);
+        for (triangle, _) in orders {
+            assert_eq!(triangle_barycentric_weights(probe, triangle), None);
+        }
+    }
+}
+
+#[test]
+fn thin_triangle_closest_point_stays_on_the_probe_foot() {
+    // Sixteenths of the plane normal (6, 2, -3).
+    let lift = DVec3::new(0.375, 0.125, -0.1875);
+    for (width, tolerance) in [
+        ((-18.0_f64).exp2(), 1e-9),
+        ((-20.0_f64).exp2(), 1e-9),
+        // Edge answers: no further off than the triangle is wide.
+        ((-23.0_f64).exp2(), 1e-6),
+        ((-26.0_f64).exp2(), 1e-6),
+    ] {
+        let (foot, orders) = thin_triangles(width);
+        for ([a, b, c], _) in orders {
+            let closest = closest_point_on_triangle(foot + lift, a, b, c);
+            assert!(
+                (closest - foot).length() < tolerance,
+                "width {width}: off by {}",
+                (closest - foot).length()
+            );
+        }
+    }
+}
