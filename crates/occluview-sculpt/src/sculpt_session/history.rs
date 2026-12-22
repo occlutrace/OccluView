@@ -127,15 +127,16 @@ impl SculptSession {
         if !position_history_is_valid(indices, positions, present) {
             return None;
         }
-        if !journal.is_empty() {
-            let expected = if redo {
-                journal.base_revision
-            } else {
-                journal.next_revision
-            };
-            if self.topo_revision.0 != expected || !self.topology_history_is_valid(journal, redo) {
-                return None;
-            }
+        let expected = if redo {
+            journal.base_revision
+        } else {
+            journal.next_revision
+        };
+        if self.topo_revision.0 != expected {
+            return None;
+        }
+        if !journal.is_empty() && !self.topology_history_is_valid(journal, redo) {
+            return None;
         }
         self.set_remesh_armed(false);
         if !journal.is_empty() {

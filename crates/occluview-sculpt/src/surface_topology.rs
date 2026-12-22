@@ -64,7 +64,6 @@ pub struct SurfaceTopology {
     triangle_off: Vec<u32>,
     incident_triangles: Vec<u32>,
     base_groups: u32,
-    base_triangles: u32,
     added_members: Vec<u32>,
     // Hot adjacency rows, read once a stroke edits topology: fixed short-key hash.
     neighbor_overlay: FxHashMap<u32, Vec<u32>>,
@@ -102,7 +101,6 @@ impl SurfaceTopology {
         let triangles = weld_triangles(tris, &vertex_group);
         let (adj_off, adj) = build_adjacency(&triangles, group_count);
         let (triangle_off, incident_triangles) = build_incident(&triangles, group_count);
-        let base_triangles = triangles.len() as u32;
         Ok(SurfaceTopology {
             vertex_group,
             member_off,
@@ -113,7 +111,6 @@ impl SurfaceTopology {
             triangle_off,
             incident_triangles,
             base_groups: group_count,
-            base_triangles,
             added_members: Vec::new(),
             neighbor_overlay: FxHashMap::default(),
             incident_overlay: FxHashMap::default(),
@@ -330,7 +327,6 @@ impl SurfaceTopology {
     pub fn truncate_appended(&mut self, base_groups: u32, base_triangles: u32) {
         let base = self.base_groups;
         let base_groups = base_groups.max(base);
-        let base_triangle_count = self.base_triangles;
         self.added_members
             .truncate(base_groups.saturating_sub(base) as usize);
         self.vertex_group.retain(|&group| group < base_groups);
@@ -338,8 +334,7 @@ impl SurfaceTopology {
             .retain(|&group, _| group < base_groups);
         self.incident_overlay
             .retain(|&group, _| group < base_groups);
-        self.triangles
-            .truncate(base_triangles.max(base_triangle_count) as usize);
+        self.triangles.truncate(base_triangles as usize);
     }
 }
 
