@@ -193,7 +193,11 @@ impl SceneContext<'_> {
             return false;
         }
         // A finishing stroke still owns the wheel until its history lands.
-        if self.tools.sculpt.is_busy() {
+        if self.tools.sculpt.worker_has_pending_work()
+            || self.tools.sculpt.finish_requested
+            || self.tools.sculpt.finish_retry
+            || self.tools.sculpt.pending_history.is_some()
+        {
             return wheel::claim_modified_sculpt_wheel(ctx, self.scene_key);
         }
         if !apply_sculpt_wheel_settings(ctx, self.scene_key, Some(kind)) {
