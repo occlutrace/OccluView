@@ -79,3 +79,22 @@ fn repeated_welded_corners_list_a_face_once() {
     assert_eq!(topology.incident_triangles(repeated), &[0]);
     assert_eq!(topology.neighbors(repeated), &[topology.group_of(1)]);
 }
+
+#[test]
+fn truncate_appended_drops_the_triangle_tail_to_the_requested_base() {
+    let verts = [
+        0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0,
+    ];
+    let tris = [0_u32, 1, 2, 1, 3, 2];
+    let mut topology = SurfaceTopology::new(&verts, &tris).expect("valid mesh fixture");
+    assert_eq!(topology.base_group_count(), 4);
+    topology.truncate_triangles(1);
+    assert_eq!(topology.append_triangle([0, 1, 2]), 1);
+    assert_eq!(topology.triangle_len(), 2);
+    topology.truncate_appended(4, 1);
+    assert_eq!(
+        topology.triangle_len(),
+        1,
+        "the appended triangle tail must be dropped to base_triangles"
+    );
+}
