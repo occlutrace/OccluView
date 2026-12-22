@@ -134,7 +134,7 @@ fn row_menu(response: &egui::Response, keyboard_anchor: Option<egui::Rect>) -> e
         ctx.data_mut(|data| data.insert_temp(from_keyboard, anchor));
         focus_first_row(ctx);
     }
-    let menu = egui::Popup::context_menu(response);
+    let menu = egui::Popup::context_menu(response).sense(theme::SURFACE_SENSE);
     match ctx.data(|data| data.get_temp::<egui::Rect>(from_keyboard)) {
         Some(anchor) => menu
             .anchor(anchor)

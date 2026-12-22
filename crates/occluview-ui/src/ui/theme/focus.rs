@@ -7,6 +7,32 @@ use super::{ThemeTokens, metrics, paint_focus_ring};
 /// Share of the toggle's icon box the triangle fills, as egui draws its own.
 const DISCLOSURE_ICON_SCALE: f32 = 0.75;
 
+/// Sense of a popup surface: it catches clicks and stays out of the Tab order, where it showed no
+/// focus.
+pub const SURFACE_SENSE: egui::Sense = egui::Sense::CLICK;
+
+/// Ring whatever has the focus in a window's title bar. egui lets the drag strip and the close
+/// button there take the focus, and draws nothing readable for either.
+pub fn ring_window_title(ctx: &egui::Context, window: &egui::Response) {
+    let Some(focused) = ctx
+        .memory(egui::Memory::focused)
+        .and_then(|id| ctx.read_response(id))
+    else {
+        return;
+    };
+    if focused.layer_id == window.layer_id
+        && focused.rect.center().y < window.rect.top() + metrics::WINDOW_TITLE_BAND_PX
+    {
+        paint_focus_ring(
+            &ctx.layer_painter(window.layer_id),
+            &focused,
+            focused.interact_rect,
+            metrics::RADIUS_CELL_PX,
+            ThemeTokens::from_context(ctx).accent(),
+        );
+    }
+}
+
 /// Where a [`RingedButton`] draws its ring.
 #[derive(Clone, Copy)]
 enum Ring {

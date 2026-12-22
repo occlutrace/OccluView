@@ -136,6 +136,7 @@ pub(in crate::app::settings) fn settings_popup(
     let theme = theme::ThemeTokens::from_context(&trigger.ctx);
     let popup = egui::Popup::from_toggle_button_response(trigger)
         .id(settings_popup_id())
+        .sense(theme::SURFACE_SENSE)
         .align(egui::RectAlign::BOTTOM_END)
         .align_alternatives(&[])
         .gap(theme::metrics::SPACE_XS)

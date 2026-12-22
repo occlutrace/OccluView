@@ -165,3 +165,60 @@ fn a_focused_button_with_its_own_look_shows_a_ring_around_it() {
         "a frameless button shows no focus"
     );
 }
+
+#[test]
+fn every_tab_stop_in_a_window_title_bar_is_ringed() {
+    let ctx = egui::Context::default();
+    let mut open = true;
+    let mut title_stops = std::collections::HashSet::new();
+    let tab = egui::Event::Key {
+        key: egui::Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+
+    // Two frames lay the window out, then Tab walks the drag strip, the close button and the body.
+    for step in 0..8 {
+        let mut shown = None;
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                focused: true,
+                events: if step < 2 { vec![] } else { vec![tab.clone()] },
+                ..Default::default()
+            },
+            |ui| {
+                let tokens = ThemeTokens::from_ui(ui);
+                let response = window(tokens, "Tool", 200.0)
+                    .open(&mut open)
+                    .show(ui.ctx(), |ui| {
+                        ui.button("OK").clicked();
+                    });
+                if let Some(response) = response {
+                    ring_window_title(ui.ctx(), &response.response);
+                    shown = Some(response.response.rect);
+                }
+            },
+        );
+        output.textures_delta.clear();
+
+        let stop = ctx
+            .memory(egui::Memory::focused)
+            .and_then(|id| ctx.read_response(id));
+        let (Some(stop), Some(window_rect)) = (stop, shown) else {
+            continue;
+        };
+        if stop.rect.center().y < window_rect.top() + metrics::WINDOW_TITLE_BAND_PX {
+            title_stops.insert(stop.id);
+            let accent = ThemeTokens::from_context(&ctx).accent();
+            assert!(
+                has_ring(&output.shapes, accent),
+                "a title bar stop at {:?} shows no focus",
+                stop.rect
+            );
+        }
+    }
+
+    assert_eq!(title_stops.len(), 2, "the drag strip and the close button");
+}

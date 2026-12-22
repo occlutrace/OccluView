@@ -365,7 +365,7 @@ impl UpdateNotice {
         if !matches!(self.phase, Phase::Downloading { .. }) && self.install_rx.is_none() {
             window = window.open(&mut open);
         }
-        window.show(ctx, |ui| {
+        let shown = window.show(ctx, |ui| {
             ui.set_width(
                 NOTICE_BODY_MAX_WIDTH_PX
                     .min((ctx.content_rect().width() - NOTICE_BODY_MARGIN_PX).max(0.0)),
@@ -409,6 +409,9 @@ impl UpdateNotice {
                 Phase::Idle | Phase::Dismissed => {}
             });
         });
+        if let Some(shown) = shown {
+            theme::ring_window_title(ctx, &shown.response);
+        }
         self.apply_notice_actions(
             ctx,
             NoticeActions {

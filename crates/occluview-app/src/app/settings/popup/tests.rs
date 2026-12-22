@@ -49,3 +49,44 @@ fn the_focused_language_header_keeps_its_triangle_in_ink() {
         "the focused header's triangle left the panel ink"
     );
 }
+
+#[test]
+fn no_tab_stop_in_the_open_settings_is_the_panel_itself() -> anyhow::Result<()> {
+    let ctx = egui::Context::default();
+    let locale = LocaleManager::for_tests();
+    let (_, trigger) = language_shots::settings_frame(&ctx, &locale, Vec::new())?;
+    language_shots::click(&ctx, &locale, trigger.center())?;
+    language_shots::settings_frame(&ctx, &locale, Vec::new())?;
+    let panel = ctx
+        .memory(|memory| memory.area_rect(settings_popup_id()))
+        .ok_or_else(|| anyhow::anyhow!("the settings popup should be open"))?;
+    let tab = egui::Event::Key {
+        key: egui::Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut stops = 0;
+
+    for _ in 0..6 {
+        language_shots::settings_frame(&ctx, &locale, vec![tab.clone()])?;
+        let stop = ctx
+            .memory(egui::Memory::focused)
+            .and_then(|id| ctx.read_response(id));
+        if let Some(stop) = stop {
+            stops += 1;
+            assert!(
+                stop.rect.height() < panel.height() / 2.0,
+                "Tab stopped on the panel surface {:?}",
+                stop.rect
+            );
+        }
+    }
+
+    assert!(
+        stops >= 4,
+        "Tab should reach the controls, saw {stops} stops"
+    );
+    Ok(())
+}

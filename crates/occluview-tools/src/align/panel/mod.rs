@@ -204,10 +204,13 @@ pub fn show(
     if panel_needs_reanchor(previous_rect, viewport_rect, view.layer_count) {
         window = window.current_pos(default_pos);
     }
-    window.show(ctx, |ui| {
+    let shown = window.show(ctx, |ui| {
         prepare_window_body(ui, WINDOW_WIDTH);
         action = theme::window_contents(ui, viewport_rect.height(), |ui| body(ui, view, locale));
     });
+    if let Some(shown) = shown {
+        theme::ring_window_title(ctx, &shown.response);
+    }
     action
 }
 

@@ -554,6 +554,7 @@ fn tint_swatch(
     let popup_id = ui.make_persistent_id(("layer_tint_palette", view.layer_id));
     egui::Popup::from_toggle_button_response(&response)
         .id(popup_id)
+        .sense(theme::SURFACE_SENSE)
         .align(egui::RectAlign::BOTTOM_START)
         .align_alternatives(&[])
         .layout(egui::Layout::top_down_justified(egui::Align::Min))

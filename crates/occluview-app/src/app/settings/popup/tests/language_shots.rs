@@ -21,7 +21,7 @@ fn shot_screen() -> egui::Rect {
     )
 }
 
-fn settings_frame(
+pub(super) fn settings_frame(
     ctx: &egui::Context,
     locale: &LocaleManager,
     events: Vec<egui::Event>,
@@ -61,7 +61,7 @@ fn settings_frame(
     ))
 }
 
-fn click(
+pub(super) fn click(
     ctx: &egui::Context,
     locale: &LocaleManager,
     position: egui::Pos2,

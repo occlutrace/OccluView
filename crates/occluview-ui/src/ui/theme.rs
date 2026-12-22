@@ -5,10 +5,13 @@ use egui;
 use crate::settings::ThemePreference;
 
 mod focus;
-pub use focus::{RingedButton, paint_disclosure_icon};
+pub use focus::{RingedButton, SURFACE_SENSE, paint_disclosure_icon, ring_window_title};
 
 /// Named UI metrics in logical points, shared by the app chrome and overlays.
 pub mod metrics {
+    /// Height of the band at the top of a tool window that holds its title bar, in points.
+    pub const WINDOW_TITLE_BAND_PX: f32 = 40.0;
+
     // Shared radii.
     /// Corner radius of a grid cell, in points.
     pub const RADIUS_CELL_PX: f32 = 4.0;
