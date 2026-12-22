@@ -31,6 +31,7 @@ mod fidelity;
 mod fixtures;
 mod framing;
 mod job_lanes;
+mod path_key;
 mod placeholder_ladder;
 mod robustness;
 
