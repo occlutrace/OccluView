@@ -147,3 +147,19 @@ fn verify_installer_without_platform_artifact_is_refused_before_opening_the_file
         "the missing artifact must be refused before file access, got {result:?}"
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_launcher_that_exits_nonzero_is_reported_as_a_launch_failure() {
+    let missing = std::env::temp_dir().join(format!(
+        "occluview-update-missing-installer-{}.deb",
+        std::process::id()
+    ));
+    drop(std::fs::remove_file(&missing));
+
+    let result = crate::install::launch_installer(&missing);
+    assert!(
+        matches!(result, Err(UpdateError::Io(_))),
+        "a launcher that exits nonzero must not be reported as a started installer: {result:?}"
+    );
+}

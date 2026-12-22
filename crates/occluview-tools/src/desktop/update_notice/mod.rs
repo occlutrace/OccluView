@@ -156,12 +156,15 @@ pub enum UpdateCheckStatus {
 
 type CheckResult = Result<Option<AvailableUpdate>, UpdateError>;
 
+type InstallResult = Result<(), UpdateError>;
+
 /// Update check, download, and install-notice state owned by the UI thread.
 pub struct UpdateNotice {
     phase: Phase,
     check_status: UpdateCheckStatus,
     check_rx: Option<mpsc::Receiver<CheckResult>>,
     download_rx: Option<mpsc::Receiver<DownloadEvent>>,
+    install_rx: Option<mpsc::Receiver<InstallResult>>,
 }
 
 /// Directory for downloaded installers; on Unix, `occluview_update::download_update`
@@ -190,6 +193,7 @@ impl UpdateNotice {
             check_status: UpdateCheckStatus::Idle,
             check_rx: None,
             download_rx: None,
+            install_rx: None,
         }
     }
 
@@ -313,7 +317,27 @@ impl UpdateNotice {
                 self.download_rx = None;
             }
         }
-        if matches!(self.phase, Phase::Downloading { .. }) {
+        if let Some(rx) = &self.install_rx {
+            match rx.try_recv() {
+                Ok(Ok(())) => {
+                    self.install_rx = None;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                Ok(Err(error)) => {
+                    self.install_rx = None;
+                    self.phase = Phase::Failed(error.to_string());
+                    ctx.request_repaint();
+                }
+                Err(TryRecvError::Disconnected) => {
+                    self.install_rx = None;
+                    let message = "the update installer could not be started";
+                    self.phase = Phase::Failed(message.to_string());
+                    ctx.request_repaint();
+                }
+                Err(TryRecvError::Empty) => {}
+            }
+        }
+        if matches!(self.phase, Phase::Downloading { .. }) || self.install_rx.is_some() {
             schedule_worker_poll(ctx);
         }
     }
@@ -321,6 +345,7 @@ impl UpdateNotice {
     fn draw_window(&mut self, ctx: &egui::Context, locale: &LocaleManager, can_install: bool) {
         let mut next_phase: Option<Phase> = None;
         let mut start_download: Option<AvailableUpdate> = None;
+        let mut start_install: Option<(AvailableUpdate, PathBuf)> = None;
         let mut skipped_version: Option<String> = None;
         let mut open = true;
         let mut window = theme::window(
@@ -337,7 +362,7 @@ impl UpdateNotice {
             egui::Align2::RIGHT_BOTTOM,
             egui::vec2(-theme::metrics::SPACE_XL, -theme::metrics::SPACE_XL),
         );
-        if !matches!(self.phase, Phase::Downloading { .. }) {
+        if !matches!(self.phase, Phase::Downloading { .. }) && self.install_rx.is_none() {
             window = window.open(&mut open);
         }
         window.show(ctx, |ui| {
@@ -374,6 +399,8 @@ impl UpdateNotice {
                             update,
                             installer,
                             can_install,
+                            installing: self.install_rx.is_some(),
+                            start_install: &mut start_install,
                             next_phase: &mut next_phase,
                         },
                     );
@@ -382,14 +409,41 @@ impl UpdateNotice {
                 Phase::Idle | Phase::Dismissed => {}
             });
         });
-        if !open {
-            next_phase = Some(Phase::Dismissed);
-        }
+        self.apply_notice_actions(
+            ctx,
+            NoticeActions {
+                open,
+                skipped_version,
+                start_download,
+                start_install,
+                next_phase,
+            },
+        );
+    }
+
+    fn apply_notice_actions(&mut self, ctx: &egui::Context, actions: NoticeActions) {
+        let NoticeActions {
+            open,
+            skipped_version,
+            start_download,
+            start_install,
+            next_phase,
+        } = actions;
+        let next_phase = if open {
+            next_phase
+        } else {
+            Some(Phase::Dismissed)
+        };
         if let Some(version) = skipped_version {
             self.skip_update(version);
         } else if let Some(update) = start_download {
             self.phase = self.start_download(update);
             if self.download_rx.is_some() {
+                schedule_worker_poll(ctx);
+            }
+        } else if let Some((update, installer)) = start_install {
+            self.start_install(update, installer);
+            if self.install_rx.is_some() {
                 schedule_worker_poll(ctx);
             }
         } else if let Some(phase) = next_phase {
@@ -431,6 +485,28 @@ impl UpdateNotice {
             Err(error) => Phase::Failed(format!("{DOWNLOAD_START_FAILED_PREFIX}{error}")),
         }
     }
+
+    fn start_install(&mut self, update: AvailableUpdate, installer: PathBuf) {
+        let (tx, rx) = mpsc::channel();
+        let spawn = std::thread::Builder::new()
+            .name("occluview-update-install".to_string())
+            .spawn(move || {
+                let result = occluview_update::verify_and_launch_installer(&update, &installer);
+                send_install_result(&tx, result);
+            });
+        match spawn {
+            Ok(_) => self.install_rx = Some(rx),
+            Err(error) => self.phase = Phase::Failed(error.to_string()),
+        }
+    }
+}
+
+struct NoticeActions {
+    open: bool,
+    skipped_version: Option<String>,
+    start_download: Option<AvailableUpdate>,
+    start_install: Option<(AvailableUpdate, PathBuf)>,
+    next_phase: Option<Phase>,
 }
 
 fn send_check_result(tx: &mpsc::Sender<CheckResult>, result: CheckResult) {
@@ -441,6 +517,11 @@ fn send_check_result(tx: &mpsc::Sender<CheckResult>, result: CheckResult) {
 fn send_download_event(tx: &mpsc::Sender<DownloadEvent>, event: DownloadEvent) {
     // The UI may drop the receiver when the notice closes; the event is then discarded.
     drop(tx.send(event));
+}
+
+fn send_install_result(tx: &mpsc::Sender<InstallResult>, result: InstallResult) {
+    // The UI may drop the receiver when the notice closes; the result is then discarded.
+    drop(tx.send(result));
 }
 
 fn drain_download_events(
@@ -613,6 +694,8 @@ struct ReadyNotice<'a> {
     update: &'a AvailableUpdate,
     installer: &'a Path,
     can_install: bool,
+    installing: bool,
+    start_install: &'a mut Option<(AvailableUpdate, PathBuf)>,
     next_phase: &'a mut Option<Phase>,
 }
 
@@ -626,6 +709,8 @@ fn draw_ready(
         update,
         installer,
         can_install,
+        installing,
+        start_install,
         next_phase,
     } = notice;
     ui.label(
@@ -657,20 +742,24 @@ fn draw_ready(
         let install_label = locale.tr(message_id!("update-install-close"));
         if ui
             .add_enabled(
-                can_install,
+                can_install && !installing,
                 theme::primary_button(theme::ThemeTokens::from_context(ctx), &install_label)
                     .min_size(egui::vec2(ui.available_width(), NOTICE_BUTTON_HEIGHT_PX)),
             )
             .clicked()
         {
-            // Verified again here: this click separates the check from a
-            // privileged install.
-            match occluview_update::verify_and_launch_installer(update, installer) {
-                Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-                Err(error) => *next_phase = Some(Phase::Failed(error.to_string())),
-            }
+            // Verified again on the worker thread: this click separates the
+            // check from a privileged install and must not block the UI while
+            // the launcher reports whether the installer started.
+            *start_install = Some((update.clone(), installer.to_path_buf()));
         }
-        if ui.button(locale.tr(message_id!("update-later"))).clicked() {
+        if ui
+            .add_enabled(
+                !installing,
+                egui::Button::new(locale.tr(message_id!("update-later"))),
+            )
+            .clicked()
+        {
             *next_phase = Some(Phase::Dismissed);
         }
     });

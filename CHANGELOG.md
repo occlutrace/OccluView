@@ -12,18 +12,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Press `P` in the contact view to pin the reading at the pointer.
 - Release packaging runs the reusable checks on the release commit before publishing.
 - `occluview-cli convert` and `close-holes` accept `--units mm|m` for glTF files.
+- Arrow keys move the contact probe when no pointer is over the view, and screen readers get
+  the reading.
 
 ### Changed
 
+- `occluview-cli convert` and `close-holes` now refuse a glTF whose unit is ambiguous unless
+  `--units` names it. They used to warn and write the file, so scripts that pass such files
+  need the flag.
 - Confirming meters for an ambiguous GLB stores the mesh in millimeters and keeps the
   layer placement. Close Holes, Repair and the Sculpt depth limit apply millimeter
   thresholds directly.
 - Contact hover and contact map treat a missing measurement as no data instead of a gap.
 - Separate refuses copies that would exceed the memory budget.
 - The import memory estimate reserves sidecar texture space only when a sidecar exists.
+- Copies of a textured mesh, such as separated parts, share one pixel buffer.
 
 ### Fixed
 
+- Flip normals in the layer menu turns the whole layer even when some faces are marked.
+- Exporting a moved layer keeps a declared UV channel whose values are all zero.
+- Fit and focus in the Explorer preview frame and pick the scene like the main viewer.
+- The update window stays open and says so when the system installer does not start.
+- Contact readings and closest-point queries stay accurate on very thin triangles.
+- Picking no longer misses a surface along a triangle or bounding-box border.
+- OFF files with colored faces, several files on one `mtllib` line and PLY files that list faces
+  before vertices are read correctly; `info` prints the detected format of every file.
+- Bridge Split works when the cut lies in a flat face.
+- Sculpt smoothing leaves the far side of a thin wall alone, the knife keeps the axis of its own
+  stroke, and an undo step that no longer matches the surface is refused.
+- An alignment search that found no pose no longer looks successful, a rejected measurement leaves
+  the color scale alone, and the click that only activates the window no longer starts a drag.
+- Opening a file over a loaded scene no longer counts both against the memory budget.
+- The cut ruler refuses a point that is off the section plane.
 - Exports keep the requested file name and no longer replace the input when the name repeats the extension.
 - ASCII STL files with several solids load every solid; concave polygon faces are triangulated
   without adding surface; STL export refuses a mesh with no triangles.

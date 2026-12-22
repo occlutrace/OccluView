@@ -39,13 +39,38 @@ pub fn verify_installer_with(
 /// Verify the installer, then hand it to the OS.
 ///
 /// # Errors
-/// Verification failures, spawn failures, or an unsupported installer.
+/// Verification failures, launcher failures, or an unsupported installer.
 pub fn verify_and_launch_installer(
     update: &AvailableUpdate,
     installer: &Path,
 ) -> Result<(), UpdateError> {
     verify_installer(update, installer)?;
     launch_installer(installer)
+}
+
+/// Build the Linux launcher command.
+#[cfg(target_os = "linux")]
+pub(super) fn linux_installer_command(installer: &Path) -> std::process::Command {
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(installer);
+    command
+}
+
+/// Run the launcher to completion and require a successful exit status.
+///
+/// `spawn` only proves the launcher process exists; `xdg-open` and `open`
+/// report a missing handler or a refused open with a nonzero exit status
+/// after starting.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn run_installer_command(mut command: std::process::Command) -> Result<(), UpdateError> {
+    let status = command.status().map_err(UpdateError::Io)?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(UpdateError::Io(std::io::Error::other(
+            "the system installer did not start",
+        )))
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -65,7 +90,7 @@ pub(super) fn macos_installer_command(
     Ok(command)
 }
 
-fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
+pub(super) fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
     #[cfg(target_os = "windows")]
     {
         windows_installer_command(installer)?
@@ -75,18 +100,11 @@ fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
     }
     #[cfg(target_os = "linux")]
     {
-        std::process::Command::new("xdg-open")
-            .arg(installer)
-            .spawn()
-            .map_err(UpdateError::Io)?;
-        Ok(())
+        run_installer_command(linux_installer_command(installer))
     }
     #[cfg(target_os = "macos")]
     {
-        macos_installer_command(installer)?
-            .spawn()
-            .map_err(UpdateError::Io)?;
-        Ok(())
+        run_installer_command(macos_installer_command(installer)?)
     }
     #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
     {
