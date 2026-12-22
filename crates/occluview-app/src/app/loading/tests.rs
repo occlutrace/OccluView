@@ -1,3 +1,8 @@
+#![allow(
+    clippy::expect_used,
+    reason = "Fixture setup asserts fixed test inputs with expect."
+)]
+
 use super::{native_drop_paths, workspace_memory_error};
 use crate::scene_loading::SceneLoadMode;
 use eframe::egui;
@@ -82,4 +87,110 @@ fn commit_budget_uses_current_workspace_bytes_and_respects_replace_semantics() {
             limit: error_limit,
         }) if estimated_bytes == limit + OVER_BUDGET_EXCESS_BYTES && error_limit == limit
     ));
+}
+
+fn big_current_scene() -> occluview_core::Scene {
+    use glam::Vec3;
+    use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+
+    let mut big_vertices = Vec::new();
+    let mut big_indices = Vec::new();
+    for column in 0..50u16 {
+        for row in 0..40u16 {
+            let x = f32::from(column);
+            let y = f32::from(row);
+            let base = u32::try_from(big_vertices.len()).expect("vertex index fits");
+            big_vertices.push(Vertex::at(Vec3::new(x, y, 0.0)));
+            big_vertices.push(Vertex::at(Vec3::new(x + 0.5, y, 0.0)));
+            big_vertices.push(Vertex::at(Vec3::new(x, y + 0.5, 0.0)));
+            big_indices.extend_from_slice(&[base, base + 1, base + 2]);
+        }
+    }
+    let mut current_scene = Scene::new();
+    current_scene.add(SceneMesh::new(
+        Mesh::new(Some("current".to_owned()), big_vertices, big_indices).expect("fixture mesh"),
+    ));
+    current_scene
+}
+
+/// A Replace whose post-commit workspace memory fits the import budget loads its
+/// replacement, with the replaced scene excluded from the reader's retained bytes.
+#[test]
+fn replace_within_workspace_budget_is_not_refused() {
+    use glam::Vec3;
+    use occluview_core::{Mesh, Vertex};
+
+    use crate::app::test_support::test_app;
+
+    let limit = occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
+    let dir = std::env::temp_dir().join(format!("occluview-replace-budget-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create fixture directory");
+    let path = dir.join("replacement.stl");
+
+    let replacement = Mesh::new(
+        Some("replacement".to_owned()),
+        vec![
+            Vertex::at(Vec3::new(0.0, 0.0, 0.0)),
+            Vertex::at(Vec3::new(1.0, 0.0, 0.0)),
+            Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("fixture mesh");
+    occluview_formats::write::write_mesh_overwrite(
+        &path,
+        &replacement,
+        occluview_formats::write::MeshWriteFormat::StlBinary,
+        occluview_formats::write::MeshWriteOptions::default(),
+    )
+    .expect("write fixture scan");
+
+    let loaded_scene =
+        occluview_formats::dispatch::read_files_with_memory_budget(std::slice::from_ref(&path), 0)
+            .expect("fixture scan reads back");
+    let imported_scene_bytes = loaded_scene.estimated_memory_bytes();
+
+    let current_scene = big_current_scene();
+    let replaced_scene_bytes = current_scene.estimated_memory_bytes();
+
+    let retained_workspace_bytes = limit - 8;
+    assert!(
+        workspace_memory_error(
+            retained_workspace_bytes,
+            replaced_scene_bytes,
+            imported_scene_bytes,
+            SceneLoadMode::Replace,
+        )
+        .is_none(),
+        "fixture precondition: the replacement fits the post-commit workspace budget"
+    );
+
+    let mut app = test_app("replace-budget");
+    let mut context = app.active_context().expect("live scene");
+    context.document.scene = Some(Arc::new(current_scene));
+    context.document.current_paths = vec![path.clone()];
+    context.workspace_retained_bytes =
+        usize::try_from(retained_workspace_bytes).expect("budget fits usize");
+
+    context.replace_paths(std::slice::from_ref(&path), "test");
+    let ctx = egui::Context::default();
+    let pending = context
+        .loader
+        .take_active_for_test(context.scene_key)
+        .expect("Replace starts the loader");
+    let loaded = pending
+        .receiver
+        .recv()
+        .expect("the loader returns a result");
+    context.apply_scene_load_result(pending, loaded, &ctx);
+    assert!(!context.loader.is_busy(), "the Replace load settled");
+    let summary = context
+        .ui
+        .app_error
+        .as_ref()
+        .map(|error| error.summary.clone());
+    assert!(
+        summary.is_none(),
+        "a Replace that fits the remaining workspace budget must not be refused: {summary:?}"
+    );
 }

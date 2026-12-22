@@ -390,6 +390,15 @@ impl SceneContext<'_> {
         } = request;
         let load_paths = paths.clone();
         let retained_scene_bytes = u64::try_from(self.workspace_retained_bytes).unwrap_or(u64::MAX);
+        let retained_scene_bytes = match mode {
+            SceneLoadMode::Replace => retained_scene_bytes.saturating_sub(
+                self.document
+                    .scene
+                    .as_deref()
+                    .map_or(0, Scene::estimated_memory_bytes),
+            ),
+            SceneLoadMode::Append => retained_scene_bytes,
+        };
         let started_at = Instant::now();
         let (sender, receiver) = mpsc::channel();
         let repaint_ctx = self.ui.repaint_ctx.clone();

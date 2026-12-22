@@ -14,4 +14,5 @@ mod stroke;
 mod stroke_outcome;
 mod tab;
 mod wheel_finish_drain;
+mod wheel_preparing;
 mod wheel_settings;
