@@ -161,11 +161,12 @@ fn rebuild_mesh_from_edit_buffers(
             if policy.preserves_sculpt_normals() {
                 Mesh::new_preserving_sculpt_normals(name, vertices, buffers.indices)?
             } else {
-                Mesh::new(name, vertices, buffers.indices)?
+                Mesh::new_like(source, name, vertices, buffers.indices)?
             }
         }
     };
 
+    mesh.inherit_unit(source);
     mesh.inherit_uv_channel(source);
     if let Some(texture) = texture.filter(|_| policy.keeps_texture_without_uvs() || mesh.has_uvs())
     {

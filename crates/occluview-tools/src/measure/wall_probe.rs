@@ -2,7 +2,7 @@
 
 use glam::{Vec3, Vec3A};
 use occluview_core::SceneMesh;
-use occluview_geometry::{DUPLICATE_NORMAL_DOT, facet_contributes_normal};
+use occluview_geometry::{DUPLICATE_NORMAL_DOT, triangle_barycentric_weights};
 
 use crate::measure::tool::{ThicknessProbe, ThicknessReading};
 
@@ -11,6 +11,10 @@ const SELF_HIT_EPS_MM: f32 = 1.0e-3;
 
 /// Number of vertices in one triangle.
 const TRIANGLE_VERTICES: usize = 3;
+
+/// A facet narrower than this many coordinate rounding steps has no direction of its own; wider
+/// than that, the rounding error of its normal stays under about six degrees.
+const RESOLVED_FACET_STEPS: f64 = 10.0;
 
 /// Equal barycentric weight assigned to a degenerate triangle.
 const DEGENERATE_WEIGHT: f32 = 1.0 / 3.0;
@@ -81,46 +85,53 @@ fn surface_normal_at(
     if !interpolated.is_finite() || interpolated.length_squared() <= 0.5 {
         return Some(face);
     }
-    // Stored normals can cancel or be fabricated; a proper face decides when they lie along it.
-    let longest_sq = (world[1] - world[0])
-        .length_squared()
-        .max((world[2] - world[1]).length_squared())
-        .max((world[0] - world[2]).length_squared());
-    if facet_contributes_normal(longest_sq, cross.length_squared())
-        && interpolated.dot(face).abs() < DUPLICATE_NORMAL_DOT
-    {
+    // Stored normals can cancel or be fabricated; a resolved face decides when they lie along it.
+    if facet_direction_is_resolved(world) && interpolated.dot(face).abs() < DUPLICATE_NORMAL_DOT {
         return Some(face);
     }
     Some(interpolated)
 }
 
+/// Whether a facet is wide enough for its corners to fix its direction: its width is above
+/// [`RESOLVED_FACET_STEPS`] rounding steps of its coordinates.
+fn facet_direction_is_resolved(world: &[Vec3; TRIANGLE_VERTICES]) -> bool {
+    let [a, b, c] = world.map(Vec3::as_dvec3);
+    let twice_area = (b - a).cross(c - a).length();
+    let longest = (b - a).length().max((c - b).length()).max((a - c).length());
+    let magnitude = world
+        .iter()
+        .map(|corner| corner.abs().max_element())
+        .fold(0.0_f32, f32::max);
+    twice_area > RESOLVED_FACET_STEPS * f64::from(magnitude * f32::EPSILON) * longest
+}
+
 /// Barycentric weights of `point`, clamped and renormalized; equal thirds if degenerate.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "clamped weights are normalized to [0, 1] before narrowing to f32"
+)]
 fn barycentric_weights(
     point: Vec3,
     corner_a: Vec3,
     corner_b: Vec3,
     corner_c: Vec3,
 ) -> [f32; TRIANGLE_VERTICES] {
-    let edge0 = corner_b - corner_a;
-    let edge1 = corner_c - corner_a;
-    let to_point = point - corner_a;
-    let d00 = edge0.dot(edge0);
-    let d01 = edge0.dot(edge1);
-    let d11 = edge1.dot(edge1);
-    let d20 = to_point.dot(edge0);
-    let d21 = to_point.dot(edge1);
-    let denom = d00 * d11 - d01 * d01;
-    if !denom.is_finite() || denom.abs() <= f32::EPSILON * d00 * d11 {
+    let Some(weights) = triangle_barycentric_weights(
+        point.as_dvec3(),
+        [
+            corner_a.as_dvec3(),
+            corner_b.as_dvec3(),
+            corner_c.as_dvec3(),
+        ],
+    ) else {
+        return [DEGENERATE_WEIGHT; TRIANGLE_VERTICES];
+    };
+    let clamped = weights.map(|weight| weight.clamp(0.0, 1.0));
+    let sum = clamped[0] + clamped[1] + clamped[2];
+    if !sum.is_finite() || sum <= f64::from(f32::EPSILON) {
         return [DEGENERATE_WEIGHT; TRIANGLE_VERTICES];
     }
-    let weight_b = ((d11 * d20 - d01 * d21) / denom).clamp(0.0, 1.0);
-    let weight_c = ((d00 * d21 - d01 * d20) / denom).clamp(0.0, 1.0);
-    let weight_a = (1.0 - weight_b - weight_c).clamp(0.0, 1.0);
-    let sum = weight_a + weight_b + weight_c;
-    if !sum.is_finite() || sum <= f32::EPSILON {
-        return [DEGENERATE_WEIGHT; TRIANGLE_VERTICES];
-    }
-    [weight_a / sum, weight_b / sum, weight_c / sum]
+    clamped.map(|weight| (weight / sum) as f32)
 }
 
 /// Nearest exit along `direction` past the entry triangle and `SELF_HIT_EPS_MM`.

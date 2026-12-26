@@ -108,6 +108,7 @@ fn read_ascii_faces(
                 let idx = lexer.next_u32()?;
                 super::validate_face_index(idx, k, v_count)?;
             }
+            lexer.consume_face_color()?;
             continue;
         }
         let mut idxs: Vec<u32> = Vec::with_capacity(bounded_capacity::<u32>(n, data_len));
@@ -116,6 +117,7 @@ fn read_ascii_faces(
             super::validate_face_index(idx, k, v_count)?;
             idxs.push(idx);
         }
+        lexer.consume_face_color()?;
         triangulator.push_face(builder, &idxs, "OFF (ascii)", 0)?;
     }
     Ok(())
@@ -149,6 +151,24 @@ impl<'a> Lexer<'a> {
         token
             .parse::<u32>()
             .map_err(|_| malformed_ascii("bad vertex index"))
+    }
+
+    /// Consumes the optional face color tokens remaining on the current face line.
+    fn consume_face_color(&mut self) -> Result<(), FormatError> {
+        let mut components = 0_usize;
+        for token in self.tokens.by_ref() {
+            let value = token
+                .parse::<f32>()
+                .map_err(|_| malformed_ascii("bad face color"))?;
+            if !value.is_finite() {
+                return Err(malformed_ascii("bad face color"));
+            }
+            components += 1;
+        }
+        match components {
+            0 | 1 | 3 | 4 => Ok(()),
+            _ => Err(malformed_ascii("face color needs 1, 3, or 4 components")),
+        }
     }
 
     fn next_token(&mut self) -> Result<&'a str, FormatError> {

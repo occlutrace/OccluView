@@ -87,7 +87,7 @@ impl LocateKind {
 
 fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let used = used_face_material(obj);
-    for library in directive_values(obj, "mtllib").take(MAX_MATERIAL_LIBRARIES) {
+    for library in material_libraries(obj).take(MAX_MATERIAL_LIBRARIES) {
         let Some(library) = confined_path(directory, directory, &library) else {
             continue;
         };
@@ -214,13 +214,11 @@ pub(crate) fn used_face_material(obj: &[u8]) -> Option<String> {
             _ => {}
         }
     }
-    current
+    None
 }
 
-pub(crate) fn directive_values<'a>(
-    bytes: &'a [u8],
-    keyword: &'a str,
-) -> impl Iterator<Item = String> + 'a {
+/// Text after `keyword` on each line that starts with it, inline comment removed.
+fn directive_rests<'a>(bytes: &'a [u8], keyword: &'a str) -> impl Iterator<Item = &'a str> + 'a {
     let bytes = crate::strip_utf8_bom(bytes);
     std::str::from_utf8(bytes)
         .into_iter()
@@ -228,20 +226,62 @@ pub(crate) fn directive_values<'a>(
         .filter_map(move |line| {
             let line = line.trim();
             let rest = line.strip_prefix(keyword)?;
-            // `mtllib` must not match `mtllibfoo`.
+            // A keyword must not match a longer word.
             if !rest.starts_with(char::is_whitespace) {
                 return None;
             }
-            let rest = without_inline_comment(rest).trim();
-            let tokens: Vec<&str> = rest.split_ascii_whitespace().collect();
-            let value_start = strip_options(&tokens);
-            let value = tokens[value_start..]
-                .join(" ")
-                .trim_matches('"')
-                .trim()
-                .to_string();
-            (!value.is_empty()).then_some(value)
+            Some(without_inline_comment(rest).trim())
         })
+}
+
+/// Library paths a `mtllib` line may name: the whole value first, since exporters write names
+/// with spaces unquoted, then each quoted or unquoted filename of a line that lists several.
+fn material_libraries(object: &[u8]) -> impl Iterator<Item = String> + '_ {
+    directive_rests(object, "mtllib").flat_map(|rest| {
+        let tokens: Vec<&str> = rest.split_ascii_whitespace().collect();
+        let value_start = strip_options(&tokens);
+        let value = tokens[value_start..].join(" ");
+        let names = split_quoted_names(&value);
+        let whole = (names.len() > 1 && !value.contains('"')).then_some(value);
+        whole.into_iter().chain(names)
+    })
+}
+
+fn split_quoted_names(value: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut name = String::new();
+    let mut quoted = false;
+    for ch in value.chars() {
+        match ch {
+            '"' => quoted = !quoted,
+            ch if ch.is_ascii_whitespace() && !quoted => {
+                if !name.is_empty() {
+                    names.push(std::mem::take(&mut name));
+                }
+            }
+            ch => name.push(ch),
+        }
+    }
+    if !name.is_empty() {
+        names.push(name);
+    }
+    names
+}
+
+pub(crate) fn directive_values<'a>(
+    bytes: &'a [u8],
+    keyword: &'a str,
+) -> impl Iterator<Item = String> + 'a {
+    directive_rests(bytes, keyword).filter_map(|rest| {
+        let tokens: Vec<&str> = rest.split_ascii_whitespace().collect();
+        let value_start = strip_options(&tokens);
+        let value = tokens[value_start..]
+            .join(" ")
+            .trim_matches('"')
+            .trim()
+            .to_string();
+        (!value.is_empty()).then_some(value)
+    })
 }
 
 pub(crate) fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {

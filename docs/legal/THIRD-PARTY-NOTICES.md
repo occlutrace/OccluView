@@ -1760,7 +1760,7 @@ Used by:
 - fluent-langneg 0.13.1 (https://github.com/projectfluent/fluent-langneg-rs)
 - intl_pluralrules 7.0.2 (https://github.com/zbraniecki/pluralrules)
 - libm 0.2.16 (https://github.com/rust-lang/compiler-builtins)
-- minisign-verify 0.3.0 (https://github.com/jedisct1/rust-minisign-verify)
+- minisign-verify 0.3.2 (https://github.com/jedisct1/rust-minisign-verify)
 - objc-sys 0.3.5 (https://github.com/madsmtm/objc2)
 - objc2 0.5.2 (https://github.com/madsmtm/objc2)
 - objc2 0.6.4 (https://github.com/madsmtm/objc2)
@@ -1827,7 +1827,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 Used by:
 
 - adler2 2.0.1 (https://github.com/oyvindln/adler2)
-- anyhow 1.0.104 (https://github.com/dtolnay/anyhow)
+- anyhow 1.0.105 (https://github.com/dtolnay/anyhow)
 - async-channel 2.5.0 (https://github.com/smol-rs/async-channel)
 - async-executor 1.14.1 (https://github.com/smol-rs/async-executor)
 - async-io 2.6.0 (https://github.com/smol-rs/async-io)
@@ -4536,7 +4536,7 @@ DEALINGS IN THE SOFTWARE.
 Used by:
 
 - pollster 0.4.0 (https://github.com/zesterer/pollster)
-- pollster 1.0.1 (https://github.com/zesterer/pollster)
+- pollster 1.0.3 (https://github.com/zesterer/pollster)
 
 ```
 Copyright (c) 2020-2021 Joshua Barretto
@@ -4919,7 +4919,7 @@ SOFTWARE.
 
 Used by:
 
-- roxmltree 0.21.1 (https://github.com/RazrFalcon/roxmltree)
+- roxmltree 0.21.3 (https://github.com/RazrFalcon/roxmltree)
 
 ```
 The MIT License (MIT)
@@ -5055,7 +5055,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- sha2 0.11.0 (https://github.com/RustCrypto/hashes)
+- sha2 0.11.3 (https://github.com/RustCrypto/hashes)
 
 ```
 Copyright (c) 2016-2026 The RustCrypto Project Developers
@@ -5615,11 +5615,11 @@ SOFTWARE.
 
 Used by:
 
-- tracing 0.1.44 (https://github.com/tokio-rs/tracing)
-- tracing-attributes 0.1.31 (https://github.com/tokio-rs/tracing)
+- tracing 0.1.45 (https://github.com/tokio-rs/tracing)
+- tracing-attributes 0.1.32 (https://github.com/tokio-rs/tracing)
 - tracing-core 0.1.36 (https://github.com/tokio-rs/tracing)
 - tracing-log 0.2.0 (https://github.com/tokio-rs/tracing)
-- tracing-subscriber 0.3.23 (https://github.com/tokio-rs/tracing)
+- tracing-subscriber 0.3.24 (https://github.com/tokio-rs/tracing)
 
 ```
 Copyright (c) 2019 Tokio Contributors

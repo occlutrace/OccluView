@@ -186,3 +186,44 @@ fn closed_voxel_union<const N: usize>(cells: [(i32, i32, i32); N]) -> MeshEditBu
         topology: MeshTopology::TriangleMesh,
     }
 }
+
+#[test]
+fn split_succeeds_when_flat_face_lies_on_kerf_plane() {
+    let scale = 0.025_f32;
+    let mut mesh = closed_voxel_union([
+        (-2, 0, 0),
+        (-1, 0, 0),
+        (-2, 0, 1),
+        (-1, 0, 1),
+        (0, 0, 1),
+        (1, 0, 1),
+        (1, 0, 0),
+    ]);
+    for vertex in &mut mesh.vertices {
+        vertex.position = vertex.position.map(|coordinate| coordinate * scale);
+    }
+    crate::validate_bridge_split(&mesh, request()).expect("the fixture is a valid split input");
+
+    let result = crate::split_bridge(&mesh, request()).expect(
+        "split_bridge must split a closed manifold that reaches past both kerf planes \
+         even when one flat face lies on a plane",
+    );
+    assert_eq!(crate::validate_bridge_split_part(&result.part_a), Ok(1));
+    assert_eq!(crate::validate_bridge_split_part(&result.part_b), Ok(1));
+    let positive_min = result
+        .part_a
+        .vertices
+        .iter()
+        .map(|vertex| vertex.position[0])
+        .fold(f32::INFINITY, f32::min);
+    let negative_max = result
+        .part_b
+        .vertices
+        .iter()
+        .map(|vertex| vertex.position[0])
+        .fold(f32::NEG_INFINITY, f32::max);
+    assert!(
+        (positive_min - negative_max - 0.05).abs() <= 1.0e-6,
+        "the halves must keep the requested 0.05 mm kerf, got {positive_min} - {negative_max}"
+    );
+}

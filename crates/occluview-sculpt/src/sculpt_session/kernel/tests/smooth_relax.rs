@@ -255,3 +255,35 @@ fn smooth_holds_the_sheet_boundary_groups() {
     assert_ne!(session.verts, surface_before);
     assert_eq!(session.group_v(boundary_group), boundary_before);
 }
+
+#[test]
+fn smooth_skips_a_sheet_with_zero_share() {
+    let half_cells = 4;
+    let spacing = 0.5;
+    let thickness = 0.5;
+    let mut session = closed_slab_session(half_cells, spacing, thickness);
+    let bottom_group = session.topology.group_of(grid_vertex(half_cells, 0, 0));
+    session.write_group_position(bottom_group, DVec3::new(0.0, 0.0, -thickness - 0.4));
+    let before = session.group_v(bottom_group);
+
+    session.start_stroke();
+    session.set_remesh_armed(false);
+    session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+    let moved = session.dab(&Dab {
+        center: DVec3::ZERO,
+        radius: 4.0,
+        strength: 1.0,
+        view: DVec3::new(0.0, 0.0, -1.0),
+        mode: BrushMode::Smooth,
+    });
+    assert!(!moved.is_empty(), "the top sheet accepts the Smooth dab");
+    assert!(
+        session.sheet_share(bottom_group).abs() <= f64::EPSILON,
+        "the underside sheet must have zero brush share"
+    );
+    assert_eq!(
+        session.group_v(bottom_group),
+        before,
+        "a zero-share sheet must not be smoothed"
+    );
+}

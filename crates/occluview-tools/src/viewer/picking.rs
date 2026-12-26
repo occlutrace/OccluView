@@ -188,12 +188,11 @@ fn viewport_ray_for_scene(
     if bbox.is_empty() || !viewport_rect.contains(pointer) {
         return None;
     }
-    let (origin, direction) = viewport_ray(camera, viewport_rect, pointer)?;
-    let mut fitted_camera = *camera;
-    fitted_camera.fit_clip_planes_to_bbox(bbox);
-    // Orthographic rendering includes the fitted depth range behind the eye.
-    let origin = origin + direction * fitted_camera.near;
-    origin.is_finite().then_some((origin, direction))
+    camera.viewport_ray_for_bbox(
+        viewport_pointer(viewport_rect, pointer),
+        viewport_extent(viewport_rect),
+        bbox,
+    )
 }
 
 /// World ray under the pointer along the camera forward axis.
@@ -205,13 +204,21 @@ pub fn viewport_ray(
     if !viewport_rect.is_finite() || !pointer.x.is_finite() || !pointer.y.is_finite() {
         return None;
     }
-    let projector = OrthoProjector::new(camera, viewport_rect)?;
-    let x = ((pointer.x - projector.left) / projector.width) * 2.0 - 1.0;
-    let y = 1.0 - ((pointer.y - projector.top) / projector.height) * 2.0;
-    let origin = projector.eye
-        + projector.right * x * projector.half_width
-        + projector.up * y * projector.half_height;
-    origin.is_finite().then_some((origin, projector.forward))
+    camera.viewport_ray(
+        viewport_pointer(viewport_rect, pointer),
+        viewport_extent(viewport_rect),
+    )
+}
+
+fn viewport_pointer(viewport_rect: egui::Rect, pointer: egui::Pos2) -> Vec2 {
+    Vec2::new(
+        pointer.x - viewport_rect.left(),
+        pointer.y - viewport_rect.top(),
+    )
+}
+
+fn viewport_extent(viewport_rect: egui::Rect) -> Vec2 {
+    Vec2::new(viewport_rect.width(), viewport_rect.height())
 }
 
 #[cfg(test)]

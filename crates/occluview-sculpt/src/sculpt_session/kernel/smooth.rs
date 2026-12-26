@@ -39,9 +39,7 @@ impl crate::FairingSurface for GroupSurface<'_> {
 impl SculptSession {
     pub(super) fn dab_smooth(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let mut weighted = std::mem::take(&mut self.weights);
-        Self::weigh_region_into(region, &mut weighted, |point| {
-            self.stamp_weight_at(point, dab)
-        });
+        Self::weigh_region_into(region, &mut weighted, |point| self.weight(point, dab));
         let rate = smooth_rate(dab.strength);
         let feature_size_mm = crate::smoothing_scale_mm(dab.radius, dab.strength);
         if weighted.is_empty() || !(feature_size_mm > 0.0) || !(self.dab_dose > 0.0) {

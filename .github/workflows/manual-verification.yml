@@ -70,7 +70,7 @@ jobs:
   windows-preview-package:
     name: test (Windows preview package)
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -102,6 +102,24 @@ jobs:
           $msi = Get-ChildItem ./dist -Filter "*-diagnostic.msi" -File | Select-Object -First 1
           if ($null -eq $msi) { throw "Diagnostic MSI was not built." }
           ./install/test-msi-lifecycle.ps1 -MsiPath $msi.FullName -Diagnostic
+      # The diagnostic package carries the current shell, for checking it in Explorer by hand.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: occluview-current-shell-msi
+          path: dist/*-diagnostic.msi
+          retention-days: 14
+      # The release package carries the preview shell pinned in install/shell-pin.json, not the
+      # one built above, so it is exercised on its own.
+      - name: Build the release MSI
+        shell: pwsh
+        run: ./install/build-msi.ps1 -Configuration release -SignMode none
+      - name: Install the release package and verify its Preview Handler in Prevhost
+        shell: pwsh
+        run: |
+          $release = Get-ChildItem ./dist -Filter "*.msi" -File |
+            Where-Object { $_.Name -notlike "*-diagnostic.msi" } | Select-Object -First 1
+          if ($null -eq $release) { throw "Release MSI was not built." }
+          ./install/test-msi-lifecycle.ps1 -MsiPath $release.FullName
 
   macos-arm:
     name: build and test (macOS Apple Silicon)

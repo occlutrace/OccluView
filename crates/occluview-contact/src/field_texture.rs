@@ -3,6 +3,8 @@
 //! The vertex shader decodes each texel with `textureLoad` and interpolates the scalar across
 //! the triangle; packed bytes must never be filtered or interpolated as color channels.
 
+use crate::narrow::to_u32;
+
 /// Padding texel value, in millimeters; no vertex reads it.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
@@ -29,8 +31,7 @@ pub fn pack_field_texels(values: &[f32], max_width: u32) -> FieldTexels {
             height: 1,
         };
     }
-    let width =
-        usize::try_from(max_width.clamp(1, u32::try_from(count).unwrap_or(u32::MAX))).unwrap_or(1);
+    let width = usize::try_from(max_width.clamp(1, to_u32(count))).unwrap_or(1);
     let height = count.div_ceil(width);
     let mut rgba = Vec::with_capacity(width * height * 4);
     for value in values {
@@ -41,8 +42,8 @@ pub fn pack_field_texels(values: &[f32], max_width: u32) -> FieldTexels {
     }
     FieldTexels {
         rgba,
-        width: u32::try_from(width).unwrap_or(u32::MAX),
-        height: u32::try_from(height).unwrap_or(u32::MAX),
+        width: to_u32(width),
+        height: to_u32(height),
     }
 }
 

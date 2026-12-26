@@ -44,8 +44,22 @@ mkdir -p "$work/bin"
 cat > "$work/bin/gh" <<'SH'
 #!/bin/sh
 printf '%s\n' "$*" >> "$GH_LOG"
+case "$1 $2" in
+  "run list") echo "${VERIFIED_RUNS:-1}" ;;
+esac
 SH
 chmod 0755 "$work/bin/gh"
+cat > "$work/bin/cargo" <<'SH'
+#!/bin/sh
+exit 0
+SH
+chmod 0755 "$work/bin/cargo"
+mkdir -p "$work/fail-bin"
+cat > "$work/fail-bin/cargo" <<'SH'
+#!/bin/sh
+exit 1
+SH
+chmod 0755 "$work/fail-bin/cargo"
 
 gh_log="$work/gh.log"
 publish_log="$work/publish.log"
@@ -60,7 +74,7 @@ run_release() {
     GIT_CONFIG_SYSTEM=/dev/null \
     GH_LOG="$gh_log" \
     PUBLISH_LOG="$publish_log" \
-    PATH="$work/bin:$PATH" \
+    PATH="${RELEASE_PATH:-$work/bin}:$PATH" \
     bash scripts/release "$@")
 }
 
@@ -151,9 +165,37 @@ assert args == [
 PY
 }
 
+test_failing_release_check_prevents_tagging() {
+  new_fixture "$work/failing"
+  local status=0
+  RELEASE_PATH="$work/fail-bin" \
+    run_release "$fixture" handoff > "$work/stdout" 2> "$work/stderr" || status=$?
+  [[ $status -ne 0 ]] || fail "a failing release check still handed off"
+  if git -C "$fixture" rev-parse --verify refs/tags/v1.2.3 >/dev/null 2>&1; then
+    fail "a failing release check still created the release tag"
+  fi
+  if git --git-dir "$origin" rev-parse --verify refs/tags/v1.2.3 >/dev/null 2>&1; then
+    fail "a failing release check still pushed the release tag"
+  fi
+}
+
+test_unverified_commit_is_not_tagged() {
+  new_fixture "$work/unverified"
+  local status=0
+  VERIFIED_RUNS=0 run_release "$fixture" handoff > "$work/stdout" 2> "$work/stderr" || status=$?
+  [[ $status -ne 0 ]] || fail "a commit without a verified build was handed off"
+  if git --git-dir "$origin" rev-parse --verify refs/tags/v1.2.3 >/dev/null 2>&1; then
+    fail "a commit without a verified build was tagged"
+  fi
+  grep -q -- "--commit $(git -C "$fixture" rev-parse HEAD)" "$gh_log" \
+    || fail "the verification of this commit was not asked for"
+}
+
 test_invalid_usage_is_rejected
 test_dirty_worktree_is_rejected
 test_handoff_tags_and_pushes_source
 test_existing_remote_tag_is_rejected
 test_resume_uses_the_tagged_source
+test_failing_release_check_prevents_tagging
+test_unverified_commit_is_not_tagged
 echo "release handoff tests passed."

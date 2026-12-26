@@ -103,6 +103,7 @@ pub fn observability(
     let query_control = surface_query_control(cancel);
     let hits: Vec<Option<(DVec3, DVec3)>> = samples
         .par_iter()
+        .with_min_len(crate::MIN_QUERIES_PER_TASK)
         .map_init(
             || SurfaceQueryScratch::new(&query_control).ok(),
             |scratch, &raw| {

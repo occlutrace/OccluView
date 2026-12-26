@@ -226,6 +226,58 @@ pub fn accumulate_smooth_normals(
     normals
 }
 
+/// Squared sine of the largest corner angle at or below which a triangle has no usable plane.
+/// Such a triangle is flat to within a millionth of its longest edge, finer than `f32` scan
+/// coordinates resolve.
+const MIN_PLANE_SIN_SQ: f64 = 1e-12;
+
+/// Barycentric weights of the projection of `point` onto the plane of triangle `(a, b, c)`,
+/// all in one frame. Returns `None` for non-finite input or a triangle without a usable plane:
+/// the squared sine of its largest corner angle is at most `1e-12`. The verdict does not
+/// depend on the order of the corners.
+#[must_use]
+pub fn triangle_barycentric_weights(point: DVec3, triangle: [DVec3; 3]) -> Option<[f64; 3]> {
+    if !point.is_finite() || triangle.iter().any(|corner| !corner.is_finite()) {
+        return None;
+    }
+    let [a, b, c] = triangle;
+    // Work from the corner opposite the longest edge: it has the largest angle, so its two edges
+    // carry the least rounding and the same sine comes out for every vertex order.
+    let opposite = [
+        (c - b).length_squared(),
+        (a - c).length_squared(),
+        (b - a).length_squared(),
+    ];
+    let anchor = if opposite[0] >= opposite[1] && opposite[0] >= opposite[2] {
+        0
+    } else if opposite[1] >= opposite[2] {
+        1
+    } else {
+        2
+    };
+    let (next, last) = ((anchor + 1) % 3, (anchor + 2) % 3);
+    let v0 = triangle[next] - triangle[anchor];
+    let v1 = triangle[last] - triangle[anchor];
+    let v2 = point - triangle[anchor];
+    // The rounding error of a cross product grows with one over the sine of the angle; the Gram
+    // determinant `d00 * d11 - d01 * d01` loses digits with the sine squared.
+    let normal = v0.cross(v1);
+    let area_sq = normal.length_squared();
+    if !area_sq.is_finite()
+        || area_sq <= MIN_PLANE_SIN_SQ * v0.length_squared() * v1.length_squared()
+    {
+        return None;
+    }
+    let mut weights = [0.0; 3];
+    weights[next] = v2.cross(v1).dot(normal) / area_sq;
+    weights[last] = v0.cross(v2).dot(normal) / area_sq;
+    weights[anchor] = 1.0 - weights[next] - weights[last];
+    weights
+        .iter()
+        .all(|weight| weight.is_finite())
+        .then_some(weights)
+}
+
 /// Which part of a triangle contains its closest point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClosestTriangleFeature {
@@ -238,8 +290,8 @@ pub enum ClosestTriangleFeature {
 }
 
 /// Closest point on triangle `a b c` and the feature that holds it. Inputs and output
-/// share one frame. A degenerate triangle falls back to a corner or edge point that is
-/// not necessarily closest; no branch divides by zero.
+/// share one frame. A triangle without a usable plane yields a corner or edge point that
+/// is not necessarily closest; no branch divides by zero.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,
@@ -293,11 +345,48 @@ pub fn closest_feature_on_triangle(
         }
         return (b, Corner(1));
     }
-    let total = va + vb + vc;
-    if total <= 0.0 {
-        return (a, Corner(0));
+    // `va`, `vb` and `vc` only pick the region: on a thin triangle they are too coarse to place
+    // the point. With the projection outside the triangle the closest edge point is the answer;
+    // without a usable plane it is off by less than the width of the triangle.
+    match triangle_barycentric_weights(point, [a, b, c]) {
+        Some(weights) if weights.iter().all(|weight| *weight >= 0.0) => {
+            (a + ab * weights[1] + ac * weights[2], Face)
+        }
+        _ => closest_feature_on_edges(point, [a, b, c]),
     }
-    (a + ab * (vb / total) + ac * (vc / total), Face)
+}
+
+/// Closest point on the three edges of a triangle; an edge whose squared length is zero or
+/// not finite counts as its start corner.
+fn closest_feature_on_edges(point: DVec3, corners: [DVec3; 3]) -> (DVec3, ClosestTriangleFeature) {
+    use ClosestTriangleFeature::{Corner, Edge};
+
+    let mut best = (corners[0], Corner(0));
+    let mut best_sq = point.distance_squared(corners[0]);
+    for (edge, next) in [(0u8, 1u8), (1, 2), (2, 0)] {
+        let start = corners[usize::from(edge)];
+        let end = corners[usize::from(next)];
+        let along = end - start;
+        let length_sq = along.length_squared();
+        let t = if length_sq > 0.0 && length_sq.is_finite() {
+            ((point - start).dot(along) / length_sq).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let (candidate, feature) = if t <= 0.0 {
+            (start, Corner(edge))
+        } else if t >= 1.0 {
+            (end, Corner(next))
+        } else {
+            (start + along * t, Edge(edge))
+        };
+        let distance_sq = point.distance_squared(candidate);
+        if distance_sq < best_sq {
+            best = (candidate, feature);
+            best_sq = distance_sq;
+        }
+    }
+    best
 }
 
 /// Closest point on triangle `a b c`; see [`closest_feature_on_triangle`] for degenerate input.

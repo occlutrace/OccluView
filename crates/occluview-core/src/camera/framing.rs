@@ -69,16 +69,15 @@ impl Camera {
     }
 
     /// Frame `bbox` in the occlusal orientation with `target` and `orbit_pivot` at its center;
-    /// invalid input changes nothing.
-    #[must_use]
-    pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
+    /// invalid input changes nothing and returns `false`.
+    pub fn fit_occlusal(&mut self, bbox: Aabb, fovy: f32) -> bool {
         if bbox.is_empty()
             || !bbox.min.is_finite()
             || !bbox.max.is_finite()
             || !fovy.is_finite()
             || !(0.0..core::f32::consts::PI).contains(&fovy)
         {
-            return self;
+            return false;
         }
         let center = bbox.center();
         let size = bbox.size();
@@ -86,30 +85,49 @@ impl Camera {
         let vertical_half = 0.5_f32 * size.y;
         let radius = planar_half.hypot(vertical_half).max(1.0);
 
-        let before = self;
+        let before = *self;
 
         self.focus_on(center);
         self.set_yaw_pitch(0.0, OCCLUSAL_ELEVATION_RADIANS);
-        fit_orthographic_view(&mut self, bbox, radius, fovy);
-        if self.orthographic_height.is_finite() && self.distance.is_finite() {
-            self
+        if fit_orthographic_view(self, bbox, radius, fovy) {
+            true
         } else {
-            before
+            *self = before;
+            false
         }
+    }
+
+    /// Frame `bbox` in the occlusal orientation with `target` and `orbit_pivot` at its center;
+    /// invalid input changes nothing.
+    #[must_use]
+    pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
+        self.fit_occlusal(bbox, fovy);
+        self
     }
 }
 
-pub(super) fn fit_orthographic_view(camera: &mut Camera, bbox: Aabb, radius: f32, fovy: f32) {
-    camera.projection = CameraProjection::Orthographic;
-    camera.fovy = fovy;
-    camera.orthographic_height = (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
+pub(super) fn fit_orthographic_view(
+    camera: &mut Camera,
+    bbox: Aabb,
+    radius: f32,
+    fovy: f32,
+) -> bool {
+    let orthographic_height = (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
     let half_fov = 0.5 * fovy;
-    camera.distance = if half_fov > 1e-5 {
+    let distance = if half_fov > 1e-5 {
         radius / half_fov.tan() / BBOX_FRAME_FILL
     } else {
         radius * 2.0
     };
+    if !orthographic_height.is_finite() || !distance.is_finite() {
+        return false;
+    }
+    camera.projection = CameraProjection::Orthographic;
+    camera.fovy = fovy;
+    camera.orthographic_height = orthographic_height;
+    camera.distance = distance;
     camera.fit_clip_planes_to_bbox(bbox);
+    true
 }
 
 fn bbox_corners(bbox: Aabb) -> [Vec3; 8] {

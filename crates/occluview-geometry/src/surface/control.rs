@@ -387,7 +387,7 @@ impl GeometryControl {
         if (ticks == 0 || count >= 128 || ticks % 128 >= 128 - count)
             && self.0.started.elapsed() >= self.0.wall
         {
-            return Err(GeometryStop::Deadline);
+            return Err(self.record_stop(GeometryStop::Deadline));
         }
         let ceiling = allowance.map_or(limit, |local| limit.min(local.ceiling));
         match counter.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| {

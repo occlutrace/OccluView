@@ -15,7 +15,7 @@ mod test_support;
 /// Normal and offset tolerances for "the same section".
 const PLANE_NORMAL_EPS: f32 = 1.0e-3;
 
-/// Offset tolerance for treating two section planes as the same.
+/// Distance tolerance for matching section planes and in-plane points, in millimeters.
 const PLANE_DISTANCE_EPS: f32 = 1.0e-3;
 
 /// Minimum squared projected axis length for a usable slice basis hint.
@@ -287,16 +287,23 @@ impl CutRuler {
         {
             return;
         }
-        let Some(plane) = cam.try_plane_signature() else {
+        let Some((normal, offset)) = cam.try_plane_signature() else {
             return;
         };
+        let off_plane = |point: Vec3| {
+            let distance = normal.dot(point) - offset;
+            !distance.is_finite() || distance.abs() > PLANE_DISTANCE_EPS
+        };
+        if off_plane(entry) || off_plane(exit) {
+            return;
+        }
         self.anchors.clear();
         self.thickness = Some(ThicknessMark {
             entry,
             exit,
             thickness_mm,
         });
-        self.plane = Some(plane);
+        self.plane = Some((normal, offset));
     }
 
     /// Drop all anchors, the thickness mark and the stored plane.

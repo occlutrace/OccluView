@@ -42,7 +42,6 @@ struct AlignJobRoles {
     fixed_id: SceneMeshId,
     authored_pose: Affine3A,
     pose: Rigid,
-    kind: AlignJobKind,
 }
 
 struct AlignJobSurfaces {
@@ -102,7 +101,7 @@ impl SceneContext<'_> {
         if self.handle_align_brush_wheel(response, ctx) {
             return true;
         }
-        if self.handle_align_undo_click(response, ctx) {
+        if self.input_allowed && self.handle_align_undo_click(response, ctx) {
             return true;
         }
         if self.handle_align_brush(response, ctx) {
@@ -114,7 +113,7 @@ impl SceneContext<'_> {
         if suppress_click {
             return true;
         }
-        self.handle_align_click(response, ctx)
+        self.input_allowed && self.handle_align_click(response, ctx)
     }
 
     fn forget_removed_align_layers(&mut self) {
@@ -500,10 +499,7 @@ impl SceneContext<'_> {
             return None;
         }
 
-        // The unit scale is left out of the rigid pose; measurement scales positions back to mm.
-        let unit_free =
-            moving.transform * Affine3A::from_scale(Vec3::splat(moving.mesh_units_to_mm().recip()));
-        let rigid_pose = Rigid::from_affine(&unit_free);
+        let rigid_pose = Rigid::from_affine(&moving.transform);
         if kind == AlignJobKind::Measure && rigid_pose.is_none() {
             self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-scaled")));
             return None;
@@ -514,7 +510,6 @@ impl SceneContext<'_> {
             fixed_id,
             authored_pose: moving.transform,
             pose,
-            kind,
         })
     }
 
@@ -538,18 +533,7 @@ impl SceneContext<'_> {
             pose: transform_key(fixed.transform),
             markings: mask_revision,
         };
-        let moving_positions = if roles.kind == AlignJobKind::Measure {
-            let mm_per_unit = moving.mesh_units_to_mm();
-            let local = geometry.local_positions(moving);
-            Arc::new(
-                local
-                    .iter()
-                    .map(|value| value * mm_per_unit)
-                    .collect::<Vec<f32>>(),
-            )
-        } else {
-            geometry.local_positions(moving)
-        };
+        let moving_positions = geometry.local_positions(moving);
         let moving_indices = geometry.indices(moving);
         let fixed_world_positions = geometry.world_positions(fixed);
         let fixed_indices = geometry.indices(fixed);

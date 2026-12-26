@@ -1,4 +1,4 @@
-//! Finder document-open callbacks on winit's AppKit delegate, installed before
+//! Finder document-open callbacks on winit's `AppKit` delegate, installed before
 //! eframe creates the window because Finder delivers documents at launch.
 
 use std::ffi::{CStr, c_char};
@@ -22,7 +22,7 @@ static INSTALL: Once = Once::new();
 
 static OBSERVER_REGISTRATION: Once = Once::new();
 
-/// Both optional AppKit callbacks return void and accept two object arguments.
+/// Both optional `AppKit` callbacks return void and accept two object arguments.
 const OBJECT_PAIR_METHOD_ENCODING: &[u8] = b"v@:@@\0";
 
 define_class!(
@@ -72,14 +72,15 @@ fn install_open_selectors(class: &AnyClass) -> Result<(), &'static str> {
     let class_ptr = std::ptr::from_ref(class).cast_mut();
     let encoding = OBJECT_PAIR_METHOD_ENCODING.as_ptr().cast::<c_char>();
 
-    // SAFETY: the class is the live delegate and both implementations match the ABI.
-    unsafe {
-        if !ffi::class_addMethod(class_ptr, urls_selector, urls_imp, encoding).as_bool() {
-            return Err("could not add application:openURLs:");
-        }
-        if !ffi::class_addMethod(class_ptr, files_selector, files_imp, encoding).as_bool() {
-            return Err("could not add application:openFiles:");
-        }
+    // SAFETY: the class is the live delegate and `urls_imp` matches the selector's ABI.
+    let added = unsafe { ffi::class_addMethod(class_ptr, urls_selector, urls_imp, encoding) };
+    if !added.as_bool() {
+        return Err("could not add application:openURLs:");
+    }
+    // SAFETY: the class is the live delegate and `files_imp` matches the selector's ABI.
+    let added = unsafe { ffi::class_addMethod(class_ptr, files_selector, files_imp, encoding) };
+    if !added.as_bool() {
+        return Err("could not add application:openFiles:");
     }
     Ok(())
 }
@@ -127,7 +128,7 @@ fn install_now() {
         return;
     };
 
-    let delegate_object: &AnyObject = (&*delegate).as_ref();
+    let delegate_object: &AnyObject = (*delegate).as_ref();
     match install_open_selectors(delegate_object.class()) {
         Ok(()) => tracing::info!("installed Finder document-open callbacks on winit delegate"),
         Err(reason) => {
@@ -141,7 +142,7 @@ fn file_paths<T: Message>(
     items: &NSArray<T>,
     file_representation: impl Fn(&T) -> Option<NonNull<c_char>>,
 ) -> Option<Vec<PathBuf>> {
-    let count = items.count() as usize;
+    let count = items.count();
     if count > super::protocol::MAX_REQUEST_PATHS {
         tracing::warn!(count, "Finder open request exceeds the path limit");
         return None;
@@ -166,10 +167,6 @@ fn file_url_representation(url: &NSURL) -> Option<NonNull<c_char>> {
     url.isFileURL().then(|| url.fileSystemRepresentation())
 }
 
-fn path_representation(path: &NSString) -> Option<NonNull<c_char>> {
-    Some(path.fileSystemRepresentation())
-}
-
 /// Queue the paths as a disk request; false when the list is empty or the write
 /// fails.
 fn queue_open_paths(paths: Vec<PathBuf>) -> bool {
@@ -189,10 +186,10 @@ fn queue_open_paths(paths: Vec<PathBuf>) -> bool {
     }
 }
 
-/// AppKit callback for `application:openURLs:`.
+/// `AppKit` callback for `application:openURLs:`.
 ///
 /// # Safety
-/// AppKit calls it with live delegate, application and URL objects using the selector's
+/// `AppKit` calls it with live delegate, application and URL objects using the selector's
 /// object-pair ABI.
 unsafe extern "C-unwind" fn application_open_urls(
     _delegate: &AnyObject,
@@ -206,10 +203,10 @@ unsafe extern "C-unwind" fn application_open_urls(
     }
 }
 
-/// AppKit callback for `application:openFiles:`.
+/// `AppKit` callback for `application:openFiles:`.
 ///
 /// # Safety
-/// AppKit calls it with live delegate, application and filename objects using the
+/// `AppKit` calls it with live delegate, application and filename objects using the
 /// selector's object-pair ABI.
 unsafe extern "C-unwind" fn application_open_files(
     _delegate: &AnyObject,
@@ -217,7 +214,10 @@ unsafe extern "C-unwind" fn application_open_files(
     application: &NSApplication,
     filenames: &NSArray<NSString>,
 ) {
-    let queued = file_paths(filenames, path_representation).is_some_and(queue_open_paths);
+    let paths = file_paths(filenames, |path: &NSString| {
+        Some(path.fileSystemRepresentation())
+    });
+    let queued = paths.is_some_and(queue_open_paths);
     let reply = if queued {
         NSApplicationDelegateReply::Success
     } else {

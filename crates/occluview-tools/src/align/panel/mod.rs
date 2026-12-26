@@ -15,7 +15,7 @@ use crate::align::settings::AlignSettings;
 use crate::align::tool::AlignTool;
 use crate::ui::chip::{CHIP_HEIGHT, CHIP_ROUNDING, ChipState, chip, compact_icon_chip};
 use crate::ui::icons::AppIcon;
-use crate::ui::theme::{self, metrics};
+use crate::ui::theme::{self, metrics, paint_focus_ring};
 
 /// Width of the Align panel window in points.
 const WINDOW_WIDTH: f32 = 320.0;
@@ -204,10 +204,13 @@ pub fn show(
     if panel_needs_reanchor(previous_rect, viewport_rect, view.layer_count) {
         window = window.current_pos(default_pos);
     }
-    window.show(ctx, |ui| {
+    let shown = window.show(ctx, |ui| {
         prepare_window_body(ui, WINDOW_WIDTH);
         action = theme::window_contents(ui, viewport_rect.height(), |ui| body(ui, view, locale));
     });
+    if let Some(shown) = shown {
+        theme::ring_window_title(ctx, &shown.response);
+    }
     action
 }
 
@@ -294,14 +297,13 @@ fn tab_strip(ui: &mut egui::Ui, tab: &mut AlignTab, locale: &crate::i18n::Locale
                     theme.accent().gamma_multiply(TAB_HOVER_FILL_OPACITY),
                 );
             }
-            if response.has_focus() {
-                painter.rect_stroke(
-                    rect,
-                    metrics::RADIUS_CELL_PX,
-                    egui::Stroke::new(metrics::FOCUS_STROKE_PX, theme.accent()),
-                    egui::StrokeKind::Inside,
-                );
-            }
+            paint_focus_ring(
+                painter,
+                &response,
+                rect,
+                metrics::RADIUS_CELL_PX,
+                theme.accent(),
+            );
             painter.text(
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
@@ -706,14 +708,7 @@ fn paint_fit_button_surface(
             theme.accent().gamma_multiply(HOVER_FILL_OPACITY),
         );
     }
-    if response.has_focus() {
-        painter.rect_stroke(
-            rect,
-            CHIP_ROUNDING,
-            egui::Stroke::new(metrics::FOCUS_STROKE_PX, theme.accent()),
-            egui::StrokeKind::Inside,
-        );
-    }
+    paint_focus_ring(painter, response, rect, CHIP_ROUNDING, theme.accent());
 }
 
 fn paint_fit_button_border(
@@ -769,7 +764,10 @@ fn tall_button(ui: &mut egui::Ui, width: f32, label: &str, primary: bool) -> egu
         )
         .fill(theme::ThemeTokens::from_ui(ui).accent())
         .corner_radius(CHIP_ROUNDING);
-        ui.add(button.min_size(egui::vec2(width, metrics::ROW_HEIGHT_COMPACT_PX)))
+        ui.add(
+            theme::RingedButton::on_accent(button)
+                .min_size(egui::vec2(width, metrics::ROW_HEIGHT_COMPACT_PX)),
+        )
     } else {
         let text = egui::RichText::new(label)
             .size(metrics::FONT_TOOLBAR_PX)

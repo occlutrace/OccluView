@@ -12,6 +12,7 @@ use crate::error::CoreError;
 #[derive(Default, Debug)]
 pub struct MeshBuilder {
     name: Option<String>,
+    mm_per_unit: Option<f32>,
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
     force_point_cloud: bool,
@@ -48,6 +49,13 @@ impl MeshBuilder {
     /// Mark the source as supplying texture coordinates, even an all-zero channel.
     pub fn mark_texture_coordinates(&mut self) {
         self.uvs_declared = true;
+    }
+
+    /// State the unit of the pushed positions; millimeters unless set.
+    #[must_use]
+    pub const fn with_millimeters_per_unit(mut self, mm_per_unit: f32) -> Self {
+        self.mm_per_unit = Some(mm_per_unit);
+        self
     }
 
     /// Name the mesh reported by [`Mesh::name`], replacing any earlier name.
@@ -191,7 +199,9 @@ impl MeshBuilder {
         } else {
             build(self.name, self.vertices, self.indices)?
         };
-        mesh.has_uvs |= self.uvs_declared;
+        if self.uvs_declared {
+            mesh.declare_uvs();
+        }
         Ok(mesh)
     }
 
@@ -210,7 +220,10 @@ impl MeshBuilder {
     /// # Errors
     /// [`CoreError::MeshOutgrewItsSource`] over budget, or an error from [`Mesh::new`].
     pub fn build(self) -> Result<Mesh, CoreError> {
-        self.finish(Mesh::new)
+        let mm_per_unit = self.mm_per_unit.unwrap_or(1.0);
+        self.finish(move |name, vertices, indices| {
+            Mesh::new_in_unit(mm_per_unit, name, vertices, indices)
+        })
     }
 
     /// Finalize for rendering rather than editing; point-cloud builders ignore pushed indices and

@@ -28,6 +28,25 @@ pub(super) fn render_frame(app: &mut OccluViewApp, ctx: &egui::Context) -> Optio
         .map(|frame| frame.pixels.clone())
 }
 
+/// Return the rendered frame; skip when no GPU initialized the offscreen path,
+/// but fail when an initialized path produced no frame.
+pub(super) fn frame_or_gpu_skip(
+    test_name: &str,
+    offscreen_initialized: bool,
+    frame: Option<Vec<u8>>,
+) -> Option<Vec<u8>> {
+    if let Some(frame) = frame {
+        return Some(frame);
+    }
+    assert!(
+        !offscreen_initialized,
+        "an initialized offscreen path must produce a frame"
+    );
+    super::gpu_skip::require_missing_adapter(&super::gpu_skip::adapter_probe());
+    occluview_core::test_support::report_gpu_test_skip(test_name, "no GPU adapter");
+    None
+}
+
 #[test]
 fn a_failed_offscreen_frame_cannot_start_a_repaint_storm() {
     let mut app = test_app("offscreen-failure-does-not-spin");
@@ -473,15 +492,12 @@ fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
         .render
         .invalidation
         .scene_geometry_changed();
-    let Some(scan_frame) = render_frame(&mut app, &ctx) else {
-        assert!(
-            app.workspace.scenes[0].render.offscreen.is_none(),
-            "an initialized offscreen path must produce a frame"
-        );
-        occluview_core::test_support::report_gpu_test_skip(
-            "the_offscreen_viewport_replays_overlay_vertices_after_scene_upload",
-            "no GPU adapter",
-        );
+    let frame = render_frame(&mut app, &ctx);
+    let Some(scan_frame) = frame_or_gpu_skip(
+        "the_offscreen_viewport_replays_overlay_vertices_after_scene_upload",
+        app.workspace.scenes[0].render.offscreen.is_some(),
+        frame,
+    ) else {
         return;
     };
 

@@ -211,6 +211,42 @@ fn a_non_finite_triangle_writes_a_finite_facet_normal() {
     assert_eq!(normal, [0.0, 0.0, 1.0]);
 }
 
+/// A PLY with `element face 0` imports as a triangle mesh with no triangles.
+#[test]
+fn refuses_a_ply_with_no_faces_before_writing_a_file() {
+    let ply = b"ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 0\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n";
+    let mesh = crate::ply::read(ply).expect("an empty face element is valid PLY");
+    assert_eq!(mesh.kind(), MeshKind::TriangleMesh);
+    assert_eq!(mesh.triangle_count(), 0);
+
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = directory.path().join("empty-scan.stl");
+    let error = crate::write::write_mesh_to_new_file(
+        &destination,
+        &mesh,
+        MeshWriteFormat::StlBinary,
+        MeshWriteOptions::default(),
+    )
+    .expect_err("STL requires at least one triangle");
+
+    assert_eq!(
+        error.to_string(),
+        "malformed STL at offset 0: STL export requires at least one triangle",
+        "the rejection names the format and the missing geometry"
+    );
+    assert!(
+        !destination.exists(),
+        "a rejected STL export must not create the destination"
+    );
+    assert!(
+        std::fs::read_dir(directory.path())
+            .expect("read directory")
+            .find_map(Result::ok)
+            .is_none(),
+        "a rejected export must leave no temporary behind"
+    );
+}
+
 #[test]
 fn an_out_of_range_index_error_names_the_stl_format() {
     let mesh =

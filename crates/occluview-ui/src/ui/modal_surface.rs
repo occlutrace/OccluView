@@ -102,7 +102,8 @@ fn show_information_modal_with_margin<T>(
 
     let card = area.show(ctx, |ui| {
         ui.scope_builder(
-            egui::UiBuilder::new().sense(egui::Sense::click_and_drag()),
+            // Takes clicks and drags, and stays out of the Tab order: it shows no focus.
+            egui::UiBuilder::new().sense(egui::Sense::CLICK | egui::Sense::DRAG),
             |ui| {
                 frame
                     .show(ui, |ui| {
@@ -149,7 +150,7 @@ fn modal_backdrop(
         .show(ctx, |ui| {
             let mut backdrop = ui.new_child(
                 egui::UiBuilder::new()
-                    .sense(egui::Sense::click_and_drag())
+                    .sense(egui::Sense::CLICK | egui::Sense::DRAG)
                     .max_rect(viewport),
             );
             backdrop.set_min_size(viewport.size());

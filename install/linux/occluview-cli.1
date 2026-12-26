@@ -10,11 +10,17 @@ occluview-cli \- inspect, convert, repair, and thumbnail 3D meshes
 .B thumbnail FILE [-o OUTPUT] [--size PIXELS]
 Render a PNG thumbnail.
 .TP
-.B convert FILE -o OUTPUT
-Convert a mesh to STL, PLY, or OBJ according to the output extension.
+.B convert FILE -o OUTPUT [--units mm|m]
+Convert a mesh to STL, PLY, or OBJ according to the output extension. A glTF file
+whose declared unit is ambiguous is refused unless
+.B --units
+is given.
 .TP
-.B close-holes FILE -o OUTPUT [--limit-mm MM]
-Close eligible boundary loops and write the repaired mesh.
+.B close-holes FILE -o OUTPUT [--limit-mm MM] [--units mm|m]
+Close eligible boundary loops and write the repaired mesh. A glTF file whose
+declared unit is ambiguous is refused unless
+.B --units
+is given.
 .TP
 .B info FILE [FILE ...]
 Print format and geometry information.
@@ -44,6 +50,19 @@ Thumbnail edge length, for
 Largest rim perimeter in millimeters the hole closer may close, for
 .BR close-holes .
 Omit it to use the tool default.
+.TP
+.BR \-\-units " " UNIT
+Source unit of a glTF file whose declared unit is ambiguous, either
+.B mm
+or
+.B m ,
+for
+.BR convert
+and
+.BR close-holes .
+Confirming meters stores the coordinates as millimeters. The
+.B m
+value is refused for other formats.
 .SH SEE ALSO
 .BR occluview (1)
 .SH BUGS

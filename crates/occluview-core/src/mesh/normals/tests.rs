@@ -12,7 +12,7 @@ fn unusable_normals_without_a_smooth_normal_fall_back_to_z() {
         Vertex::at(Vec3::ZERO).with_normal(Vec3::X),
         Vertex::at(Vec3::X).with_normal(Vec3::new(f32::NAN, 0.0, 0.0)),
     ];
-    repair_vertex_normals(&mut vertices, &[]);
+    repair_vertex_normals(&mut vertices, &[], 1.0);
     assert_eq!(vertices[0].normal, Vec3::X.to_array());
     assert_eq!(vertices[1].normal, Vec3::Z.to_array());
 }
@@ -31,7 +31,7 @@ fn a_crease_survives_a_group_past_the_pairwise_threshold() {
         vertices.push(vertex);
     }
 
-    smooth_duplicate_position_normals(&mut vertices);
+    smooth_duplicate_position_normals(&mut vertices, 1.0);
 
     for vertex in &vertices {
         let normal = Vec3::from_array(vertex.normal);
@@ -67,7 +67,7 @@ fn a_coherent_group_past_the_threshold_still_averages_to_one_normal() {
         vertices.push(vertex);
     }
 
-    smooth_duplicate_position_normals(&mut vertices);
+    smooth_duplicate_position_normals(&mut vertices, 1.0);
 
     let first = Vec3::from_array(vertices[0].normal);
     for vertex in &vertices {
@@ -201,7 +201,7 @@ fn sort_based_matches_brute_force_on_randomized_soup() {
     let mut expected = vertices.clone();
     brute_force_smooth_duplicate_position_normals(&mut expected);
     let mut actual = vertices.clone();
-    smooth_duplicate_position_normals(&mut actual);
+    smooth_duplicate_position_normals(&mut actual, 1.0);
 
     assert_bitwise_equal_normals(&expected, &actual);
 }
@@ -224,7 +224,7 @@ fn sort_based_matches_brute_force_with_disagreeing_normals_across_threshold() {
     let mut expected = vertices.clone();
     brute_force_smooth_duplicate_position_normals(&mut expected);
     let mut actual = vertices.clone();
-    smooth_duplicate_position_normals(&mut actual);
+    smooth_duplicate_position_normals(&mut actual, 1.0);
 
     assert_bitwise_equal_normals(&expected, &actual);
 }
@@ -233,7 +233,7 @@ fn sort_based_matches_brute_force_with_disagreeing_normals_across_threshold() {
 fn sort_based_matches_brute_force_on_empty_and_single_triangle() {
     let mut empty: Vec<Vertex> = Vec::new();
     let mut empty_expected: Vec<Vertex> = Vec::new();
-    smooth_duplicate_position_normals(&mut empty);
+    smooth_duplicate_position_normals(&mut empty, 1.0);
     brute_force_smooth_duplicate_position_normals(&mut empty_expected);
     assert_bitwise_equal_normals(&empty, &empty_expected);
 
@@ -245,7 +245,7 @@ fn sort_based_matches_brute_force_on_empty_and_single_triangle() {
     let mut expected = vertices.clone();
     brute_force_smooth_duplicate_position_normals(&mut expected);
     let mut actual = vertices.clone();
-    smooth_duplicate_position_normals(&mut actual);
+    smooth_duplicate_position_normals(&mut actual, 1.0);
 
     assert_bitwise_equal_normals(&expected, &actual);
 }
@@ -277,7 +277,7 @@ fn a_flat_facet_field_on_a_curved_mesh_is_replaced_by_the_smoothed_normals() {
         "the flat-facet gate needs a large mesh"
     );
 
-    repair_vertex_normals(&mut vertices, &indices);
+    repair_vertex_normals(&mut vertices, &indices, 1.0);
 
     let rim = Vec3::from_array(vertices[0].normal);
     assert!(
@@ -289,4 +289,109 @@ fn a_flat_facet_field_on_a_curved_mesh_is_replaced_by_the_smoothed_normals() {
         apex.dot(Vec3::Z) > 0.99,
         "the smoothed normal at the apex already pointed along +Z, got {apex:?}"
     );
+}
+
+/// Two facets half a millimeter apart, written in `unit` millimeters per file unit.
+fn neighbouring_facets(unit: f32, normals: [Vec3; 2]) -> Vec<Vertex> {
+    [
+        ([0.0, 0.0, 0.0], 0),
+        ([0.2, 0.0, 0.0], 0),
+        ([0.0, 0.2, 0.0], 0),
+        ([0.5, 0.0, 0.0], 1),
+        ([0.7, 0.0, 0.0], 1),
+        ([0.5, 0.0, 0.2], 1),
+    ]
+    .map(|(position, facet): ([f32; 3], usize)| {
+        Vertex::at(Vec3::from_array(position) / unit).with_normal(normals[facet])
+    })
+    .to_vec()
+}
+
+#[test]
+fn a_mesh_in_meters_keeps_the_normals_of_facets_half_a_millimeter_apart() {
+    let authored = [Vec3::Z, Vec3::new(0.0, -1.0, 1.0).normalize()];
+    for unit in [1.0, 1000.0] {
+        let mut vertices = neighbouring_facets(unit, authored);
+        repair_vertex_normals(&mut vertices, &[0, 1, 2, 3, 4, 5], unit);
+        for (index, vertex) in vertices.iter().enumerate() {
+            let got = Vec3::from_array(vertex.normal);
+            assert!(
+                got.dot(authored[index / 3]) > 0.999,
+                "unit {unit}: vertex {index} came out at {got:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_mesh_in_meters_gets_smooth_normals_from_its_faces() {
+    for unit in [1.0, 1000.0] {
+        let mut vertices = neighbouring_facets(unit, [Vec3::ZERO; 2]);
+        repair_vertex_normals(&mut vertices, &[0, 1, 2, 3, 4, 5], unit);
+        for (index, vertex) in vertices.iter().enumerate() {
+            let facet = [Vec3::Z, Vec3::NEG_Y][index / 3];
+            let got = Vec3::from_array(vertex.normal);
+            assert!(
+                got.dot(facet) > 0.999,
+                "unit {unit}: vertex {index} came out at {got:?}"
+            );
+        }
+    }
+}
+
+/// Two facets whose first corners are 0.8 micrometers apart, under the 2 micrometer grouping step,
+/// with normals 37 degrees apart, on a model smaller than one millimeter.
+fn split_corner_pair(millimeters_per_unit: f32) -> (Vec<Vertex>, Vec<u32>) {
+    let positions = [
+        [0.0, 0.0, 0.0],
+        [0.2, 0.0, 0.0],
+        [0.0, 0.2, 0.0],
+        [0.0008, 0.0, 0.0],
+        [0.7, 0.0, 0.0],
+        [0.0008, 0.4, -0.3],
+    ];
+    let vertices = positions
+        .into_iter()
+        .map(|position| Vertex::at(Vec3::from_array(position) / millimeters_per_unit))
+        .collect();
+    (vertices, (0..6).collect())
+}
+
+#[test]
+fn a_model_under_a_millimeter_is_still_grouped_in_millimeters() {
+    let (vertices, indices) = split_corner_pair(1.0);
+    let mesh = crate::Mesh::new(None, vertices, indices).expect("two facets");
+
+    // (0, 0, 1) and (0, 0.6, 0.8) sum to (0, 0.6, 1.8), along (0, 1, 3).
+    let merged = Vec3::new(0.0, 1.0, 3.0).normalize();
+    for index in [0, 3] {
+        let normal = Vec3::from_array(mesh.vertices()[index].normal);
+        assert!(
+            (normal - merged).length() < 1e-4,
+            "vertex {index}: {normal}"
+        );
+    }
+}
+
+#[test]
+fn a_model_in_meters_gets_the_normals_of_the_same_model_in_millimeters() {
+    let joined = Vec3::new(0.0, 1.0, 3.0).normalize();
+    let (vertices, indices) = split_corner_pair(1000.0);
+    let meters = crate::Mesh::new_in_unit(1000.0, None, vertices, indices).expect("facets");
+    let confirmed = meters.in_millimeters(1000.0).expect("confirmed meters");
+    let (vertices, indices) = split_corner_pair(1.0);
+    let millimeters = crate::Mesh::new(None, vertices, indices).expect("facets");
+    for (a, b) in confirmed.vertices().iter().zip(millimeters.vertices()) {
+        let (a, b) = (Vec3::from_array(a.normal), Vec3::from_array(b.normal));
+        assert!((a - b).length() < 1e-4, "{a} and {b}");
+    }
+
+    // A file declared in meters that holds millimeters is joined once that is confirmed.
+    let (vertices, indices) = split_corner_pair(1.0);
+    let declared = crate::Mesh::new_in_unit(1000.0, None, vertices, indices).expect("facets");
+    let apart = Vec3::from_array(declared.vertices()[0].normal);
+    assert!((apart - Vec3::Z).length() < 1e-4, "{apart}");
+    let confirmed = declared.in_millimeters(1.0).expect("confirmed millimeters");
+    let merged = Vec3::from_array(confirmed.vertices()[0].normal);
+    assert!((merged - joined).length() < 1e-4, "{merged}");
 }

@@ -1,5 +1,8 @@
 //! Tests for preview scene camera orbit, pan, zoom, focus, fit, and pointer interaction.
 
+use glam::Vec3;
+use occluview_core::{Camera, MIN_ORTHOGRAPHIC_HEIGHT_MM};
+
 use super::*;
 use crate::preview_scene::test_support::{
     binary_stl_preview_smoke_mesh, binary_stl_triangle, loaded_stl,
@@ -252,9 +255,9 @@ fn fit_view_rejects_bounds_whose_framing_overflows() {
     let mesh = occluview_core::Mesh::new(
         None,
         vec![
-            occluview_core::Vertex::at(Vec3::new(1.0e30, 0.0, 0.0)),
-            occluview_core::Vertex::at(Vec3::new(-1.0e30, 0.0, 0.0)),
-            occluview_core::Vertex::at(Vec3::new(0.0, 1.0e30, 0.0)),
+            occluview_core::Vertex::at(Vec3::new(1.0e38, 0.0, 0.0)),
+            occluview_core::Vertex::at(Vec3::new(-1.0e38, 0.0, 0.0)),
+            occluview_core::Vertex::at(Vec3::new(0.0, 1.0e38, 0.0)),
         ],
         vec![0, 1, 2],
     )
@@ -279,4 +282,56 @@ fn focus_pointer_reports_only_a_camera_change() {
     let focused = state.camera;
     assert!(!state.focus_pointer(Vec2::new(160.0, 90.0), [320, 180]));
     assert_eq!(state.camera, focused);
+}
+
+#[test]
+fn fit_view_frames_the_scene_like_the_main_viewer() {
+    let mut state = loaded_stl(
+        &binary_stl_preview_smoke_mesh(),
+        "preview state should load an asymmetric STL",
+    );
+    assert!(state.orbit_drag_delta(Vec2::new(64.0, 0.0), [320, 180]));
+    let reference = Camera::default().frame_occlusal(state.scene.bbox(), state.camera.fovy);
+
+    assert!(state.fit_view(), "fit should succeed on a non-empty scene");
+    assert_eq!(
+        state.camera, reference,
+        "fit must frame and orient the scene like the main viewer"
+    );
+}
+
+#[test]
+fn focus_pointer_picks_visible_geometry_behind_the_eye() {
+    let mut state = loaded_stl(
+        &binary_stl_triangle(),
+        "preview state should load a simple STL",
+    );
+    state.camera = Camera {
+        distance: 100.0,
+        yaw: 0.0,
+        pitch: 0.0,
+        ..Camera::default()
+    };
+    let mut scene = occluview_core::Scene::new();
+    for z in [150.0, 0.0] {
+        let mesh = occluview_core::Mesh::new(
+            None,
+            vec![
+                occluview_core::Vertex::at(Vec3::new(-10.0, -10.0, z)),
+                occluview_core::Vertex::at(Vec3::new(10.0, -10.0, z)),
+                occluview_core::Vertex::at(Vec3::new(0.0, 10.0, z)),
+            ],
+            vec![0, 1, 2],
+        )
+        .expect("fixture mesh should build");
+        scene.add(occluview_core::SceneMesh::new(mesh));
+    }
+    state.scene = scene;
+
+    assert!(state.focus_pointer(Vec2::new(200.0, 200.0), [400, 400]));
+    assert!(
+        (state.camera.orbit_pivot - Vec3::new(0.0, 0.0, 150.0)).length() < 1e-4,
+        "the surface rendered behind the eye plane must stay pickable: {}",
+        state.camera.orbit_pivot
+    );
 }

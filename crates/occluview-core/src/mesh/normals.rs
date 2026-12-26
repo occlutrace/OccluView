@@ -13,8 +13,10 @@ fn normal_is_usable(normal: [f32; 3]) -> bool {
     n.is_finite() && n.length_squared() > f32::EPSILON
 }
 
+/// A sum of area-weighted face normals scales with the square of the file unit, so only a sum
+/// that vanished is unusable.
 fn smooth_normal_is_usable(normal: Vec3) -> bool {
-    normal.is_finite() && normal.length_squared() > f32::EPSILON
+    normal.is_finite() && normal.length_squared() > f32::MIN_POSITIVE
 }
 
 pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
@@ -27,13 +29,13 @@ pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     write_smoothed_normals(vertices, indices);
 }
 
-pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
+pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32], mm_per_unit: f32) {
     if vertices
         .iter()
         .all(|vertex| !normal_is_usable(vertex.normal))
     {
         write_smoothed_normals(vertices, indices);
-        smooth_duplicate_position_normals(vertices);
+        smooth_duplicate_position_normals(vertices, mm_per_unit);
         return;
     }
 
@@ -66,7 +68,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
                 }
             }
         }
-        smooth_duplicate_position_normals(vertices);
+        smooth_duplicate_position_normals(vertices, mm_per_unit);
         return;
     }
 
@@ -80,7 +82,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
             };
         }
     }
-    smooth_duplicate_position_normals(vertices);
+    smooth_duplicate_position_normals(vertices, mm_per_unit);
 }
 
 fn write_smoothed_normals(vertices: &mut [Vertex], indices: &[u32]) {
@@ -102,7 +104,7 @@ fn smooth_normals(vertices: &[Vertex], indices: &[u32]) -> Vec<Vec3> {
     })
 }
 
-fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
+pub(super) fn smooth_duplicate_position_normals(vertices: &mut [Vertex], mm_per_unit: f32) {
     if vertices.is_empty() {
         return;
     }
@@ -114,11 +116,12 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
         .iter()
         .enumerate()
         .map(|(index, vertex)| {
+            let position_mm = Vec3::from_array(vertex.position) * mm_per_unit;
             #[allow(
                 clippy::cast_possible_truncation,
                 reason = "the length was just checked against u32::MAX"
             )]
-            (position_key(vertex.position), index as u32)
+            (position_key(position_mm.to_array()), index as u32)
         })
         .collect();
     keyed.par_sort_unstable();

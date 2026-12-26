@@ -22,6 +22,16 @@ const UNVERIFIED_UNITS_OFFSET_Y: f32 = -52.0;
 /// Font size of the unverified-units warning in points.
 const UNVERIFIED_UNITS_FONT_SIZE: f32 = 11.0;
 
+/// What the 3D view listens for. It takes the pointer and stays out of the Tab order: it shows no
+/// focus, and its keys work wherever the focus is.
+fn viewport_sense(input_allowed: bool) -> egui::Sense {
+    if input_allowed {
+        egui::Sense::CLICK | egui::Sense::DRAG
+    } else {
+        egui::Sense::hover()
+    }
+}
+
 impl SceneContext<'_> {
     /// Draw one scene into its assigned canvas; the workspace root owns the `CentralPanel`.
     pub(in crate::app) fn show_pane(
@@ -37,11 +47,7 @@ impl SceneContext<'_> {
         if input_allowed {
             self.handle_edit_shortcuts(ctx);
         }
-        let sense = if input_allowed {
-            egui::Sense::click_and_drag()
-        } else {
-            egui::Sense::hover()
-        };
+        let sense = viewport_sense(input_allowed);
         let live_viewport = self.render.live_viewport.clone();
         let response = if let Some(live_viewport) = live_viewport {
             let response = root_ui.allocate_rect(viewport_rect, sense);

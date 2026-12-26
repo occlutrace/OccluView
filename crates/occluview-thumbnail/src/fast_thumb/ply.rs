@@ -45,7 +45,7 @@ pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
             fast_ply_binary_vertices(&parsed, &layout, stride, &mut builder, Endian::Big)?;
         }
     }
-    builder.build().map_err(FormatError::Core)
+    builder.build_for_preview().map_err(FormatError::Core)
 }
 
 #[derive(Clone, Copy)]

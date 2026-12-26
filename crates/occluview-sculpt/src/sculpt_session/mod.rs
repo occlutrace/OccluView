@@ -244,7 +244,6 @@ pub struct SculptSession {
     wall_facing: Option<f64>,
     material_mark: Vec<u32>,
     input_spacing_mm: f64,
-    mm_per_local: f64,
     reference_normals: Vec<f32>,
     tris: Vec<u32>,
     topology: SurfaceTopology,

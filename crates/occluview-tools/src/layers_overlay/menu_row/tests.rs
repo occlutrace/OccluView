@@ -5,7 +5,12 @@
     reason = "test lengths are small and extensions are intentionally compared as text"
 )]
 
-use super::{elide_middle, menu_title_name};
+use eframe::egui;
+
+use crate::ui::icons::AppIcon;
+use crate::ui::theme::{ThemeTokens, metrics};
+
+use super::{MENU_HOVER_FILL_OPACITY, elide_middle, menu_item_state, menu_title_name};
 
 #[test]
 fn menu_title_name_strips_a_path_to_its_file_name() {
@@ -65,4 +70,47 @@ fn elide_middle_keeps_prefix_and_extension_for_a_long_name() {
 fn elide_middle_falls_back_to_the_ellipsis_when_nothing_fits() {
     let measure = |s: &str| s.chars().count() as f32 * 7.0;
     assert_eq!(elide_middle("anything.stl", 3.0, measure), "…");
+}
+
+#[test]
+fn focused_enabled_menu_row_gets_the_hover_highlight_and_a_focus_ring() {
+    let ctx = egui::Context::default();
+    let input = || egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(240.0, 60.0),
+        )),
+        focused: true,
+        ..Default::default()
+    };
+    ctx.run_ui(input(), |ui| {
+        let response = menu_item_state(ui, AppIcon::FlipNormals, "Flip normals", true, None);
+        response.request_focus();
+    })
+    .drop_without_applying_deltas();
+    let mut output = ctx.run_ui(input(), |ui| {
+        menu_item_state(ui, AppIcon::FlipNormals, "Flip normals", true, None);
+    });
+    output.textures_delta.clear();
+
+    let accent = ThemeTokens::from_context(&ctx).accent();
+    let highlight = accent.gamma_multiply(MENU_HOVER_FILL_OPACITY);
+    assert!(
+        output.shapes.iter().any(|clipped| match &clipped.shape {
+            egui::Shape::Rect(rect) => rect.fill == highlight,
+            _ => false,
+        }),
+        "a focused enabled row must paint the hover fill"
+    );
+    assert!(
+        output.shapes.iter().any(|clipped| match &clipped.shape {
+            egui::Shape::Rect(rect) => {
+                rect.stroke.color == accent
+                    && (rect.stroke.width - metrics::FOCUS_STROKE_PX).abs() <= 0.01
+                    && rect.stroke_kind == egui::StrokeKind::Inside
+            }
+            _ => false,
+        }),
+        "a focused enabled row must paint an accent focus ring inside its rect"
+    );
 }

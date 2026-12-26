@@ -70,6 +70,42 @@ fn thickness_probe_reads_the_known_shell_wall() {
     }
 }
 
+#[test]
+fn a_stored_normal_along_the_wall_falls_back_to_the_face_normal() {
+    let source = shell_scene();
+    let original = &source.meshes()[0].mesh;
+    let vertices = original
+        .vertices()
+        .iter()
+        .map(|vertex| Vertex::at(Vec3::from_array(vertex.position)).with_normal(Vec3::Z))
+        .collect();
+    let mesh = Mesh::new(
+        Some("tangent-normals".into()),
+        vertices,
+        original.indices().to_vec(),
+    )
+    .expect("tangent-normal shell");
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let hit = scene
+        .pick_ray_hit(Vec3::new(20.0, 0.0, 0.0), -Vec3::X)
+        .expect("outer face hit");
+    let entry = &scene.meshes()[hit.layer_index];
+    let probe = probe_wall_thickness(entry, hit.triangle_index, hit.point).expect("probe");
+    match probe.reading {
+        ThicknessReading::Wall { exit, thickness_mm } => {
+            assert!(
+                (thickness_mm - 2.0).abs() < 1.0e-3,
+                "thickness {thickness_mm}"
+            );
+            assert!((exit.x - 3.0).abs() < 1.0e-3, "exit {exit}");
+        }
+        ThicknessReading::Open => {
+            panic!("a +X wall with tangential stored normals must probe inward")
+        }
+    }
+}
+
 /// One open sheet in the x = 0 plane facing +X, spanning y,z in [-1, 1].
 fn sheet_mesh() -> Mesh {
     Mesh::new(
@@ -244,4 +280,36 @@ fn a_ten_micrometer_triangle_keeps_its_barycentric_weights() {
         weights[1] > 0.89,
         "point near the second corner must weight it most: {weights:?}"
     );
+}
+
+#[test]
+fn a_thin_facet_is_probed_across_its_wall() {
+    // Two walls 1 mm apart with no authored normals. The probed facet is 5 nanometers wide, so
+    // vertex normal reconstruction skips it and its corners carry a fallback axis in the wall.
+    let positions = [
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(0.0, 1.0, 0.0),
+        Vec3::new(0.0, 0.0, 0.000_005),
+        Vec3::new(-1.0, -1.0, -1.0),
+        Vec3::new(-1.0, 0.5, 2.0),
+        Vec3::new(-1.0, 2.0, -1.0),
+    ];
+    let mesh = Mesh::new(
+        Some("walls".into()),
+        positions.map(Vertex::at).to_vec(),
+        (0..6).collect(),
+    )
+    .expect("two walls");
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+
+    let probe = probe_wall_thickness(&scene.meshes()[0], 0, Vec3::new(0.0, 0.25, 0.000_001))
+        .expect("probe");
+
+    match probe.reading {
+        ThicknessReading::Wall { thickness_mm, .. } => {
+            assert!((thickness_mm - 1.0).abs() < 1e-4, "{thickness_mm}");
+        }
+        ThicknessReading::Open => panic!("the far wall is 1 mm behind the facet"),
+    }
 }

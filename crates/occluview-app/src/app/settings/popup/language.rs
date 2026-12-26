@@ -33,6 +33,7 @@ pub(super) fn language_section(
         ui.visuals_mut().collapsing_header_frame = true;
         egui::CollapsingHeader::new(header)
             .id_salt(LANGUAGE_SELECTOR_ID)
+            .icon(theme::paint_disclosure_icon)
             .show(ui, |ui| {
                 let mut selected = match locale.snapshot().preference {
                     UiLanguagePreference::Auto => SYSTEM_LANGUAGE_OPTION,

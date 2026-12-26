@@ -6,15 +6,10 @@ use crate::settings::ScrollBehavior;
 
 const fn contextual_line_english(
     context: HintContext,
-    _scroll_behavior: ScrollBehavior,
+    scroll_behavior: ScrollBehavior,
 ) -> &'static str {
     match context {
-        #[cfg(target_os = "macos")]
-        HintContext::Navigation => macos_navigation_line(_scroll_behavior),
-        #[cfg(not(target_os = "macos"))]
-        HintContext::Navigation => {
-            "RMB drag orbit · MMB drag pan · Wheel/pinch zoom · MMB click focus"
-        }
+        HintContext::Navigation => navigation_line_english(scroll_behavior),
         HintContext::MeshEditing => {
             "LMB select · Shift+click unmark · Drag rectangle · Ctrl+Z undo"
         }
@@ -30,6 +25,16 @@ const fn contextual_line_english(
             "Right-click a layer · Show contacts · drag Red at to repaint · Esc closes"
         }
     }
+}
+
+#[cfg(target_os = "macos")]
+const fn navigation_line_english(scroll_behavior: ScrollBehavior) -> &'static str {
+    macos_navigation_line(scroll_behavior)
+}
+
+#[cfg(not(target_os = "macos"))]
+const fn navigation_line_english(_: ScrollBehavior) -> &'static str {
+    "RMB drag orbit · MMB drag pan · Wheel/pinch zoom · MMB click focus"
 }
 
 #[cfg(target_os = "macos")]
@@ -144,6 +149,7 @@ fn macos_trackpad_hints_follow_the_selected_scroll_action() {
         reason = "Hint catalogue tests build the embedded English catalog with expect."
     )]
     use super::macos_navigation_line_key;
+    use crate::i18n::message_id;
 
     let catalog = crate::i18n::catalog::Catalog::build("en").expect("en builds");
     let navigation = ALL_SECTIONS

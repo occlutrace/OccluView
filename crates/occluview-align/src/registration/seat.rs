@@ -135,6 +135,7 @@ pub(super) fn pairs<T: Target>(
 ) -> Vec<Option<Pair>> {
     probes
         .par_iter()
+        .with_min_len(crate::MIN_QUERIES_PER_TASK)
         .map_init(
             || target.scratch(),
             |scratch, probe| {
@@ -194,6 +195,7 @@ pub(super) fn support<T: Target>(
     // Collect first so the sum order is independent of thread scheduling.
     let parts: Vec<f64> = probes
         .par_iter()
+        .with_min_len(crate::MIN_QUERIES_PER_TASK)
         .map_init(
             || target.scratch(),
             |scratch, probe| {

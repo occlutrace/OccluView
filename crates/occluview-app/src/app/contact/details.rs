@@ -126,10 +126,8 @@ impl SceneContext<'_> {
             0.0,
             egui::Color32::from_rgba_unmultiplied(red, green, blue, alpha.max(MIN_SWATCH_ALPHA)),
         );
-        if ui
-            .add(egui::Button::new(locale.tr(message_id!("contact-details-close"))).frame(false))
-            .clicked()
-        {
+        let link = egui::Button::new(locale.tr(message_id!("contact-details-close"))).frame(false);
+        if ui.add(theme::RingedButton::around(link)).clicked() {
             close = true;
         }
         (toggle, pick, close)

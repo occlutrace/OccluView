@@ -61,6 +61,7 @@ pub(super) fn read_pose<T: Target>(
 ) -> Reading {
     let found: Vec<Option<(DVec3, DVec3, f64, bool)>> = probes
         .par_iter()
+        .with_min_len(crate::MIN_QUERIES_PER_TASK)
         .map_init(
             || target.scratch(),
             |scratch, probe| {

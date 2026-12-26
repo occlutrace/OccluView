@@ -113,14 +113,13 @@ fn header(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) -> Option<Brus
                     tokens.text_weak()
                 },
             );
-            if close_response.has_focus() {
-                ui.painter().rect_stroke(
-                    close_rect,
-                    theme::metrics::RADIUS_CELL_PX,
-                    egui::Stroke::new(theme::metrics::FOCUS_STROKE_PX, tokens.accent()),
-                    egui::StrokeKind::Inside,
-                );
-            }
+            theme::paint_focus_ring(
+                ui.painter(),
+                &close_response,
+                close_rect,
+                theme::metrics::RADIUS_CELL_PX,
+                tokens.accent(),
+            );
             let close_label = locale.tr(crate::i18n::message_id!("align-brush-close"));
             crate::ui::accessibility::button(&close_response, &close_label, true, None);
             if close_response.on_hover_text(&close_label).clicked() {

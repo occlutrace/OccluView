@@ -6,7 +6,7 @@
 )]
 
 use glam::Vec3;
-use occluview_core::{CoreError, Mesh, MeshTexture, Vertex};
+use occluview_core::{CoreError, Mesh, MeshBuilder, MeshTexture, Vertex};
 use occluview_mesh_edit::{
     EditVertex, FaceSelection, MeshEditOptions, MeshTopology, SculptSessionBuffers,
     crop_mesh_to_selected_faces, delete_selected_faces_in_mesh, invert_mesh_orientation,
@@ -332,4 +332,33 @@ fn core_edit_keeps_texture_when_one_surviving_uv_is_non_zero() {
         .texture()
         .expect("one non-zero UV keeps the texture");
     assert_eq!(texture.rgba(), [7, 8, 9, 255]);
+}
+
+#[test]
+fn core_edit_keeps_a_declared_uv_channel_after_its_only_non_zero_face_is_removed() {
+    let mut builder = MeshBuilder::new();
+    builder.push_vertex(vertex_at(0.0, 0.0, 0.0).with_uv([0.5, 0.5]));
+    for [x, y] in [[1.0, 0.0], [0.0, 1.0], [5.0, 0.0], [6.0, 0.0], [5.0, 1.0]] {
+        builder.push_vertex(vertex_at(x, y, 0.0));
+    }
+    builder.push_triangle(0, 1, 2);
+    builder.push_triangle(3, 4, 5);
+    // The source declares texture coordinates, so zeros are coordinates too.
+    builder.mark_texture_coordinates();
+    let mut mesh = builder.build().expect("valid mesh");
+    mesh.set_texture(MeshTexture::new(1, 1, vec![3, 4, 5, 255]));
+
+    let output = delete_selected_faces_in_mesh(
+        &mesh,
+        &FaceSelection::new(vec![true, false]),
+        MeshEditOptions {
+            compact_vertices: true,
+            ..MeshEditOptions::default()
+        },
+    )
+    .expect("delete through core");
+
+    assert_eq!(output.mesh.vertices().len(), 3);
+    assert!(output.mesh.has_uvs());
+    assert!(output.mesh.texture().is_some());
 }
