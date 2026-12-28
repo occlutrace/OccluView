@@ -405,7 +405,7 @@ fn knife_bearing_does_not_leak_across_strokes() {
     let fresh_group = fresh.topology.group_of(offset_vertex);
     let fresh_z = fresh.group_v(fresh_group).z;
     assert!(
-        (fresh_z - 0.019923).abs() < 0.002,
+        (fresh_z - 0.019_923).abs() < 0.002,
         "reference press lifted {fresh_z} mm, expected 0.019923 mm"
     );
 

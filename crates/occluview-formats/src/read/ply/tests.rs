@@ -614,7 +614,7 @@ fn ply_deferred_face_rows_are_covered_by_the_estimate() {
         crate::support::memory::estimate_file_peak_bytes(crate::probe::FormatKind::Ply, &bytes, 0)
             .expect("the crafted PLY fits the import estimate");
     let buffered_rows = u64::try_from(FACES).expect("face count fits")
-        * u64::try_from(std::mem::size_of::<FaceRow>()).expect("row size fits");
+        * u64::try_from(size_of::<FaceRow>()).expect("row size fits");
     let held_bytes = u64::try_from(bytes.len()).expect("length fits");
     assert!(
         estimate >= held_bytes + buffered_rows,

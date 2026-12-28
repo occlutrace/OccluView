@@ -232,8 +232,10 @@ fn selected_button_label_keeps_contrast() {
     let classes = Classes::default().with_class(SELECTED_CLASS);
     for theme in [ThemePreference::Light, ThemePreference::Dark] {
         let tokens = ThemeTokens::from_preference(theme);
-        let mut style = egui::Style::default();
-        style.visuals = viewer_visuals(theme);
+        let style = egui::Style {
+            visuals: viewer_visuals(theme),
+            ..Default::default()
+        };
         let selected = style.button_style(&classes, WidgetState::Inactive);
         let ink = selected.text_style.color;
         let fill = tokens.panel_fill().blend(selected.frame.fill);

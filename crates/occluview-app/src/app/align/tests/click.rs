@@ -439,7 +439,7 @@ fn stationary_right_click_undoes_the_last_arrow_after_pointer_motion() {
     app.workspace.scenes[0].document.scene = Some(scene.into());
     let ctx = app.ui.repaint_ctx.clone();
     {
-        let mut context = app.active_context().expect("live test scene");
+        let context = app.active_context().expect("live test scene");
         context.tools.align.tool.arm();
         context.tools.align.tool.imply_pair(&[moving, fixed]);
         context.tools.align.tool.click(AlignPoint {

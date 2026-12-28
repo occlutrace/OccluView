@@ -460,26 +460,20 @@ fn mark_automatic_does_not_report_matching_everywhere_when_one_scan_is_marked_ou
     use crate::align::tool::AlignPoint;
     use occluview_core::{Mesh, Scene, SceneMesh};
 
-    let small = Mesh::new(
-        Some("small".to_string()),
-        vec![
-            Vertex::at(Vec3::new(0.0, 0.0, 0.0)),
-            Vertex::at(Vec3::new(1.0, 0.0, 0.0)),
-            Vertex::at(Vec3::new(0.0, 1.0, 0.0)),
-        ],
-        vec![0, 1, 2],
-    )
-    .expect("a small triangle is a mesh");
-    let large = Mesh::new(
-        Some("large".to_string()),
-        vec![
-            Vertex::at(Vec3::new(0.0, 0.0, 0.0)),
-            Vertex::at(Vec3::new(100.0, 0.0, 0.0)),
-            Vertex::at(Vec3::new(0.0, 100.0, 0.0)),
-        ],
-        vec![0, 1, 2],
-    )
-    .expect("a large triangle is a mesh");
+    let triangle = |name: &str, side: f32| {
+        Mesh::new(
+            Some(name.to_string()),
+            vec![
+                Vertex::at(Vec3::ZERO),
+                Vertex::at(Vec3::new(side, 0.0, 0.0)),
+                Vertex::at(Vec3::new(0.0, side, 0.0)),
+            ],
+            vec![0, 1, 2],
+        )
+        .expect("a triangle is a mesh")
+    };
+    let small = triangle("small", 1.0);
+    let large = triangle("large", 100.0);
     let mut scene = Scene::new();
     let moving_index = scene.add(SceneMesh::new(small));
     let fixed_index = scene.add(SceneMesh::new(large));
@@ -526,8 +520,8 @@ fn mark_automatic_does_not_report_matching_everywhere_when_one_scan_is_marked_ou
     assert_eq!(
         fixed_mask
             .iter()
-            .filter(|value| **value == occluview_align::EXCLUDED)
-            .count(),
+            .map(|value| usize::from(*value == occluview_align::EXCLUDED))
+            .sum::<usize>(),
         2,
         "the two 100 mm vertices are outside the 3 mm automatic radius"
     );

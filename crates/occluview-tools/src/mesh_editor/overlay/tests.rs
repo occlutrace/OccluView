@@ -401,6 +401,16 @@ fn every_group_renders_across_states_without_panicking() {
     }
 }
 
+fn tab_press() -> egui::Event {
+    egui::Event::Key {
+        key: egui::Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
 /// `theme::window` keeps egui's native title bar, whose drag strip takes keyboard focus and draws
 /// no focus of its own (`theme::ring_window_title`); every other tool window rings it, so
 /// `overlay::show` must too.
@@ -437,19 +447,12 @@ fn title_bar_tab_stop_shows_a_focus_ring() {
 
     let ctx = egui::Context::default();
     let state = MeshEditorPanelState::default();
-    let tab = egui::Event::Key {
-        key: egui::Key::Tab,
-        physical_key: None,
-        pressed: true,
-        repeat: false,
-        modifiers: egui::Modifiers::NONE,
-    };
     let mut title_stops = 0;
     for step in 0..24 {
         let events = if step < 2 {
             Vec::new()
         } else {
-            vec![tab.clone()]
+            vec![tab_press()]
         };
         let mut output = frame(&ctx, &state, events);
         output.textures_delta.clear();

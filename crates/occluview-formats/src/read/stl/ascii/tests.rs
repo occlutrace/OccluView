@@ -184,7 +184,7 @@ fn ascii_stl_solid_section_table_is_covered_by_the_estimate() {
 
     let estimate = crate::stl::estimate_peak_bytes(bytes).expect("ASCII STL estimate");
     let table = u64::try_from(SECTIONS).expect("section count fits")
-        * u64::try_from(std::mem::size_of::<&str>()).expect("slice size fits");
+        * u64::try_from(size_of::<&str>()).expect("slice size fits");
     let held_bytes = u64::try_from(bytes.len()).expect("length fits");
     assert!(
         estimate >= held_bytes + table,
