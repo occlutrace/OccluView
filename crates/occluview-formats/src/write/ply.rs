@@ -81,7 +81,7 @@ fn write_header<W: Write>(
         writeln!(writer, "property float s")?;
         writeln!(writer, "property float t")?;
     }
-    if mesh.kind() == MeshKind::TriangleMesh {
+    if face_count > 0 {
         writeln!(writer, "element face {face_count}")?;
         writeln!(writer, "property list uchar int vertex_indices")?;
     }

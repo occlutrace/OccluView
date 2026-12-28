@@ -110,6 +110,23 @@ impl DocumentState {
         self.unsaved_edit_layer_ids.insert(layer_id);
     }
 
+    /// Set whether an Align drag holds a moved pose, advancing the content
+    /// revision when the pose first leaves the drag start.
+    pub(super) fn set_unsaved_drag_pose(&mut self, unsaved: bool) {
+        if unsaved && !self.unsaved_drag_pose {
+            self.content_revision = self.content_revision.wrapping_add(1);
+        }
+        self.unsaved_drag_pose = unsaved;
+    }
+
+    /// Mark a live sculpt stroke unsaved, advancing the content revision once.
+    pub(super) fn mark_unsaved_sculpt_stroke(&mut self) {
+        if !self.unsaved_sculpt_stroke {
+            self.content_revision = self.content_revision.wrapping_add(1);
+            self.unsaved_sculpt_stroke = true;
+        }
+    }
+
     /// Whether committed edits, an open Align drag, or a sculpt stroke need saving.
     pub(super) fn has_unsaved_mesh_edits(&self) -> bool {
         !self.unsaved_edit_layer_ids.is_empty()

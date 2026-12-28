@@ -301,7 +301,7 @@ impl Settings {
         let Some(path) = Self::path() else {
             return Self::default();
         };
-        match std::fs::read(&path) {
+        match occluview_formats::read_regular_file(&path) {
             Ok(bytes) => Self::load_from_bytes(&path, &bytes),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Self::default(),
             Err(error) => {

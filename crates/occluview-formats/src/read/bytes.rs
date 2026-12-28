@@ -118,6 +118,17 @@ pub(crate) fn read_file_bytes_any_extension(
     open_bounded_file(path, limit).map(|(_, _, bytes)| bytes)
 }
 
+/// Read a state file into bytes, refusing any path that is not a regular file.
+///
+/// # Errors
+/// [`std::io::Error`] when the path is missing, is not a regular file, or read fails.
+pub fn read_regular_file(path: &Path) -> std::io::Result<Vec<u8>> {
+    read_file_bytes_any_extension(path, MAX_IMPORT_BYTES).map_err(|error| match error {
+        FormatError::Io(error) => error,
+        other => std::io::Error::other(other),
+    })
+}
+
 fn open_bounded_file(
     path: &Path,
     limit: u64,

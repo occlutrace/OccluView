@@ -545,3 +545,80 @@ fn ply_face_before_vertex_keeps_concave_triangulation_area() {
         "triangulation covers area {covered_area}, but the polygon area is 3"
     );
 }
+
+/// A zero-row `face` element declares no faces, so the vertices are still a point cloud.
+#[test]
+fn point_cloud_with_empty_face_element_stays_a_point_cloud() {
+    for encoding in ["ascii", "binary_little_endian", "binary_big_endian"] {
+        let big = encoding == "binary_big_endian";
+        let vertex_header = "element vertex 3\n\
+             property float x\nproperty float y\nproperty float z\n";
+        let without_faces = format!("ply\nformat {encoding} 1.0\n{vertex_header}end_header\n");
+        let with_empty_faces = format!(
+            "ply\nformat {encoding} 1.0\n{vertex_header}\
+             element face 0\nproperty list uchar int vertex_indices\nend_header\n"
+        );
+        let mut data = Vec::new();
+        for p in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+            if encoding == "ascii" {
+                data.extend_from_slice(format!("{} {} {}\n", p[0], p[1], p[2]).as_bytes());
+            } else {
+                for component in p {
+                    data.extend_from_slice(&if big {
+                        component.to_be_bytes()
+                    } else {
+                        component.to_le_bytes()
+                    });
+                }
+            }
+        }
+        let mut bare = without_faces.into_bytes();
+        bare.extend_from_slice(&data);
+        let mut declared = with_empty_faces.into_bytes();
+        declared.extend_from_slice(&data);
+
+        let bare_mesh = read(&bare).expect("point cloud without faces");
+        let declared_mesh = read(&declared).expect("point cloud with an empty face element");
+        assert!(
+            bare_mesh.is_point_cloud(),
+            "{encoding}: baseline point cloud"
+        );
+        assert_eq!(declared_mesh.vertices().len(), 3, "{encoding}");
+        assert!(
+            declared_mesh.is_point_cloud(),
+            "{encoding}: a zero-row face element must not turn the points into an empty surface"
+        );
+    }
+}
+
+#[test]
+fn ply_deferred_face_rows_are_covered_by_the_estimate() {
+    const FACES: usize = 200_000;
+    let mut bytes = format!(
+        "ply\nformat ascii 1.0\nelement face {FACES}\n\
+         property list uchar int vertex_indices\n\
+         element vertex 1\n\
+         property float x\nproperty float y\nproperty float z\nend_header\n"
+    )
+    .into_bytes();
+    for _ in 0..FACES {
+        bytes.extend_from_slice(b"0\n");
+    }
+    bytes.extend_from_slice(b"0 0 0\n");
+
+    let mesh = read(&bytes).expect("a face-before-vertex PLY is read");
+    assert_eq!(mesh.vertices().len(), 1);
+    assert_eq!(mesh.triangle_count(), 0);
+
+    let estimate =
+        crate::support::memory::estimate_file_peak_bytes(crate::probe::FormatKind::Ply, &bytes, 0)
+            .expect("the crafted PLY fits the import estimate");
+    let buffered_rows = u64::try_from(FACES).expect("face count fits")
+        * u64::try_from(std::mem::size_of::<FaceRow>()).expect("row size fits");
+    let held_bytes = u64::try_from(bytes.len()).expect("length fits");
+    assert!(
+        estimate >= held_bytes + buffered_rows,
+        "estimate {estimate} does not cover the held file plus {FACES} buffered rows \
+         ({buffered_rows} bytes)"
+    );
+}

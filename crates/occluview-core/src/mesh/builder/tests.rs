@@ -271,3 +271,20 @@ fn byte_charges_match_the_vertex_and_index_layouts() {
         "the index charge must track the index width"
     );
 }
+
+#[test]
+fn point_cloud_builder_keeps_the_stated_unit() {
+    let mut builder = MeshBuilder::new()
+        .with_millimeters_per_unit(1000.0)
+        .as_point_cloud();
+    builder.push_vertex(Vertex::at(Vec3::ZERO));
+    builder.push_vertex(Vertex::at(Vec3::new(0.001, 0.0, 0.0)));
+    let mesh = builder
+        .build()
+        .expect("a point cloud has no indices to validate");
+    assert!(mesh.is_point_cloud());
+    assert!(
+        !mesh.is_in_millimeters(),
+        "with_millimeters_per_unit(1000.0) states that one coordinate unit is 1000 mm"
+    );
+}

@@ -2,7 +2,7 @@
 
 use eframe::egui;
 
-use super::SettingsAction;
+use super::{SettingsAction, keep_focused_visible};
 use crate::desktop::update_notice::{UpdateCheckStatus, update_failure_text};
 use crate::i18n::LocaleManager;
 use crate::i18n::message_id;
@@ -22,7 +22,7 @@ pub(super) fn update_row(
                 status,
                 UpdateCheckStatus::Disabled | UpdateCheckStatus::Checking
             );
-            if ui
+            let check = ui
                 .add_enabled(
                     enabled,
                     egui::Button::new(locale.tr(message_id!("settings-check-now"))),
@@ -32,9 +32,9 @@ pub(super) fn update_row(
                         locale.tr(message_id!("settings-check-disabled-hint"))
                     }
                     _ => locale.tr(message_id!("settings-check-busy-hint")),
-                })
-                .clicked()
-            {
+                });
+            keep_focused_visible(ui, &check);
+            if check.clicked() {
                 *action = Some(SettingsAction::CheckForUpdates);
             }
             ui.add_space(metrics::SPACE_XS);

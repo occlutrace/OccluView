@@ -298,7 +298,7 @@ impl SceneContext<'_> {
         if pressed {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
         }
-        if down && motion.length_sq() > f32::EPSILON {
+        if down && !pressed && motion.length_sq() > f32::EPSILON {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = true;
         }
         if !response.secondary_clicked()

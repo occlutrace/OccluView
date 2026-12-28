@@ -224,7 +224,7 @@ fn per_call_probe(subject: &support::Mesh, antagonist: &support::Mesh) -> Vec<f3
                 .nearest(point, SEARCH_RADIUS_MM)
                 .map_or(NO_CONTACT_MM, |hit| {
                     let delta = point - hit.point;
-                    let signed = delta.dot(hit.normal);
+                    let signed = delta.dot(hit.pseudo_normal);
                     if signed < -penetration_eps {
                         return signed as f32;
                     }
@@ -518,5 +518,37 @@ fn a_small_gap_gate_does_not_hide_deeper_penetration() {
     assert_eq!(
         measured.diagnostics.subject_penetrating,
         u32::try_from(subject.vertex_count()).unwrap()
+    );
+}
+
+/// Two faces of a 90 degree ridge share the edge A-B; one subject vertex sits inside
+/// the solid, straight back from that edge.
+#[test]
+fn penetration_projects_onto_the_closest_feature_normal() {
+    let antagonist = support::Mesh::new(
+        &[
+            [0.0, 0.0, 0.0], // A, shared by both faces
+            [1.0, 0.0, 0.0], // B, shared by both faces
+            [1.0, 1.0, 0.0], // z = 0 face, normal +z
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0], // y = 0 face, normal +y
+            [1.0, 0.0, 1.0],
+        ],
+        &[0, 1, 2, 0, 2, 3, 0, 4, 5, 0, 5, 1],
+    );
+    let subject = support::Mesh::new(&[[0.5, -0.1, -0.1]], &[]);
+
+    let measured = field(&subject, &antagonist);
+    let value = measured.subject_signed_mm[0];
+
+    // Hand calculation: the closest point on the ridge is (0.5, 0, 0) on the shared
+    // edge A-B, so delta = (0, -0.1, -0.1). The closest feature is that edge, whose
+    // pseudonormal is the normalized sum of the two face normals, (0, 1, 1) / sqrt(2).
+    // delta . pseudonormal = (-0.1 - 0.1) / sqrt(2) = -0.1414213562 mm.
+    // Projecting onto the winning triangle's face normal, (0, 0, 1), gives -0.1 mm.
+    assert!(
+        (f64::from(value) + 0.141_421_36).abs() < 1e-5,
+        "a vertex inside a 90 degree ridge reads {value} mm, not the -0.1414 mm \
+         normal-projected depth along the edge the vertex is closest to"
     );
 }

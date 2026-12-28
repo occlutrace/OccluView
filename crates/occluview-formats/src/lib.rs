@@ -56,6 +56,7 @@ impl MeshShading {
 
 pub use error::FormatError;
 pub use probe::{FormatKind, probe};
+pub use read::read_regular_file;
 pub use support::memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
 pub use write::glb::write_textured_glb;
 pub use write::{

@@ -427,3 +427,88 @@ fn accepted_point_fit_requests_a_repaint_for_the_idle_loop() {
         "accepting a background fit must schedule a frame without pointer input"
     );
 }
+
+/// A stationary right-click is still a click when the pointer reached the click point
+/// in the same frame as the press; arrival motion must not suppress the undo.
+#[test]
+fn stationary_right_click_undoes_the_last_arrow_after_pointer_motion() {
+    let mut app = test_app("align-undo-after-pointer-move");
+    let mut scene = named_scene("moving", 0.0);
+    let moving = scene.meshes()[0].id();
+    let fixed = push_named_layer(&mut scene, "fixed", 5.0);
+    app.workspace.scenes[0].document.scene = Some(scene.into());
+    let ctx = app.ui.repaint_ctx.clone();
+    {
+        let mut context = app.active_context().expect("live test scene");
+        context.tools.align.tool.arm();
+        context.tools.align.tool.imply_pair(&[moving, fixed]);
+        context.tools.align.tool.click(AlignPoint {
+            layer: moving,
+            local: Vec3::ZERO,
+            normal: Vec3::Z,
+        });
+        context.tools.align.tool.click(AlignPoint {
+            layer: fixed,
+            local: Vec3::ZERO,
+            normal: Vec3::Z,
+        });
+        assert_eq!(
+            context.tools.align.tool.pairs().len(),
+            1,
+            "fixture: one arrow is placed before the right-click"
+        );
+    }
+
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
+    let earlier = egui::pos2(120.0, 120.0);
+    let clicked_at = egui::pos2(140.0, 140.0);
+    let viewport = egui::Id::new("align-undo-viewport");
+    let secondary = |pos: egui::Pos2, pressed: bool| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Secondary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut consumed_on_click = None;
+    for events in [
+        vec![egui::Event::PointerMoved(earlier)],
+        vec![
+            egui::Event::MouseMoved(egui::vec2(20.0, 20.0)),
+            egui::Event::PointerMoved(clicked_at),
+            secondary(clicked_at, true),
+        ],
+        vec![secondary(clicked_at, false)],
+    ] {
+        ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events,
+                focused: true,
+                ..Default::default()
+            },
+            |ui| {
+                let response = ui.interact(screen, viewport, egui::Sense::click());
+                let frame_ctx = ui.ctx().clone();
+                let mut context = app.active_context().expect("live test scene");
+                let consumed = context.handle_align_undo_click(&response, &frame_ctx);
+                if response.secondary_clicked() {
+                    consumed_on_click = Some(consumed);
+                }
+            },
+        )
+        .drop_without_applying_deltas();
+    }
+    assert!(
+        consumed_on_click.is_some(),
+        "fixture: pressing and releasing at one point is a secondary click"
+    );
+    assert_eq!(
+        consumed_on_click,
+        Some(true),
+        "a stationary right-click must consume the click and undo the last arrow"
+    );
+    assert!(
+        app.workspace.scenes[0].tools.align.tool.pairs().is_empty(),
+        "the last arrow must be removed by a stationary right-click"
+    );
+}

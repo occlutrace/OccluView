@@ -83,7 +83,7 @@ struct SidecarDocument {
 /// Load the preference; any problem falls back to `Auto` with a diagnostic.
 pub(super) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDiagnostic>) {
     let path = state_dir.join(SIDECAR_FILE);
-    let bytes = match std::fs::read(&path) {
+    let bytes = match occluview_formats::read_regular_file(&path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return (UiLanguagePreference::Auto, None);

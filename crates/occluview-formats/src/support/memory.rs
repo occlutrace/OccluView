@@ -22,7 +22,9 @@ pub(crate) fn estimate_file_peak_bytes(
             input_growth.max(source_bytes.saturating_add(declared))
         }
         FormatKind::Obj => crate::obj::estimate_peak_bytes(bytes),
-        FormatKind::Off => source_bytes.saturating_mul(geometry_limit.saturating_add(2)),
+        FormatKind::Off => source_bytes
+            .saturating_mul(geometry_limit.saturating_add(2))
+            .saturating_add(crate::off::triangulation_workspace_bytes(bytes)),
         FormatKind::Gltf => crate::gltf::estimate_peak_bytes(bytes, reserved_bytes)?,
 
         FormatKind::Threemf => source_bytes,
@@ -182,6 +184,45 @@ fn hex_nibble(byte: u8) -> Option<u8> {
 
 fn byte_count(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
+}
+
+fn min_non_zero_capacity<T>() -> usize {
+    let size = std::mem::size_of::<T>();
+    if size == 1 {
+        8
+    } else if size <= 1024 {
+        4
+    } else {
+        1
+    }
+}
+
+/// Capacity of a new `Vec<T>` after pushing `items` values one at a time.
+pub(crate) fn vec_capacity_for_pushes<T>(items: usize) -> usize {
+    vec_capacity_from::<T>(0, items)
+}
+
+/// Capacity of a `Vec<T>` created with `initial_capacity` after pushing `items` values.
+pub(crate) fn vec_capacity_from<T>(initial_capacity: usize, items: usize) -> usize {
+    let min = min_non_zero_capacity::<T>();
+    let mut capacity = initial_capacity;
+    while capacity < items {
+        let required = capacity.saturating_add(1);
+        capacity = capacity.saturating_mul(2).max(required).max(min);
+    }
+    capacity
+}
+
+/// Capacity of a `Vec<T>` after reserving room for `items` values at once.
+pub(crate) fn vec_capacity_to_hold<T>(capacity: usize, items: usize) -> usize {
+    if items <= capacity {
+        capacity
+    } else {
+        capacity
+            .saturating_mul(2)
+            .max(items)
+            .max(min_non_zero_capacity::<T>())
+    }
 }
 
 #[cfg(test)]

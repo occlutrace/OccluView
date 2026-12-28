@@ -11,7 +11,7 @@ use super::{Mesh, Vertex, next_mesh_geometry_id};
 
 impl Mesh {
     /// Rebuild from new geometry with authored normals kept and fresh ids; keeps the name,
-    /// the UV flag, and the texture when UVs are present.
+    /// the unit, the UV flag, and the texture when UVs are present.
     #[must_use]
     pub fn with_sculpted_geometry(&self, vertices: Vec<Vertex>, indices: Vec<u32>) -> Option<Self> {
         if indices.is_empty() {
@@ -19,6 +19,7 @@ impl Mesh {
         }
         let mut mesh =
             Self::new_preserving_sculpt_normals(self.name.clone(), vertices, indices).ok()?;
+        mesh.inherit_unit(self);
         mesh.has_uvs |= self.has_uvs;
         mesh.uvs_declared = self.uvs_declared;
         if mesh.has_uvs

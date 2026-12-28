@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::f32::consts::TAU;
 use std::sync::Arc;
 
-use glam::Vec3;
+use glam::{Affine3A, Mat3, Vec3};
 
 use occluview_core::{
     CoreError, Mesh, Scene, SceneMesh, ScenePickHit, SourceUnit, UnitInterpretation, Vertex,
@@ -224,7 +224,8 @@ fn close_holes_applies_healing_only_changes_in_menu_and_batch() -> Result<(), Co
         scene.add(SceneMesh::new(mesh));
         let request = request(&scene, 0, LayerContextAction::CloseHoles);
         let selection = FaceSelection::new(vec![true; 5]);
-        let close_result = close_holes_in_mesh(&scene.meshes()[0].mesh, &selection, None)?;
+        let close_result =
+            close_holes_in_mesh(&scene.meshes()[0].mesh, &selection, None, Mat3::IDENTITY)?;
         assert_eq!(close_result.report.filled_holes, 0);
         assert_eq!(close_result.report.removed_triangles, 1);
         assert!(close_result.report.skipped_damaged_rims > 0);
@@ -398,4 +399,42 @@ fn mesh_editor_close_holes_treats_confirmed_meters_like_millimeters() {
     assert_eq!(meter_report.skipped_border_rims, 0);
     assert_eq!(meter_report.output_triangles, mm_report.output_triangles);
     assert_eq!(meter_boundary, mm_boundary);
+}
+
+#[test]
+fn close_holes_limit_uses_layer_placement_scale() {
+    let Some(mut scene) = scene_with_a_tube() else {
+        panic!("the tube fixture must build; a test that returns here asserts nothing");
+    };
+    // The same millimeter tube, placed at one tenth its size: the world rims are
+    // 0.1 * 24.49 mm = 2.449 mm and 0.1 * 3.06 mm = 0.306 mm.
+    scene.meshes_mut()[0].transform = Affine3A::from_scale(Vec3::splat(0.1));
+    let layer_id = scene.meshes()[0].id();
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    let entry = scene.meshes()[0].clone();
+    assert!(edit_mode.begin_face_selection(&entry, &scene));
+    assert!(edit_mode.select_all_faces());
+
+    let outcome = apply_visible_selected_face_mesh_edit_action_with_limit(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::CloseHoles,
+        Some(1.0),
+    )
+    .expect("close holes must run");
+    let report = outcome
+        .holes
+        .into_iter()
+        .find(|(id, _)| *id == layer_id)
+        .expect("the edited layer must report its rims")
+        .1;
+
+    assert_eq!(
+        report.filled_holes, 1,
+        "the 0.306 mm world rim is under the 1 mm cap and must close"
+    );
+    assert_eq!(
+        report.skipped_oversize_rims, 1,
+        "the 2.449 mm world rim exceeds the 1 mm cap and must stay open"
+    );
 }

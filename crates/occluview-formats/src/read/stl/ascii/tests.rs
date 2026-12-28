@@ -172,3 +172,23 @@ endsolid x\n";
         assert_eq!(vertex.normal, [0.0, 0.0, 1.0]);
     }
 }
+
+#[test]
+fn ascii_stl_solid_section_table_is_covered_by_the_estimate() {
+    const SECTIONS: usize = 100_000;
+    let text = "solid\n".repeat(SECTIONS);
+    let bytes = text.as_bytes();
+    assert!(looks_like_ascii(bytes));
+    assert_eq!(solid_sections(&text).len(), SECTIONS);
+    assert!(crate::stl::read(bytes).is_err());
+
+    let estimate = crate::stl::estimate_peak_bytes(bytes).expect("ASCII STL estimate");
+    let table = u64::try_from(SECTIONS).expect("section count fits")
+        * u64::try_from(std::mem::size_of::<&str>()).expect("slice size fits");
+    let held_bytes = u64::try_from(bytes.len()).expect("length fits");
+    assert!(
+        estimate >= held_bytes + table,
+        "estimate {estimate} does not cover the held file plus the solid section table \
+         ({table} bytes)"
+    );
+}

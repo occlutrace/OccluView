@@ -164,6 +164,7 @@ pub(in crate::app::settings) fn settings_popup(
                     rect.height() - trigger.rect.bottom() - SETTINGS_SCROLL_TRIGGER_RESERVE
                 });
             egui::ScrollArea::vertical()
+                .animated(false)
                 .max_height(scroll_budget.max(SETTINGS_SCROLL_MIN_HEIGHT))
                 .show(ui, |ui| {
                     ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
@@ -194,6 +195,15 @@ pub(in crate::app::settings) fn settings_popup(
         popup.inner
     } else {
         None
+    }
+}
+
+/// Scrolls a newly focused control vertically into view when the settings viewport clips it.
+fn keep_focused_visible(ui: &egui::Ui, response: &egui::Response) {
+    let clip = ui.clip_rect();
+    let clipped = response.rect.top() < clip.top() || response.rect.bottom() > clip.bottom();
+    if response.gained_focus() && clipped {
+        response.scroll_to_me(Some(egui::Align::Center));
     }
 }
 

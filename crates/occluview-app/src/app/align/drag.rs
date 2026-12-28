@@ -315,7 +315,8 @@ impl SceneContext<'_> {
         let Some(pose) = pose else {
             return;
         };
-        self.document.unsaved_drag_pose = Some(pose) != started_at;
+        self.document
+            .set_unsaved_drag_pose(Some(pose) != started_at);
     }
 
     /// Commit the open drag as one history step; false if nothing changed or history refused.

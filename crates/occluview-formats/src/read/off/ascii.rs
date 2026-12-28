@@ -4,7 +4,7 @@ use glam::Vec3;
 
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-use super::bounded_capacity;
+use super::{add_face_workspace, bounded_capacity};
 use crate::error::FormatError;
 use crate::support::polygon::FaceTriangulator;
 
@@ -121,6 +121,59 @@ fn read_ascii_faces(
         triangulator.push_face(builder, &idxs, "OFF (ascii)", 0)?;
     }
     Ok(())
+}
+
+pub(super) fn triangulation_workspace_bytes(bytes: &[u8]) -> u64 {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return 0;
+    };
+    let mut lines = text.lines();
+    let Ok((v_count, f_count)) = read_ascii_counts(bytes.len(), &mut lines) else {
+        return 0;
+    };
+    let mut lexer = Lexer::new(lines, bytes.len());
+    for _ in 0..v_count {
+        for _ in 0..3 {
+            if lexer.next_token().is_err() {
+                return 0;
+            }
+        }
+    }
+    let mut workspace = 0_u64;
+    let mut points_capacity = 0_usize;
+    let mut triangles_capacity = 0_usize;
+    for _ in 0..f_count {
+        let Ok(n_raw) = lexer.next_u32() else {
+            break;
+        };
+        let corners = n_raw as usize;
+        for _ in 0..corners {
+            if lexer.next_token().is_err() {
+                return workspace;
+            }
+        }
+        if lexer.consume_face_color().is_err() {
+            return workspace;
+        }
+        if corners < 3 {
+            continue;
+        }
+        let index_initial = bounded_capacity::<u32>(corners, bytes.len());
+        points_capacity =
+            crate::support::memory::vec_capacity_to_hold::<Vec3>(points_capacity, corners);
+        triangles_capacity = crate::support::memory::vec_capacity_to_hold::<[usize; 3]>(
+            triangles_capacity,
+            corners.saturating_sub(2),
+        );
+        add_face_workspace(
+            &mut workspace,
+            corners,
+            index_initial,
+            points_capacity,
+            triangles_capacity,
+        );
+    }
+    workspace
 }
 
 struct Lexer<'a> {

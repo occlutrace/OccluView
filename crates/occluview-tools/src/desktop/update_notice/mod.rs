@@ -86,7 +86,8 @@ fn skipped_version_path() -> Option<PathBuf> {
 
 fn load_skipped_version() -> Option<String> {
     let path = skipped_version_path()?;
-    let text = std::fs::read_to_string(path).ok()?;
+    let bytes = occluview_formats::read_regular_file(&path).ok()?;
+    let text = String::from_utf8(bytes).ok()?;
     let trimmed = text.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_string())
 }

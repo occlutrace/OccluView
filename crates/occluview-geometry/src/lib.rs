@@ -231,6 +231,16 @@ pub fn accumulate_smooth_normals(
 /// coordinates resolve.
 const MIN_PLANE_SIN_SQ: f64 = 1e-12;
 
+/// Power of two at or below `magnitude`, the smallest normal for subnormal input, and `1.0`
+/// for zero or non-finite input.
+fn binary_scale(magnitude: f64) -> f64 {
+    if !magnitude.is_finite() || magnitude <= 0.0 {
+        return 1.0;
+    }
+    let exponent = ((magnitude.to_bits() >> 52) & 0x7ff).max(1);
+    f64::from_bits(exponent << 52)
+}
+
 /// Barycentric weights of the projection of `point` onto the plane of triangle `(a, b, c)`,
 /// all in one frame. Returns `None` for non-finite input or a triangle without a usable plane:
 /// the squared sine of its largest corner angle is at most `1e-12`. The verdict does not
@@ -241,12 +251,14 @@ pub fn triangle_barycentric_weights(point: DVec3, triangle: [DVec3; 3]) -> Optio
         return None;
     }
     let [a, b, c] = triangle;
+    // Scaling by a power of two keeps the threshold and cross product in range without rounding.
+    let scale = binary_scale((b - a).abs().max_element().max((c - a).abs().max_element()));
     // Work from the corner opposite the longest edge: it has the largest angle, so its two edges
     // carry the least rounding and the same sine comes out for every vertex order.
     let opposite = [
-        (c - b).length_squared(),
-        (a - c).length_squared(),
-        (b - a).length_squared(),
+        ((c - b) / scale).length_squared(),
+        ((a - c) / scale).length_squared(),
+        ((b - a) / scale).length_squared(),
     ];
     let anchor = if opposite[0] >= opposite[1] && opposite[0] >= opposite[2] {
         0
@@ -256,9 +268,9 @@ pub fn triangle_barycentric_weights(point: DVec3, triangle: [DVec3; 3]) -> Optio
         2
     };
     let (next, last) = ((anchor + 1) % 3, (anchor + 2) % 3);
-    let v0 = triangle[next] - triangle[anchor];
-    let v1 = triangle[last] - triangle[anchor];
-    let v2 = point - triangle[anchor];
+    let v0 = (triangle[next] - triangle[anchor]) / scale;
+    let v1 = (triangle[last] - triangle[anchor]) / scale;
+    let v2 = (point - triangle[anchor]) / scale;
     // The rounding error of a cross product grows with one over the sine of the angle; the Gram
     // determinant `d00 * d11 - d01 * d01` loses digits with the sine squared.
     let normal = v0.cross(v1);
@@ -301,15 +313,19 @@ pub fn closest_feature_on_triangle(
 ) -> (DVec3, ClosestTriangleFeature) {
     use ClosestTriangleFeature::{Corner, Edge, Face};
 
-    let ab = b - a;
-    let ac = c - a;
-    let ap = point - a;
+    // Power-of-two scaling keeps the region products in range without changing any ratio.
+    let to_b = b - a;
+    let to_c = c - a;
+    let scale = binary_scale(to_b.abs().max_element().max(to_c.abs().max_element()));
+    let ab = to_b / scale;
+    let ac = to_c / scale;
+    let ap = (point - a) / scale;
     let d1 = ab.dot(ap);
     let d2 = ac.dot(ap);
     if d1 <= 0.0 && d2 <= 0.0 {
         return (a, Corner(0));
     }
-    let bp = point - b;
+    let bp = (point - b) / scale;
     let d3 = ab.dot(bp);
     let d4 = ac.dot(bp);
     let vc = d1 * d4 - d3 * d2;
@@ -319,11 +335,11 @@ pub fn closest_feature_on_triangle(
     if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
         let denominator = d1 - d3;
         if denominator > 0.0 {
-            return (a + ab * (d1 / denominator), Edge(0));
+            return (a + to_b * (d1 / denominator), Edge(0));
         }
         return (a, Corner(0));
     }
-    let cp = point - c;
+    let cp = (point - c) / scale;
     let d5 = ab.dot(cp);
     let d6 = ac.dot(cp);
     if d6 >= 0.0 && d5 <= d6 {
@@ -333,7 +349,7 @@ pub fn closest_feature_on_triangle(
     if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
         let denominator = d2 - d6;
         if denominator > 0.0 {
-            return (a + ac * (d2 / denominator), Edge(2));
+            return (a + to_c * (d2 / denominator), Edge(2));
         }
         return (a, Corner(0));
     }
@@ -350,7 +366,7 @@ pub fn closest_feature_on_triangle(
     // without a usable plane it is off by less than the width of the triangle.
     match triangle_barycentric_weights(point, [a, b, c]) {
         Some(weights) if weights.iter().all(|weight| *weight >= 0.0) => {
-            (a + ab * weights[1] + ac * weights[2], Face)
+            (a + to_b * weights[1] + to_c * weights[2], Face)
         }
         _ => closest_feature_on_edges(point, [a, b, c]),
     }

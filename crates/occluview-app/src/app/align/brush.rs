@@ -298,7 +298,7 @@ impl SceneContext<'_> {
         let emptied = command == MaskCommand::MarkAutomatic
             && reached_sides
                 .iter()
-                .any(|(_, outcome)| outcome.marked == 0 && outcome.vertex_count > 0);
+                .all(|(_, outcome)| outcome.marked == 0 && outcome.vertex_count > 0);
         if emptied {
             let reason = self.ui.locale.tr(message_id!("align-mask-automatic-empty"));
             self.tools.align.status = Some(reason.clone());

@@ -1,6 +1,7 @@
 //! One selection action applied to every layer with a visible face selection as
 //! a single undo step; a refused or failed plan leaves the scene unchanged.
 
+use glam::Mat3;
 use occluview_core::{CoreError, Mesh, Scene, SceneMesh, SceneMeshId};
 use occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
 use occluview_mesh_edit::{FaceSelection, MeshEditReport, selected_connected_components_in_mesh};
@@ -385,7 +386,12 @@ fn apply_visible_close_holes(
                 SelectionBatchRefusal::StaleSelection,
             ));
         }
-        let repaired = close_holes_in_mesh(&source.mesh, &selection, close_holes_limit_mm)?;
+        let repaired = close_holes_in_mesh(
+            &source.mesh,
+            &selection,
+            close_holes_limit_mm,
+            Mat3::from(source.transform.matrix3),
+        )?;
         holes.push((layer_id, repaired.report.clone()));
         if close_holes_changes_content(&repaired.report) {
             planned.push(PlannedEdit::Replace {

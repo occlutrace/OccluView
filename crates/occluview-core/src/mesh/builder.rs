@@ -195,7 +195,9 @@ impl MeshBuilder {
             return Err(error);
         }
         let mut mesh = if self.force_point_cloud {
-            Mesh::point_cloud(self.name, self.vertices)
+            let mut mesh = Mesh::point_cloud(self.name, self.vertices);
+            mesh.mm_per_unit = self.mm_per_unit.unwrap_or(1.0);
+            mesh
         } else {
             build(self.name, self.vertices, self.indices)?
         };
