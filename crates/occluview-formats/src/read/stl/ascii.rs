@@ -197,7 +197,7 @@ pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     }
     let sections = solid_section_count(text);
     let table = crate::support::memory::vec_capacity_for_pushes::<&str>(sections)
-        .saturating_mul(std::mem::size_of::<&str>());
+        .saturating_mul(size_of::<&str>());
     Ok(base.saturating_add(u64::try_from(table).unwrap_or(u64::MAX)))
 }
 

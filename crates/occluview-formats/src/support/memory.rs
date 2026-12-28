@@ -187,7 +187,7 @@ fn byte_count(value: usize) -> u64 {
 }
 
 fn min_non_zero_capacity<T>() -> usize {
-    let size = std::mem::size_of::<T>();
+    let size = size_of::<T>();
     if size == 1 {
         8
     } else if size <= 1024 {
