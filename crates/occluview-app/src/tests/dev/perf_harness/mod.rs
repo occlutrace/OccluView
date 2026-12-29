@@ -76,7 +76,7 @@ fn grid_mesh(rows: usize, cols: usize, spacing_mm: f32) -> Mesh {
 
 fn session_for(mesh: &Mesh) -> SculptSession {
     let entry = SceneMesh::new(mesh.clone());
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh), 1.0).expect("prepare");
+    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh)).expect("prepare");
     SculptSession {
         layer_id: entry.id(),
         topology_id: mesh.topology_id(),

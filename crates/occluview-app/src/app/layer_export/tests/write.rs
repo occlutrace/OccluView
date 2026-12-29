@@ -7,6 +7,11 @@
 
 use super::*;
 
+/// A destination the dialog returned whole, so writing replaces what is there.
+fn confirmed_target(path: &Path) -> ExportTarget {
+    ExportTarget::from_dialog(path.to_path_buf(), MeshWriteFormat::StlBinary)
+}
+
 #[test]
 fn write_layer_export_writes_requested_layer_without_mutating_scene() -> Result<()> {
     let scene = exportable_scene()?;
@@ -17,7 +22,12 @@ fn write_layer_export_writes_requested_layer_without_mutating_scene() -> Result<
         action: LayerContextAction::ExportLayer,
     };
 
-    let report = write_layer_export_to_path(&scene, request, &path, &LocaleManager::for_tests())?;
+    let (_, report) = write_layer_export_to_path(
+        &scene,
+        request,
+        &confirmed_target(&path),
+        &LocaleManager::for_tests(),
+    )?;
 
     assert_eq!(report.format, MeshWriteFormat::PlyBinaryLittleEndian);
     assert!(path.exists());
@@ -36,15 +46,19 @@ fn write_layer_export_rejects_stale_layer_identity() -> Result<()> {
         action: LayerContextAction::ExportLayer,
     };
 
-    let error =
-        match write_layer_export_to_path(&scene, request, &path, &LocaleManager::for_tests()) {
-            Ok(report) => {
-                return Err(anyhow::anyhow!(
-                    "stale layer export unexpectedly succeeded: {report:?}"
-                ));
-            }
-            Err(error) => error,
-        };
+    let error = match write_layer_export_to_path(
+        &scene,
+        request,
+        &confirmed_target(&path),
+        &LocaleManager::for_tests(),
+    ) {
+        Ok(report) => {
+            return Err(anyhow::anyhow!(
+                "stale layer export unexpectedly succeeded: {report:?}"
+            ));
+        }
+        Err(error) => error,
+    };
 
     assert!(
         error
@@ -68,7 +82,7 @@ fn write_layer_export_reports_a_missing_layer_at_the_largest_index_without_overf
     let error = match write_layer_export_to_path(
         &scene,
         request,
-        &temp_file("ply"),
+        &confirmed_target(&temp_file("ply")),
         &LocaleManager::for_tests(),
     ) {
         Ok(report) => {
@@ -107,8 +121,13 @@ fn write_layer_export_refuses_an_edited_mesh_without_triangles() -> Result<()> {
     };
 
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 0);
-    let error = write_layer_export_to_path(&scene, request, &path, &LocaleManager::for_tests())
-        .expect_err("an STL without triangles is refused");
+    let error = write_layer_export_to_path(
+        &scene,
+        request,
+        &confirmed_target(&path),
+        &LocaleManager::for_tests(),
+    )
+    .expect_err("an STL without triangles is refused");
     assert!(
         format!("{error:#}").contains("at least one triangle"),
         "the refusal names the cause: {error:#}"
@@ -138,7 +157,12 @@ fn an_exported_layer_lands_on_disk_in_the_pose_the_operator_sees() -> Result<()>
             layer_id: scene.meshes()[0].id(),
             action: LayerContextAction::ExportLayer,
         };
-        write_layer_export_to_path(&scene, request, &path, &LocaleManager::for_tests())?;
+        write_layer_export_to_path(
+            &scene,
+            request,
+            &confirmed_target(&path),
+            &LocaleManager::for_tests(),
+        )?;
 
         let read_back = occluview_formats::dispatch::read_file(&path)
             .map_err(|error| anyhow::anyhow!("reading back {extension}: {error}"))?;
@@ -183,5 +207,34 @@ fn the_export_reports_whether_the_scan_had_been_moved() -> Result<()> {
         !moved_from_source(&scene, missing_index),
         "a layer that is not there cannot be reported as moved"
     );
+    Ok(())
+}
+
+#[test]
+fn an_extension_added_after_the_dialog_never_replaces_a_file() -> Result<()> {
+    let directory = temp_file("dir");
+    std::fs::create_dir_all(&directory)?;
+    let existing = directory.join("scan.stl");
+    std::fs::write(&existing, b"keep me")?;
+    // The dialog may have asked about this one and been told to replace it; it is another file.
+    let other = directory.join("scan");
+    std::fs::write(&other, b"not a mesh")?;
+    let mesh = (*exportable_scene()?.meshes()[0].mesh).clone();
+    let format = MeshWriteFormat::StlBinary;
+
+    // The dialog confirmed "scan", which did not exist; ".stl" is added after it.
+    let target = ExportTarget::from_dialog(directory.join("scan"), format);
+    let (written, _) = target.write(&mesh, format, &LocaleManager::for_tests())?;
+    assert_eq!(std::fs::read(&existing)?, b"keep me");
+    assert_eq!(written, directory.join("scan (2).stl"));
+    assert_eq!(std::fs::read(&other)?, b"not a mesh");
+
+    // The dialog asked about a name it returned whole, so that one is replaced.
+    let confirmed = ExportTarget::from_dialog(existing.clone(), format);
+    let (written, _) = confirmed.write(&mesh, format, &LocaleManager::for_tests())?;
+    assert_eq!(written, existing);
+    assert_ne!(std::fs::read(&existing)?, b"keep me");
+
+    drop(std::fs::remove_dir_all(directory));
     Ok(())
 }

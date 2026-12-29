@@ -400,3 +400,97 @@ fn every_group_renders_across_states_without_panicking() {
         });
     }
 }
+
+fn tab_press() -> egui::Event {
+    egui::Event::Key {
+        key: egui::Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+/// `theme::window` keeps egui's native title bar, whose drag strip takes keyboard focus and draws
+/// no focus of its own (`theme::ring_window_title`); every other tool window rings it, so
+/// `overlay::show` must too.
+#[test]
+fn title_bar_tab_stop_shows_a_focus_ring() {
+    use crate::ui::theme::{ThemeTokens, metrics};
+
+    fn frame(
+        ctx: &egui::Context,
+        state: &MeshEditorPanelState,
+        events: Vec<egui::Event>,
+    ) -> egui::FullOutput {
+        let viewport = panel_viewport();
+        ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                focused: true,
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                // The 3D view is not a Tab stop, so only the floating window takes focus.
+                ui.allocate_rect(viewport, egui::Sense::hover());
+                let _ = super::show(
+                    ui.ctx(),
+                    SceneKey::INITIAL,
+                    viewport,
+                    state.clone(),
+                    &LocaleManager::for_tests(),
+                );
+            },
+        )
+    }
+
+    let ctx = egui::Context::default();
+    let state = MeshEditorPanelState::default();
+    let mut title_stops = 0;
+    for step in 0..24 {
+        let events = if step < 2 {
+            Vec::new()
+        } else {
+            vec![tab_press()]
+        };
+        let mut output = frame(&ctx, &state, events);
+        output.textures_delta.clear();
+        let Some(stop) = ctx
+            .memory(egui::Memory::focused)
+            .and_then(|id| ctx.read_response(id))
+        else {
+            continue;
+        };
+        let window = ctx
+            .memory(|memory| {
+                memory.area_rect(scoped_id("occluview_mesh_editor_window", SceneKey::INITIAL))
+            })
+            .expect("the mesh editor window was laid out");
+        let title_band_end = window.top() + metrics::WINDOW_TITLE_BAND_PX;
+        let center = stop.rect.center();
+        if center.y >= title_band_end || center.x < window.left() || center.x > window.right() {
+            continue;
+        }
+        title_stops += 1;
+        let accent = ThemeTokens::from_context(&ctx).accent();
+        let ringed = output.shapes.iter().any(|clipped| match &clipped.shape {
+            egui::Shape::Rect(rect) => {
+                rect.rect.center().y < title_band_end
+                    && rect.stroke.color == accent
+                    && (rect.stroke.width - metrics::FOCUS_STROKE_PX).abs() <= 0.01
+                    && rect.fill == egui::Color32::TRANSPARENT
+            }
+            _ => false,
+        });
+        assert!(
+            ringed,
+            "the focused title bar stop at {:?} shows no focus ring",
+            stop.rect
+        );
+    }
+    assert!(
+        title_stops > 0,
+        "Tab never reached the window title strip in 24 presses"
+    );
+}

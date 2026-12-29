@@ -8,8 +8,8 @@ Rank: 2
 
 ## Dependencies and boundaries
 
-- Runtime dependencies: `occluview-geometry`, `glam`, and `rayon`. The geometry
-  leaf is the only workspace crate dependency.
+- Runtime dependencies: `occluview-geometry`, `occluview-i18n`, `glam`, and
+  `rayon`.
 - Inputs are triangle soups in world coordinates, in millimeters. Triangle
   winding sets the opposing surface normal.
 - Positive values are Euclidean gaps; negative values are local normal-projected

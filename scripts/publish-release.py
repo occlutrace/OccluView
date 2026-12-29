@@ -34,6 +34,8 @@ PLATFORM_PACKAGES = {
 MACOS_PLATFORM = "macos-aarch64"
 MACOS_PACKAGE = "OccluView-macOS-AppleSilicon.pkg"
 
+# Suffix of an asset moved aside while its successor is uploaded.
+PREVIOUS_SUFFIX = ".previous"
 KEPT_INSTALLERS = (
     "OccluView-Windows-Setup.msi",
     "OccluView-Windows-Portable.zip",
@@ -272,6 +274,54 @@ def upload_assets(upload_url: str, assets_dir: Path, names: list[str], kept: set
         )
 
 
+def rename_asset(repo: str, asset_id: int, name: str) -> None:
+    api(repo, f"releases/assets/{asset_id}", "PATCH", {"name": name})
+
+
+def settle_leftovers(repo: str, assets: list[dict[str, Any]]) -> None:
+    """Finish what an interrupted swap left: put back a file that has no successor."""
+    present = {asset["name"] for asset in assets}
+    for asset in assets:
+        name = asset["name"]
+        if not name.endswith(PREVIOUS_SUFFIX):
+            continue
+        original = name.removesuffix(PREVIOUS_SUFFIX)
+        if original in present:
+            api(repo, f"releases/assets/{asset['id']}", "DELETE")
+        else:
+            rename_asset(repo, asset["id"], original)
+            present.add(original)
+
+
+def replace_published_assets(
+    repo: str, release: dict[str, Any], assets_dir: Path, names: list[str], kept: set[str]
+) -> None:
+    """Swap the files of a release for new ones, putting the old ones back if a step fails.
+
+    A published release is what installed copies update from, so it never stands without
+    its manifest: old files are only moved aside until every new one is up.
+    """
+    path = f"releases/{release['id']}"
+    settle_leftovers(repo, release["assets"])
+    old = [asset for asset in api(repo, path)["assets"] if asset["name"] not in kept]
+    moved: list[dict[str, Any]] = []
+    try:
+        for asset in old:
+            rename_asset(repo, asset["id"], asset["name"] + PREVIOUS_SUFFIX)
+            moved.append(asset)
+        upload_assets(release["upload_url"], assets_dir, names, kept)
+    except BaseException:
+        before = {asset["id"] for asset in old}
+        for asset in api(repo, path)["assets"]:
+            if asset["id"] not in before and asset["name"] not in kept:
+                api(repo, f"releases/assets/{asset['id']}", "DELETE")
+        for asset in moved:
+            rename_asset(repo, asset["id"], asset["name"])
+        raise
+    for asset in old:
+        api(repo, f"releases/assets/{asset['id']}", "DELETE")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True)
@@ -315,9 +365,6 @@ def main() -> None:
                 "PATCH",
                 {"name": f"OccluView {args.tag}", "body": notes},
             )
-            for asset in release["assets"]:
-                if asset["name"] not in kept:
-                    api(target.repo, f"releases/assets/{asset['id']}", "DELETE")
         else:
             release = api(
                 target.repo,
@@ -332,7 +379,7 @@ def main() -> None:
                 },
             )
         validate_source(target.repo, release, target.tag, target.source_sha, republish)
-        upload_assets(release["upload_url"], args.assets_dir, names, kept)
+        replace_published_assets(target.repo, release, args.assets_dir, names, kept)
 
     if release is None:
         raise SystemExit("No draft exists for this release; hand off its source first.")

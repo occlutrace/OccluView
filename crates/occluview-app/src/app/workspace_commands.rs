@@ -557,6 +557,7 @@ impl SceneContext<'_> {
         let mut close = false;
         egui::Popup::from_toggle_button_response(&trigger)
             .id(scenes_popup_id())
+            .sense(crate::ui::theme::SURFACE_SENSE)
             .align(egui::RectAlign::BOTTOM_START)
             .align_alternatives(&[])
             .gap(metrics::SPACE_XS)

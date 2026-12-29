@@ -351,6 +351,33 @@ fn zoom_at_cursor_holds_after_an_extreme_pan() {
 }
 
 #[test]
+fn set_thickness_ignores_off_plane_input() {
+    let placed = SliceCam {
+        focus: Vec3::ZERO,
+        normal: Vec3::Z,
+        half_extent: 8.0,
+    };
+    let mut ruler = CutRuler::default();
+    let off_plane_entry = Vec3::new(0.0, 0.0, 5.0);
+    let off_plane_exit = Vec3::new(2.0, 0.0, 5.0);
+
+    ruler.set_thickness(off_plane_entry, off_plane_exit, 2.0, placed);
+
+    assert_eq!(
+        ruler.thickness_probe(),
+        None,
+        "a wall mark whose entry/exit lie off the section plane must be ignored"
+    );
+    let on_plane_entry = Vec3::new(0.0, 0.0, 0.0);
+    let on_plane_exit = Vec3::new(2.0, 0.0, 0.0);
+    ruler.set_thickness(on_plane_entry, on_plane_exit, 2.0, placed);
+    assert!(
+        ruler.thickness_probe().is_some(),
+        "a mark on the section plane must still be stored"
+    );
+}
+
+#[test]
 fn invalid_points_or_cameras_cannot_corrupt_the_ruler() {
     let valid = cam(Vec3::Z, 8.0);
     let mut ruler = CutRuler::default();
@@ -361,9 +388,11 @@ fn invalid_points_or_cameras_cannot_corrupt_the_ruler() {
     assert_eq!(ruler.anchors().len(), 2);
     assert_eq!(ruler.distance_mm(), before);
 
-    ruler.set_thickness(Vec3::ZERO, Vec3::Y, 2.0, valid);
-    ruler.set_thickness(Vec3::ZERO, Vec3::Y, f32::NAN, valid);
-    ruler.set_thickness(Vec3::ZERO, Vec3::NAN, 2.0, valid);
+    let entry = valid.focus;
+    let exit = valid.focus + Vec3::Y;
+    ruler.set_thickness(entry, exit, 2.0, valid);
+    ruler.set_thickness(entry, exit, f32::NAN, valid);
+    ruler.set_thickness(entry, Vec3::NAN, 2.0, valid);
     assert_eq!(ruler.thickness_reading_mm(), Some(2.0));
 
     let broken = SliceCam {

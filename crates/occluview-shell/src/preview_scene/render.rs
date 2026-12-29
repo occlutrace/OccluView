@@ -1,6 +1,7 @@
 //! Preview scene GPU preparation and rendering for the preview pane.
 
 use std::sync::Mutex;
+use std::time::Instant;
 
 use glam::{Mat4, Vec3};
 use occluview_core::{Camera, Scene, SceneMesh};
@@ -11,6 +12,7 @@ use occluview_render::{
 use occluview_thumbnail::render_thumb::DEFAULT_THUMBNAIL_TIMEOUT;
 
 use crate::ShellError;
+use crate::offscreen_factory::lock_by;
 
 use super::PreviewSceneState;
 
@@ -54,9 +56,9 @@ impl PreviewSceneState {
     ) -> Result<Vec<u8>, ShellError> {
         #[cfg(test)]
         let _guard = occluview_core::test_support::acquire_render_test_guard("shell");
-        let _render = PREVIEW_RENDER_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // One deadline covers the turn to draw and the frame itself.
+        let deadline = Instant::now() + DEFAULT_THUMBNAIL_TIMEOUT;
+        let _render = lock_by(&PREVIEW_RENDER_LOCK, deadline)?;
 
         let width = size_px[0].max(1);
         let height = size_px[1].max(1);
@@ -76,7 +78,7 @@ impl PreviewSceneState {
                 size_px: [width, height],
                 background,
             },
-            RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT),
+            RenderDeadline::after(deadline.saturating_duration_since(Instant::now())),
         ))
         .inspect_err(|_| {
             crate::offscreen_factory::discard_shared_shell_offscreen(&self.offscreen);

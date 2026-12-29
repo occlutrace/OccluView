@@ -36,6 +36,22 @@ fn ambiguous_layer() -> SceneMesh {
     SceneMesh::new(mesh).with_import_units(UnitInterpretation::ambiguous_gltf())
 }
 
+fn scaled_copy(vertices: &[Vertex], factor: f32) -> Vec<Vertex> {
+    vertices
+        .iter()
+        .map(|vertex| Vertex {
+            position: vertex.position.map(|coordinate| coordinate * factor),
+            ..*vertex
+        })
+        .collect()
+}
+
+fn assert_layer_geometry(layer: &SceneMesh, pose: Affine3A, vertices: &[Vertex], size: Vec3) {
+    assert_eq!(layer.transform, pose);
+    assert_eq!(layer.mesh.vertices(), vertices);
+    assert_eq!(layer.mesh.bbox().size(), size);
+}
+
 #[test]
 fn explicit_units_preserve_placement_and_restore_through_history() {
     let mut app = test_app("explicit-layer-units");
@@ -44,7 +60,10 @@ fn explicit_units_preserve_placement_and_restore_through_history() {
         ambiguous_layer().with_transform(Affine3A::from_translation(Vec3::new(7.0, 8.0, 9.0)));
     let id = layer.id();
     let original_pose = layer.transform;
+    let original_mesh = layer.mesh.as_ref().clone();
     let original_bounds = layer.import_bbox();
+    let scaled_vertices = scaled_copy(original_mesh.vertices(), 1000.0);
+    let scaled_size = original_mesh.bbox().size() * 1000.0;
     let preview = CoreBridgeSplitResult {
         part_a: layer.mesh.as_ref().clone(),
         part_b: layer.mesh.as_ref().clone(),
@@ -69,13 +88,18 @@ fn explicit_units_preserve_placement_and_restore_through_history() {
             .scene_changed
     );
     let confirmed = &scene.meshes()[0];
-    assert_eq!(confirmed.transform.translation, original_pose.translation);
+    assert_layer_geometry(confirmed, original_pose, &scaled_vertices, scaled_size);
     assert_eq!(confirmed.import_bbox(), original_bounds);
     assert_eq!(
         confirmed.import_units().confidence,
         UnitConfidence::ConfirmedByOperator
     );
-    assert_eq!(scene.meshes()[1].transform, confirmed.transform);
+    assert_layer_geometry(
+        &scene.meshes()[1],
+        original_pose,
+        &scaled_vertices,
+        scaled_size,
+    );
     assert_eq!(scene.meshes()[1].import_units(), confirmed.import_units());
     assert_eq!(
         scene.meshes()[2].import_units().confidence,
@@ -87,7 +111,7 @@ fn explicit_units_preserve_placement_and_restore_through_history() {
             .confirm_layer_units(&mut scene, request)
             .scene_changed
     );
-    assert_eq!(scene.meshes()[0].transform, pose);
+    assert_layer_geometry(&scene.meshes()[0], pose, &scaled_vertices, scaled_size);
     assert!(context.document.unsaved_edit_layer_ids.contains(&id));
     assert!(
         context
@@ -95,27 +119,56 @@ fn explicit_units_preserve_placement_and_restore_through_history() {
             .unsaved_edit_layer_ids
             .contains(&sibling_id)
     );
-    assert_unit_decision_undo_redo(&mut context, &scene, id, pose, original_pose);
+    assert_unit_decision_undo_redo(
+        &mut context,
+        &scene,
+        UnitDecisionStates {
+            id,
+            pose,
+            original_pose,
+            original_mesh: &original_mesh,
+        },
+    );
+}
+
+struct UnitDecisionStates<'a> {
+    id: SceneMeshId,
+    pose: Affine3A,
+    original_pose: Affine3A,
+    original_mesh: &'a Mesh,
 }
 
 fn assert_unit_decision_undo_redo(
     context: &mut SceneContext<'_>,
     scene: &Scene,
-    id: SceneMeshId,
-    pose: Affine3A,
-    original_pose: Affine3A,
+    states: UnitDecisionStates<'_>,
 ) {
-    let StructuralHistoryStep::Restored(restored) =
-        context.document.edit_mode.undo_last_scene_edit(scene, id)
+    let original_size = states.original_mesh.bbox().size();
+    let scaled_vertices = scaled_copy(states.original_mesh.vertices(), 1000.0);
+    let scaled_size = original_size * 1000.0;
+    let StructuralHistoryStep::Restored(restored) = context
+        .document
+        .edit_mode
+        .undo_last_scene_edit(scene, states.id)
     else {
         panic!("unit decision must be undoable");
     };
-    assert_eq!(restored.meshes()[0].transform, original_pose);
+    assert_eq!(restored.meshes()[0].transform, states.original_pose);
+    assert_eq!(
+        restored.meshes()[0].mesh.vertices(),
+        states.original_mesh.vertices()
+    );
+    assert_eq!(restored.meshes()[0].mesh.bbox().size(), original_size);
     assert_eq!(
         restored.meshes()[0].import_units().confidence,
         UnitConfidence::Ambiguous
     );
-    assert_eq!(restored.meshes()[1].transform, original_pose);
+    assert_eq!(restored.meshes()[1].transform, states.original_pose);
+    assert_eq!(
+        restored.meshes()[1].mesh.vertices(),
+        states.original_mesh.vertices()
+    );
+    assert_eq!(restored.meshes()[1].mesh.bbox().size(), original_size);
     assert_eq!(
         restored.meshes()[1].import_units().confidence,
         UnitConfidence::Ambiguous
@@ -123,11 +176,22 @@ fn assert_unit_decision_undo_redo(
     let StructuralHistoryStep::Restored(redone) = context
         .document
         .edit_mode
-        .redo_last_scene_edit(&restored, id)
+        .redo_last_scene_edit(&restored, states.id)
     else {
         panic!("unit decision must be redoable");
     };
-    assert_eq!(redone.meshes()[0].transform, pose);
+    assert_eq!(redone.meshes()[0].transform, states.pose);
+    assert_eq!(
+        redone.meshes()[0].mesh.vertices(),
+        scaled_vertices.as_slice()
+    );
+    assert_eq!(redone.meshes()[0].mesh.bbox().size(), scaled_size);
+    assert_eq!(redone.meshes()[1].transform, states.pose);
+    assert_eq!(
+        redone.meshes()[1].mesh.vertices(),
+        scaled_vertices.as_slice()
+    );
+    assert_eq!(redone.meshes()[1].mesh.bbox().size(), scaled_size);
     assert_eq!(
         redone.meshes()[0].import_units().confidence,
         UnitConfidence::ConfirmedByOperator

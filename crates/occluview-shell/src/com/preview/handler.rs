@@ -310,7 +310,10 @@ impl PreviewHandler {
                     if !self.source.borrow().is_current(activation) {
                         return Err(source_changed_error());
                     }
-                    scene_state = Some(state_result?);
+                    // The renderer may only be busy or lost: keep the stream for a retry.
+                    let mut source = self.source.borrow_mut();
+                    scene_state =
+                        Some(source.keep_unless_loaded(stream, activation, state_result)?);
                 }
                 StreamRead::OverCap { byte_len } => {
                     oversize = Some(byte_len);

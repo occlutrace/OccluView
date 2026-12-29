@@ -13,8 +13,8 @@ Rank: 4
 - The crate owns the accessible custom controls, chip and toggle buttons, modal
   surfaces, icon rasterization, palette tokens, scale bar math, interaction hint
   catalog, Fluent locale manager, and shared presentation settings enums.
-- `build.rs` validates English Fluent catalog key parity and generates the
-  `message_id!` macro from the shared `occluview-i18n` catalogs.
+- `build.rs` parses the shared `occluview-i18n` catalogs once to check key parity
+  against English and generate the `message_id!` macro.
 - Belongs here: presentation primitives and localized UI text shared by app UI
   surfaces; the vendored icon set lives under `assets/icons/`.
 - Must not live here: app state, panels, scene or workspace controllers, platform

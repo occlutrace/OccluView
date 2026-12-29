@@ -3,7 +3,7 @@
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-use super::bounded_capacity;
+use super::{add_face_workspace, bounded_capacity};
 use crate::error::FormatError;
 use crate::support::polygon::triangulate;
 
@@ -165,4 +165,64 @@ fn read_f32_be(b: &[u8], off: &mut usize) -> Result<f32, FormatError> {
         })?;
     *off += 4;
     crate::finite_coordinate(f32::from_be_bytes(arr), "OFF (binary)", *off - 4)
+}
+
+pub(super) fn triangulation_workspace_bytes(bytes: &[u8]) -> u64 {
+    let Ok((v_count, f_count, mut cur)) = parse_binary_header(bytes) else {
+        return 0;
+    };
+    let Some(vertex_bytes) = v_count.checked_mul(3).and_then(|n| n.checked_mul(4)) else {
+        return 0;
+    };
+    if skip_bytes(bytes, &mut cur, vertex_bytes).is_err() {
+        return 0;
+    }
+    let mut workspace = 0_u64;
+    let mut points_capacity = 0_usize;
+    let mut triangles_capacity = 0_usize;
+    for _ in 0..f_count {
+        let Ok(corners) = read_count(bytes, &mut cur) else {
+            break;
+        };
+        let index_initial = if corners >= 3 {
+            bounded_capacity::<u32>(corners, bytes.len().saturating_sub(cur))
+        } else {
+            0
+        };
+        if skip_bytes(bytes, &mut cur, corners.saturating_mul(4)).is_err() {
+            break;
+        }
+        let Ok(color_components) = read_count(bytes, &mut cur) else {
+            break;
+        };
+        if skip_bytes(bytes, &mut cur, color_components.saturating_mul(4)).is_err() {
+            break;
+        }
+        if corners < 3 {
+            continue;
+        }
+        points_capacity =
+            crate::support::memory::vec_capacity_to_hold::<Vec3>(points_capacity, corners);
+        triangles_capacity = crate::support::memory::vec_capacity_to_hold::<[usize; 3]>(
+            triangles_capacity,
+            corners.saturating_sub(2),
+        );
+        add_face_workspace(
+            &mut workspace,
+            corners,
+            index_initial,
+            points_capacity,
+            triangles_capacity,
+        );
+    }
+    workspace
+}
+
+fn skip_bytes(bytes: &[u8], cur: &mut usize, count: usize) -> Result<(), ()> {
+    let end = (*cur).checked_add(count).ok_or(())?;
+    if end > bytes.len() {
+        return Err(());
+    }
+    *cur = end;
+    Ok(())
 }

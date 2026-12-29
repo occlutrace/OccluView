@@ -182,7 +182,7 @@ fn show_panel_frame(
     input: &LayerPanelRequest<'_>,
     changes: &mut LayerOverlayChanges,
 ) {
-    let collapsing_state = layer_list_collapsing_state(ui.ctx());
+    let mut collapsing_state = layer_list_collapsing_state(ui.ctx());
     let expanded = collapsing_state.is_open();
     let overlay_rect =
         layout::layer_overlay_rect_for_state(viewport_rect, input.scene.meshes().len(), expanded);
@@ -194,20 +194,17 @@ fn show_panel_frame(
             ui.set_min_width(overlay_inner_width);
             ui.set_max_width(overlay_inner_width);
             let title = input.locale.tr(message_id!("layers-title"));
-            let (toggle_response, _, _) = collapsing_state
-                .show_header(ui, |ui| {
-                    show_header(ui, input.scene.meshes().len(), input.locale);
-                })
-                .body_unindented(|ui| {
-                    show_header_separator(ui, overlay_inner_width);
-                    show_layer_list(
-                        ui,
-                        overlay_rect.height(),
-                        overlay_inner_width,
-                        input,
-                        changes,
-                    );
-                });
+            let toggle_response = show_header_row(ui, &mut collapsing_state, input);
+            collapsing_state.show_body_unindented(ui, |ui| {
+                show_header_separator(ui, overlay_inner_width);
+                show_layer_list(
+                    ui,
+                    overlay_rect.height(),
+                    overlay_inner_width,
+                    input,
+                    changes,
+                );
+            });
             accessibility::button(&toggle_response, &title, true, Some(expanded));
             show_scene_footer_section(
                 ui,
@@ -218,6 +215,24 @@ fn show_panel_frame(
             );
         });
     });
+}
+
+/// The toggle triangle and the panel title, on one line.
+fn show_header_row(
+    ui: &mut egui::Ui,
+    state: &mut egui::collapsing_header::CollapsingState,
+    input: &LayerPanelRequest<'_>,
+) -> egui::Response {
+    ui.horizontal(|ui| {
+        let spacing = ui.spacing().item_spacing.x;
+        // The toggle takes the full indent width, as egui's own header does.
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let toggle = state.show_toggle_button(ui, theme::paint_disclosure_icon);
+        ui.spacing_mut().item_spacing.x = spacing;
+        show_header(ui, input.scene.meshes().len(), input.locale);
+        toggle
+    })
+    .inner
 }
 
 fn show_layer_list(
@@ -449,3 +464,6 @@ fn show_header_separator(ui: &mut egui::Ui, inner_width: f32) {
     );
     ui.add_space(metrics::SPACE_XS);
 }
+
+#[cfg(test)]
+mod tests;

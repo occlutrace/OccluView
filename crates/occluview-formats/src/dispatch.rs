@@ -10,7 +10,7 @@ pub use crate::read::{
     FileBytes, IMPORT_BATCH_BUDGET_BYTES, IMPORT_PARALLELISM, MAX_IMPORT_BYTES, OpenedFileBytes,
     read_file, read_file_bytes, read_file_bytes_with_limit, read_file_loaded,
     read_file_loaded_shaded, read_file_loaded_shaded_with_limit, read_file_shaded, read_files,
-    read_files_with_memory_budget, read_opened_file_bytes_with_limit,
+    read_files_with_formats, read_files_with_memory_budget, read_opened_file_bytes_with_limit,
 };
 use crate::support::memory::{
     check_estimate, estimate_companion_peak_bytes, estimate_file_peak_bytes,

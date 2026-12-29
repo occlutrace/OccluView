@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use glam::Mat3;
 use occluview_core::{CoreError, Mesh, Scene};
 use occluview_mesh_edit::{
     CoreMeshEditResult, FaceSelection, MeshEditOptions, MeshEditReport,
@@ -42,10 +43,8 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
         return LayerContextApply::default();
     };
 
-    let selection = if matches!(
-        request.action,
-        LayerContextAction::CloseHoles | LayerContextAction::InvertNormals
-    ) {
+    // Close Holes fills around the marked faces; Invert Normals flips the whole layer.
+    let selection = if request.action == LayerContextAction::CloseHoles {
         app.document
             .edit_mode
             .selected_faces_for_layer(request.layer_id)
@@ -140,7 +139,12 @@ pub(super) fn apply_layer_mesh_edit(
             let Some(selection) = selection else {
                 return Ok((LayerContextApply::default(), None));
             };
-            close_holes_in_mesh(&entry.mesh, selection, None)?
+            close_holes_in_mesh(
+                &entry.mesh,
+                selection,
+                None,
+                Mat3::from(entry.transform.matrix3),
+            )?
         }
         LayerContextAction::InvertNormals => invert_mesh_orientation(&entry.mesh, selection)?,
         _ => return Ok((LayerContextApply::default(), None)),
@@ -173,15 +177,18 @@ pub(super) fn close_holes_in_mesh(
     mesh: &Mesh,
     selection: &FaceSelection,
     rim_limit: Option<f32>,
+    units_to_mm: Mat3,
 ) -> Result<CoreMeshEditResult, CoreError> {
-    fill_selected_holes_in_mesh(mesh, selection, close_holes_options(rim_limit))
+    fill_selected_holes_in_mesh(mesh, selection, close_holes_options(rim_limit, units_to_mm))
 }
 
-/// Close Holes options: compacts output and heals cut rims; `rim_limit` is in mesh units.
-fn close_holes_options(rim_limit: Option<f32>) -> MeshEditOptions {
+/// Close Holes options: compacts output and heals cut rims; `rim_limit` caps the rim
+/// perimeter in millimeters measured through `units_to_mm`.
+fn close_holes_options(rim_limit: Option<f32>, units_to_mm: Mat3) -> MeshEditOptions {
     MeshEditOptions {
         compact_vertices: true,
         max_rim_perimeter_mm: rim_limit,
+        units_to_mm,
         // Heal jagged cut rims before capping.
         heal_boundary_rims: true,
         ..MeshEditOptions::default()

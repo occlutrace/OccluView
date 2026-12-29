@@ -93,6 +93,16 @@ class ManualVerificationWorkflowTests(unittest.TestCase):
                 for step in toolchains:
                     self.assertIn("clippy", step_components(step))
 
+    def test_the_installer_that_ships_is_built_and_exercised(self):
+        # A release MSI takes its shell DLL from the pinned revision, so testing the
+        # diagnostic build alone never loads the DLL users get.
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        steps = parse_steps(parse_jobs(workflow)["windows-preview-package"])
+        commands = "\n".join(step_run(step) for step in steps)
+        self.assertIn("build-msi.ps1 -Configuration release", commands)
+        tested = r"test-msi-lifecycle\.ps1 -MsiPath \$release\.FullName(?! -Diag)"
+        self.assertRegex(commands, tested)
+
 
 if __name__ == "__main__":
     unittest.main()

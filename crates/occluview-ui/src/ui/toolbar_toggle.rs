@@ -195,14 +195,13 @@ fn paint_toggle_background(
             tokens.accent().gamma_multiply(TOGGLE_HOVER_FILL_OPACITY),
         );
     }
-    if response.has_focus() {
-        painter.rect_stroke(
-            rect,
-            metrics::RADIUS_CELL_PX,
-            egui::Stroke::new(metrics::FOCUS_STROKE_PX, tokens.accent()),
-            egui::StrokeKind::Inside,
-        );
-    }
+    theme::paint_focus_ring(
+        painter,
+        response,
+        rect,
+        metrics::RADIUS_CELL_PX,
+        tokens.accent(),
+    );
 }
 
 #[cfg(test)]

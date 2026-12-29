@@ -6,6 +6,10 @@
     expect(clippy::float_cmp, reason = "unit tests compare exact values")
 )]
 
+/// Surface queries one rayon task takes at least. Smaller splits cost more than they save, and each
+/// one lets a waiting worker stack another task on its own.
+const MIN_QUERIES_PER_TASK: usize = 256;
+
 mod confidence;
 mod deviation;
 mod deviation_display;

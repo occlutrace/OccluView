@@ -13,6 +13,15 @@ pub(in crate::render_thumb) enum ThumbnailJobProgress<T> {
     Finished(T),
 }
 
+/// Sends a job's `Finished` verdict; a missing receiver is ignored.
+pub(in crate::render_thumb) fn send_thumbnail_job_finished<T>(
+    progress: &mpsc::SyncSender<ThumbnailJobProgress<T>>,
+    value: T,
+) {
+    // Receiver gone after a timeout, the finish notification is best-effort.
+    drop(progress.send(ThumbnailJobProgress::Finished(value)));
+}
+
 pub(in crate::render_thumb) enum ThumbnailJobOutcome<T> {
     Finished(T),
     /// No `Prepared` before the deadline.

@@ -13,7 +13,7 @@ use crate::align::state::AlignOverlay;
 use crate::app::OccluViewApp;
 use crate::app::align::test_support::app_with_a_pair;
 
-use super::{sparse_overlay_indices_valid, write_overlay_colors};
+use super::{sparse_overlay_indices_valid, sparse_upload, write_overlay_colors};
 
 fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &SceneMesh {
     app.workspace.scenes[0]
@@ -477,3 +477,28 @@ fn the_map_fade_is_drawn_not_written_into_the_scene() {
 }
 
 mod overlay_lifecycle;
+
+#[test]
+fn a_partial_repaint_uploads_the_stored_vertices_and_the_changed_indices() {
+    let (app, moving, _fixed) = app_with_a_pair("align-sparse-upload");
+    let mesh = Arc::clone(&layer_entry(&app, moving).mesh);
+    let mut painted = crate::align::geometry_cache::PaintedVertexCache::default();
+    let count = mesh.vertices().len();
+    let stored = painted
+        .repaint(&mesh, &vec![[1, 2, 3, 255]; count])
+        .expect("a repaint")
+        .as_ptr();
+
+    let changed = vec![[9, 9, 9, 255]; count];
+    let (vertices, indices) =
+        sparse_upload(&mut painted, &mesh, &changed, &[1]).expect("an upload");
+
+    assert_eq!(
+        vertices.as_ptr(),
+        stored,
+        "the stored array is handed on, not a copy of it"
+    );
+    assert_eq!(vertices.len(), count);
+    assert_eq!(vertices[1].color, [9, 9, 9, 255]);
+    assert_eq!(indices, [1]);
+}

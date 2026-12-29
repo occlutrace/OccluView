@@ -279,3 +279,20 @@ fn settings_changed_status_uses_the_localized_matching_term() {
         assert!(!lower.contains("matching"), "{tag}: {text}");
     }
 }
+
+#[test]
+fn spanish_and_french_repair_limit_includes_the_boundary() {
+    for (tag, exclusive) in [
+        ("es", "menores que este perímetro"),
+        ("fr", "sous ce périmètre"),
+    ] {
+        let text = Catalog::build(tag)
+            .expect("catalog builds")
+            .text("meshedit-limit-checkbox-hint")
+            .expect("message is present");
+        assert!(
+            !text.contains(exclusive),
+            "{tag}: hint excludes the boundary: {text}"
+        );
+    }
+}

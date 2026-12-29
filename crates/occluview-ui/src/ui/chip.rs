@@ -123,14 +123,7 @@ fn chip_with_accessibility(ui: &mut egui::Ui, spec: ChipSpec<'_>) -> egui::Respo
             tokens.accent().gamma_multiply(CHIP_HOVER_FILL_OPACITY),
         );
     }
-    if response.has_focus() {
-        painter.rect_stroke(
-            rect,
-            CHIP_ROUNDING,
-            egui::Stroke::new(theme::metrics::FOCUS_STROKE_PX, tokens.accent()),
-            egui::StrokeKind::Inside,
-        );
-    }
+    theme::paint_focus_ring(painter, &response, rect, CHIP_ROUNDING, tokens.accent());
     painter.rect_stroke(
         rect,
         CHIP_ROUNDING,

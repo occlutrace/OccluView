@@ -139,8 +139,7 @@ fn frame_planar(bbox: Aabb, fovy: f32, yaw: f32, pitch: f32) -> Camera {
 
     camera.focus_on(bbox.center());
     camera.set_yaw_pitch(yaw, pitch);
-    fit_orthographic_view(&mut camera, bbox, radius, fovy);
-    if camera.orthographic_height.is_finite() && camera.distance.is_finite() {
+    if fit_orthographic_view(&mut camera, bbox, radius, fovy) {
         camera
     } else {
         Camera::default()

@@ -355,3 +355,79 @@ fn a_single_complete_pair_explains_that_two_pairs_are_required() {
         "a complete first pair must be told why it cannot fit yet"
     );
 }
+
+fn tab_key() -> egui::Event {
+    egui::Event::Key {
+        key: egui::Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+/// Whether `output` holds a focus ring stroked in `ink`.
+fn has_ring(shapes: &[egui::epaint::ClippedShape], ink: egui::Color32) -> bool {
+    shapes.iter().any(|clipped| match &clipped.shape {
+        egui::Shape::Rect(rect) => {
+            rect.stroke.color == ink
+                && (rect.stroke.width - crate::ui::theme::metrics::FOCUS_STROKE_PX).abs() <= 0.01
+        }
+        _ => false,
+    })
+}
+
+#[test]
+fn a_focused_primary_align_button_shows_a_ring() {
+    let ctx = egui::Context::default();
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            focused: true,
+            events: vec![tab_key()],
+            ..Default::default()
+        },
+        |ui| {
+            super::tall_button(ui, 120.0, "Done", true);
+        },
+    );
+    output.textures_delta.clear();
+
+    let ink = crate::ui::theme::ThemeTokens::from_context(&ctx).on_accent();
+    assert!(has_ring(&output.shapes, ink), "no ring on the accent fill");
+}
+
+#[test]
+fn the_focused_orientation_header_keeps_its_triangle_visible() {
+    let ctx = egui::Context::default();
+    ctx.set_visuals(crate::ui::theme::viewer_visuals(
+        crate::settings::ThemePreference::Light,
+    ));
+    let locale = crate::i18n::LocaleManager::for_tests();
+    let mut settings = AlignSettings::default();
+    let mut reached_header = false;
+
+    // Tab walks the slider and its value before it reaches the header.
+    for _ in 0..4 {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                focused: true,
+                events: vec![tab_key()],
+                ..Default::default()
+            },
+            |ui| super::settings::matching(ui, &mut settings, true, &locale),
+        );
+        output.textures_delta.clear();
+
+        let tokens = crate::ui::theme::ThemeTokens::from_context(&ctx);
+        for clipped in &output.shapes {
+            if let egui::Shape::Path(path) = &clipped.shape
+                && path.points.len() == 3
+            {
+                assert_eq!(path.fill, tokens.text(), "the triangle left the panel ink");
+            }
+        }
+        reached_header |= has_ring(&output.shapes, tokens.accent());
+    }
+
+    assert!(reached_header, "Tab never showed focus on the header");
+}

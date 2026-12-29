@@ -55,10 +55,8 @@ impl LoadCoordinator {
         {
             active.superseded = true;
         }
-        self.queued.retain(|queued| {
-            queued.scene_key != scene_key
-                || (queued.mode == SceneLoadMode::Append && queued.requested_at > requested_at)
-        });
+        self.queued
+            .retain(|queued| queued.scene_key != scene_key || queued.requested_at > requested_at);
         if self.decoded.as_ref().is_some_and(|decoded| {
             decoded.pending.scene_key == scene_key && decoded.pending.requested_at <= requested_at
         }) {

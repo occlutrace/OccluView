@@ -10,6 +10,9 @@ mod plan;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture};
 
 use crate::error::FormatError;
+use crate::support::polygon::FaceTriangulator;
+
+use header::Element;
 
 struct FaceTexCoords {
     flip_v: bool,
@@ -60,6 +63,104 @@ impl FaceTexCoords {
     fn apply(self, builder: &mut MeshBuilder) {
         if self.keep_corners {
             builder.set_corner_uvs(&self.corners);
+        }
+    }
+}
+
+/// Destination of face rows: triangulated at once when the vertices are already read, buffered
+/// until every element is read when the header puts the faces first.
+struct FaceSink {
+    format: &'static str,
+    deferred: bool,
+    triangulator: FaceTriangulator,
+    corners: Vec<u32>,
+    coords: Vec<f32>,
+    rows: Vec<FaceRow>,
+}
+
+struct FaceRow {
+    corners: usize,
+    coords: Option<usize>,
+    offset: usize,
+}
+
+/// Face rows and their corner texcoords travel together.
+struct Faces {
+    sink: FaceSink,
+    uvs: FaceTexCoords,
+}
+
+impl Faces {
+    fn new(elements: &[Element], format: &'static str, keep_corners: bool, flip_v: bool) -> Self {
+        Self {
+            sink: FaceSink::new(elements, format),
+            uvs: FaceTexCoords::new(keep_corners, flip_v),
+        }
+    }
+
+    /// Takes one face row; `coords` is `None` when the file has no face texcoord list.
+    fn push_face(
+        &mut self,
+        builder: &mut MeshBuilder,
+        corners: &[u32],
+        coords: Option<&[f32]>,
+        offset: usize,
+    ) -> Result<(), FormatError> {
+        if self.sink.deferred {
+            self.sink.corners.extend_from_slice(corners);
+            self.sink
+                .coords
+                .extend_from_slice(coords.unwrap_or_default());
+            self.sink.rows.push(FaceRow {
+                corners: corners.len(),
+                coords: coords.map(<[f32]>::len),
+                offset,
+            });
+            return Ok(());
+        }
+        self.sink
+            .triangulator
+            .push_face(builder, corners, self.sink.format, offset)?;
+        coords.map_or(Ok(()), |coords| {
+            self.uvs
+                .face(corners, coords, self.sink.triangulator.triangles())
+        })
+    }
+
+    /// Triangulates the buffered rows in file order.
+    fn finish(&mut self, builder: &mut MeshBuilder) -> Result<(), FormatError> {
+        self.sink.deferred = false;
+        let all_corners = std::mem::take(&mut self.sink.corners);
+        let all_coords = std::mem::take(&mut self.sink.coords);
+        let (mut corners, mut coords) = (all_corners.as_slice(), all_coords.as_slice());
+        for row in std::mem::take(&mut self.sink.rows) {
+            let (face, rest) = corners.split_at(row.corners);
+            corners = rest;
+            let face_coords = row.coords.map(|count| {
+                let (own, rest) = coords.split_at(count);
+                coords = rest;
+                own
+            });
+            self.push_face(builder, face, face_coords, row.offset)?;
+        }
+        Ok(())
+    }
+
+    fn apply(self, builder: &mut MeshBuilder) {
+        self.uvs.apply(builder);
+    }
+}
+
+impl FaceSink {
+    fn new(elements: &[Element], format: &'static str) -> Self {
+        let position = |name: &str| elements.iter().position(|element| element.name == name);
+        Self {
+            format,
+            deferred: position("face") < position("vertex"),
+            triangulator: FaceTriangulator::default(),
+            corners: Vec::new(),
+            coords: Vec::new(),
+            rows: Vec::new(),
         }
     }
 }
@@ -116,6 +217,7 @@ pub(crate) fn read_admitted(
 
 pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let parsed = header::parse(bytes)?;
+    let deferred = deferred_face_memory_bytes(&parsed);
     let empty_vertex_rows = parsed.elements.iter().any(|element| {
         element.name == "vertex"
             && element.count > 0
@@ -125,9 +227,55 @@ pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> 
                 .any(|property| matches!(property, header::Property::Scalar { .. }))
     });
     if empty_vertex_rows {
-        return Ok(0);
+        return Ok(deferred);
     }
-    Ok(declared_memory_bytes(&parsed))
+    Ok(declared_memory_bytes(&parsed).saturating_add(deferred))
+}
+
+fn deferred_face_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
+    let face_position = parsed
+        .elements
+        .iter()
+        .position(|element| element.name == "face");
+    let vertex_position = parsed
+        .elements
+        .iter()
+        .position(|element| element.name == "vertex");
+    if face_position >= vertex_position {
+        return 0;
+    }
+    let declared_faces = parsed
+        .elements
+        .iter()
+        .filter(|element| element.name == "face")
+        .fold(0_usize, |total, element| {
+            total.saturating_add(element.count)
+        });
+    let row_bytes = crate::support::memory::vec_capacity_for_pushes::<FaceRow>(declared_faces)
+        .saturating_mul(size_of::<FaceRow>());
+    let has_buffered_values = parsed.elements.iter().any(|element| {
+        element.name == "face"
+            && element.properties.iter().any(|property| {
+                matches!(
+                    property,
+                    header::Property::List { name, .. }
+                        if name == "vertex_indices" || name == "texcoord"
+                )
+            })
+    });
+    let value_bytes = if has_buffered_values {
+        // Each buffered value needs at least one source byte and a growing Vec can double.
+        parsed
+            .data
+            .len()
+            .saturating_mul(2)
+            .saturating_mul(size_of::<u32>())
+    } else {
+        0
+    };
+    u64::try_from(row_bytes)
+        .unwrap_or(u64::MAX)
+        .saturating_add(u64::try_from(value_bytes).unwrap_or(u64::MAX))
 }
 
 pub(crate) fn may_have_uvs(bytes: &[u8]) -> bool {

@@ -14,8 +14,6 @@ use super::super::offscreen::OFFSCREEN_RENDER_TIMEOUT;
 use crate::app::OccluViewApp;
 use crate::app::test_support::{named_scene, test_app};
 
-const MEASURED: [u8; 4] = [220, 30, 30, 255];
-
 pub(super) fn render_frame(app: &mut OccluViewApp, ctx: &egui::Context) -> Option<Vec<u8>> {
     app.workspace.scenes[0].render.invalidation.request_redraw();
     app.active_context()
@@ -26,6 +24,25 @@ pub(super) fn render_frame(app: &mut OccluViewApp, ctx: &egui::Context) -> Optio
         .rendered
         .as_ref()
         .map(|frame| frame.pixels.clone())
+}
+
+/// Return the rendered frame; skip when no GPU initialized the offscreen path,
+/// but fail when an initialized path produced no frame.
+pub(super) fn frame_or_gpu_skip(
+    test_name: &str,
+    offscreen_initialized: bool,
+    frame: Option<Vec<u8>>,
+) -> Option<Vec<u8>> {
+    if let Some(frame) = frame {
+        return Some(frame);
+    }
+    assert!(
+        !offscreen_initialized,
+        "an initialized offscreen path must produce a frame"
+    );
+    super::gpu_skip::require_missing_adapter(&super::gpu_skip::adapter_probe());
+    occluview_core::test_support::report_gpu_test_skip(test_name, "no GPU adapter");
+    None
 }
 
 #[test]
@@ -456,62 +473,5 @@ fn an_armed_or_stroking_sculpt_brush_hides_the_selection_overlay() {
     assert!(
         !scene.selection_overlay_visible(),
         "an active sculpt stroke hides the selection overlay"
-    );
-}
-
-#[test]
-fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
-    use crate::align::state::AlignOverlay;
-
-    let mut app = test_app("offscreen-replays-measured-colours");
-    let scene = named_scene("scan", 0.0);
-    let layer = scene.meshes()[0].id();
-    app.workspace.scenes[0].document.scene = Some(scene.into());
-    let ctx = egui::Context::default();
-
-    app.workspace.scenes[0]
-        .render
-        .invalidation
-        .scene_geometry_changed();
-    let Some(scan_frame) = render_frame(&mut app, &ctx) else {
-        assert!(
-            app.workspace.scenes[0].render.offscreen.is_none(),
-            "an initialized offscreen path must produce a frame"
-        );
-        occluview_core::test_support::report_gpu_test_skip(
-            "the_offscreen_viewport_replays_overlay_vertices_after_scene_upload",
-            "no GPU adapter",
-        );
-        return;
-    };
-
-    assert!(
-        app.active_context()
-            .expect("live test scene")
-            .attach_overlay_colors(layer, vec![MEASURED; 3], AlignOverlay::Map),
-        "the map must attach to a layer whose vertex count it matches"
-    );
-    let measured_frame = render_frame(&mut app, &ctx).expect("the mapped scan must render");
-    assert_ne!(
-        measured_frame, scan_frame,
-        "the frame must actually show the measurement, or this test proves nothing"
-    );
-
-    app.workspace.scenes[0].render.prepared_scene = None;
-    app.workspace.scenes[0]
-        .render
-        .invalidation
-        .scene_geometry_changed();
-    app.workspace.scenes[0]
-        .render
-        .rendered
-        .as_mut()
-        .expect("measured frame")
-        .pixels = vec![0; measured_frame.len()];
-    let rebuilt_frame = render_frame(&mut app, &ctx).expect("the rebuilt scan must render");
-
-    assert_eq!(
-        rebuilt_frame, measured_frame,
-        "the rebuild must replay the measured colours; falling back to the scan's own colours shows the operator an unmeasured scan"
     );
 }

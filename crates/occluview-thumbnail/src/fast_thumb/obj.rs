@@ -205,7 +205,7 @@ fn sampled_obj_point_cloud(source_vertices: &[Vertex]) -> Result<Mesh, FormatErr
         }
     }
 
-    builder.build().map_err(FormatError::Core)
+    builder.build_for_preview().map_err(FormatError::Core)
 }
 
 fn obj_vertex_from_tokens<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> Option<Vertex> {

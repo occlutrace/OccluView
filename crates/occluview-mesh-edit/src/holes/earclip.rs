@@ -1,9 +1,7 @@
 //! Planar ear-clipping of one boundary loop, in local ring indices.
 
-use glam::DVec3;
-
 use crate::holes::walk::vertex_position;
-use crate::model::numeric::{basis_from_normal, narrow_f64_to_f32};
+use crate::model::numeric::project_ring_to_plane;
 use crate::{MeshEditBuffers, MeshEditError};
 
 const MAX_SMALL_EARCLIP_EDGES: usize = 64;
@@ -20,51 +18,18 @@ pub(crate) fn ear_clip_cap(
     }
     let loop_len = boundary_loop.len();
 
-    let loop_len_u16 = u16::try_from(loop_len).map_err(|_| MeshEditError::InvalidOptions {
+    u16::try_from(loop_len).map_err(|_| MeshEditError::InvalidOptions {
         reason: format!(
             "boundary loop length {loop_len} exceeds the conservative hole-filling limit"
         ),
     })?;
-    let mut centroid = DVec3::ZERO;
+    let mut points = Vec::with_capacity(loop_len);
     for &vertex_index in boundary_loop {
-        centroid += vertex_position(mesh, vertex_index)?.as_dvec3();
+        points.push(vertex_position(mesh, vertex_index)?.as_dvec3());
     }
-    centroid /= f64::from(loop_len_u16);
-
-    let mut normal = DVec3::ZERO;
-    let mut scale = 0.0_f64;
-    for index in 0..loop_len {
-        let current = vertex_position(mesh, boundary_loop[index])?.as_dvec3() - centroid;
-        scale = scale.max(current.abs().max_element());
-        let next =
-            vertex_position(mesh, boundary_loop[(index + 1) % loop_len])?.as_dvec3() - centroid;
-        normal.x += (current.y - next.y) * (current.z + next.z);
-        normal.y += (current.z - next.z) * (current.x + next.x);
-        normal.z += (current.x - next.x) * (current.y + next.y);
-    }
-
-    let normal_limit = scale * scale * scale * scale * f64::EPSILON;
-    if !normal.is_finite() || normal.length_squared() <= normal_limit {
+    let Some(projected) = project_ring_to_plane(&points, None) else {
         return Ok(Vec::new());
-    }
-    let normal = normal.normalize().as_vec3();
-    let (u, v) = basis_from_normal(normal);
-    let centroid = centroid.as_vec3();
-    let (u, v) = (u.as_dvec3(), v.as_dvec3());
-
-    let projected: Vec<[f32; 2]> = boundary_loop
-        .iter()
-        .map(|&vertex_index| {
-            let relative = vertex_position(mesh, vertex_index)
-                .map(|position| position.as_dvec3() - centroid.as_dvec3());
-            relative.map(|relative| {
-                [
-                    narrow_f64_to_f32(relative.dot(u)),
-                    narrow_f64_to_f32(relative.dot(v)),
-                ]
-            })
-        })
-        .collect::<Result<_, _>>()?;
+    };
 
     let mut cap_triangles: Vec<[usize; 3]> = Vec::new();
     let mut ring: Vec<usize> = (0..loop_len).collect();
@@ -185,49 +150,14 @@ fn linked_ring_projection(
     boundary_loop: &[usize],
 ) -> Result<Option<Vec<[f32; 2]>>, MeshEditError> {
     let loop_len = boundary_loop.len();
-    let Ok(loop_len_u16) = u16::try_from(loop_len) else {
+    if u16::try_from(loop_len).is_err() {
         return Ok(None);
-    };
-
-    let mut centroid_sum = DVec3::ZERO;
+    }
+    let mut points = Vec::with_capacity(loop_len);
     for &vertex_index in boundary_loop {
-        centroid_sum += vertex_position(mesh, vertex_index)?.as_dvec3();
+        points.push(vertex_position(mesh, vertex_index)?.as_dvec3());
     }
-    let centroid = centroid_sum / f64::from(loop_len_u16);
-
-    let mut normal = DVec3::ZERO;
-    let mut scale = 0.0_f64;
-    for index in 0..loop_len {
-        let current = vertex_position(mesh, boundary_loop[index])?.as_dvec3() - centroid;
-        scale = scale.max(current.abs().max_element());
-        let next =
-            vertex_position(mesh, boundary_loop[(index + 1) % loop_len])?.as_dvec3() - centroid;
-        normal.x += (current.y - next.y) * (current.z + next.z);
-        normal.y += (current.z - next.z) * (current.x + next.x);
-        normal.z += (current.x - next.x) * (current.y + next.y);
-    }
-    let normal_limit = scale * scale * scale * scale * f64::EPSILON;
-    if !normal.is_finite() || normal.length_squared() <= normal_limit {
-        return Ok(None);
-    }
-    let normal = normal.normalize().as_vec3();
-    let (u, v) = basis_from_normal(normal);
-    let (u, v) = (u.as_dvec3(), v.as_dvec3());
-
-    let projected: Vec<[f32; 2]> = boundary_loop
-        .iter()
-        .map(|&vertex_index| {
-            let relative =
-                vertex_position(mesh, vertex_index).map(|position| position.as_dvec3() - centroid);
-            relative.map(|relative| {
-                [
-                    narrow_f64_to_f32(relative.dot(u)),
-                    narrow_f64_to_f32(relative.dot(v)),
-                ]
-            })
-        })
-        .collect::<Result<_, _>>()?;
-    Ok(Some(projected))
+    Ok(project_ring_to_plane(&points, None))
 }
 
 struct LinkedRing {

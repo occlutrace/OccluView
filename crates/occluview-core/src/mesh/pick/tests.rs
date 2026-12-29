@@ -204,3 +204,41 @@ fn an_out_of_range_dirty_triangle_does_not_hide_the_tree_hit() {
     );
     assert!((point.z - 1.0).abs() < 1e-5, "hit at {point:?}");
 }
+
+/// Hand calculation: direction `(1e-7, 1, 0)` is already unit length to f32
+/// precision, so it crosses y = 1 at distance 1 and y = 2 at distance 2. The
+/// y = 1 triangle spans x in [1e-9, 1e-6], so the crossing point
+/// `(1e-7, 1, 0)` lies inside it and is nearer than the y = 2 triangle.
+#[test]
+fn near_parallel_ray_hits_the_nearer_triangle() {
+    fn horizontal_triangle(y: f32, xmin: f32) -> [Vertex; 3] {
+        [
+            Vertex::at(Vec3::new(xmin, y, -0.5)),
+            Vertex::at(Vec3::new(1.0e-6, y, -0.5)),
+            Vertex::at(Vec3::new(xmin, y, 0.5)),
+        ]
+    }
+
+    let mut vertices = Vec::new();
+    for _ in 0..5 {
+        vertices.extend(horizontal_triangle(1.0, 1.0e-9));
+    }
+    for _ in 0..5 {
+        vertices.extend(horizontal_triangle(2.0, 0.0));
+    }
+    let indices: Vec<u32> = (0..u32::try_from(vertices.len()).expect("index fits")).collect();
+    let mesh = Mesh::new(Some("near-parallel-ray".into()), vertices, indices).expect("valid mesh");
+
+    let (triangle, point) = mesh
+        .pick_ray_local(Vec3::ZERO, Vec3::new(1.0e-7, 1.0, 0.0), |_| true)
+        .expect("the ray crosses both triangle planes");
+
+    assert!(
+        (point - Vec3::new(1.0e-7, 1.0, 0.0)).length() < 1.0e-4,
+        "nearest hit should be the y = 1 triangle at distance 1, got triangle {triangle} at {point:?}"
+    );
+    assert!(
+        triangle < 5,
+        "the nearer triangle is one of the first five, got {triangle}"
+    );
+}

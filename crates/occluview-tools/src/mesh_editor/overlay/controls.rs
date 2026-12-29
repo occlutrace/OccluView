@@ -4,7 +4,7 @@ use eframe::egui;
 
 use crate::i18n::{LocaleManager, MessageId};
 use crate::ui::icons::AppIcon;
-use crate::ui::theme::{ThemeTokens, metrics};
+use crate::ui::theme::{RingedButton, ThemeTokens, metrics};
 
 use super::icon_cell::{self, IconCell};
 
@@ -40,19 +40,22 @@ pub(super) fn text_button(
     primary: bool,
 ) -> egui::Response {
     let tokens = ThemeTokens::from_ui(ui);
-    let button = if primary {
-        egui::Button::new(
+    let size = egui::vec2(width, metrics::MESH_EDITOR_CELL_HEIGHT_PX);
+    if primary {
+        let button = egui::Button::new(
             egui::RichText::new(label)
                 .color(tokens.on_accent())
                 .strong(),
         )
         .fill(tokens.accent())
-        .corner_radius(metrics::RADIUS_CELL_PX)
+        .corner_radius(metrics::RADIUS_CELL_PX);
+        ui.add_enabled(enabled, RingedButton::on_accent(button).min_size(size))
     } else {
-        egui::Button::new(label).corner_radius(metrics::RADIUS_CELL_PX)
+        let button = egui::Button::new(label)
+            .corner_radius(metrics::RADIUS_CELL_PX)
+            .min_size(size);
+        ui.add_enabled(enabled, button)
     }
-    .min_size(egui::vec2(width, metrics::MESH_EDITOR_CELL_HEIGHT_PX));
-    ui.add_enabled(enabled, button)
 }
 
 pub(super) fn section_heading(ui: &mut egui::Ui, locale: &LocaleManager, title_key: MessageId) {

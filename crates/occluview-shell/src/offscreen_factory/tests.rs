@@ -1,6 +1,8 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
 
-use super::{discard_shared_shell_offscreen, shared_shell_offscreen};
+use super::{answer_by, discard_shared_shell_offscreen, lock_by, shared_shell_offscreen};
+use crate::ShellError;
 
 #[test]
 fn the_shared_renderer_is_reused_until_it_is_discarded() {
@@ -20,4 +22,38 @@ fn the_shared_renderer_is_reused_until_it_is_discarded() {
         Arc::ptr_eq(&replacement, &kept),
         "a stale handle must not retire the replacement"
     );
+}
+
+#[test]
+fn a_held_render_lock_is_given_up_at_the_deadline() {
+    let lock = Arc::new(Mutex::new(()));
+    let (held, is_held) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    let holder = lock.clone();
+    let thread = std::thread::spawn(move || {
+        let _guard = holder.lock().expect("free lock");
+        held.send(()).expect("test thread waits");
+        // Bounded, so that a lock that ignores its deadline fails instead of hanging.
+        let _released_or_gave_up = released.recv_timeout(Duration::from_secs(2));
+    });
+    is_held.recv().expect("holder runs");
+
+    let waited = lock_by(&lock, Instant::now() + Duration::from_millis(50));
+    assert!(waited.is_err(), "the holder has not let go");
+    release.send(()).expect("holder waits");
+    thread.join().expect("holder ends");
+    assert!(lock_by(&lock, Instant::now() + Duration::from_millis(50)).is_ok());
+}
+
+#[test]
+fn a_renderer_that_does_not_answer_is_given_up_at_the_deadline() {
+    let (_never, unanswered) = mpsc::channel::<()>();
+    let soon = Instant::now() + Duration::from_millis(50);
+    let answer: Result<(), ShellError> = answer_by(soon, move || {
+        let _late = unanswered.recv_timeout(Duration::from_secs(2));
+        Ok(())
+    });
+    assert!(answer.is_err(), "the job takes forty times the wait");
+    let later = Instant::now() + Duration::from_secs(20);
+    assert_eq!(answer_by(later, || Ok(7)).expect("an answer in time"), 7);
 }

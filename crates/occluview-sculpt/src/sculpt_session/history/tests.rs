@@ -1,3 +1,7 @@
+use glam::DVec3;
+
+use crate::{BrushMode, DWELL_FULL_DOSE_MS, Dab};
+
 use super::*;
 
 #[test]
@@ -28,4 +32,82 @@ fn malformed_position_history_is_refused_before_any_write() {
         assert!(session.restore(&indices, &positions).is_none());
         assert_eq!(session.verts, before);
     }
+}
+
+fn history_grid() -> (Vec<f32>, Vec<u32>) {
+    let side = 5usize;
+    let spacing = 4.0f64;
+    let mut verts = Vec::with_capacity(side * side * 3);
+    for y in 0..side {
+        for x in 0..side {
+            verts.extend_from_slice(&[
+                (((x as f64) - 2.0) * spacing) as f32,
+                (((y as f64) - 2.0) * spacing) as f32,
+                0.0,
+            ]);
+        }
+    }
+    let index = |x: usize, y: usize| (y * side + x) as u32;
+    let mut tris = Vec::new();
+    for y in 0..side - 1 {
+        for x in 0..side - 1 {
+            let (a, b, c, d) = (
+                index(x, y),
+                index(x + 1, y),
+                index(x, y + 1),
+                index(x + 1, y + 1),
+            );
+            tris.extend_from_slice(&[a, b, d, a, d, c]);
+        }
+    }
+    (verts, tris)
+}
+
+#[test]
+fn restore_topo_refuses_a_stale_position_only_stroke() {
+    let (verts, tris) = history_grid();
+    let mut session = SculptSession::new(verts, tris).expect("valid grid fixture");
+
+    session.start_stroke();
+    session.set_remesh_armed(false);
+    session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+    let first = session.dab(&Dab {
+        center: DVec3::ZERO,
+        radius: 1.0,
+        strength: 0.5,
+        view: DVec3::new(0.0, 0.0, -1.0),
+        mode: BrushMode::Deposit,
+    });
+    assert!(!first.is_empty(), "the first dab must move vertices");
+    let record = session.end_stroke();
+    assert!(
+        record.journal.is_empty(),
+        "the first stroke must not record topology"
+    );
+
+    session.start_stroke();
+    session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+    let second = session.dab(&Dab {
+        center: DVec3::ZERO,
+        radius: 12.0,
+        strength: 0.1,
+        view: DVec3::new(0.0, 0.0, -1.0),
+        mode: BrushMode::Deposit,
+    });
+    assert!(!second.is_empty(), "the remeshing dab must move vertices");
+    let remesh = session.end_stroke();
+    assert!(
+        !remesh.journal.is_empty(),
+        "the second stroke must record topology"
+    );
+    assert!(
+        session.topology_revision() > record.journal.next_revision,
+        "the remeshing stroke must advance the topology revision"
+    );
+    assert!(
+        session
+            .restore_topo(&record.indices, &record.before, false, &record.journal)
+            .is_none(),
+        "a stale revision must be refused"
+    );
 }

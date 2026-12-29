@@ -153,6 +153,6 @@ impl SurfaceGridCluster {
     }
 
     pub(super) fn build(self) -> Result<Mesh, FormatError> {
-        self.builder.build().map_err(FormatError::Core)
+        self.builder.build_for_preview().map_err(FormatError::Core)
     }
 }

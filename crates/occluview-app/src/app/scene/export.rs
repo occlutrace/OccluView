@@ -1,22 +1,18 @@
 //! Whole-scene export with each visible layer's pose baked into its geometry.
 
-use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use occluview_core::{Mesh, MeshKind, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_formats::FormatError;
-use occluview_formats::write::{
-    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, write_mesh_overwrite,
-    write_mesh_to_new_file,
-};
+use occluview_formats::write::{MeshWriteFormat, MeshWriteReport};
 
 use crate::app::SceneContext;
 use crate::app::layer_export::{
-    append_mesh_export_warnings, automatic_export_format, default_layer_export_directory,
-    default_layer_export_stem, format_for_mesh_payload, layer_export_file_dialog,
-    mesh_export_format_from_path, mesh_export_warning_summary, mesh_write_extension,
-    normalize_layer_export_path, posed_mesh, representable_export_format,
-    unique_layer_export_paths,
+    ExportTarget, FreeName, append_mesh_export_warnings, automatic_export_format,
+    default_layer_export_directory, default_layer_export_stem, format_for_mesh_payload,
+    layer_export_file_dialog, mesh_export_format_from_path, mesh_export_warning_summary,
+    mesh_write_extension, posed_mesh, representable_export_format, unique_layer_export_paths,
+    write_to_free_name,
 };
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::i18n::{LocaleManager, MessageId, message_id};
@@ -71,7 +67,7 @@ impl SceneContext<'_> {
         };
         let dropped_texture = merge_drops_visible_texture(scene.as_ref());
 
-        let Some((path, format)) = self.choose_scene_export_target(&mesh) else {
+        let Some((target, format)) = self.choose_scene_export_target(&mesh) else {
             return;
         };
 
@@ -82,8 +78,8 @@ impl SceneContext<'_> {
             .filter(|entry| entry.visible)
             .map(SceneMesh::id)
             .collect();
-        match write_mesh_overwrite(&path, &mesh, format, MeshWriteOptions::default()) {
-            Ok(report) => {
+        match target.write(&mesh, format, &self.ui.locale) {
+            Ok((path, report)) => {
                 self.finish_scene_export_success(&path, &report, &written, dropped_texture);
             }
             Err(error) => {
@@ -94,7 +90,7 @@ impl SceneContext<'_> {
                         .locale
                         .tr(message_id!("export-scene-failed-details-heading")),
                     self.ui.locale.tr(message_id!("detail-path-label")),
-                    path.display(),
+                    target.path().display(),
                     self.ui.locale.tr(message_id!("detail-error-label")),
                 );
                 self.report_scene_export_failure(&detail, details);
@@ -114,7 +110,10 @@ impl SceneContext<'_> {
         self.report_scene_export_failure(&detail, details);
     }
 
-    fn choose_scene_export_target(&mut self, mesh: &Mesh) -> Option<(PathBuf, MeshWriteFormat)> {
+    fn choose_scene_export_target(
+        &mut self,
+        mesh: &Mesh,
+    ) -> Option<(ExportTarget, MeshWriteFormat)> {
         let default_format = format_for_mesh_payload(mesh);
         let extension = mesh_write_extension(default_format);
         let scene_name = self.ui.locale.tr(message_id!("workspace-scene-fallback"));
@@ -128,13 +127,13 @@ impl SceneContext<'_> {
             dialog = dialog.set_directory(directory);
         }
         let selected = dialog.save_file()?;
-        let path = normalize_layer_export_path(selected, default_format);
-        let Ok(format) = mesh_export_format_from_path(&path, &self.ui.locale) else {
+        let target = ExportTarget::from_dialog(selected, default_format);
+        let Ok(format) = mesh_export_format_from_path(target.path(), &self.ui.locale) else {
             self.scene_ui.status_message =
                 Some(self.ui.locale.tr(message_id!("export-unsupported-format")));
             return None;
         };
-        Some((path, format))
+        Some((target, format))
     }
 
     fn finish_scene_export_success(
@@ -388,59 +387,15 @@ struct LayerExportRetry<'a> {
 fn write_layer_export_new_with_retry(
     retry: LayerExportRetry<'_>,
 ) -> Result<(PathBuf, MeshWriteReport), FormatError> {
-    let LayerExportRetry {
-        initial_path,
-        directory,
-        stem,
-        format,
-        entry,
-        locale,
-    } = retry;
-    let posed = posed_mesh(entry);
-    let extension = mesh_write_extension(format);
-    let mut candidate = initial_path.to_path_buf();
-    let mut ordinal = initial_collision_ordinal(initial_path, stem, extension);
-    for _ in 0..1024 {
-        match write_mesh_to_new_file(&candidate, &posed, format, MeshWriteOptions::default()) {
-            Ok(report) => return Ok((candidate, report)),
-            Err(error) if export_path_already_exists(&error) => {
-                candidate = directory.join(format!("{stem} ({ordinal}).{extension}"));
-                ordinal = ordinal.saturating_add(1);
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    Err(FormatError::Io(Error::new(
-        ErrorKind::AlreadyExists,
-        locale.tr(message_id!("export-too-many-collisions")),
-    )))
-}
-
-/// Next suffix ordinal after the one already carried by `initial_path`, if any.
-fn initial_collision_ordinal(initial_path: &Path, stem: &str, extension: &str) -> usize {
-    let Some(file_name) = initial_path.file_name().and_then(|name| name.to_str()) else {
-        return 2;
-    };
-    let prefix = format!("{stem} (");
-    let suffix = format!(").{extension}");
-    let Some(middle) = file_name
-        .strip_prefix(&prefix)
-        .and_then(|rest| rest.strip_suffix(&suffix))
-    else {
-        return 2;
-    };
-    middle
-        .parse::<usize>()
-        .ok()
-        .and_then(|ordinal| ordinal.checked_add(1))
-        .unwrap_or(2)
-}
-
-fn export_path_already_exists(error: &FormatError) -> bool {
-    matches!(
-        error,
-        FormatError::Io(error)
-            if error.kind() == ErrorKind::AlreadyExists
+    write_to_free_name(
+        &FreeName {
+            first: retry.initial_path,
+            directory: retry.directory,
+            stem: retry.stem,
+            format: retry.format,
+        },
+        &posed_mesh(retry.entry),
+        retry.locale,
     )
 }
 
@@ -496,7 +451,7 @@ fn merged_layers(visible: &[&SceneMesh]) -> Result<Option<Mesh>, SceneMergeError
     if has_point_cloud {
         return Ok(Some(Mesh::point_cloud(name, vertices)));
     }
-    Mesh::new(name, vertices, indices)
+    Mesh::new_preserving_sculpt_normals(name, vertices, indices)
         .map(Some)
         .map_err(|_| SceneMergeError::InvalidGeometry)
 }

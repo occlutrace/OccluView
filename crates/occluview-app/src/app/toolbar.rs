@@ -291,6 +291,13 @@ impl SceneContext<'_> {
                     tokens.text_weak()
                 },
             );
+            theme::paint_focus_ring(
+                ui.painter(),
+                &response,
+                rect,
+                metrics::RADIUS_CELL_PX,
+                tokens.accent(),
+            );
             let recent_hint = self
                 .ui
                 .locale

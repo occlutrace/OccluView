@@ -905,6 +905,7 @@ align-fail-no-surface-moving = O escaneamento móvel não tem superfície útil
 align-fail-recolor = Medição descartada antes de colorir
 align-fail-unobservable = A superfície não permite um mapa de calor confiável
 align-fail-unvalidated = O melhor ajuste não foi executado — os escaneamentos são grandes demais ou a verificação demorou demais
+align-fail-incomplete = O ajuste fino não terminou. Execute-o novamente.
 align-reject-toofew = Coloque mais setas ou aproxime os escaneamentos
 align-reject-toomany = Use no máximo 128 pares de setas
 align-reject-unpaired = Complete os dois lados de cada seta

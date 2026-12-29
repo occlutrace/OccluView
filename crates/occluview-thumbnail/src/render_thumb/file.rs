@@ -10,6 +10,7 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 use crate::ThumbnailError;
 use crate::placeholder::placeholder_thumbnail;
 
+use super::concurrency::send_thumbnail_job_finished;
 use super::fallback::placeholder_for_oversize_file;
 use super::loading::{
     load_thumbnail_mesh_from_file, load_thumbnail_mesh_from_opened_file,
@@ -103,14 +104,6 @@ pub fn try_render_thumbnail_file_with_request(
     thumbnail_attempt_for_worker_outcome(outcome, request, "file")
 }
 
-fn finish(
-    progress: &std::sync::mpsc::SyncSender<ThumbnailJobProgress<ThumbnailAttempt>>,
-    attempt: ThumbnailAttempt,
-) {
-    // Receiver gone after a timeout, the finish notification is best-effort.
-    drop(progress.send(ThumbnailJobProgress::Finished(attempt)));
-}
-
 fn preflight_failure_attempt(
     error: FileThumbnailPreflightError,
     path: &Path,
@@ -179,20 +172,20 @@ pub(super) fn render_file_thumbnail_worker(
     let plan = match prepare_file_thumbnail_render(&path) {
         Ok(plan) => plan,
         Err(error) => {
-            finish(&progress, preflight_failure_attempt(error, &path, spec));
+            send_thumbnail_job_finished(&progress, preflight_failure_attempt(error, &path, spec));
             return;
         }
     };
 
     if let Some(pixels) = file_path_cache_lookup(&plan.cache_key, spec) {
-        finish(&progress, ThumbnailAttempt::Bitmap(pixels));
+        send_thumbnail_job_finished(&progress, ThumbnailAttempt::Bitmap(pixels));
         return;
     }
 
     let source = match read_thumbnail_file_source(&path, &plan.metadata, spec) {
         Ok(source) => source,
         Err(attempt) => {
-            finish(&progress, attempt);
+            send_thumbnail_job_finished(&progress, attempt);
             return;
         }
     };
@@ -201,7 +194,7 @@ pub(super) fn render_file_thumbnail_worker(
         Ok(kind) => kind,
         Err(error) => {
             let attempt = thumbnail_attempt_for_job_result(Err(error), spec, "file");
-            finish(&progress, attempt);
+            send_thumbnail_job_finished(&progress, attempt);
             return;
         }
     };
@@ -215,7 +208,7 @@ pub(super) fn render_file_thumbnail_worker(
             extension = ?path.extension(),
             "thumbnail source changed during content preparation"
         );
-        finish(&progress, ThumbnailAttempt::TransientFailure);
+        send_thumbnail_job_finished(&progress, ThumbnailAttempt::TransientFailure);
         return;
     }
 
@@ -223,7 +216,7 @@ pub(super) fn render_file_thumbnail_worker(
         && let Some(pixels) = file_content_cache_lookup(content_key, spec)
     {
         if !thumbnail_file_source_matches(&path, &source, &plan.metadata) {
-            finish(&progress, ThumbnailAttempt::TransientFailure);
+            send_thumbnail_job_finished(&progress, ThumbnailAttempt::TransientFailure);
             return;
         }
         if let Ok(mut path_cache) = thumbnail_file_cache().lock() {
@@ -234,7 +227,7 @@ pub(super) fn render_file_thumbnail_worker(
                 &pixels,
             );
         }
-        finish(&progress, ThumbnailAttempt::Bitmap(pixels));
+        send_thumbnail_job_finished(&progress, ThumbnailAttempt::Bitmap(pixels));
         return;
     }
 
@@ -260,7 +253,7 @@ pub(super) fn render_file_thumbnail_worker(
         request,
         progress.clone(),
     );
-    finish(&progress, attempt);
+    send_thumbnail_job_finished(&progress, attempt);
 }
 
 fn render_or_join_file_thumbnail(

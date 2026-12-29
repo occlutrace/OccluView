@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use manifold_csg::Manifold;
 
-use super::disjoint_set::DisjointSet;
 use super::{RobustCsgError, invalid_input, kernel_error};
+use crate::model::disjoint_set::DisjointSet;
 
 /// Union shells that overlap with positive volume; rejects inconsistent inventories.
 pub(super) fn union_overlapping_clusters(

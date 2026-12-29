@@ -445,6 +445,10 @@ jobs:
             printf 'Source SHA: [%s](%s/%s/commit/%s)\n\n' "$RELEASE_SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$RELEASE_SOURCE_SHA"
             shell_pin="$(python3 -c 'import json; print(json.load(open("dist/occluview-shell-revision.json", encoding="utf-8"))["summary"])')"
             printf 'Explorer shell: %s\n\n' "$shell_pin"
+            behind="$(python3 -c 'import json; print(json.load(open("dist/occluview-shell-revision.json", encoding="utf-8"))["commits_behind"])')"
+            if [[ "$behind" != 0 ]]; then
+              printf '%s\n\n' 'Explorer preview and thumbnail fixes made since then are in the source. They ship in a later release, after verification in Explorer.'
+            fi
             printf '%s\n' '## Downloads'
             printf '%s\n' '- **OccluView-Windows-Setup.msi** - installs the viewer and Explorer integration.'
             printf '%s\n' '- **OccluView-Windows-Portable.zip** - runs without installation.'

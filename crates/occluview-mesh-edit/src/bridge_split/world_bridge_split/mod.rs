@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use glam::{Affine3A, DAffine3, DMat3, DVec3, Vec3};
+use glam::{Affine3A, DAffine3, DMat3, DVec3, Mat3, Vec3};
 use occluview_core::{CoreError, Mesh};
 use thiserror::Error;
 
@@ -80,13 +80,22 @@ pub enum CoreBridgeSplitError {
     },
 }
 
-/// Prepare and cache placement-independent Bridge Split work; a source that normalizes to
-/// neither form returns unchanged for the surface fallback.
+/// Prepare and cache placement-independent Bridge Split work for a source stored in
+/// millimeters; a source that normalizes to neither form returns unchanged for the surface
+/// fallback.
 ///
 /// # Errors
 /// Returns a normalization error that cannot be treated as surface-split input.
 pub fn prepare_bridge_split_source(
     source: Arc<Mesh>,
+) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError> {
+    prepare_measured(source, Mat3::IDENTITY)
+}
+
+/// Prepare `source`, measuring its import rims through `units_to_mm`.
+fn prepare_measured(
+    source: Arc<Mesh>,
+    units_to_mm: Mat3,
 ) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError> {
     #[cfg(feature = "robust-csg")]
     if robust::supports(&source) {
@@ -97,7 +106,7 @@ pub fn prepare_bridge_split_source(
             });
         }
 
-        let source = match normalize_bridge_split_input_with_policy(&source, true) {
+        let source = match normalize_bridge_split_input_with_policy(&source, units_to_mm, true) {
             Ok(normalized) => normalized.map_or(source, Arc::new),
             // An open or unrepairable surface is still valid surface-split input.
             Err(CoreBridgeSplitError::Kernel(_) | CoreBridgeSplitError::Core(_)) => source,
@@ -105,7 +114,7 @@ pub fn prepare_bridge_split_source(
         };
         let robust = robust::prepare(&source).ok().map(Arc::new);
         if robust.is_none() {
-            let source = match normalized_source(Arc::clone(&source)) {
+            let source = match normalized_source(Arc::clone(&source), units_to_mm) {
                 Ok(normalized) => normalized,
                 Err(CoreBridgeSplitError::Kernel(_) | CoreBridgeSplitError::Core(_)) => source,
                 Err(error) => return Err(error),
@@ -118,7 +127,7 @@ pub fn prepare_bridge_split_source(
         return Ok(PreparedBridgeSplitSource { source, robust });
     }
 
-    let source = match normalized_source(Arc::clone(&source)) {
+    let source = match normalized_source(Arc::clone(&source), units_to_mm) {
         Ok(normalized) => normalized,
         Err(CoreBridgeSplitError::Kernel(_) | CoreBridgeSplitError::Core(_)) => source,
         Err(error) => return Err(error),
@@ -130,22 +139,27 @@ pub fn prepare_bridge_split_source(
     })
 }
 
-fn normalized_source(source: Arc<Mesh>) -> Result<Arc<Mesh>, CoreBridgeSplitError> {
-    normalize_bridge_split_input(&source).map(|normalized| normalized.map_or(source, Arc::new))
+fn normalized_source(
+    source: Arc<Mesh>,
+    units_to_mm: Mat3,
+) -> Result<Arc<Mesh>, CoreBridgeSplitError> {
+    normalize_bridge_split_input_with_policy(&source, units_to_mm, false)
+        .map(|normalized| normalized.map_or(source, Arc::new))
 }
 
-/// Prepare one imported mesh for a Bridge Split session: `Ok(None)` for healthy input,
-/// `Ok(Some(mesh))` for repaired input.
+/// Prepare one imported mesh stored in millimeters for a Bridge Split session: `Ok(None)` for
+/// healthy input, `Ok(Some(mesh))` for repaired input.
 ///
 /// # Errors
 /// Returns the validation or repair error when the input cannot be normalized to a
 /// valid split mesh.
 pub fn normalize_bridge_split_input(source: &Mesh) -> Result<Option<Mesh>, CoreBridgeSplitError> {
-    normalize_bridge_split_input_with_policy(source, false)
+    normalize_bridge_split_input_with_policy(source, Mat3::IDENTITY, false)
 }
 
 fn normalize_bridge_split_input_with_policy(
     source: &Mesh,
+    units_to_mm: Mat3,
     allow_multiple_components: bool,
 ) -> Result<Option<Mesh>, CoreBridgeSplitError> {
     let buffers = mesh_edit_buffers_from_mesh(source);
@@ -172,7 +186,7 @@ fn normalize_bridge_split_input_with_policy(
     if !repair_report_is_safe_for_bridge_split(&repaired.report) {
         return Err(input_error.into());
     }
-    let filled = fill_small_import_rims(&repaired.mesh)?;
+    let filled = fill_small_import_rims(&repaired.mesh, units_to_mm)?;
     let valid = if allow_multiple_components {
         validate_bridge_split_request(request)
             .and_then(|()| validate_bridge_split_part(&filled).map(|_| ()))
@@ -193,7 +207,8 @@ fn normalize_bridge_split_input_with_policy(
 }
 
 /// Apply a circular separator disc to one locally stored mesh; both parts come back in
-/// source-local coordinates.
+/// source-local coordinates. World space is in millimeters, so a scaled `transform` also
+/// scales the rim perimeter the import normalization may close.
 ///
 /// # Errors
 /// Returns an error on a bad request, a failed split or an unrepresentable result.
@@ -203,7 +218,8 @@ pub fn bridge_split_mesh_in_world(
     request: BridgeSplitRequest,
 ) -> Result<CoreBridgeSplitResult, CoreBridgeSplitError> {
     validate_bridge_split_request(request)?;
-    let prepared = prepare_bridge_split_source(Arc::new(source.clone()))?;
+    validate_transform(transform)?;
+    let prepared = prepare_measured(Arc::new(source.clone()), Mat3::from(transform.matrix3))?;
     bridge_split_prepared_mesh_in_world(&prepared, transform, request)
 }
 
@@ -249,6 +265,92 @@ fn bridge_split_mesh_fast(
     affine: DAffine3,
     request: BridgeSplitRequest,
 ) -> Result<CoreBridgeSplitResult, CoreBridgeSplitError> {
+    bridge_split_mesh_world(
+        source,
+        affine,
+        request,
+        WorldSplitPlan {
+            position_label: "world-relative position",
+            kernel: |centered: &MeshEditBuffers, centered_request: BridgeSplitRequest| {
+                let split = split_bridge(centered, centered_request)?;
+                Ok(SplitParts {
+                    part_a: split.part_a,
+                    part_b: split.part_b,
+                    report: split.report,
+                })
+            },
+            validate: |part_a: &MeshEditBuffers, part_b: &MeshEditBuffers| {
+                validate_restored_result(part_a, part_b, affine, request)
+            },
+        },
+    )
+}
+
+fn bridge_split_mesh_surface(
+    source: &Mesh,
+    affine: DAffine3,
+    request: BridgeSplitRequest,
+) -> Result<CoreBridgeSplitResult, CoreBridgeSplitError> {
+    bridge_split_mesh_world(
+        source,
+        affine,
+        request,
+        WorldSplitPlan {
+            position_label: "world-relative surface position",
+            kernel: |centered: &MeshEditBuffers, centered_request: BridgeSplitRequest| {
+                let split = split_bridge_surface(centered, centered_request)?;
+                Ok(SplitParts {
+                    part_a: split.part_a,
+                    part_b: split.part_b,
+                    report: split.report,
+                })
+            },
+            validate: |part_a: &MeshEditBuffers, part_b: &MeshEditBuffers| {
+                let center = request.center.as_dvec3();
+                let normal = request.normal.as_dvec3().normalize();
+                let positive_min = projected_world_min(part_a, affine, center, normal);
+                let negative_max = projected_world_max(part_b, affine, center, normal);
+                validate_restored_gap(
+                    [part_a, part_b],
+                    affine,
+                    normal,
+                    request,
+                    (positive_min, negative_max),
+                )
+            },
+        },
+    )
+}
+
+/// One split outcome before restoring local coordinates.
+struct SplitParts {
+    part_a: MeshEditBuffers,
+    part_b: MeshEditBuffers,
+    report: BridgeSplitReport,
+}
+
+/// The kernel and validation callbacks for one world-space split strategy.
+struct WorldSplitPlan<K, V> {
+    position_label: &'static str,
+    kernel: K,
+    validate: V,
+}
+
+fn bridge_split_mesh_world<K, V>(
+    source: &Mesh,
+    affine: DAffine3,
+    request: BridgeSplitRequest,
+    plan: WorldSplitPlan<K, V>,
+) -> Result<CoreBridgeSplitResult, CoreBridgeSplitError>
+where
+    K: FnOnce(&MeshEditBuffers, BridgeSplitRequest) -> Result<SplitParts, BridgeSplitError>,
+    V: FnOnce(&MeshEditBuffers, &MeshEditBuffers) -> Result<(), CoreBridgeSplitError>,
+{
+    let WorldSplitPlan {
+        position_label,
+        kernel,
+        validate,
+    } = plan;
     let inverse = affine.inverse();
     let matrix = affine.matrix3;
     let reflected = matrix.determinant() < 0.0;
@@ -258,7 +360,7 @@ fn bridge_split_mesh_fast(
     for vertex in &mut centered.vertices {
         let local_position = DVec3::from_array(vertex.position.map(f64::from));
         let relative_world = affine.transform_point3(local_position) - center;
-        vertex.position = finite_vec3(relative_world, "world-relative position")?;
+        vertex.position = finite_vec3(relative_world, position_label)?;
         // Normals come from the split kernel; stale importer normals are ignored.
         vertex.normal = [0.0; 3];
     }
@@ -273,79 +375,14 @@ fn bridge_split_mesh_fast(
         disc_radius_mm: request.disc_radius_mm,
         max_disc_radius_mm: request.max_disc_radius_mm,
     };
-    let split = split_bridge(&centered, centered_request)?;
+    let split = kernel(&centered, centered_request)?;
     let mut part_a = restore_local_buffers(split.part_a, inverse, matrix, center)?;
     let mut part_b = restore_local_buffers(split.part_b, inverse, matrix, center)?;
     if reflected {
         reverse_triangle_winding(&mut part_a.indices);
         reverse_triangle_winding(&mut part_b.indices);
     }
-    validate_restored_result(&part_a, &part_b, affine, request)?;
-
-    let positive_name = part_name(source.name(), "Part A");
-    let negative_name = part_name(source.name(), "Part B");
-    Ok(CoreBridgeSplitResult {
-        part_a: mesh_from_edit_buffers_named_preserving_texture(
-            source,
-            part_a,
-            Some(positive_name),
-        )?,
-        part_b: mesh_from_edit_buffers_named_preserving_texture(
-            source,
-            part_b,
-            Some(negative_name),
-        )?,
-        report: split.report,
-    })
-}
-
-fn bridge_split_mesh_surface(
-    source: &Mesh,
-    affine: DAffine3,
-    request: BridgeSplitRequest,
-) -> Result<CoreBridgeSplitResult, CoreBridgeSplitError> {
-    let inverse = affine.inverse();
-    let matrix = affine.matrix3;
-    let reflected = matrix.determinant() < 0.0;
-    let center = request.center.as_dvec3();
-    let mut centered = mesh_edit_buffers_from_mesh(source);
-
-    for vertex in &mut centered.vertices {
-        let local_position = DVec3::from_array(vertex.position.map(f64::from));
-        let relative_world = affine.transform_point3(local_position) - center;
-        vertex.position = finite_vec3(relative_world, "world-relative surface position")?;
-        vertex.normal = [0.0; 3];
-    }
-    if reflected {
-        reverse_triangle_winding(&mut centered.indices);
-    }
-
-    let centered_request = BridgeSplitRequest {
-        center: Vec3::ZERO,
-        normal: request.normal,
-        kerf_mm: request.kerf_mm,
-        disc_radius_mm: request.disc_radius_mm,
-        max_disc_radius_mm: request.max_disc_radius_mm,
-    };
-    let split = split_bridge_surface(&centered, centered_request)?;
-    let mut part_a = restore_local_buffers(split.part_a, inverse, matrix, center)?;
-    let mut part_b = restore_local_buffers(split.part_b, inverse, matrix, center)?;
-    if reflected {
-        reverse_triangle_winding(&mut part_a.indices);
-        reverse_triangle_winding(&mut part_b.indices);
-    }
-
-    let center = request.center.as_dvec3();
-    let normal = request.normal.as_dvec3().normalize();
-    let positive_min = projected_world_min(&part_a, affine, center, normal);
-    let negative_max = projected_world_max(&part_b, affine, center, normal);
-    validate_restored_gap(
-        [&part_a, &part_b],
-        affine,
-        normal,
-        request,
-        (positive_min, negative_max),
-    )?;
+    validate(&part_a, &part_b)?;
 
     let positive_name = part_name(source.name(), "Part A");
     let negative_name = part_name(source.name(), "Part B");
@@ -391,13 +428,18 @@ fn repair_report_is_safe_for_bridge_split(report: &RepairReport) -> bool {
         && report.warnings.is_empty()
 }
 
-fn fill_small_import_rims(mesh: &MeshEditBuffers) -> Result<MeshEditBuffers, CoreBridgeSplitError> {
+/// Fill the import rims shorter than [`MAX_AUTOMATIC_IMPORT_RIM_PERIMETER_MM`] in millimeters.
+fn fill_small_import_rims(
+    mesh: &MeshEditBuffers,
+    units_to_mm: Mat3,
+) -> Result<MeshEditBuffers, CoreBridgeSplitError> {
     fill_holes(
         mesh,
         None,
         MeshEditOptions {
             max_boundary_loop: MAX_AUTOMATIC_IMPORT_RIM_EDGES,
             max_rim_perimeter_mm: Some(MAX_AUTOMATIC_IMPORT_RIM_PERIMETER_MM),
+            units_to_mm,
             protect_scan_border: false,
             ..MeshEditOptions::default()
         },

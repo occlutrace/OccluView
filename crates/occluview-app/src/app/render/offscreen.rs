@@ -400,8 +400,8 @@ impl SceneContext<'_> {
         Ok((spec, pixels))
     }
 
-    /// Replay deviation colors into the prepared buffers; clearing writes the original
-    /// vertices back.
+    /// Replay deviation colors into the prepared buffers; every layer without a pending
+    /// color array gets its original vertices back.
     fn push_overlay_colors_offscreen(&self) -> bool {
         let (Some(scene), Some(offscreen), Some(prepared)) = (
             self.document.scene.clone(),
@@ -411,35 +411,36 @@ impl SceneContext<'_> {
             return false;
         };
         let pending = self.tools.align.overlay_colors.clone();
-        if pending.is_empty() {
-            let mut wrote = true;
-            for entry in scene.meshes() {
-                let topology = PreparedSceneTopology::from_mesh(&entry.mesh);
-                wrote &= prepared.write_entry_vertices(
+        let mut wrote = true;
+        for entry in scene.meshes() {
+            let topology = PreparedSceneTopology::from_mesh(&entry.mesh);
+            let colors = pending
+                .iter()
+                .find(|(layer, _)| *layer == entry.id())
+                .map(|(_, colors)| colors);
+            let matching = colors.filter(|colors| colors.len() == entry.mesh.vertices().len());
+            if colors.is_some() && matching.is_none() {
+                wrote = false;
+            }
+            wrote &= match matching {
+                Some(colors) => {
+                    let mut vertices = entry.mesh.vertices().to_vec();
+                    for (vertex, color) in vertices.iter_mut().zip(colors.iter()) {
+                        vertex.color = *color;
+                    }
+                    prepared.write_entry_vertices(offscreen.renderer(), &topology, &vertices)
+                }
+                None => prepared.write_entry_vertices(
                     offscreen.renderer(),
                     &topology,
                     entry.mesh.vertices(),
-                );
-            }
-            return wrote;
-        }
-
-        let mut wrote = true;
-        for (layer, colors) in pending {
-            let Some(entry) = layer_of(&scene, layer) else {
-                wrote = false;
-                continue;
+                ),
             };
-            if colors.len() != entry.mesh.vertices().len() {
+        }
+        for (layer, _) in &pending {
+            if layer_of(&scene, *layer).is_none() {
                 wrote = false;
-                continue;
             }
-            let mut vertices = entry.mesh.vertices().to_vec();
-            for (vertex, color) in vertices.iter_mut().zip(colors.iter()) {
-                vertex.color = *color;
-            }
-            let topology = PreparedSceneTopology::from_mesh(&entry.mesh);
-            wrote &= prepared.write_entry_vertices(offscreen.renderer(), &topology, &vertices);
         }
         wrote
     }

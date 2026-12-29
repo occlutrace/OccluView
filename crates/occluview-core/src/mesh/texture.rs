@@ -1,12 +1,27 @@
 //! RGBA8 texture storage whose dimensions and pixel buffer are validated on construction.
 
+use std::sync::Arc;
+
 /// RGBA8 pixels for a mesh material. Built only by [`MeshTexture::new`] and
 /// [`MeshTexture::white_1x1`], so the buffer always holds `width * height * 4` bytes.
+///
+/// ```compile_fail,E0451
+/// use std::sync::Arc;
+///
+/// use occluview_core::MeshTexture;
+///
+/// let texture = MeshTexture {
+///     width: 2,
+///     height: 1,
+///     rgba: Arc::new(vec![0_u8; 8]),
+/// };
+/// assert_eq!(texture.width(), 2);
+/// ```
 #[derive(Clone, Debug)]
 pub struct MeshTexture {
     width: u32,
     height: u32,
-    rgba: Vec<u8>,
+    rgba: Arc<Vec<u8>>,
 }
 
 impl MeshTexture {
@@ -27,7 +42,7 @@ impl MeshTexture {
         Self {
             width,
             height,
-            rgba,
+            rgba: Arc::new(rgba),
         }
     }
 
@@ -37,7 +52,7 @@ impl MeshTexture {
         Self {
             width: 1,
             height: 1,
-            rgba: vec![255, 255, 255, 255],
+            rgba: Arc::new(vec![255, 255, 255, 255]),
         }
     }
 

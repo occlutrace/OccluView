@@ -35,7 +35,7 @@ fn additive_stroke() -> BrushStroke {
 
 fn spawn_sculpt_worker(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     mesh.warm_bvh();
-    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh), 1.0).expect("prepare");
+    let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh)).expect("prepare");
     SculptWorker::spawn_for_tests(SculptSession {
         layer_id,
         topology_id: mesh.topology_id(),

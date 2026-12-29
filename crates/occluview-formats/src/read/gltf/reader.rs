@@ -45,7 +45,9 @@ pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh,
         .scenes
         .get(scene_idx)
         .ok_or_else(|| malformed("scene out of range"))?;
+    // glTF declares meters; the positions are kept as written until the operator confirms.
     let mut builder = MeshBuilder::new()
+        .with_millimeters_per_unit(1000.0)
         .with_name("glTF")
         .from_input_of(bin_chunk.len());
     let first_material = {

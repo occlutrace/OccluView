@@ -14,7 +14,7 @@ use glam::Vec3;
 use self::cap_emit::{Caps, LoopFillContext, triangulate_loop};
 use self::cleanup::RimHealOutcome;
 use self::gate::{
-    MarkedCorners, RimHold, border_perimeter_threshold, collect_boundary_loops,
+    LoopWalk, MarkedCorners, RimHold, border_perimeter_threshold, collect_boundary_loops,
     ensure_weldable_soup, rim_exceeds_size_cap, rim_hold,
 };
 use self::region::{MarkedFaces, MarkedRegion, hole_leftovers};
@@ -314,15 +314,18 @@ fn walk_rims(
     });
     let loops = collect_boundary_loops(
         mesh,
-        &next_boundary_vertex,
-        &boundary_starts,
-        marked_vertices.as_ref(),
+        &LoopWalk {
+            next_boundary_vertex: &next_boundary_vertex,
+            boundary_starts: &boundary_starts,
+            marked: marked_vertices.as_ref(),
+            units_to_mm: options.units_to_mm,
+        },
         &mut stats,
     )?;
 
     let border_guard = options.protect_scan_border && mark.is_none();
     let border_threshold = if border_guard {
-        border_perimeter_threshold(mesh, &loops)
+        border_perimeter_threshold(mesh, &loops, options.units_to_mm)
     } else {
         f64::INFINITY
     };

@@ -7,21 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+The Windows installer still carries the Explorer shell of an earlier revision. The Explorer
+preview and thumbnail fixes listed here are in the source and ship in a later release, after
+verification in Explorer.
+
 ### Added
 
 - Press `P` in the contact view to pin the reading at the pointer.
 - Release packaging runs the reusable checks on the release commit before publishing.
+- `occluview-cli convert` and `close-holes` accept `--units mm|m` for glTF files.
+- Arrow keys move the contact probe when no pointer is over the view, and screen readers get
+  the reading.
 
 ### Changed
 
-- Close Holes, Repair and the Sculpt depth limit apply millimeter thresholds through one
-  mesh-unit factor, so models stored in meters behave like the same model in millimeters.
+- `occluview-cli convert` and `close-holes` now refuse a glTF whose unit is ambiguous unless
+  `--units` names it. They used to warn and write the file, so scripts that pass such files
+  need the flag.
+- Confirming meters for an ambiguous GLB stores the mesh in millimeters and keeps the
+  layer placement. Close Holes, Repair and the Sculpt depth limit apply millimeter
+  thresholds directly.
 - Contact hover and contact map treat a missing measurement as no data instead of a gap.
 - Separate refuses copies that would exceed the memory budget.
 - The import memory estimate reserves sidecar texture space only when a sidecar exists.
+- Copies of a textured mesh, such as separated parts, share one pixel buffer.
 
 ### Fixed
 
+- Button labels stay readable while a button is focused or pressed; they turned dark on a dark
+  fill.
+- Keyboard focus is visible on layer rows and names, the colour swatch, filled buttons,
+  collapsing headers and window title bars, and Tab no longer stops on the 3D view or on a popup
+  or dialog surface, which showed nothing.
+- Shift+F10 on a focused layer row or layer name opens the layer menu anchored to the row, with
+  Tab and Shift+Tab moving between enabled items, Enter or Space activating one, and Escape
+  restoring focus to the opener.
+- Arrow keys move the contact probe while the pointer rests over the view, P pins the keyboard
+  point, moving the pointer returns control to it, and the readout follows the keyboard point.
+- Keyboard focus shows a ring on the layer eye toggle, the contact close button, the cut panel
+  close button and the recent files button.
+- A focused enabled row in the Layers context menu shows the hover highlight and a focus ring.
+- Flip normals in the layer menu turns the whole layer even when some faces are marked.
+- Exporting a moved layer keeps a declared UV channel whose values are all zero.
+- Fit and focus in the Explorer preview frame and pick the scene like the main viewer.
+- The update window stays open and says so when the system installer does not start.
+- Contact readings and closest-point queries stay accurate on very thin triangles.
+- Picking no longer misses a surface along a triangle or bounding-box border.
+- OFF files with colored faces, several files on one `mtllib` line and PLY files that list faces
+  before vertices are read correctly; `info` prints the detected format of every file.
+- Bridge Split works when the cut lies in a flat face.
+- Sculpt smoothing leaves the far side of a thin wall alone, the knife keeps the axis of its own
+  stroke, and an undo step that no longer matches the surface is refused.
+- An alignment search that found no pose no longer looks successful, a rejected measurement leaves
+  the color scale alone, and the click that only activates the window no longer starts a drag.
+- Opening a file over a loaded scene counts the old scene, still in memory while the file is
+  read, only beyond 1 GiB, so the peak stays within 3 GiB.
+- Alignment queries the surface in batches, so concurrent runs no longer overflow a worker stack.
+- Saving a layer or a scene never replaces a file the save dialog did not ask about.
+- Bridge Split measures small openings along their own edges under a stretched placement.
+- Normal smoothing joins positions at the same physical distance for a model in meters and in
+  millimeters, including models smaller than a millimeter.
+- A ray that runs along an axis hits a surface lying on the border of its bounding box.
+- Thickness is read across the wall on very thin facets.
+- Editing a mesh keeps the texture channel its file declares, even when the coordinates that
+  remain are all zero.
+- The Explorer preview gives up on a graphics driver that does not answer instead of hanging,
+  and reads the file again after a failed attempt.
+- A thumbnail follows a change anywhere in a file that keeps its size and time.
+- Republishing a release keeps the update manifest in place when an upload fails.
+- The cut ruler refuses a point that is off the section plane.
+- A glTF written in meters keeps its shading: vertex normals are no longer averaged across two
+  millimeters, and a mesh without normals no longer gets the same normal on every vertex.
 - Exports keep the requested file name and no longer replace the input when the name repeats the extension.
 - ASCII STL files with several solids load every solid; concave polygon faces are triangulated
   without adding surface; STL export refuses a mesh with no triangles.
@@ -36,6 +92,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Criterion benchmark suite, its nightly workflow and the benchmark and measurement
   documents, the architecture decision records, and the private acceptance harness.
+  Its timings depended on the machine and gated nothing; the performance limits are asserted
+  by ignored tests that are run on request.
 
 ## [1.2.4] - 2026-12-16
 

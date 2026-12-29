@@ -35,7 +35,6 @@ impl SceneContext<'_> {
             egui::vec2(ABOUT_DIALOG_WIDTH_PX, ABOUT_DIALOG_HEIGHT_PX),
             &self.ui.locale.tr(message_id!("help-close")),
             |ui| {
-                ui.set_width(ABOUT_CONTENT_WIDTH_PX.min(ui.available_width()));
                 about_header(ui, &self.ui.locale, logo.as_ref(), graphics);
 
                 ui.add_space(metrics::SPACE_S);
@@ -157,9 +156,6 @@ const ABOUT_DIALOG_WIDTH_PX: f32 = 320.0;
 
 /// Height of the About modal in points.
 const ABOUT_DIALOG_HEIGHT_PX: f32 = 282.0;
-
-/// Width of the About modal content area in points.
-const ABOUT_CONTENT_WIDTH_PX: f32 = 304.0;
 
 /// Edge length of the About logo in points.
 const ABOUT_LOGO_SIZE_PX: f32 = 48.0;

@@ -17,6 +17,8 @@ use std::path::PathBuf;
 
 use anyhow::{Result, anyhow};
 
+use occluview_core::SourceUnit;
+
 fn main() {
     install_tracing();
     let exit_code = match run() {
@@ -124,6 +126,15 @@ fn take_utf8_argument(args: &mut impl Iterator<Item = OsString>, option: &str) -
         .map_err(|_| anyhow!("{option} value is not valid UTF-8"))
 }
 
+/// Parse `--units` as the unit of a file whose own declaration is ambiguous.
+fn parse_units(value: &str) -> Result<SourceUnit> {
+    match value {
+        "mm" => Ok(SourceUnit::Millimeters),
+        "m" => Ok(SourceUnit::Meters),
+        other => Err(anyhow!("--units must be mm or m, not {other}")),
+    }
+}
+
 fn print_usage() {
     println!("{USAGE_TEXT}");
 }
@@ -141,6 +152,7 @@ const USAGE_TEXT: &str = "occluview-cli - headless OccluView\n\
          thumbnail <file> [-o out.png] [--size N]   Render a thumbnail (same path as the Explorer extension)\n    \
          convert   <file> -o output.{stl|ply|obj}   Convert a mesh into STL / PLY / OBJ\n    \
          close-holes <file> -o out.stl [--limit-mm N] Close holes (whole-mesh) and write the result\n    \
+         \u{20}                                         convert and close-holes also take --units mm|m, required for glTF\n    \
          info      <file> [file...]                 Print format / counts / bbox\n    \
          help                                       Show this message\n    \
          --version | -V                             Print the version and exit\n\

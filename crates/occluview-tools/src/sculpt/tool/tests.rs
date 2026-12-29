@@ -10,6 +10,7 @@ use super::*;
 
 mod catalog;
 mod session;
+mod units;
 
 /// Preparation reads as busy so a Done or undo edit cannot invalidate the session being built.
 #[test]

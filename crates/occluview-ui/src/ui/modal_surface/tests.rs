@@ -200,3 +200,44 @@ fn modal_response_assigns_escape_to_the_topmost_dialog() {
         "Escape must close the topmost modal through ModalResponse::should_close"
     );
 }
+
+#[test]
+fn the_first_tab_in_a_dialog_reaches_its_first_control() {
+    let ctx = egui::Context::default();
+    let id = egui::Id::new("information-modal-tab-order");
+    let mut button = None;
+    let mut frame = |events: Vec<egui::Event>| {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(test_screen()),
+                focused: true,
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                show_information_modal(ui.ctx(), id, egui::vec2(300.0, 200.0), "Close", |ui| {
+                    button = Some(ui.button("OK").id);
+                });
+            },
+        );
+        output.textures_delta.clear();
+    };
+    // The first frames of an area only measure it.
+    frame(Vec::new());
+    frame(Vec::new());
+
+    frame(vec![egui::Event::Key {
+        key: egui::Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }]);
+
+    assert!(button.is_some(), "the dialog must render");
+    assert_eq!(
+        ctx.memory(egui::Memory::focused),
+        button,
+        "a Tab stop with no focus mark sits before the first control"
+    );
+}

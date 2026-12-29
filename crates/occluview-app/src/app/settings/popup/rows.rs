@@ -5,7 +5,7 @@ use eframe::egui;
 use crate::i18n::LocaleManager;
 use crate::ui::theme;
 
-use super::{ROW_HEIGHT, SettingsAction};
+use super::{ROW_HEIGHT, SettingsAction, keep_focused_visible};
 
 /// Checkbox on a fixed-height row; returns the new value when it changes.
 pub(super) fn checkbox_row(
@@ -24,6 +24,7 @@ pub(super) fn checkbox_row(
             if let Some(hint) = hint {
                 response = response.on_hover_text(hint);
             }
+            keep_focused_visible(ui, &response);
             if response.changed() {
                 changed = Some(value);
             }
@@ -139,6 +140,7 @@ fn slider_f32_row_inner<F>(
         })
         .inner;
     crate::ui::accessibility::slider(&slider_response, label, true, f64::from(edit));
+    keep_focused_visible(ui, &slider_response);
     let changed = slider_response.changed();
     let pointer_down = slider_response.is_pointer_button_down_on();
     let drag_stopped = slider_response.drag_stopped();
@@ -218,10 +220,10 @@ pub(super) fn segmented_row<T: Copy + PartialEq, F>(
                 // Right-to-left layout places the first widget on the right, so reverse
                 // the options to keep declaration order from left to right.
                 for option in options.iter().rev() {
-                    if ui
-                        .selectable_label(current == *option, label_of(*option, locale))
-                        .clicked()
-                    {
+                    let response =
+                        ui.selectable_label(current == *option, label_of(*option, locale));
+                    keep_focused_visible(ui, &response);
+                    if response.clicked() {
                         *action = Some(action_for(*option));
                     }
                 }

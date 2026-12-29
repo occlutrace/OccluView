@@ -36,6 +36,7 @@ pub(super) fn show_recent_files_popup(
 ) -> Option<RecentFilesAction> {
     let action = egui::Popup::from_toggle_button_response(trigger)
         .id(recent_files_popup_id())
+        .sense(crate::ui::theme::SURFACE_SENSE)
         .align(egui::RectAlign::BOTTOM_START)
         .align_alternatives(&[])
         .layout(egui::Layout::top_down_justified(egui::Align::Min))

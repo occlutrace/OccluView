@@ -136,3 +136,19 @@ fn global_point_pair_limit_records_the_stop_after_a_local_allowance_is_spent() {
     assert_eq!(local.charge_point_pairs(1), Err(GeometryStop::WorkLimit));
     assert_eq!(parent.counters().point_pair_tests, 0);
 }
+
+#[test]
+fn expired_control_keeps_refusing_charges() {
+    let control = GeometryControl::new(
+        CancelFlag::new(),
+        std::time::Duration::ZERO,
+        GeometryLimits::default(),
+    );
+    assert_eq!(control.charge_operations(1), Err(GeometryStop::Deadline));
+    assert_eq!(
+        control.charge_operations(1),
+        Err(GeometryStop::Deadline),
+        "a control past its deadline must not admit more work"
+    );
+    assert_eq!(control.counters().operations, 0);
+}

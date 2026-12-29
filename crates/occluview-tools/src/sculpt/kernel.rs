@@ -101,12 +101,7 @@ impl BrushSession {
     /// Returns [`MeshEditError::MalformedMesh`] when `mesh` is not a triangle mesh,
     /// contains incomplete triangles or out-of-range vertex indices, or the sculpt
     /// session rejects the input.
-    pub fn prepare(mesh: &MeshEditBuffers, mm_per_local: f32) -> Result<Self, MeshEditError> {
-        if !(mm_per_local.is_finite() && mm_per_local > 0.0) {
-            return Err(MeshEditError::MalformedMesh {
-                reason: format!("layer scale {mm_per_local} is not positive and finite"),
-            });
-        }
+    pub fn prepare(mesh: &MeshEditBuffers) -> Result<Self, MeshEditError> {
         if mesh.topology != MeshTopology::TriangleMesh {
             return Err(MeshEditError::MalformedMesh {
                 reason: "sculpt requires a triangle mesh, not a point cloud".to_string(),
@@ -141,7 +136,6 @@ impl BrushSession {
                 reason: error.to_string(),
             }
         })?;
-        kernel.set_mm_per_local(f64::from(mm_per_local));
         kernel.prepare_wall_probe();
         Ok(Self {
             kernel,

@@ -459,7 +459,7 @@ impl SculptSession {
         } else {
             let along_view =
                 step.dir - (target.endpoint_normal * step.dir.dot(target.endpoint_normal));
-            self.dab_axis = self.dab_axis_memory.or_else(|| {
+            self.dab_axis = self.dab_axis.or(self.dab_axis_memory).or_else(|| {
                 (along_view.length() > 1e-9).then(|| along_view * (1.0 / along_view.length()))
             });
         }

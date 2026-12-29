@@ -44,6 +44,7 @@ pub fn deviation(
     };
     let measured: Vec<(f32, Validity)> = (0..count)
         .into_par_iter()
+        .with_min_len(crate::MIN_QUERIES_PER_TASK)
         .map_init(
             || SurfaceQueryScratch::new(&query_control).ok(),
             |scratch, vertex| {

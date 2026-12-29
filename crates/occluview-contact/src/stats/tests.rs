@@ -19,6 +19,26 @@ fn a_shape_mismatch_returns_the_default() {
 }
 
 #[test]
+fn a_degenerate_face_with_touching_values_adds_no_contact_or_area() {
+    let cases: [([f32; 9], [u32; 3]); 3] = [
+        // Repeated corners.
+        ([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0], [0, 1, 2]),
+        // Collinear corners.
+        ([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0], [0, 1, 2]),
+        // Doubled area below MIN_DOUBLE_AREA (1e-12): cross length 1e-13.
+        ([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0e-13, 0.0], [0, 1, 2]),
+    ];
+    for (positions, indices) in cases {
+        let stats = compute_contact_stats(&positions, &indices, &[0.0; 3]);
+        assert_eq!(
+            stats,
+            ContactStats::default(),
+            "a degenerate face must add no contact area or cluster"
+        );
+    }
+}
+
+#[test]
 #[allow(
     clippy::float_cmp,
     reason = "penetration threshold test compares the exact floor and epsilon"

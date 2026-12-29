@@ -447,3 +447,91 @@ fn a_mask_command_clears_rejected_pairs() {
         "outlier marks of a fit revoked by a mask change must go"
     );
 }
+
+mod unit_confirmed;
+
+/// The automatic radius is the default 3 mm. It covers the whole 1 mm triangle of the
+/// moving scan and only the origin vertex of the 100 mm fixed triangle, so the moving
+/// scan excludes nothing and the fixed scan excludes two vertices. A report that says
+/// nothing was excluded is false for this pair.
+#[test]
+fn mark_automatic_does_not_report_matching_everywhere_when_one_scan_is_marked_out() {
+    use crate::align::markings::{AlignSide, MaskCommand, MaskIdentity};
+    use crate::align::tool::AlignPoint;
+    use occluview_core::{Mesh, Scene, SceneMesh};
+
+    let triangle = |name: &str, side: f32| {
+        Mesh::new(
+            Some(name.to_string()),
+            vec![
+                Vertex::at(Vec3::ZERO),
+                Vertex::at(Vec3::new(side, 0.0, 0.0)),
+                Vertex::at(Vec3::new(0.0, side, 0.0)),
+            ],
+            vec![0, 1, 2],
+        )
+        .expect("a triangle is a mesh")
+    };
+    let small = triangle("small", 1.0);
+    let large = triangle("large", 100.0);
+    let mut scene = Scene::new();
+    let moving_index = scene.add(SceneMesh::new(small));
+    let fixed_index = scene.add(SceneMesh::new(large));
+    let moving = scene.meshes()[moving_index].id();
+    let fixed = scene.meshes()[fixed_index].id();
+    let mut app = test_app("align-mark-automatic-report");
+    app.workspace.scenes[0].document.scene = Some(scene.into());
+    {
+        let mut context = app.active_context().expect("live test scene");
+        context.tools.align.tool.arm();
+        context.tools.align.tool.imply_pair(&[moving, fixed]);
+        for layer in [moving, fixed] {
+            context.tools.align.tool.click(AlignPoint {
+                layer,
+                local: Vec3::ZERO,
+                normal: Vec3::Z,
+            });
+        }
+        assert_eq!(
+            context.tools.align.tool.pairs().len(),
+            1,
+            "fixture: one arrow keeps the origin disc on both scans"
+        );
+        context.apply_align_mask_command(MaskCommand::MarkAutomatic);
+    }
+    let stored = app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("a scene");
+    let fixed_entry = crate::app::align::layer_of(stored, fixed).expect("the fixed layer");
+    let fixed_mask = app.workspace.scenes[0]
+        .tools
+        .align
+        .markings
+        .mask_for(
+            AlignSide::Fixed,
+            MaskIdentity {
+                geometry: fixed_entry.mesh.geometry_id(),
+                vertex_count: fixed_entry.mesh.vertices().len(),
+            },
+        )
+        .expect("the fixed scan stores a mask");
+    assert_eq!(
+        fixed_mask
+            .iter()
+            .map(|value| usize::from(*value == occluview_align::EXCLUDED))
+            .sum::<usize>(),
+        2,
+        "the two 100 mm vertices are outside the 3 mm automatic radius"
+    );
+    let expected = app
+        .ui
+        .locale
+        .tr(crate::i18n::message_id!("align-mask-automatic-report"));
+    assert_eq!(
+        app.workspace.scenes[0].tools.align.status.as_deref(),
+        Some(expected.as_str()),
+        "the report must not claim nothing was excluded while the fixed scan excludes two vertices"
+    );
+}

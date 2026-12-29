@@ -224,7 +224,7 @@ fn per_call_probe(subject: &support::Mesh, antagonist: &support::Mesh) -> Vec<f3
                 .nearest(point, SEARCH_RADIUS_MM)
                 .map_or(NO_CONTACT_MM, |hit| {
                     let delta = point - hit.point;
-                    let signed = delta.dot(hit.normal);
+                    let signed = delta.dot(hit.pseudo_normal);
                     if signed < -penetration_eps {
                         return signed as f32;
                     }
@@ -375,148 +375,34 @@ fn the_flatten_toggle_does_not_move_a_measured_gap() {
     );
 }
 
+/// Two faces of a 90 degree ridge share the edge A-B; one subject vertex sits inside
+/// the solid, straight back from that edge.
 #[test]
-fn the_search_radius_setting_gates_gaps_and_widens_the_reach() {
-    let subject = plate((2.0, 2.0, 4, 4, 0.0, false));
-    let near = plate((5.0, 5.0, 10, 10, -0.1, false));
-
-    let narrow = field_with(
-        &subject,
-        &near,
-        ContactSettings {
-            search_radius_mm: 0.05,
-            ..ContactSettings::default()
-        },
+fn penetration_projects_onto_the_closest_feature_normal() {
+    let antagonist = support::Mesh::new(
+        &[
+            [0.0, 0.0, 0.0], // A, shared by both faces
+            [1.0, 0.0, 0.0], // B, shared by both faces
+            [1.0, 1.0, 0.0], // z = 0 face, normal +z
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0], // y = 0 face, normal +y
+            [1.0, 0.0, 1.0],
+        ],
+        &[0, 1, 2, 0, 2, 3, 0, 4, 5, 0, 5, 1],
     );
+    let subject = support::Mesh::new(&[[0.5, -0.1, -0.1]], &[]);
+
+    let measured = field(&subject, &antagonist);
+    let value = measured.subject_signed_mm[0];
+
+    // Hand calculation: the closest point on the ridge is (0.5, 0, 0) on the shared
+    // edge A-B, so delta = (0, -0.1, -0.1). The closest feature is that edge, whose
+    // pseudonormal is the normalized sum of the two face normals, (0, 1, 1) / sqrt(2).
+    // delta . pseudonormal = (-0.1 - 0.1) / sqrt(2) = -0.1414213562 mm.
+    // Projecting onto the winning triangle's face normal, (0, 0, 1), gives -0.1 mm.
     assert!(
-        narrow
-            .subject_signed_mm
-            .iter()
-            .all(|value| *value == NO_CONTACT_MM),
-        "a 0.05 mm gate must not report a 0.1 mm gap"
-    );
-
-    let fallback = field_with(
-        &subject,
-        &near,
-        ContactSettings {
-            search_radius_mm: 0.0,
-            ..ContactSettings::default()
-        },
-    );
-    assert!(
-        fallback
-            .subject_signed_mm
-            .iter()
-            .all(|value| (f64::from(*value) - 0.1).abs() < 1e-4),
-        "a non-positive setting falls back to the default radius"
-    );
-
-    let far = plate((5.0, 5.0, 10, 10, -1.0, false));
-    let default = field(&subject, &far);
-    assert!(
-        default
-            .subject_signed_mm
-            .iter()
-            .all(|value| *value == NO_CONTACT_MM),
-        "one millimetre is out of the default reach"
-    );
-    let wide = field_with(
-        &subject,
-        &far,
-        ContactSettings {
-            search_radius_mm: 1.5,
-            ..ContactSettings::default()
-        },
-    );
-    assert!(
-        wide.subject_signed_mm
-            .iter()
-            .all(|value| (f64::from(*value) - 1.0).abs() < 1e-4),
-        "a larger setting widens the search reach"
-    );
-}
-
-#[test]
-fn a_negative_or_nonfinite_search_radius_uses_the_default() {
-    let subject = plate((2.0, 2.0, 4, 4, 0.0, false));
-    let antagonist = plate((5.0, 5.0, 10, 10, -0.1, false));
-    for radius in [-1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        let measured = field_with(
-            &subject,
-            &antagonist,
-            ContactSettings {
-                search_radius_mm: radius,
-                ..ContactSettings::default()
-            },
-        );
-        assert!(
-            measured
-                .subject_signed_mm
-                .iter()
-                .all(|value| (f64::from(*value) - 0.1).abs() < 1e-4),
-            "radius {radius} must fall back to the default"
-        );
-    }
-}
-
-#[test]
-fn a_penetration_beyond_the_default_reach_is_unmeasured_until_the_setting_widens_it() {
-    let subject = plate((2.0, 2.0, 4, 4, 0.0, false));
-    let above = plate((5.0, 5.0, 10, 10, 0.7, false));
-
-    let default = field(&subject, &above);
-    assert!(
-        default
-            .subject_signed_mm
-            .iter()
-            .all(|value| *value == NO_CONTACT_MM),
-        "0.7 mm of penetration is out of the default {SEARCH_RADIUS_MM} mm reach"
-    );
-
-    let wide = field_with(
-        &subject,
-        &above,
-        ContactSettings {
-            search_radius_mm: 1.0,
-            ..ContactSettings::default()
-        },
-    );
-    assert!(
-        wide.subject_signed_mm
-            .iter()
-            .all(|value| (f64::from(*value) + 0.7).abs() < 1e-4),
-        "a 1.0 mm setting reaches the 0.7 mm penetration"
-    );
-    assert_eq!(
-        wide.diagnostics.subject_penetrating,
-        u32::try_from(subject.vertex_count()).unwrap(),
-        "every vertex is counted as penetrating"
-    );
-}
-
-#[test]
-fn a_small_gap_gate_does_not_hide_deeper_penetration() {
-    let subject = plate((2.0, 2.0, 4, 4, 0.0, false));
-    let above = plate((5.0, 5.0, 10, 10, 0.1, false));
-    let measured = field_with(
-        &subject,
-        &above,
-        ContactSettings {
-            search_radius_mm: 0.05,
-            ..ContactSettings::default()
-        },
-    );
-
-    assert!(
-        measured
-            .subject_signed_mm
-            .iter()
-            .all(|value| (f64::from(*value) + 0.1).abs() < 1e-4),
-        "0.05 mm gate still searches penetration to {SEARCH_RADIUS_MM} mm"
-    );
-    assert_eq!(
-        measured.diagnostics.subject_penetrating,
-        u32::try_from(subject.vertex_count()).unwrap()
+        (f64::from(value) + 0.141_421_36).abs() < 1e-5,
+        "a vertex inside a 90 degree ridge reads {value} mm, not the -0.1414 mm \
+         normal-projected depth along the edge the vertex is closest to"
     );
 }

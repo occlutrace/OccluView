@@ -199,6 +199,39 @@ fn scene_admission_includes_memory_retained_by_existing_layers() {
 }
 
 #[test]
+fn two_tiny_ply_files_with_embedded_textures_and_no_sidecar_load() {
+    // 1x1 opaque red PNG; no image file exists beside either PLY.
+    const RED_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
+    let ply = format!(
+        "ply\nformat ascii 1.0\n\
+         comment OccluViewTextureFormat png\n\
+         comment OccluViewTextureWidth 1\n\
+         comment OccluViewTextureHeight 1\n\
+         comment OccluViewTextureBase64 {RED_PNG}\n\
+         element vertex 3\n\
+         property float x\nproperty float y\nproperty float z\n\
+         property float s\nproperty float t\n\
+         end_header\n0 0 0 0 1\n1 0 0 1 1\n0 1 0 0 0\n"
+    );
+    let directory = tempfile::tempdir().expect("tempdir");
+    let first = directory.path().join("first.ply");
+    let second = directory.path().join("second.ply");
+    std::fs::write(&first, ply.as_bytes()).expect("write first");
+    std::fs::write(&second, ply.as_bytes()).expect("write second");
+    assert!(!directory.path().join("first.png").exists());
+    assert!(!directory.path().join("second.png").exists());
+
+    let scene =
+        read_files(&[first, second]).expect("a pair of tiny embedded-texture PLYs must load");
+
+    assert_eq!(scene.meshes().len(), 2);
+    for entry in scene.meshes() {
+        assert_eq!(entry.mesh.vertices().len(), 3);
+        assert!(entry.mesh.texture().is_some(), "the embedded PNG decodes");
+    }
+}
+
+#[test]
 fn read_files_with_no_paths_returns_an_empty_scene() {
     let scene = read_files(&[]).expect("an empty file list is accepted");
     assert!(scene.meshes().is_empty());

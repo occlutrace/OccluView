@@ -451,3 +451,28 @@ fn non_positive_or_non_finite_brush_arguments_leave_the_surface_unchanged() {
         assert_eq!(session.verts, before);
     }
 }
+
+#[test]
+fn knife_hold_step_uses_the_set_bearing() {
+    let mut session = stroke_ready_grid();
+    session.set_brush_tip(TipStamp::Knife);
+    session.set_dab_axis(Some(DVec3::X));
+    let result = session.dab_at_ray(step!(
+        DVec3::new(0.0, 0.0, 5.0),
+        -DVec3::Z,
+        1.5,
+        1.0,
+        BrushMode::Deposit,
+        true,
+    ));
+    assert!(result.applied, "the hold press must apply a dab");
+    assert!(result.hit.is_some(), "the hold press must hit the surface");
+    // Vertex 17 of the 5x5 fixture grid is 1.0 mm from the center on the
+    // transverse axis; the knife half-width at radius 1.5 is 0.825 mm.
+    let transverse = session.topology.group_of(17);
+    assert_eq!(
+        session.group_v(transverse).z,
+        0.0,
+        "a knife bearing along X must not lift a point off its transverse axis"
+    );
+}

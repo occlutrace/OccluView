@@ -43,8 +43,9 @@ pub(super) fn load_thumbnail_mesh_from_bytes_kind(
 ) -> Result<Mesh, ThumbnailError> {
     select_thumbnail_mesh(
         bytes.len() as u64 <= THUMBNAIL_FULL_FIDELITY_FILE_BYTES,
-        || dispatch_by_kind_loaded(kind, bytes, THUMBNAIL_SHADING),
+        || dispatch_by_kind_loaded(kind, bytes, THUMBNAIL_SHADING).map_err(ThumbnailError::from),
         || try_read_fast_thumbnail_mesh_for_kind(kind, bytes),
+        |kind| non_renderable_thumbnail_error(kind).into(),
     )
 }
 
@@ -75,8 +76,12 @@ pub(super) fn load_thumbnail_mesh_from_opened_file(
     }
     select_thumbnail_mesh(
         bytes.len() as u64 <= THUMBNAIL_FULL_FIDELITY_FILE_BYTES,
-        || dispatch_file_bytes_loaded_shaded_with_companions(path, file_bytes, THUMBNAIL_SHADING),
+        || {
+            dispatch_file_bytes_loaded_shaded_with_companions(path, file_bytes, THUMBNAIL_SHADING)
+                .map_err(ThumbnailError::from)
+        },
         || try_read_fast_thumbnail_mesh_for_kind(kind, bytes),
+        |kind| non_renderable_thumbnail_error(kind).into(),
     )
 }
 
@@ -86,11 +91,22 @@ pub(super) fn thumbnail_format_kind_from_file_bytes(
     infer_thumbnail_format(Some(file_bytes.extension()), file_bytes.as_slice()).map_err(Into::into)
 }
 
-fn select_thumbnail_mesh(
+/// Pick the full-fidelity mesh or the fast surrogate for a thumbnail or preview load.
+///
+/// With `prefer_full`, `full` runs first and `fast` answers only when `full` fails or returns a
+/// non-renderable mesh; otherwise `fast` runs first and `full` is the fallback. A mesh counts
+/// only when [`thumbnail_mesh_is_renderable`]. When neither reader yields a renderable mesh,
+/// returns the preferred reader's error, or `non_renderable(kind)` when it returned a mesh.
+///
+/// # Errors
+/// Returns the preferred reader's error when neither reader yields a renderable mesh, or
+/// `non_renderable(kind)` when the preferred reader returned a non-renderable mesh.
+pub fn select_thumbnail_mesh<E>(
     prefer_full: bool,
-    full: impl FnOnce() -> Result<LoadedMesh, FormatError>,
+    full: impl FnOnce() -> Result<LoadedMesh, E>,
     fast: impl FnOnce() -> Option<Mesh>,
-) -> Result<Mesh, ThumbnailError> {
+    non_renderable: impl FnOnce(FormatKind) -> E,
+) -> Result<Mesh, E> {
     if prefer_full {
         match full() {
             Ok(loaded) if thumbnail_mesh_is_renderable(&loaded.mesh) => return Ok(loaded.mesh),
@@ -101,8 +117,8 @@ fn select_thumbnail_mesh(
                     return Ok(mesh);
                 }
                 return match full_result {
-                    Err(error) => Err(error.into()),
-                    Ok(loaded) => Err(non_renderable_thumbnail_error(loaded.kind).into()),
+                    Err(error) => Err(error),
+                    Ok(loaded) => Err(non_renderable(loaded.kind)),
                 };
             }
         }
@@ -117,7 +133,7 @@ fn select_thumbnail_mesh(
     if thumbnail_mesh_is_renderable(&loaded.mesh) {
         Ok(loaded.mesh)
     } else {
-        Err(non_renderable_thumbnail_error(loaded.kind).into())
+        Err(non_renderable(loaded.kind))
     }
 }
 

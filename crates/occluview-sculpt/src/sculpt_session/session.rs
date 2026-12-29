@@ -79,7 +79,6 @@ impl SculptSession {
             reference_wall_mm: vec![f32::NAN; group_count],
             reference_wall_at: vec![[f32::NAN; 3]; group_count],
             input_spacing_mm,
-            mm_per_local: 1.0,
             tris,
             topology,
             rays,
@@ -419,18 +418,9 @@ impl SculptSession {
         computed
     }
 
-    /// Set millimeters per mesh-local unit; call before `prepare_wall_probe`.
-    pub fn set_mm_per_local(&mut self, mm_per_local: f64) {
-        self.mm_per_local = mm_per_local;
-    }
-
     fn ensure_wall_probe(&mut self) {
         if self.wall_probe.is_none() {
-            let scale = self.mm_per_local as f32;
-            let mut opening_verts = std::mem::take(&mut self.opening_verts);
-            for coordinate in &mut opening_verts {
-                *coordinate *= scale;
-            }
+            let opening_verts = std::mem::take(&mut self.opening_verts);
             let opening_tris = std::mem::take(&mut self.opening_tris);
             self.wall_probe = Some(WallProbe::new(
                 opening_verts,
@@ -450,8 +440,7 @@ impl SculptSession {
             let anchor = self.reference_wall_at[index];
             let drift = (DVec3::new(anchor[0] as f64, anchor[1] as f64, anchor[2] as f64)
                 - material)
-                .length()
-                * self.mm_per_local;
+                .length();
             if drift.is_nan() {
                 return cached as f64;
             }
@@ -472,8 +461,7 @@ impl SculptSession {
             let Some(normal) = self.reference_normals.get(offset..offset + 3) else {
                 continue;
             };
-            let origin = DVec3::new(position[0] as f64, position[1] as f64, position[2] as f64)
-                * self.mm_per_local;
+            let origin = DVec3::new(position[0] as f64, position[1] as f64, position[2] as f64);
             let normal = DVec3::new(normal[0] as f64, normal[1] as f64, normal[2] as f64);
             wall = wall.min(probe.thickness_at_pose(origin, normal) as f64);
         }

@@ -67,12 +67,11 @@ pub(super) fn matching(
             value.on_hover_text(locale.tr(crate::i18n::message_id!("align-max-influence-hint")));
         });
     });
-    ui.collapsing(
-        locale.tr(crate::i18n::message_id!("align-orientation-title")),
-        |ui| {
+    egui::CollapsingHeader::new(locale.tr(crate::i18n::message_id!("align-orientation-title")))
+        .icon(theme::paint_disclosure_icon)
+        .show(ui, |ui| {
             orientation_controls(ui, &mut settings.orientation, enabled, locale);
-        },
-    );
+        });
 }
 
 fn orientation_controls(

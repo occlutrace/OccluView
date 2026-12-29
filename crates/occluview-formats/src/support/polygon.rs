@@ -18,11 +18,17 @@ pub(crate) fn triangulate(
     if n < 3 {
         return Ok(());
     }
+    if n == 3 {
+        out.push([0, 1, 2]);
+        return Ok(());
+    }
     let at = |i: usize| points[i].as_dvec3();
     let normal = (0..n).fold(DVec3::ZERO, |sum, i| sum + at(i).cross(at((i + 1) % n)));
-    let slack = 1e-12 * normal.length_squared();
-    let fan_covers =
-        (1..n - 1).all(|i| (at(i) - at(0)).cross(at(i + 1) - at(0)).dot(normal) >= -slack);
+    let fan_covers = (1..n - 1).all(|i| {
+        let (first, second) = (at(i) - at(0), at(i + 1) - at(0));
+        let slack = 1e-12 * first.length() * second.length() * normal.length();
+        first.cross(second).dot(normal) >= -slack
+    });
     if fan_covers {
         out.extend((1..n - 1).map(|i| [0, i, i + 1]));
         return Ok(());
@@ -97,3 +103,6 @@ impl FaceTriangulator {
         &self.triangles
     }
 }
+
+#[cfg(test)]
+mod tests;

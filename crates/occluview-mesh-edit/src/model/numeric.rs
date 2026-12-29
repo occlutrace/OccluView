@@ -1,6 +1,6 @@
 //! Numeric helpers for mesh edit kernels.
 
-use glam::Vec3;
+use glam::{DVec3, Vec3};
 
 /// A count as `f32`; exact through 2^24, at most one rounding through `u32::MAX`.
 pub(crate) fn count_as_f32(count: usize) -> f32 {
@@ -24,6 +24,53 @@ pub(crate) fn basis_from_normal(normal: Vec3) -> (Vec3, Vec3) {
     let u = axis.cross(normal).normalize();
     let v = normal.cross(u);
     (u, v)
+}
+
+/// Projects a closed point ring onto its centroid Newell plane as `f32` pairs;
+/// `None` when the normal is non-finite or at or below `scale^4 * f64::EPSILON`
+/// and `fallback` is `None`.
+pub(crate) fn project_ring_to_plane(
+    points: &[DVec3],
+    fallback: Option<Vec3>,
+) -> Option<Vec<[f32; 2]>> {
+    let count = points.len();
+    let mut centroid = DVec3::ZERO;
+    for &point in points {
+        centroid += point;
+    }
+    centroid /= f64::from(count_as_f32(count.max(1)));
+
+    // Newell normal about the centroid avoids far-origin cancellation.
+    let mut normal = DVec3::ZERO;
+    let mut scale = 0.0_f64;
+    for index in 0..count {
+        let current = points[index] - centroid;
+        scale = scale.max(current.abs().max_element());
+        let next = points[(index + 1) % count] - centroid;
+        normal.x += (current.y - next.y) * (current.z + next.z);
+        normal.y += (current.z - next.z) * (current.x + next.x);
+        normal.z += (current.x - next.x) * (current.y + next.y);
+    }
+    let normal_limit = scale * scale * scale * scale * f64::EPSILON;
+    let normal = if normal.is_finite() && normal.length_squared() > normal_limit {
+        normal.normalize().as_vec3()
+    } else {
+        fallback?
+    };
+    let (tangent_u, tangent_v) = basis_from_normal(normal);
+    let (tangent_u, tangent_v) = (tangent_u.as_dvec3(), tangent_v.as_dvec3());
+    Some(
+        points
+            .iter()
+            .map(|point| {
+                let relative = *point - centroid;
+                [
+                    narrow_f64_to_f32(relative.dot(tangent_u)),
+                    narrow_f64_to_f32(relative.dot(tangent_v)),
+                ]
+            })
+            .collect(),
+    )
 }
 
 /// Narrow a finite `f64` to `f32`; magnitudes above `f32::MAX` become infinity.

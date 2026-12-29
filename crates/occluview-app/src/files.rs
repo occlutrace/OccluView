@@ -18,7 +18,15 @@ pub(crate) fn load_recent_files(limit: usize) -> LoadedRecentFiles {
             may_write_recent: true,
         };
     };
-    match std::fs::read_to_string(&path) {
+    let loaded = occluview_formats::read_regular_file(&path).and_then(|bytes| {
+        String::from_utf8(bytes).map_err(|_| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "recent files list is not valid UTF-8",
+            )
+        })
+    });
+    match loaded {
         Ok(stored) => decode_recent_files(limit, &stored),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => LoadedRecentFiles {
             recent_files: RecentFiles::new(limit),

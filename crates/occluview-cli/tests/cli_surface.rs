@@ -101,6 +101,37 @@ fn info_reports_the_detected_format_for_mislabeled_files() {
 }
 
 #[test]
+fn info_multi_file_reports_each_detected_format() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    std::fs::write(
+        directory.path().join("scan.obj"),
+        b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n1 2 3\n",
+    )
+    .expect("mislabeled PLY");
+    std::fs::write(directory.path().join("second.obj"), triangle_obj()).expect("write OBJ fixture");
+    let output = run(directory.path(), &["info", "scan.obj", "second.obj"]);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line.contains("scan.obj") && line.contains("format=ply")),
+        "info FILE [FILE ...] must report the detected format of each file: {stdout}"
+    );
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line.contains("second.obj") && line.contains("format=obj")),
+        "info FILE [FILE ...] must report the detected format of each file: {stdout}"
+    );
+}
+
+#[test]
 fn help_prints_output_placeholders_with_single_braces() {
     let directory = tempfile::tempdir().expect("temporary directory");
     let output = run(directory.path(), &["--help"]);

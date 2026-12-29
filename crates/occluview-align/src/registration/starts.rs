@@ -71,9 +71,9 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     if count > 0. { (sum / count).sqrt() } else { 0. }
 }
 
-/// Keep the best-supported `most` starts plus non-twin `given` starts; `same` is the minimum
-/// same-sign spacing.
-pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
+/// Keep the best-supported `most` starts plus non-twin `given` starts; returns the best
+/// support among distinct starts dropped by the cap; `same` is the minimum same-sign spacing.
+pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) -> f64 {
     starts.sort_by(|a, b| {
         b.support
             .total_cmp(&a.support)
@@ -81,16 +81,23 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
             .then(a.proposal.cmp(&b.proposal))
     });
     let mut kept: Vec<Start> = Vec::new();
+    let mut dropped = 0f64;
     for start in starts.iter() {
         let twin = kept.iter().any(|other| {
             other.sign.to_bits() == start.sign.to_bits()
                 && apart(&other.pose, &start.pose, probes) < same
         });
-        if !twin && (kept.len() < most || start.given) {
+        if twin {
+            continue;
+        }
+        if kept.len() < most || start.given {
             kept.push(*start);
+        } else {
+            dropped = dropped.max(start.support);
         }
     }
     *starts = kept;
+    dropped
 }
 
 /// Poses turning `moving`'s principal axes onto `fixed`'s, centered.

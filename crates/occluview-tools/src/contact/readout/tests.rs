@@ -2,9 +2,10 @@
 
 #![allow(clippy::expect_used, reason = "test bodies unwrap expected fixtures")]
 
-use glam::{Affine3A, Vec3};
+use glam::{Affine3A, DVec3, Vec3};
 use occluview_contact::{ContactReadingKind, NO_CONTACT_MM};
 use occluview_core::{Mesh, SceneMesh, Vertex};
+use occluview_geometry::triangle_barycentric_weights;
 
 use super::*;
 use crate::contact::test_fixtures::{scene_of, slab};
@@ -72,7 +73,7 @@ fn the_readout_follows_a_moved_layer() {
 
 #[test]
 fn a_degenerate_triangle_has_no_barycentric_coordinates() {
-    assert!(barycentric(Vec3::ZERO, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO).is_none());
+    assert!(triangle_barycentric_weights(DVec3::ZERO, [DVec3::ZERO; 3]).is_none());
 }
 
 #[test]
@@ -141,8 +142,32 @@ fn a_sliver_triangle_still_yields_a_reading() {
 
 #[test]
 fn a_non_finite_readout_point_has_no_barycentric_coordinates() {
-    assert!(barycentric(Vec3::NAN, Vec3::ZERO, Vec3::X, Vec3::Y).is_none());
+    assert!(triangle_barycentric_weights(DVec3::NAN, [DVec3::ZERO, DVec3::X, DVec3::Y]).is_none());
     let scene = scene_of(vec![slab(0.0, 0.0)]);
     let entry = &scene.meshes()[0];
     assert!(field_value_at(&[0.0, 0.1, 0.2], entry, 0, Vec3::INFINITY).is_none());
+}
+
+#[test]
+fn a_thin_triangle_reads_the_midpoint_of_its_long_edge() {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::new(0.001, 0.0, 0.0)),
+            Vertex::at(Vec3::new(0.001, 0.000_000_1, 0.0)),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    let scene = scene_of(vec![mesh]);
+    let entry = &scene.meshes()[0];
+    let field = [0.0_f32, 0.2, 0.4];
+    let midpoint_of_ab = Vec3::new(0.0005, 0.0, 0.0);
+    let value = field_value_at(&field, entry, 0, midpoint_of_ab)
+        .expect("a nondegenerate sliver triangle has barycentric weights");
+    assert!(
+        (value - 0.1).abs() < 1.0e-5,
+        "the midpoint of edge AB has weights (0.5, 0.5, 0), so the field is 0.1, got {value}"
+    );
 }

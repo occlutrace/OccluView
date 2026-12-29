@@ -106,13 +106,7 @@ pub(super) fn apply_layer_repair_action(
         return Ok(LayerRepairOutcome::Stale);
     }
 
-    let defaults = RepairOptions::default();
-    // The default weld step is in millimeters; the layer mesh keeps its source units.
-    let options = RepairOptions {
-        weld_epsilon: defaults.weld_epsilon / entry.mesh_units_to_mm(),
-        ..defaults
-    };
-    let result = repair_mesh_in_mesh(&entry.mesh, options)?;
+    let result = repair_mesh_in_mesh(&entry.mesh, RepairOptions::default())?;
     if !result.report.changed_content() {
         return Ok(LayerRepairOutcome::Clean(result.report));
     }

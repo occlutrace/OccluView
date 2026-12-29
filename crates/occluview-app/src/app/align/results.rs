@@ -3,8 +3,8 @@
 use eframe::egui;
 use glam::Affine3A;
 use occluview_align::{
-    AlignmentInputError, AlignmentSearchResult, DeviationStats, FitRejection, InputCheck,
-    Observability,
+    AlignmentInputError, AlignmentSearchResult, Completion, DeviationStats, FitRejection,
+    InputCheck, Observability, RefinementTermination,
 };
 use occluview_core::SceneMeshId;
 
@@ -183,8 +183,27 @@ impl SceneContext<'_> {
                 Some(self.ui.locale.tr(message_id!("align-fail-unvalidated")));
             return;
         }
-        let Some(best) = found.candidates.first() else {
+        // A search stopped by its deadline still holds its best seated pose; running it again
+        // would stop at the same place.
+        let ended = matches!(
+            found.completion,
+            Completion::Complete | Completion::Deadline
+        );
+        let seated = found
+            .candidates
+            .first()
+            .filter(|best| ended && best.refinement != RefinementTermination::NotStarted);
+        let Some(best) = seated else {
             self.tools.align.pending_fit = None;
+            let key = match found.completion {
+                Completion::Complete | Completion::NoUsableSurface => {
+                    message_id!("align-status-no-summary")
+                }
+                Completion::Deadline | Completion::Cancelled | Completion::ResourceLimit => {
+                    message_id!("align-fail-incomplete")
+                }
+            };
+            self.tools.align.status = Some(self.ui.locale.tr(key));
             return;
         };
         if !self.apply_fit_correction(best.pose) {
@@ -222,7 +241,6 @@ impl SceneContext<'_> {
             );
             return;
         }
-        self.tools.align.settings.scale_mm = scale_mm;
         let Some(_summary) = stats.summary else {
             self.tools.align.settings.show_deviation = false;
             self.clear_align_overlay();
@@ -248,6 +266,7 @@ impl SceneContext<'_> {
             );
             return;
         }
+        self.tools.align.settings.scale_mm = scale_mm;
         self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-measured")));
     }
 

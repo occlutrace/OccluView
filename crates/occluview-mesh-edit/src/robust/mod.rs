@@ -152,7 +152,6 @@ fn position_bounds(positions: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
 }
 
 mod disc_split;
-mod disjoint_set;
 mod fan_pairing;
 mod native_mesh;
 mod placement;

@@ -235,3 +235,19 @@ fn retired_stream_release_runs_after_the_handler_refcell_borrow_ends() {
         "Release reentered after the handler RefCell borrow ended"
     );
 }
+
+#[test]
+fn a_stream_that_failed_to_load_is_staged_for_the_next_attempt() {
+    let mut source = DeferredSource::<u8>::default();
+    assert!(source.initialize_stream(7_u8).is_none());
+
+    let (stream, _, token) = source.take_pending_stream().expect("staged stream");
+    let failed: Result<(), &str> = source.keep_unless_loaded(stream, token, Err("no adapter"));
+    assert_eq!(failed, Err("no adapter"));
+    let (stream, _, token) = source.take_pending_stream().expect("staged again");
+    assert_eq!(stream, 7);
+
+    let loaded: Result<(), &str> = source.keep_unless_loaded(stream, token, Ok(()));
+    assert_eq!(loaded, Ok(()));
+    assert!(source.take_pending_stream().is_none());
+}

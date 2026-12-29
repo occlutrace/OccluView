@@ -34,20 +34,55 @@ pub fn canonicalize(raw: &str) -> Option<String> {
     }
     let mut out = String::with_capacity(normalized.len());
     out.push_str(&language.to_ascii_lowercase());
+    let mut script_seen = false;
+    let mut region_seen = false;
+    let mut variant_seen = false;
+    let mut extlang_count = 0_u8;
+    let mut variants: Vec<&str> = Vec::new();
     for part in parts {
         if part.len() < 2 || part.len() > 8 || !part.bytes().all(|b| b.is_ascii_alphanumeric()) {
             return None;
         }
         out.push('-');
         if part.len() == 4 && part.bytes().all(|b| b.is_ascii_alphabetic()) {
+            if script_seen || region_seen || variant_seen {
+                return None;
+            }
+            script_seen = true;
             let mut chars = part.chars();
             let first = chars.next()?;
             out.push(first.to_ascii_uppercase());
             out.push_str(&chars.as_str().to_ascii_lowercase());
-        } else if part.len() == 2 && part.bytes().all(|b| b.is_ascii_alphabetic()) {
+        } else if (part.len() == 2 && part.bytes().all(|b| b.is_ascii_alphabetic()))
+            || (part.len() == 3 && part.bytes().all(|b| b.is_ascii_digit()))
+        {
+            if region_seen || variant_seen {
+                return None;
+            }
+            region_seen = true;
             out.push_str(&part.to_ascii_uppercase());
-        } else {
+        } else if part.len() == 3 && part.bytes().all(|b| b.is_ascii_alphabetic()) {
+            let extlang_allowed = (2..=3).contains(&language.len())
+                && !script_seen
+                && !region_seen
+                && !variant_seen
+                && extlang_count < 3;
+            if !extlang_allowed {
+                return None;
+            }
+            extlang_count += 1;
             out.push_str(&part.to_ascii_lowercase());
+        } else if (part.len() == 4 && part.bytes().next().is_some_and(|b| b.is_ascii_digit()))
+            || (5..=8).contains(&part.len())
+        {
+            if variants.iter().any(|seen| seen.eq_ignore_ascii_case(part)) {
+                return None;
+            }
+            variants.push(part);
+            variant_seen = true;
+            out.push_str(&part.to_ascii_lowercase());
+        } else {
+            return None;
         }
     }
     if DENYLIST.contains(&out.as_str()) {

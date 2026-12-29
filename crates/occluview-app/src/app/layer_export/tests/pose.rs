@@ -1,6 +1,27 @@
 use super::*;
 
 #[test]
+fn export_bakes_a_declared_zero_uv_channel_into_the_posed_mesh() -> Result<()> {
+    let mut scene = exportable_scene()?;
+    let mut builder = MeshBuilder::new().with_name("scan");
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+        builder.push_vertex(Vertex::at(position));
+    }
+    builder.push_triangle(0, 1, 2);
+    builder.mark_texture_coordinates();
+    let mesh = builder.build()?;
+    assert!(mesh.has_uvs());
+    scene.meshes_mut()[0].mesh = Arc::new(mesh);
+    scene.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::new(10.0, 0.0, 0.0));
+
+    assert!(
+        posed_mesh(&scene.meshes()[0]).has_uvs(),
+        "a declared UV channel must survive baking the layer transform"
+    );
+    Ok(())
+}
+
+#[test]
 fn export_bakes_the_layer_transform_into_positions() -> Result<()> {
     let mut scene = exportable_scene()?;
     let original = scene.meshes()[0].mesh.vertices()[1].position;

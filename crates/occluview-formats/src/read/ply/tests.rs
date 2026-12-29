@@ -1,5 +1,7 @@
 //! Tests for the PLY reader across ASCII and binary encodings.
 
+mod faces;
+
 use super::*;
 
 #[test]

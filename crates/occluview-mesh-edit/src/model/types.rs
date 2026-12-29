@@ -1,5 +1,7 @@
 //! Public request, result and payload types for mesh edit operations.
 
+use glam::Mat3;
+
 use crate::MeshEditError;
 
 /// Product-neutral vertex payload; do not weld by position alone.
@@ -92,6 +94,9 @@ pub struct MeshEditOptions {
     pub attribute_policy: MeshEditAttributePolicy,
     /// Optional rim perimeter cap in millimeters; `None` means no cap.
     pub max_rim_perimeter_mm: Option<f32>,
+    /// Linear part of the placement from mesh units to millimeters; rim lengths and the mesh
+    /// size they are compared with are measured through it. Identity for a mesh in millimeters.
+    pub units_to_mm: Mat3,
     /// Whole-mesh fill only: leave the scan's natural outer boundary open.
     pub protect_scan_border: bool,
     /// Weld triangle soup and drop lone faces before filling.
@@ -105,6 +110,7 @@ impl Default for MeshEditOptions {
             max_boundary_loop: 8192,
             attribute_policy: MeshEditAttributePolicy::default(),
             max_rim_perimeter_mm: None,
+            units_to_mm: Mat3::IDENTITY,
             protect_scan_border: true,
             heal_boundary_rims: false,
         }
@@ -121,6 +127,11 @@ impl MeshEditOptions {
         if self.max_boundary_loop == 0 {
             return Err(MeshEditError::InvalidOptions {
                 reason: "max_boundary_loop must be greater than zero".to_string(),
+            });
+        }
+        if !self.units_to_mm.is_finite() {
+            return Err(MeshEditError::InvalidOptions {
+                reason: "units_to_mm must be finite".to_string(),
             });
         }
         if let Some(perimeter_mm) = self.max_rim_perimeter_mm

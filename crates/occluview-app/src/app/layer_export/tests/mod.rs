@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use glam::{Affine3A, Vec3};
-use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+use occluview_core::{Mesh, MeshBuilder, Scene, SceneMesh, Vertex};
 use occluview_formats::write::MeshWriteFormat;
 use occluview_mesh_edit::{FaceSelection, MeshEditOptions, delete_selected_faces_in_mesh};
 

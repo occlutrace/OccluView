@@ -10,7 +10,7 @@ use crate::error::FormatError;
 /// Remove a file when present; cleanup failures are logged at debug level.
 pub fn remove_best_effort(path: &Path) {
     if let Err(error) = std::fs::remove_file(path) {
-        tracing::debug!(%error, path = %path.display(), "best-effort file removal failed");
+        tracing::debug!(%error, "best-effort file removal failed");
     }
 }
 

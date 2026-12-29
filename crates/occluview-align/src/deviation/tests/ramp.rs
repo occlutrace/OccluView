@@ -377,3 +377,18 @@ fn a_non_finite_display_minimum_reads_as_zero() {
         );
     }
 }
+
+#[test]
+fn tiny_positive_scale_reaches_the_hot_stop() {
+    let ramp = RampSettings {
+        min_mm: 0.0,
+        scale_mm: 1.0e-18,
+        mode: RampMode::Magnitude,
+        ..RampSettings::default()
+    };
+    assert_eq!(
+        ramp_color(ramp.scale_mm, &ramp),
+        HOT_RGBA,
+        "a magnitude reaching the positive finite display scale must reach the hot ramp end"
+    );
+}

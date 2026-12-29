@@ -902,6 +902,7 @@ align-fail-no-surface-moving = Bewegter Scan ohne brauchbare Oberfläche
 align-fail-recolor = Messung vor dem Einfärben verworfen
 align-fail-unobservable = Die Oberfläche reicht für eine verlässliche Abweichungskarte nicht aus
 align-fail-unvalidated = Bester Fit wurde nicht ausgeführt — die Scans sind zu groß oder die Prüfung hat zu lange gedauert
+align-fail-incomplete = Bester Fit wurde nicht abgeschlossen. Bitte erneut ausführen.
 align-reject-toofew = Weitere Pfeilpaare setzen oder Scans näher platzieren
 align-reject-toomany = Höchstens 128 Pfeilpaare für die Ausrichtung verwenden
 align-reject-unpaired = Beide Seiten jedes Pfeilpaares vervollständigen

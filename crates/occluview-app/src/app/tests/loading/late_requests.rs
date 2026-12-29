@@ -424,3 +424,53 @@ fn a_parked_request_supersedes_replaces_already_in_the_queue() {
          the scene the operator asked for last"
     );
 }
+
+/// A provisional drag pose is an unsaved mesh edit (`has_unsaved_mesh_edits`), so
+/// starting it must advance `content_revision`; a Replace authorized before the drag
+/// must then be parked for the guard instead of discarding the move on screen.
+#[test]
+fn late_align_drag_after_an_authorized_replace_is_guarded() {
+    let mut app = test_app("replace-late-drag");
+    let mut target = app.active_context().expect("test scene");
+    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    // The operator confirmed discarding the scene's edits, so the Replace was
+    // authorized while the document was dirty, at this content revision.
+    let authorized_revision = target.document.content_revision;
+    let mut pending = delivered_load_for_scene(
+        target.scene_key,
+        authorized_revision,
+        named_scene("scene-b", 10.0),
+        SceneLoadMode::Replace,
+        "/cases/b.stl",
+    );
+    pending.dirty_at_request = true;
+
+    // While the file is still loading, the operator starts moving a layer.
+    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
+    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+    target.tools.align.drag = Some(AlignDrag {
+        layer: layer_id,
+        start,
+        grab_local: glam::Vec3::ZERO,
+    });
+    target.nudge_align_layer(
+        layer_id,
+        Affine3A::from_translation(glam::Vec3::new(3.0, 0.0, 0.0)),
+    );
+    assert!(
+        target.document.has_unsaved_mesh_edits(),
+        "fixture: the open drag is unsaved work"
+    );
+
+    apply_result(&mut target, pending, Ok(named_scene("scene-b", 10.0)));
+
+    assert_eq!(
+        scene_names_for_context(&target),
+        vec!["scene-a".to_string()],
+        "a move started after the Replace was authorized must not be discarded"
+    );
+    assert!(
+        target.ui.pending_replace_open.is_some(),
+        "the operator must answer the unsaved-work guard again"
+    );
+}

@@ -3,6 +3,7 @@
 use std::collections::VecDeque;
 
 use super::adjacency::triangle_edge_keys;
+use crate::model::disjoint_set::DisjointSet;
 
 pub(crate) type EdgeIncidence = ((u32, u32), usize);
 
@@ -152,12 +153,12 @@ pub(crate) fn vertex_fan_clusters(
     }
     pairs.sort_unstable();
 
-    let mut parent: Vec<usize> = (0..faces.len()).collect();
+    let mut components = DisjointSet::new(faces.len());
     let mut run_start = 0;
     while run_start < pairs.len() {
         let mut scan = run_start + 1;
         while scan < pairs.len() && pairs[scan].0 == pairs[run_start].0 {
-            union(&mut parent, pairs[run_start].1, pairs[scan].1);
+            components.union(pairs[run_start].1, pairs[scan].1);
             scan += 1;
         }
         run_start = scan;
@@ -167,7 +168,7 @@ pub(crate) fn vertex_fan_clusters(
     let mut cluster_count = 0;
     let mut cluster_of = vec![0; faces.len()];
     for (local, cluster) in cluster_of.iter_mut().enumerate() {
-        let root = find(&mut parent, local);
+        let root = components.root(local);
         let cached = &mut cluster_by_root[root];
         if *cached == usize::MAX {
             *cached = cluster_count;
@@ -176,24 +177,6 @@ pub(crate) fn vertex_fan_clusters(
         *cluster = *cached;
     }
     (cluster_of, cluster_count)
-}
-
-fn find(parent: &mut [usize], mut node: usize) -> usize {
-    while parent[node] != node {
-        parent[node] = parent[parent[node]];
-        node = parent[node];
-    }
-    node
-}
-
-fn union(parent: &mut [usize], first: usize, second: usize) {
-    let first_root = find(parent, first);
-    let second_root = find(parent, second);
-    if first_root != second_root {
-        let low = first_root.min(second_root);
-        let high = first_root.max(second_root);
-        parent[high] = low;
-    }
 }
 
 #[cfg(test)]

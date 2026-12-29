@@ -5,11 +5,11 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 use manifold_csg::Manifold;
 
-use super::disjoint_set::DisjointSet;
 use super::fan_pairing::{EdgeUse, pair_edge, pair_edge_fan};
 use super::native_mesh::manifold_from_closed_shell;
 use super::solid_compose::{subtract_contained_voids, union_overlapping_clusters};
 use super::{RobustCsgError, RobustMesh, invalid_input, position_bounds};
+use crate::model::disjoint_set::DisjointSet;
 
 type CanonicalMesh = (Vec<[f64; 3]>, Vec<[u64; 3]>);
 

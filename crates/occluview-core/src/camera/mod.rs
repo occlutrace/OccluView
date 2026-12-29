@@ -7,6 +7,7 @@ mod movement;
 mod orbit;
 mod orientation;
 mod presets;
+mod ray;
 
 use glam::{Quat, Vec3};
 

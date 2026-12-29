@@ -157,7 +157,7 @@ impl SceneContext<'_> {
             release_pending: false,
             retained_samples: VecDeque::new(),
         });
-        self.document.unsaved_sculpt_stroke = true;
+        self.document.mark_unsaved_sculpt_stroke();
 
         let endpoint_accepted = if pending.moved {
             let accepted = self

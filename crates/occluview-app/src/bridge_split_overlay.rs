@@ -93,7 +93,7 @@ pub(crate) fn show_panel(
     let mm_suffix = millimetre_suffix(locale);
     let mut action = None;
     let mut open = true;
-    theme::window(
+    let shown = theme::window(
         theme::ThemeTokens::from_context(ctx),
         locale.tr(crate::i18n::message_id!("bridge-panel-title")),
         PANEL_WIDTH,
@@ -148,6 +148,9 @@ pub(crate) fn show_panel(
             }
         });
     });
+    if let Some(shown) = shown {
+        theme::ring_window_title(ctx, &shown.response);
+    }
     if !open {
         action = Some(BridgeSplitPanelAction::Cancel);
     }

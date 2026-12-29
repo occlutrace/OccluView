@@ -7,9 +7,7 @@ use anyhow::{Context, Result, bail};
 use eframe::egui;
 use glam::{Affine3A, DAffine3, DMat3, DVec3};
 use occluview_core::{Mesh, MeshKind, Scene, SceneMesh, SceneMeshId, Vertex};
-use occluview_formats::write::{
-    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_mesh_overwrite,
-};
+use occluview_formats::write::{MeshWriteFormat, MeshWriteReport, MeshWriteWarning};
 
 use crate::app::SceneContext;
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
@@ -17,11 +15,13 @@ use crate::i18n::{LocaleManager, message_id};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 mod naming;
+mod target;
 
 use self::naming::default_layer_export_name;
 pub(in crate::app) use self::naming::{
     default_layer_export_stem, normalize_layer_export_path, unique_layer_export_paths,
 };
+pub(in crate::app) use self::target::{ExportTarget, FreeName, write_to_free_name};
 
 /// Number of vector coordinates.
 const VECTOR_COORDINATES: usize = 3;
@@ -77,11 +77,11 @@ impl SceneContext<'_> {
         let Some(selected_path) = dialog.save_file() else {
             return false;
         };
-        let path = normalize_layer_export_path(selected_path, default_format);
+        let target = ExportTarget::from_dialog(selected_path, default_format);
 
-        match write_layer_export_to_path(scene, request, &path, &self.ui.locale) {
-            Ok(report) => self.finish_layer_export_success(scene, request, &path, report),
-            Err(error) => self.report_layer_export_error(&path, error),
+        match write_layer_export_to_path(scene, request, &target, &self.ui.locale) {
+            Ok((path, report)) => self.finish_layer_export_success(scene, request, &path, report),
+            Err(error) => self.report_layer_export_error(target.path(), error),
         }
     }
 
@@ -255,9 +255,9 @@ fn moved_from_source(scene: &Scene, request: LayerContextRequest) -> bool {
 fn write_layer_export_to_path(
     scene: &Scene,
     request: LayerContextRequest,
-    path: &Path,
+    target: &ExportTarget,
     locale: &LocaleManager,
-) -> Result<MeshWriteReport> {
+) -> Result<(PathBuf, MeshWriteReport)> {
     if request.action != LayerContextAction::ExportLayer {
         bail!("{}", locale.tr(message_id!("mesh-export-invalid-action")));
     }
@@ -275,14 +275,10 @@ fn write_layer_export_to_path(
         bail!("{}", locale.tr(message_id!("mesh-export-identity-changed")));
     }
 
-    let format = mesh_export_format_from_path(path, locale)?;
-    write_mesh_overwrite(
-        path,
-        &posed_mesh(entry),
-        format,
-        MeshWriteOptions::default(),
-    )
-    .with_context(|| format!("writing {}", path.display()))
+    let format = mesh_export_format_from_path(target.path(), locale)?;
+    target
+        .write(&posed_mesh(entry), format, locale)
+        .with_context(|| format!("writing {}", target.path().display()))
 }
 
 /// The layer's mesh with its scene transform applied to positions and normals.
@@ -312,15 +308,21 @@ pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
 
     let name = entry.mesh.name().map(str::to_owned);
     if entry.mesh.is_point_cloud() {
-        return Mesh::point_cloud(name, vertices);
+        let mut posed = Mesh::point_cloud(name, vertices);
+        posed.inherit_uv_channel(&entry.mesh);
+        return posed;
     }
-    let Ok(mut posed) = Mesh::new(
+    // The posed normals are the layer's own; writing them out must not join them again.
+    let Ok(mut posed) = Mesh::new_preserving_sculpt_normals(
         name.clone(),
         vertices.clone(),
         entry.mesh.indices().to_vec(),
     ) else {
-        return Mesh::point_cloud(name, vertices);
+        let mut posed = Mesh::point_cloud(name, vertices);
+        posed.inherit_uv_channel(&entry.mesh);
+        return posed;
     };
+    posed.inherit_uv_channel(&entry.mesh);
     if let Some(texture) = entry.mesh.texture() {
         posed.set_texture(texture.clone());
     }

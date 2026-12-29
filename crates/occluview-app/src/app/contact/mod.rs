@@ -108,6 +108,7 @@ impl SceneContext<'_> {
             return;
         }
         self.tools.contact_probe = None;
+        self.tools.contact_probe_cursor = None;
         if let Some(worker) = self.tools.contacts.worker() {
             worker.bump_generation();
         }

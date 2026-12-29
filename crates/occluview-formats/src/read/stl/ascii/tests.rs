@@ -32,6 +32,23 @@ fn memory_estimate_accounts_for_facets_on_the_same_line() {
 }
 
 #[test]
+fn reads_every_solid_block() {
+    let second = SINGLE_FACET.replace("example", "second");
+    let text = format!("{SINGLE_FACET}{second}");
+    let mesh = read(text.as_bytes()).expect("two solid blocks");
+    assert_eq!(
+        mesh.triangle_count(),
+        2,
+        "each solid block contributes its facet"
+    );
+    assert_eq!(
+        mesh.vertices().len(),
+        6,
+        "each of the two facets contributes three vertices"
+    );
+}
+
+#[test]
 fn reads_solid_names_containing_spaces() {
     let text = SINGLE_FACET.replace("solid example", "solid upper jaw archive");
     assert_eq!(
@@ -154,4 +171,24 @@ endsolid x\n";
     for vertex in mesh.vertices() {
         assert_eq!(vertex.normal, [0.0, 0.0, 1.0]);
     }
+}
+
+#[test]
+fn ascii_stl_solid_section_table_is_covered_by_the_estimate() {
+    const SECTIONS: usize = 100_000;
+    let text = "solid\n".repeat(SECTIONS);
+    let bytes = text.as_bytes();
+    assert!(looks_like_ascii(bytes));
+    assert_eq!(solid_sections(&text).len(), SECTIONS);
+    assert!(crate::stl::read(bytes).is_err());
+
+    let estimate = crate::stl::estimate_peak_bytes(bytes).expect("ASCII STL estimate");
+    let table = u64::try_from(SECTIONS).expect("section count fits")
+        * u64::try_from(size_of::<&str>()).expect("slice size fits");
+    let held_bytes = u64::try_from(bytes.len()).expect("length fits");
+    assert!(
+        estimate >= held_bytes + table,
+        "estimate {estimate} does not cover the held file plus the solid section table \
+         ({table} bytes)"
+    );
 }

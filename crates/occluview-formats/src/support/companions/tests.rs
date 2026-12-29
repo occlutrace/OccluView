@@ -301,3 +301,68 @@ fn an_obj_without_a_usable_library_gets_the_image_beside_it() {
     );
     drop(std::fs::remove_dir_all(&directory));
 }
+
+#[test]
+fn usemtl_without_faces_keeps_same_stem_companion() {
+    let directory = tempfile::tempdir().expect("directory");
+    let path = directory.path().join("scan.obj");
+    let obj = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl unused\n";
+    std::fs::write(&path, obj).expect("OBJ");
+    std::fs::write(directory.path().join("scan.png"), textured_png()).expect("image");
+
+    assert_eq!(
+        locate(&path, LocateKind::Obj, obj).expect("companion lookup"),
+        Some(
+            directory
+                .path()
+                .join("scan.png")
+                .canonicalize()
+                .expect("canonical image path")
+        )
+    );
+}
+
+#[test]
+fn obj_mtllib_line_with_multiple_libraries() {
+    // OBJ allows `mtllib file1 file2`; the second library names the used material.
+    let directory = tempfile::tempdir().expect("directory");
+    std::fs::write(directory.path().join("atlas.png"), textured_png()).expect("image");
+    std::fs::write(
+        directory.path().join("first.mtl"),
+        "newmtl other\nKd 1 1 1\n",
+    )
+    .expect("first library");
+    std::fs::write(
+        directory.path().join("second.mtl"),
+        "newmtl used\nmap_Kd atlas.png\n",
+    )
+    .expect("second library");
+    let obj = b"mtllib first.mtl second.mtl\nusemtl used\n\
+        v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 1\nvt 1 1\nvt 0 0\nf 1/1 2/2 3/3\n";
+    let path = directory.path().join("scan.obj");
+    std::fs::write(&path, obj).expect("OBJ");
+
+    let mesh = crate::dispatch::read_file(&path).expect("a valid OBJ with two libraries");
+    assert!(
+        mesh.texture().is_some(),
+        "the texture named by the second mtllib file must attach"
+    );
+}
+
+#[test]
+fn an_unquoted_mtllib_name_with_spaces_still_attaches_its_texture() {
+    let directory = tempfile::tempdir().expect("directory");
+    std::fs::write(directory.path().join("atlas.png"), textured_png()).expect("image");
+    std::fs::write(
+        directory.path().join("upper jaw scan.mtl"),
+        "newmtl used\nmap_Kd atlas.png\n",
+    )
+    .expect("library");
+    let obj = b"mtllib upper jaw scan.mtl\nusemtl used\n\
+        v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 1\nvt 1 1\nvt 0 0\nf 1/1 2/2 3/3\n";
+    let path = directory.path().join("export.obj");
+    std::fs::write(&path, obj).expect("OBJ");
+
+    let mesh = crate::dispatch::read_file(&path).expect("a valid OBJ");
+    assert!(mesh.texture().is_some());
+}

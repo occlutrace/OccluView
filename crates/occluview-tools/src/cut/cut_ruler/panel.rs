@@ -411,6 +411,13 @@ fn draw_close_button(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) -> 
             theme::ThemeTokens::from_ui(ui).text_weak()
         },
     );
+    theme::paint_focus_ring(
+        ui.painter(),
+        &close,
+        close_rect,
+        theme::metrics::RADIUS_CELL_PX,
+        theme::ThemeTokens::from_ui(ui).accent(),
+    );
     let close_clicked = close.on_hover_text(label).clicked();
     (close_hovered, close_clicked)
 }

@@ -500,3 +500,4 @@ fn an_automatically_tab_press_does_not_open_a_hand_drag() {
 
 mod cancel;
 mod modifier_frames;
+mod suppressed_viewport;

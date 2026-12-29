@@ -197,6 +197,16 @@ fn unit_confirmation_undo_and_redo_mark_the_changed_units_unsaved() {
     scene.add(SceneMesh::new(mesh).with_import_units(UnitInterpretation::ambiguous_gltf()));
     let layer_id = scene.meshes()[0].id();
     let original_transform = scene.meshes()[0].transform;
+    let original_vertices = scene.meshes()[0].mesh.vertices().to_vec();
+    let original_size = scene.meshes()[0].mesh.bbox().size();
+    let scaled_vertices: Vec<Vertex> = original_vertices
+        .iter()
+        .map(|vertex| Vertex {
+            position: vertex.position.map(|coordinate| coordinate * 1000.0),
+            ..*vertex
+        })
+        .collect();
+    let scaled_size = original_size * 1000.0;
     let mut app = OccluViewApp::new_for_tests(egui::Context::default());
     let Some(mut context) = app.active_context() else {
         panic!("active scene");
@@ -205,7 +215,7 @@ fn unit_confirmation_undo_and_redo_mark_the_changed_units_unsaved() {
     let request = LayerContextRequest {
         index: 0,
         layer_id,
-        action: LayerContextAction::ConfirmMillimeters,
+        action: LayerContextAction::ConfirmMeters,
     };
 
     assert!(
@@ -214,10 +224,21 @@ fn unit_confirmation_undo_and_redo_mark_the_changed_units_unsaved() {
             .scene_changed
     );
     assert_eq!(scene.meshes()[0].transform, original_transform);
+    assert_eq!(
+        scene.meshes()[0].mesh.vertices(),
+        scaled_vertices.as_slice()
+    );
+    assert_eq!(scene.meshes()[0].mesh.bbox().size(), scaled_size);
     assert!(context.document.unsaved_edit_layer_ids.contains(&layer_id));
 
     context.document.clear_unsaved_mesh_edits();
     assert!(apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]).scene_changed);
+    assert_eq!(scene.meshes()[0].transform, original_transform);
+    assert_eq!(
+        scene.meshes()[0].mesh.vertices(),
+        original_vertices.as_slice()
+    );
+    assert_eq!(scene.meshes()[0].mesh.bbox().size(), original_size);
     assert_eq!(
         scene.meshes()[0].import_units().confidence,
         UnitConfidence::Ambiguous
@@ -226,6 +247,12 @@ fn unit_confirmation_undo_and_redo_mark_the_changed_units_unsaved() {
 
     context.document.clear_unsaved_mesh_edits();
     assert!(apply_last_mesh_edit_redo_with_status(&mut context, &mut scene, &[]).scene_changed);
+    assert_eq!(scene.meshes()[0].transform, original_transform);
+    assert_eq!(
+        scene.meshes()[0].mesh.vertices(),
+        scaled_vertices.as_slice()
+    );
+    assert_eq!(scene.meshes()[0].mesh.bbox().size(), scaled_size);
     assert_eq!(
         scene.meshes()[0].import_units().confidence,
         UnitConfidence::ConfirmedByOperator

@@ -157,6 +157,24 @@ fn solid_sections(text: &str) -> Vec<&str> {
     sections
 }
 
+fn solid_section_count(text: &str) -> usize {
+    let mut sections = 1_usize;
+    let mut start = 0;
+    let mut line_start = 0;
+    for line in text.split_inclusive(['\r', '\n']) {
+        let opens = line
+            .split_ascii_whitespace()
+            .next()
+            .is_some_and(|word| word.eq_ignore_ascii_case("solid"));
+        if opens && line_start > start {
+            sections = sections.saturating_add(1);
+            start = line_start;
+        }
+        line_start += line.len();
+    }
+    sections
+}
+
 pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
         format: "STL (ascii)",
@@ -167,13 +185,20 @@ pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
         .split_ascii_whitespace()
         .filter(|tag| tag.eq_ignore_ascii_case("facet"))
         .count();
-    Ok(u64::try_from(bytes.len())
+    let base = u64::try_from(bytes.len())
         .unwrap_or(u64::MAX)
         .saturating_add(
             u64::try_from(facets)
                 .unwrap_or(u64::MAX)
                 .saturating_mul(ESTIMATED_BYTES_PER_TRIANGLE),
-        ))
+        );
+    if facets > 0 {
+        return Ok(base);
+    }
+    let sections = solid_section_count(text);
+    let table = crate::support::memory::vec_capacity_for_pushes::<&str>(sections)
+        .saturating_mul(size_of::<&str>());
+    Ok(base.saturating_add(u64::try_from(table).unwrap_or(u64::MAX)))
 }
 
 fn expect_keyword<'a, I>(

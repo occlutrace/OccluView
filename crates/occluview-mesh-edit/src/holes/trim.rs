@@ -5,6 +5,7 @@ use glam::Vec3;
 use crate::MeshEditBuffers;
 use crate::holes::region::MarkedFaces;
 use crate::holes::walk::DirectedEdgeOwners;
+use crate::model::disjoint_set::DisjointSet;
 
 /// `mesh` without the `gone` faces (ascending); `mark` follows.
 pub(super) fn mesh_without_faces(
@@ -161,26 +162,17 @@ fn debris_by_rim(
     mark: &MarkedFaces,
 ) -> (Vec<Option<Vec<usize>>>, Vec<Option<usize>>) {
     let triangles = mesh.indices.as_chunks::<3>().0;
-    let mut piece_of: Vec<usize> = (0..mesh.vertices.len()).collect();
-    let root = |piece_of: &mut [usize], mut vertex: usize| {
-        while piece_of[vertex] != vertex {
-            piece_of[vertex] = piece_of[piece_of[vertex]];
-            vertex = piece_of[vertex];
-        }
-        vertex
-    };
+    let mut pieces = DisjointSet::new(mesh.vertices.len());
     for triangle in triangles {
-        let [a, b, c] = triangle.map(|vertex| root(&mut piece_of, vertex as usize));
-        let lowest = a.min(b).min(c);
-        for joined in [a, b, c] {
-            piece_of[joined] = lowest;
-        }
+        let [a, b, c] = triangle.map(|vertex| vertex as usize);
+        pieces.union(a, b);
+        pieces.union(a, c);
     }
     let mut boxes = vec![(Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)); mesh.vertices.len()];
     let mut loose = vec![false; mesh.vertices.len()];
     let mut goes_on = vec![false; mesh.vertices.len()];
     for (face, triangle) in triangles.iter().enumerate() {
-        let piece = root(&mut piece_of, triangle[0] as usize);
+        let piece = pieces.root(triangle[0] as usize);
         goes_on[piece] |= mark.is_at_edge(face);
         loose[piece] = !goes_on[piece];
         for &vertex in triangle {
@@ -197,7 +189,7 @@ fn debris_by_rim(
         let Some(&first) = rim.first() else {
             continue;
         };
-        let own = root(&mut piece_of, first);
+        let own = pieces.root(first);
         let (lo, hi) = rim_box(mesh, rim);
         for piece in 0..mesh.vertices.len() {
             let (piece_lo, piece_hi) = boxes[piece];
@@ -214,22 +206,19 @@ fn debris_by_rim(
 
     let parent_of: Vec<Option<usize>> = rims
         .iter()
-        .map(|rim| {
-            rim.first()
-                .and_then(|&first| hole_of[root(&mut piece_of, first)])
-        })
+        .map(|rim| rim.first().and_then(|&first| hole_of[pieces.root(first)]))
         .collect();
     let mut debris: Vec<Option<Vec<usize>>> = rims
         .iter()
         .map(|rim| {
             let on_debris = rim
                 .first()
-                .is_some_and(|&first| hole_of[root(&mut piece_of, first)].is_some());
+                .is_some_and(|&first| hole_of[pieces.root(first)].is_some());
             (!on_debris).then(Vec::new)
         })
         .collect();
     for (face, triangle) in triangles.iter().enumerate() {
-        let piece = root(&mut piece_of, triangle[0] as usize);
+        let piece = pieces.root(triangle[0] as usize);
         if let Some(faces) = hole_of[piece].and_then(|slot| debris[slot].as_mut()) {
             faces.push(face);
         }

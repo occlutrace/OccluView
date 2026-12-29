@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use glam::Vec3;
+use glam::{Mat3, Vec3};
 
 use super::region::MarkedFaces;
 use super::walk::{
@@ -27,16 +27,29 @@ pub(super) struct MarkedCorners {
     pub(super) edge: Vec<bool>,
 }
 
+/// What [`collect_boundary_loops`] walks and how it measures what it finds.
+#[derive(Clone, Copy)]
+pub(super) struct LoopWalk<'a> {
+    pub(super) next_boundary_vertex: &'a BoundaryNextMap,
+    pub(super) boundary_starts: &'a [usize],
+    pub(super) marked: Option<&'a MarkedCorners>,
+    pub(super) units_to_mm: Mat3,
+}
+
 /// Walk boundary chains into loops with perimeters in mm, splitting pinch loops and
 /// updating `stats`; partial chains count once per marked rim, damaged chains when
 /// their start is marked or no selection is given.
 pub(super) fn collect_boundary_loops(
     mesh: &MeshEditBuffers,
-    next_boundary_vertex: &BoundaryNextMap,
-    boundary_starts: &[usize],
-    marked: Option<&MarkedCorners>,
+    walk: &LoopWalk<'_>,
     stats: &mut FillLoopStats,
 ) -> Result<Vec<(Vec<usize>, f64)>, MeshEditError> {
+    let LoopWalk {
+        next_boundary_vertex,
+        boundary_starts,
+        marked,
+        units_to_mm,
+    } = *walk;
     let flagged = |flags: &[bool], vertex: usize| flags.get(vertex).copied().unwrap_or(false);
     let mut visited = HashSet::new();
     let mut rim_for_vertex: HashMap<usize, usize> = HashMap::new();
@@ -84,7 +97,7 @@ pub(super) fn collect_boundary_loops(
             continue;
         }
         for part in split_loop_at_coincident_positions(mesh, boundary_loop) {
-            let perimeter = rim_perimeter_mm(mesh, &part)?;
+            let perimeter = rim_perimeter_mm(mesh, &part, units_to_mm)?;
             loops.push((part, perimeter));
         }
     }
@@ -94,8 +107,9 @@ pub(super) fn collect_boundary_loops(
 pub(super) fn border_perimeter_threshold(
     mesh: &MeshEditBuffers,
     loops: &[(Vec<usize>, f64)],
+    units_to_mm: Mat3,
 ) -> f64 {
-    let diagonal = f64::from(referenced_bbox_diagonal(mesh));
+    let diagonal = f64::from(referenced_bbox_diagonal(mesh, units_to_mm));
     if loops.len() <= 1 {
         return diagonal * SOLE_RIM_BBOX_FRACTION;
     }
@@ -106,7 +120,7 @@ pub(super) fn border_perimeter_threshold(
     (largest * BORDER_RIM_RATIO).max(diagonal * BORDER_BBOX_FRACTION)
 }
 
-fn referenced_bbox_diagonal(mesh: &MeshEditBuffers) -> f32 {
+fn referenced_bbox_diagonal(mesh: &MeshEditBuffers, units_to_mm: Mat3) -> f32 {
     let mut referenced = vec![false; mesh.vertices.len()];
     for &index in &mesh.indices {
         if let Some(slot) = referenced.get_mut(index as usize) {
@@ -118,7 +132,7 @@ fn referenced_bbox_diagonal(mesh: &MeshEditBuffers) -> f32 {
     let mut any = false;
     for (vertex, &used) in mesh.vertices.iter().zip(&referenced) {
         if used {
-            let p = Vec3::from_array(vertex.position);
+            let p = units_to_mm * Vec3::from_array(vertex.position);
             lo = lo.min(p);
             hi = hi.max(p);
             any = true;
@@ -187,13 +201,17 @@ pub(super) fn rim_hold(
     }
 }
 
-fn rim_perimeter_mm(mesh: &MeshEditBuffers, boundary_loop: &[usize]) -> Result<f64, MeshEditError> {
+fn rim_perimeter_mm(
+    mesh: &MeshEditBuffers,
+    boundary_loop: &[usize],
+    units_to_mm: Mat3,
+) -> Result<f64, MeshEditError> {
     let loop_len = boundary_loop.len();
     let mut perimeter = 0.0_f64;
     for index in 0..loop_len {
         let current = vertex_position(mesh, boundary_loop[index])?;
         let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])?;
-        perimeter += f64::from((current - next).length());
+        perimeter += f64::from((units_to_mm * (current - next)).length());
     }
     Ok(perimeter)
 }

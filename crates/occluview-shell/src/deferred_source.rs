@@ -73,11 +73,26 @@ impl<S> DeferredSource<S> {
         Some((stream, extension, self.token()))
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, test))]
     pub(crate) fn restore_pending_stream(&mut self, stream: S, token: SourceToken) {
         if self.is_current(token) {
             self.pending_stream = Some(stream);
         }
+    }
+
+    /// Pass on what became of loading a stream taken with `token`; a failure stages the stream
+    /// again, so the next attempt reads it from the start.
+    #[cfg(any(windows, test))]
+    pub(crate) fn keep_unless_loaded<T, E>(
+        &mut self,
+        stream: S,
+        token: SourceToken,
+        loaded: Result<T, E>,
+    ) -> Result<T, E> {
+        if loaded.is_err() {
+            self.restore_pending_stream(stream, token);
+        }
+        loaded
     }
 
     pub(crate) fn clear_all(&mut self) -> Option<S> {

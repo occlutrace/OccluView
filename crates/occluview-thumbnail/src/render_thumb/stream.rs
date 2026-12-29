@@ -11,7 +11,7 @@ use crate::placeholder::placeholder_thumbnail;
 use super::cache::{ThumbnailRequestKey, thumbnail_background_key, thumbnail_stream_cache};
 use super::concurrency::{
     self, ThumbnailJobPermit, ThumbnailJobProgress, render_coalesced_thumbnail_by,
-    run_thumbnail_job_by_deadline, run_thumbnail_job_with_permit,
+    run_thumbnail_job_by_deadline, run_thumbnail_job_with_permit, send_thumbnail_job_finished,
 };
 use super::fallback::placeholder_for_oversize_input;
 use super::limits::MAX_THUMBNAIL_INPUT_BYTES;
@@ -170,14 +170,6 @@ fn try_render_thumbnail_shared_impl(
     thumbnail_attempt_for_worker_outcome(outcome, worker_request, "stream")
 }
 
-fn send_stream_finished(
-    progress: &std::sync::mpsc::SyncSender<ThumbnailJobProgress<ThumbnailAttempt>>,
-    attempt: ThumbnailAttempt,
-) {
-    // Receiver gone after a timeout, the finish notification is best-effort.
-    drop(progress.send(ThumbnailJobProgress::Finished(attempt)));
-}
-
 /// Worker body for one stream thumbnail; sends `Finished` progress on every return path.
 pub(super) fn render_stream_thumbnail_worker<F>(
     job: StreamThumbnailJob,
@@ -197,13 +189,13 @@ pub(super) fn render_stream_thumbnail_worker<F>(
     } = job;
     let preflight = prepare(extension.as_deref(), bytes.as_ref());
     if Instant::now() >= request.response_deadline() {
-        send_stream_finished(&progress, ThumbnailAttempt::TransientFailure);
+        send_thumbnail_job_finished(&progress, ThumbnailAttempt::TransientFailure);
         return;
     }
     let plan = match preflight {
         Ok(plan) => plan,
         Err(StreamThumbnailPreflightError::Oversize { byte_len }) => {
-            send_stream_finished(
+            send_thumbnail_job_finished(
                 &progress,
                 ThumbnailAttempt::Bitmap(placeholder_for_oversize_input(spec, byte_len)),
             );
@@ -215,7 +207,7 @@ pub(super) fn render_stream_thumbnail_worker<F>(
                 ?error,
                 "thumbnail stream format inference failed; returning placeholder"
             );
-            send_stream_finished(
+            send_thumbnail_job_finished(
                 &progress,
                 ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec)),
             );
@@ -231,7 +223,7 @@ pub(super) fn render_stream_thumbnail_worker<F>(
         )
     });
     if let Some(pixels) = cached {
-        send_stream_finished(&progress, ThumbnailAttempt::Bitmap(pixels));
+        send_thumbnail_job_finished(&progress, ThumbnailAttempt::Bitmap(pixels));
         return;
     }
 
@@ -268,6 +260,5 @@ pub(super) fn render_stream_thumbnail_worker<F>(
             }
             thumbnail_attempt_for_job_result(result, spec, "stream")
         });
-    // Receiver gone after a timeout, the finish notification is best-effort.
-    drop(progress.send(ThumbnailJobProgress::Finished(attempt)));
+    send_thumbnail_job_finished(&progress, attempt);
 }

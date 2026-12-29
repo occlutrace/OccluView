@@ -101,7 +101,11 @@ pub struct Mesh {
     indices: Vec<u32>,
     has_vertex_colors: bool,
     has_uvs: bool,
+    /// The source says it carries texture coordinates, so zeros are coordinates too.
+    uvs_declared: bool,
     kind: MeshKind,
+    /// Millimeters per coordinate unit, for the physical distance normal smoothing joins at.
+    mm_per_unit: f32,
     texture: Option<MeshTexture>,
     cached_bbox: Arc<OnceLock<Aabb>>,
     cached_principal_frame: Option<PrincipalFrame>,
@@ -121,7 +125,9 @@ impl Mesh {
             indices: Vec::new(),
             has_vertex_colors: false,
             has_uvs: false,
+            uvs_declared: false,
             kind: MeshKind::default(),
+            mm_per_unit: 1.0,
             texture: None,
             cached_bbox: Arc::new(OnceLock::from(Aabb::EMPTY)),
             cached_principal_frame: None,
@@ -143,7 +149,9 @@ impl Mesh {
             indices: Vec::new(),
             has_vertex_colors: summary.has_vertex_colors,
             has_uvs: summary.has_uvs,
+            uvs_declared: false,
             kind: MeshKind::PointCloud,
+            mm_per_unit: 1.0,
             texture: None,
             cached_bbox: summary.bbox,
             cached_principal_frame,
@@ -166,7 +174,46 @@ impl Mesh {
         vertices: Vec<Vertex>,
         indices: Vec<u32>,
     ) -> Result<Self, CoreError> {
-        Self::new_with_normal_policy(name, vertices, indices, MeshNormalPolicy::RepairForEditing)
+        Self::new_in_unit(1.0, name, vertices, indices)
+    }
+
+    /// [`Mesh::new`] for coordinates in a unit of `mm_per_unit` millimeters, so that positions
+    /// are joined for smoothing at the same physical distance whatever the unit.
+    ///
+    /// # Errors
+    /// Same shape errors as [`Mesh::new`].
+    pub fn new_in_unit(
+        mm_per_unit: f32,
+        name: Option<String>,
+        vertices: Vec<Vertex>,
+        indices: Vec<u32>,
+    ) -> Result<Self, CoreError> {
+        let repair = MeshNormalPolicy::RepairForEditing;
+        Self::new_with_normal_policy(name, vertices, indices, repair, mm_per_unit)
+    }
+
+    /// [`Mesh::new`] for geometry derived from `source`, in its unit.
+    ///
+    /// # Errors
+    /// Same shape errors as [`Mesh::new`].
+    pub fn new_like(
+        source: &Self,
+        name: Option<String>,
+        vertices: Vec<Vertex>,
+        indices: Vec<u32>,
+    ) -> Result<Self, CoreError> {
+        Self::new_in_unit(source.mm_per_unit, name, vertices, indices)
+    }
+
+    /// Whether one coordinate unit is one millimeter.
+    #[must_use]
+    pub fn is_in_millimeters(&self) -> bool {
+        self.mm_per_unit.to_bits() == 1.0_f32.to_bits()
+    }
+
+    /// Take the unit of `source` for a mesh derived from it without normal repair.
+    pub fn inherit_unit(&mut self, source: &Self) {
+        self.mm_per_unit = source.mm_per_unit;
     }
 
     /// Build a triangle mesh without normal repair, keeping every authored normal as supplied and
@@ -179,7 +226,8 @@ impl Mesh {
         vertices: Vec<Vertex>,
         indices: Vec<u32>,
     ) -> Result<Self, CoreError> {
-        Self::new_with_normal_policy(name, vertices, indices, MeshNormalPolicy::PreserveAuthored)
+        let preserve = MeshNormalPolicy::PreserveAuthored;
+        Self::new_with_normal_policy(name, vertices, indices, preserve, 1.0)
     }
 
     fn new_with_normal_policy(
@@ -187,10 +235,11 @@ impl Mesh {
         mut vertices: Vec<Vertex>,
         indices: Vec<u32>,
         normal_policy: MeshNormalPolicy,
+        mm_per_unit: f32,
     ) -> Result<Self, CoreError> {
         Self::validate_shape(&vertices, &indices)?;
         if !indices.is_empty() && matches!(normal_policy, MeshNormalPolicy::RepairForEditing) {
-            normals::repair_vertex_normals(&mut vertices, &indices);
+            normals::repair_vertex_normals(&mut vertices, &indices, mm_per_unit);
         }
         let summary = VertexSummary::of(&vertices);
         let cached_principal_frame =
@@ -201,7 +250,9 @@ impl Mesh {
             indices,
             has_vertex_colors: summary.has_vertex_colors,
             has_uvs: summary.has_uvs,
+            uvs_declared: false,
             kind: MeshKind::TriangleMesh,
+            mm_per_unit,
             texture: None,
             cached_bbox: summary.bbox,
             cached_principal_frame,
@@ -233,7 +284,9 @@ impl Mesh {
             indices,
             has_vertex_colors: summary.has_vertex_colors,
             has_uvs: summary.has_uvs,
+            uvs_declared: false,
             kind: MeshKind::TriangleMesh,
+            mm_per_unit: 1.0,
             texture: None,
             cached_bbox: summary.bbox,
             cached_principal_frame: None,
@@ -262,6 +315,56 @@ impl Mesh {
             });
         }
         Ok(())
+    }
+
+    /// Copy restated in millimeters, with fresh ids: every position multiplied by `factor`, and
+    /// normals of positions that coincide at that size joined. Colors, UVs, the UV flag and the
+    /// texture stay as they are. `None` when `factor` is not positive and finite or a scaled
+    /// position is not finite.
+    #[must_use]
+    pub fn in_millimeters(&self, factor: f32) -> Option<Self> {
+        if !factor.is_finite() || factor <= 0.0 {
+            return None;
+        }
+        let mut vertices: Vec<Vertex> = self
+            .vertices
+            .iter()
+            .map(|vertex| Vertex {
+                position: vertex.position.map(|value| value * factor),
+                ..*vertex
+            })
+            .collect();
+        if vertices
+            .iter()
+            .any(|vertex| !Vec3::from_array(vertex.position).is_finite())
+        {
+            return None;
+        }
+        // Positions read in a finer unit were joined at too short a distance.
+        let joined_finer = (self.mm_per_unit / factor).to_bits() != 1.0_f32.to_bits();
+        if joined_finer && !self.indices.is_empty() {
+            normals::smooth_duplicate_position_normals(&mut vertices, 1.0);
+        }
+        let cached_bbox = VertexSummary::of(&vertices).bbox;
+        Some(Self {
+            name: self.name.clone(),
+            vertices,
+            indices: self.indices.clone(),
+            has_vertex_colors: self.has_vertex_colors,
+            has_uvs: self.has_uvs,
+            uvs_declared: self.uvs_declared,
+            kind: self.kind,
+            mm_per_unit: 1.0,
+            texture: self.texture.clone(),
+            cached_bbox,
+            cached_principal_frame: self.cached_principal_frame.map(|frame| PrincipalFrame {
+                centroid: frame.centroid * factor,
+                axes: frame.axes,
+            }),
+            topology_id: next_mesh_topology_id(),
+            geometry_id: next_mesh_geometry_id(),
+            bvh: Arc::new(OnceLock::new()),
+        })
     }
 
     /// Optional name supplied by the source.
@@ -306,12 +409,19 @@ impl Mesh {
         self.has_uvs
     }
 
-    /// Keep a UV channel that `source` declares while every UV is zero. A channel whose only
-    /// non-zero UVs were edited away is not kept.
+    /// Keep the UV channel `source` declares, whatever values survived the edit. A channel only
+    /// found by its non-zero coordinates goes with them.
     #[inline]
     pub fn inherit_uv_channel(&mut self, source: &Self) {
-        let declared_zero = source.has_uvs && source.vertices.iter().all(|v| v.uv == [0.0, 0.0]);
-        self.has_uvs |= declared_zero;
+        if source.uvs_declared {
+            self.declare_uvs();
+        }
+    }
+
+    /// Mark the mesh as carrying texture coordinates, even all-zero ones.
+    pub(crate) fn declare_uvs(&mut self) {
+        self.uvs_declared = true;
+        self.has_uvs = true;
     }
 
     /// Attached texture, if one was set.

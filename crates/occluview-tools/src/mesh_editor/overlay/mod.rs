@@ -6,7 +6,7 @@ use crate::i18n::{LocaleManager, message_id};
 use crate::ids::SceneKey;
 use crate::sculpt::tool::SculptToolKind;
 use crate::ui::status_row::status_overlay_rect;
-use crate::ui::theme::{ThemeTokens, metrics, window, window_contents};
+use crate::ui::theme::{ThemeTokens, metrics, ring_window_title, window, window_contents};
 
 use self::settings::scoped_id;
 pub use self::settings::{
@@ -168,7 +168,7 @@ pub fn show(
 ) -> Option<MeshEditorAction> {
     let width = window_width(viewport_rect);
     let mut action = None;
-    window(
+    let shown = window(
         ThemeTokens::from_context(ctx),
         locale.tr(message_id!("meshedit-window-title")),
         width,
@@ -185,6 +185,9 @@ pub fn show(
             window_body(ui, scene_key, state, locale)
         });
     });
+    if let Some(shown) = shown {
+        ring_window_title(ctx, &shown.response);
+    }
     action
 }
 
