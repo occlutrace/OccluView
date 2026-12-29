@@ -413,3 +413,32 @@ fn ascii_off_face_color_is_accepted() {
     let mesh = read(text).expect("a colored ASCII OFF face is a valid OFF file");
     assert_eq!(mesh.triangle_count(), 1);
 }
+
+#[test]
+fn off_polygon_buffers_are_covered_by_the_estimate() {
+    const CORNERS: usize = 50_000;
+    let mut text = format!("OFF\n4 1 0\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n{CORNERS}");
+    for index in 0..CORNERS {
+        text.push(' ');
+        text.push(char::from(b'0' + (index % 4) as u8));
+    }
+    text.push('\n');
+    let bytes = text.into_bytes();
+
+    let mesh = read(&bytes).expect("the repeated fan polygon is read");
+    assert_eq!(mesh.triangle_count(), CORNERS - 2);
+
+    let estimate =
+        crate::support::memory::estimate_file_peak_bytes(crate::probe::FormatKind::Off, &bytes, 0)
+            .expect("the crafted OFF fits the import estimate");
+    let corners = u64::try_from(CORNERS).expect("corner count fits");
+    let buffers = corners * 4
+        + corners * u64::try_from(std::mem::size_of::<Vec3>()).expect("Vec3 size fits")
+        + (corners - 2)
+            * u64::try_from(std::mem::size_of::<[usize; 3]>()).expect("triangle size fits");
+    let held_bytes = u64::try_from(bytes.len()).expect("length fits");
+    assert!(
+        estimate >= held_bytes + buffers,
+        "estimate {estimate} does not cover the held file plus the face buffers ({buffers} bytes)"
+    );
+}

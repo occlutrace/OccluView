@@ -187,7 +187,7 @@ fn probe(
                 index.nearest(point, reach)
             };
             if let Some(hit) = hit {
-                *slot = classify(point - hit.point, hit.normal, gap_gate);
+                *slot = classify(point - hit.point, hit.pseudo_normal, gap_gate);
             }
         },
     );

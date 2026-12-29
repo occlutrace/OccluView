@@ -329,10 +329,7 @@ fn bind_listener_replaces_a_stale_socket_path() {
 
 #[test]
 fn socket_request_write_times_out_instead_of_blocking() {
-    let base = std::env::temp_dir().join(format!(
-        "occluview-socket-write-timeout-{}",
-        std::process::id()
-    ));
+    let base = std::env::temp_dir().join(format!("occluview-wt-{}", std::process::id()));
     drop(std::fs::remove_dir_all(&base));
     let socket_dir = base.join("occluview");
     assert!(std::fs::create_dir_all(&socket_dir).is_ok());

@@ -12,7 +12,7 @@ pub use batch::{read_files, read_files_with_formats, read_files_with_memory_budg
 pub(crate) use bytes::read_file_bytes_any_extension;
 pub use bytes::{
     FileBytes, OpenedFileBytes, read_file_bytes, read_file_bytes_with_limit,
-    read_opened_file_bytes_with_limit,
+    read_opened_file_bytes_with_limit, read_regular_file,
 };
 
 use std::path::Path;

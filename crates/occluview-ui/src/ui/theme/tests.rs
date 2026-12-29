@@ -1,3 +1,5 @@
+use egui::widget_style::{Classes, HasClasses as _, SELECTED_CLASS, WidgetState};
+
 use super::*;
 
 #[test]
@@ -221,4 +223,28 @@ fn every_tab_stop_in_a_window_title_bar_is_ringed() {
     }
 
     assert_eq!(title_stops.len(), 2, "the drag strip and the close button");
+}
+
+/// A selected button paints its label in the selection ink over the selection fill; egui
+/// reads both from `Visuals::selection` (see `Style::button_style`), not from the theme ink.
+#[test]
+fn selected_button_label_keeps_contrast() {
+    let classes = Classes::default().with_class(SELECTED_CLASS);
+    for theme in [ThemePreference::Light, ThemePreference::Dark] {
+        let tokens = ThemeTokens::from_preference(theme);
+        let style = egui::Style {
+            visuals: viewer_visuals(theme),
+            ..Default::default()
+        };
+        let selected = style.button_style(&classes, WidgetState::Inactive);
+        let ink = selected.text_style.color;
+        let fill = tokens.panel_fill().blend(selected.frame.fill);
+
+        let ratio = contrast(ink, fill);
+
+        assert!(
+            ratio >= 4.5,
+            "{theme:?}: selected button label contrast {ratio} is below WCAG AA 4.5"
+        );
+    }
 }

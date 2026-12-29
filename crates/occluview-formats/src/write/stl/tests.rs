@@ -211,12 +211,12 @@ fn a_non_finite_triangle_writes_a_finite_facet_normal() {
     assert_eq!(normal, [0.0, 0.0, 1.0]);
 }
 
-/// A PLY with `element face 0` imports as a triangle mesh with no triangles.
+/// A PLY with `element face 0` imports as a point cloud with no triangles.
 #[test]
 fn refuses_a_ply_with_no_faces_before_writing_a_file() {
     let ply = b"ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 0\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n";
     let mesh = crate::ply::read(ply).expect("an empty face element is valid PLY");
-    assert_eq!(mesh.kind(), MeshKind::TriangleMesh);
+    assert_eq!(mesh.kind(), MeshKind::PointCloud);
     assert_eq!(mesh.triangle_count(), 0);
 
     let directory = tempfile::tempdir().expect("temp directory");
@@ -231,8 +231,8 @@ fn refuses_a_ply_with_no_faces_before_writing_a_file() {
 
     assert_eq!(
         error.to_string(),
-        "malformed STL at offset 0: STL export requires at least one triangle",
-        "the rejection names the format and the missing geometry"
+        "malformed STL at offset 0: STL export requires a triangle mesh; point clouds are not supported",
+        "the rejection names the format and the unsupported mesh kind"
     );
     assert!(
         !destination.exists(),

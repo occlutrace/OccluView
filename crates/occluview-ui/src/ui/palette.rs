@@ -39,14 +39,14 @@ pub const CUT_DISC_CENTER_FILL: egui::Color32 =
 
 /// Premultiplied halo behind cut contours and the disc rim.
 pub const CUT_OVERLAY_HALO: egui::Color32 =
-    egui::Color32::from_rgba_premultiplied(214, 219, 224, 168);
+    egui::Color32::from_rgba_unmultiplied_const(214, 219, 224, 168);
 
 /// Slate ink for cut contours, the disc rim, and knob centres.
 pub const CUT_OVERLAY_SLATE: egui::Color32 = egui::Color32::from_rgb(15, 23, 42);
 
 /// Premultiplied halo behind the bridge split separator-disc rim.
 pub const BRIDGE_SPLIT_DISC_HALO: egui::Color32 =
-    egui::Color32::from_rgba_premultiplied(245, 247, 249, 180);
+    egui::Color32::from_rgba_unmultiplied_const(245, 247, 249, 180);
 
 /// Ready-state color of the bridge split separator disc.
 pub const BRIDGE_SPLIT_READY: egui::Color32 = egui::Color32::from_rgb(38, 121, 92);
@@ -169,3 +169,6 @@ pub const LAYER_OVERLAY_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId); 8] = 
         crate::i18n::message_id!("tint-color-slate"),
     ),
 ];
+
+#[cfg(test)]
+mod tests;

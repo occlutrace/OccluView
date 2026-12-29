@@ -435,3 +435,31 @@ fn a_thin_triangle_answers_the_same_for_every_vertex_order() {
         }
     }
 }
+
+#[test]
+fn barycentric_weights_and_closest_point_survive_extreme_scale() {
+    // A right isosceles triangle (origin, +x leg, +y leg) has its largest corner at
+    // the origin, 90 degrees, so sin^2 of that angle is 1 and the public contract says
+    // its plane is usable at any finite scale. The probe is 0.5 a + 0.25 b + 0.25 c.
+    for side in [1.0e80_f64, 1.0e-90_f64] {
+        let a = DVec3::ZERO;
+        let b = DVec3::new(side, 0.0, 0.0);
+        let c = DVec3::new(0.0, side, 0.0);
+        let point = DVec3::new(0.25 * side, 0.25 * side, 0.0);
+        let weights = triangle_barycentric_weights(point, [a, b, c]).unwrap_or_else(|| {
+            panic!("side {side}: largest corner sin^2 is 1, so the plane is usable")
+        });
+        let expected = [0.5, 0.25, 0.25];
+        for (got, want) in weights.into_iter().zip(expected) {
+            assert!(
+                (got - want).abs() < 1e-9,
+                "side {side}: weights {weights:?}, expected {expected:?}"
+            );
+        }
+        let closest = closest_point_on_triangle(point, a, b, c);
+        assert!(
+            closest.distance(point) <= 1e-9 * side,
+            "side {side}: the in-triangle probe snapped to {closest:?}"
+        );
+    }
+}

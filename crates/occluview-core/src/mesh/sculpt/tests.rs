@@ -264,3 +264,28 @@ fn a_sculpted_geometry_snapshot_keeps_source_texture_and_given_normals() {
     assert!(snapshot.has_uvs());
     assert!(snapshot.texture().is_some());
 }
+
+#[test]
+fn sculpted_geometry_keeps_the_source_unit() {
+    // Positions are metres: `new_in_unit` states that one coordinate unit is 1000 mm.
+    let positions = vec![v(0.0, 0.0, 0.0), v(0.001, 0.0, 0.0), v(0.0, 0.001, 0.0)];
+    let source = Mesh::new_in_unit(1000.0, Some("metres".into()), positions, vec![0, 1, 2])
+        .expect("valid triangle");
+    assert!(
+        !source.is_in_millimeters(),
+        "the source states 1000 mm per coordinate unit"
+    );
+
+    let rebuilt = source
+        .with_sculpted_geometry(source.vertices().to_vec(), source.indices().to_vec())
+        .expect("valid topology");
+    assert_eq!(
+        rebuilt.vertices(),
+        source.vertices(),
+        "the sculpted copy holds the source coordinates unchanged"
+    );
+    assert!(
+        !rebuilt.is_in_millimeters(),
+        "one coordinate unit of the copy is still 1000 mm, so it is not in millimeters"
+    );
+}

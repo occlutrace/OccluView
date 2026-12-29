@@ -2,7 +2,7 @@
 
 use eframe::egui;
 
-use super::SettingsAction;
+use super::{SettingsAction, keep_focused_visible};
 use crate::i18n::catalog::EMBEDDED_TAGS;
 use crate::i18n::message_id;
 use crate::i18n::preference::UiLanguagePreference;
@@ -31,7 +31,7 @@ pub(super) fn language_section(
     ui.scope(|ui| {
         ui.spacing_mut().interact_size.y = super::ROW_HEIGHT;
         ui.visuals_mut().collapsing_header_frame = true;
-        egui::CollapsingHeader::new(header)
+        let response = egui::CollapsingHeader::new(header)
             .id_salt(LANGUAGE_SELECTOR_ID)
             .icon(theme::paint_disclosure_icon)
             .show(ui, |ui| {
@@ -39,20 +39,21 @@ pub(super) fn language_section(
                     UiLanguagePreference::Auto => SYSTEM_LANGUAGE_OPTION,
                     UiLanguagePreference::Explicit(tag) => tag,
                 };
-                if ui
-                    .radio_value(
-                        &mut selected,
-                        SYSTEM_LANGUAGE_OPTION,
-                        system_language_choice_label(locale),
-                    )
-                    .clicked()
-                {
+                let system = ui.radio_value(
+                    &mut selected,
+                    SYSTEM_LANGUAGE_OPTION,
+                    system_language_choice_label(locale),
+                );
+                keep_focused_visible(ui, &system);
+                if system.clicked() {
                     *action = Some(SettingsAction::UseSystemLanguage);
                     ui.close();
                     ui.ctx().request_repaint();
                 }
                 for tag in EMBEDDED_TAGS {
-                    if ui.radio_value(&mut selected, tag, endonym(tag)).clicked() {
+                    let option = ui.radio_value(&mut selected, tag, endonym(tag));
+                    keep_focused_visible(ui, &option);
+                    if option.clicked() {
                         *action = Some(SettingsAction::SetExplicitLanguage(tag));
                         ui.close();
                         ui.ctx().request_repaint();
@@ -70,6 +71,7 @@ pub(super) fn language_section(
                     );
                 }
             });
+        keep_focused_visible(ui, &response.header_response);
     });
 }
 

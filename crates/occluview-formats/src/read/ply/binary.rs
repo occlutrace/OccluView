@@ -184,7 +184,10 @@ fn read_endian(
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
     let mut cursor = Cursor::new(parsed.data, endian);
-    let has_face = parsed.elements.iter().any(|e| e.name == "face");
+    let has_face = parsed
+        .elements
+        .iter()
+        .any(|e| e.name == "face" && e.count > 0);
     let builder_init = MeshBuilder::new()
         .with_name("PLY")
         .from_input_of(parsed.data.len());

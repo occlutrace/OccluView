@@ -217,6 +217,7 @@ pub(crate) fn read_admitted(
 
 pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let parsed = header::parse(bytes)?;
+    let deferred = deferred_face_memory_bytes(&parsed);
     let empty_vertex_rows = parsed.elements.iter().any(|element| {
         element.name == "vertex"
             && element.count > 0
@@ -226,9 +227,55 @@ pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> 
                 .any(|property| matches!(property, header::Property::Scalar { .. }))
     });
     if empty_vertex_rows {
-        return Ok(0);
+        return Ok(deferred);
     }
-    Ok(declared_memory_bytes(&parsed))
+    Ok(declared_memory_bytes(&parsed).saturating_add(deferred))
+}
+
+fn deferred_face_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
+    let face_position = parsed
+        .elements
+        .iter()
+        .position(|element| element.name == "face");
+    let vertex_position = parsed
+        .elements
+        .iter()
+        .position(|element| element.name == "vertex");
+    if face_position >= vertex_position {
+        return 0;
+    }
+    let declared_faces = parsed
+        .elements
+        .iter()
+        .filter(|element| element.name == "face")
+        .fold(0_usize, |total, element| {
+            total.saturating_add(element.count)
+        });
+    let row_bytes = crate::support::memory::vec_capacity_for_pushes::<FaceRow>(declared_faces)
+        .saturating_mul(size_of::<FaceRow>());
+    let has_buffered_values = parsed.elements.iter().any(|element| {
+        element.name == "face"
+            && element.properties.iter().any(|property| {
+                matches!(
+                    property,
+                    header::Property::List { name, .. }
+                        if name == "vertex_indices" || name == "texcoord"
+                )
+            })
+    });
+    let value_bytes = if has_buffered_values {
+        // Each buffered value needs at least one source byte and a growing Vec can double.
+        parsed
+            .data
+            .len()
+            .saturating_mul(2)
+            .saturating_mul(size_of::<u32>())
+    } else {
+        0
+    };
+    u64::try_from(row_bytes)
+        .unwrap_or(u64::MAX)
+        .saturating_add(u64::try_from(value_bytes).unwrap_or(u64::MAX))
 }
 
 pub(crate) fn may_have_uvs(bytes: &[u8]) -> bool {

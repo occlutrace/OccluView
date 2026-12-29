@@ -305,3 +305,42 @@ fn disconnected_decoder_releases_slot_with_loader_error() {
     assert!(!coordinator.is_busy());
     assert!(coordinator.active_load_for_test().is_none());
 }
+
+/// `LoadCoordinator::enqueue` documents "Insert in `requested_at` order; a Replace
+/// retires earlier queued and active work for its scene."  A Replace queued at a later
+/// `requested_at` is therefore not earlier work and must survive an older Replace.
+#[test]
+fn an_older_replace_does_not_retire_a_later_queued_replace() {
+    let key = SceneKey::from_raw_for_test(1, 1).expect("scene key");
+    let requested_at = Instant::now();
+    let mut coordinator = LoadCoordinator::default();
+
+    coordinator.enqueue(SceneLoadRequest {
+        scene_key: key,
+        paths: vec![PathBuf::from("newer.stl")],
+        source: "test",
+        mode: SceneLoadMode::Replace,
+        content_revision_at_request: 0,
+        dirty_at_request: false,
+        requested_at: requested_at + Duration::from_millis(5),
+    });
+    coordinator.enqueue(SceneLoadRequest {
+        scene_key: key,
+        paths: vec![PathBuf::from("older.stl")],
+        source: "test",
+        mode: SceneLoadMode::Replace,
+        content_revision_at_request: 0,
+        dirty_at_request: false,
+        requested_at,
+    });
+
+    assert_eq!(
+        coordinator
+            .queued
+            .iter()
+            .map(|request| request.paths[0].clone())
+            .collect::<Vec<_>>(),
+        vec![PathBuf::from("older.stl"), PathBuf::from("newer.stl")],
+        "the later Replace is not earlier work and stays queued behind the older one"
+    );
+}

@@ -31,6 +31,7 @@ impl SculptSession {
         self.stroke_topo_bytes = 0;
         self.set_topo_budget_open(true);
         self.dab_axis = None;
+        self.dab_axis_memory = None;
         self.stroke_indices.clear();
         self.stroke_positions.clear();
         self.smooth_stroke_travel.fill(0.0);
@@ -60,6 +61,7 @@ impl SculptSession {
 
     fn finish_stroke_record(&mut self) -> StrokeRecord {
         self.dab_axis = None;
+        self.dab_axis_memory = None;
         self.set_stroke_open(false);
         self.stroke_path = None;
         self.invalidate_sheet_state(false);

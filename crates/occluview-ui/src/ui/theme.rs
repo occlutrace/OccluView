@@ -623,7 +623,7 @@ pub fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
         color: egui::Color32::from_black_alpha(38),
     };
     visuals.selection.bg_fill = accent.gamma_multiply(0.28);
-    visuals.selection.stroke = egui::Stroke::new(1.0_f32, accent);
+    visuals.selection.stroke = egui::Stroke::new(1.0_f32, tokens.text());
     visuals.hyperlink_color = accent;
     // Platform defaults can leave light-theme text white; override with the theme ink.
     visuals.override_text_color = Some(tokens.text());

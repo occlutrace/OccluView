@@ -129,6 +129,30 @@ fn garbage_is_quarantined_even_over_stale_backup() {
     drop(std::fs::remove_dir_all(&dir));
 }
 
+#[cfg(unix)]
+#[test]
+fn sidecar_named_pipe_falls_back_instead_of_blocking() {
+    let dir = unique_dir("fifo");
+    let sidecar = dir.join(SIDECAR_FILE);
+    let made = std::process::Command::new("mkfifo")
+        .arg(&sidecar)
+        .status()
+        .expect("mkfifo is available on Unix");
+    assert!(made.success(), "mkfifo creates the named pipe");
+
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let load_dir = dir.clone();
+    std::thread::spawn(move || {
+        drop(sender.send(load(&load_dir)));
+    });
+    let loaded = receiver
+        .recv_timeout(std::time::Duration::from_secs(2))
+        .expect("loading a named-pipe sidecar must not block startup");
+    assert_eq!(loaded.0, UiLanguagePreference::Auto);
+    assert_eq!(loaded.1, Some(SidecarDiagnostic::Unreadable));
+    drop(std::fs::remove_dir_all(&dir));
+}
+
 #[test]
 fn save_refuses_invalid_tag_and_keeps_good_file() {
     let dir = unique_dir("refuse");

@@ -374,3 +374,96 @@ fn clay_denoise_ignores_scratch_from_an_earlier_dab() {
     assert!(!dirty.dab(&dab).is_empty());
     assert_eq!(dirty.verts, clean.verts);
 }
+
+#[test]
+fn knife_bearing_does_not_leak_across_strokes() {
+    let half_cells = 6;
+    let spacing = 0.4;
+    // Row offset 3 puts this vertex 3 * 0.4 = 1.2 mm from the centre along +Y.
+    let offset_vertex = grid_vertex(half_cells, 0, 3);
+
+    // Reference: a single knife press with no bearing and no travel. `knife_weight`
+    // falls back to an equal-area ball of radius 2.0 * sqrt(0.55) = 1.48324 mm; the
+    // press centre is (0.05, 0.02, 0), so the offset is (-0.05, 1.18, 0), 1.18106 mm
+    // long. Its stamp weight is (1 - 1.18106 / 1.48324)^2 = 0.041506. With layer depth
+    // 2.0 * 0.12 * 1.0 = 0.24 mm and the knife gain 2 the lift is
+    // 0.041506 * 0.24 * 2 = 0.019923 mm.
+    let mut fresh = grid_session(half_cells, spacing, 0.0);
+    fresh.set_brush_tip(TipStamp::Knife);
+    fresh.start_stroke();
+    fresh.set_remesh_armed(false);
+    fresh.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+    let fresh_press = fresh.dab_at_ray(ray_step!(
+        DVec3::new(0.05, 0.02, 4.0),
+        -DVec3::Z,
+        2.0,
+        1.0,
+        BrushMode::Deposit,
+        true,
+    ));
+    assert!(fresh_press.applied, "the reference press must apply");
+    let fresh_group = fresh.topology.group_of(offset_vertex);
+    let fresh_z = fresh.group_v(fresh_group).z;
+    assert!(
+        (fresh_z - 0.019_923).abs() < 0.002,
+        "reference press lifted {fresh_z} mm, expected 0.019923 mm"
+    );
+
+    // A first stroke sweeps the knife along +X, then is undone so the mesh is flat
+    // again. A fresh stroke with no travel and no bearing of its own must behave like
+    // the reference press, not like a knife still bearing along the old stroke's X.
+    let mut reused = grid_session(half_cells, spacing, 0.0);
+    reused.set_brush_tip(TipStamp::Knife);
+    reused.start_stroke();
+    reused.set_remesh_armed(false);
+    let _ = reused.dab_at_ray(ray_step!(
+        DVec3::new(-0.8, 0.2, 4.0),
+        -DVec3::Z,
+        2.0,
+        0.3,
+        BrushMode::Deposit,
+        false,
+    ));
+    let sweep = reused.dab_at_ray(ray_step!(
+        DVec3::new(0.8, 0.2, 4.0),
+        -DVec3::Z,
+        2.0,
+        0.3,
+        BrushMode::Deposit,
+        false,
+    ));
+    assert!(
+        sweep.applied && sweep.hit.is_some(),
+        "the setup stroke must sweep"
+    );
+    let record = reused.end_stroke();
+    assert!(
+        record.journal.is_empty(),
+        "the setup stroke must not remesh"
+    );
+    reused
+        .restore_topo(&record.indices, &record.before, false, &record.journal)
+        .expect("undo restores the flat fixture");
+    assert_eq!(
+        reused.group_v(reused.topology.group_of(offset_vertex)).z,
+        0.0
+    );
+
+    reused.start_stroke();
+    reused.set_remesh_armed(false);
+    reused.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+    let press = reused.dab_at_ray(ray_step!(
+        DVec3::new(0.05, 0.02, 4.0),
+        -DVec3::Z,
+        2.0,
+        1.0,
+        BrushMode::Deposit,
+        true,
+    ));
+    assert!(press.applied, "the second stroke press must apply");
+    let reused_z = reused.group_v(reused.topology.group_of(offset_vertex)).z;
+    assert!(
+        (reused_z - fresh_z).abs() < 1e-6,
+        "a new stroke reused the previous stroke's knife bearing: lifted {reused_z} mm, expected {fresh_z} mm"
+    );
+}
