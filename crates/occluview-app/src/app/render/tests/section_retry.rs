@@ -16,12 +16,12 @@ use crate::ui::theme::metrics;
 
 fn select_mesh_section(app: &mut OccluViewApp, ctx: &egui::Context, viewport: egui::Rect) {
     let panel = crate::cut::cut_ruler::section_panel_rect(viewport).expect("panel fits");
-    let row_top = panel.top() + metrics::WINDOW_TITLE_BAND_PX + metrics::WINDOW_PADDING_PX;
-    let y = f32::midpoint(row_top, row_top + metrics::WINDOW_CONTROL_HEIGHT_PX);
+    // The view cells are the panel's bottom row: Lines, Mesh, then Snap apart.
+    let y = panel.bottom() - metrics::WINDOW_PADDING_PX - metrics::WINDOW_CONTROL_HEIGHT_PX * 0.5;
     let unit = app.persistence.settings.unit_display;
     let gap = metrics::WINDOW_ROW_GAP_PX;
     let content_width = panel.width() - metrics::WINDOW_PADDING_PX * 2.0;
-    let cell_width = (content_width - gap) * 0.5;
+    let cell_width = (content_width - gap - metrics::WINDOW_GROUP_GAP_PX) / 3.0;
     let mesh_center =
         panel.left() + metrics::WINDOW_PADDING_PX + cell_width + gap + cell_width * 0.5;
     click_section_panel(app, ctx, viewport, egui::pos2(mesh_center, y), unit);

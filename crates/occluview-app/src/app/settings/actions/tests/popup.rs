@@ -43,10 +43,10 @@ fn render_preferences_redraw_every_scene() -> anyhow::Result<()> {
 #[test]
 fn settings_show_no_text_about_the_save_format() -> anyhow::Result<()> {
     let ctx = egui::Context::default();
-    let initial = run_toolbar_frame(&ctx, Vec::new())?;
-    let _ = click(&ctx, initial.settings_trigger.center())?;
+    let initial = run_tall_toolbar_frame(&ctx, Vec::new())?;
+    let _ = click_tall_screen(&ctx, initial.settings_trigger.center())?;
 
-    let panel = run_toolbar_frame(&ctx, Vec::new())?;
+    let panel = run_tall_toolbar_frame(&ctx, Vec::new())?;
     for removed in [
         "Save format",
         "Its own format",
@@ -60,8 +60,8 @@ fn settings_show_no_text_about_the_save_format() -> anyhow::Result<()> {
         );
     }
     let more = text_center(&panel.output, "More")?;
-    let _ = click(&ctx, more)?;
-    let panel = run_toolbar_frame(&ctx, Vec::new())?;
+    let _ = click_tall_screen(&ctx, more)?;
+    let panel = run_tall_toolbar_frame(&ctx, Vec::new())?;
     assert!(
         text_center(&panel.output, "Remember export folder").is_ok(),
         "the folder-memory row must still render without the format text"
