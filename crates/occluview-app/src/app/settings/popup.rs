@@ -169,6 +169,9 @@ pub(in crate::app::settings) fn settings_popup(
                 .show(ui, |ui| {
                     theme::style_window_body(ui, theme);
                     ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
+                    // A floating bar widens over the rows on hover; this one
+                    // takes its own room instead.
+                    ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
                     egui::ScrollArea::vertical()
                         .animated(false)
                         .max_height(scroll_budget.max(SETTINGS_SCROLL_MIN_HEIGHT))
