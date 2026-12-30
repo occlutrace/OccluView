@@ -145,6 +145,11 @@ impl BrushSession {
         })
     }
 
+    /// Keep every existing edge for the whole session; see [`SculptSession::keep_edges`].
+    pub(in crate::sculpt) fn keep_edges(&mut self) {
+        self.kernel.keep_edges();
+    }
+
     /// Break the swept pointer path, keeping the stroke and undo record open.
     pub(in crate::sculpt) fn break_ray_path(&mut self) {
         self.kernel.break_stroke_path();

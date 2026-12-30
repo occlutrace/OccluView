@@ -215,6 +215,7 @@ impl SessionFlags {
     const PRESERVE_SKIRT: Self = Self(1 << 1);
     const TOPO_BUDGET_OPEN: Self = Self(1 << 2);
     const REMESH_ARMED: Self = Self(1 << 3);
+    const KEEP_EDGES: Self = Self(1 << 4);
 
     const fn contains(self, flag: Self) -> bool {
         self.0 & flag.0 != 0
@@ -371,6 +372,16 @@ impl SculptSession {
 
     pub(super) fn set_remesh_armed(&mut self, on: bool) {
         self.flags.set(SessionFlags::REMESH_ARMED, on);
+    }
+
+    pub(super) fn keeps_edges(&self) -> bool {
+        self.flags.contains(SessionFlags::KEEP_EDGES)
+    }
+
+    /// Refine by splitting only, never collapsing or flipping an edge: what a triangle soup
+    /// allows, for a mesh welded on load from such a file.
+    pub fn keep_edges(&mut self) {
+        self.flags.set(SessionFlags::KEEP_EDGES, true);
     }
 }
 

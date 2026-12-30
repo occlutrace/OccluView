@@ -201,6 +201,9 @@ impl SculptSession {
                 return None;
             }
         }
+        if self.keeps_edges() {
+            return None;
+        }
         // A sole member per welded group maps group order onto raw indices.
         for &group in &[a, b, c, d] {
             if self.topology.members(group).len() != 1 {
