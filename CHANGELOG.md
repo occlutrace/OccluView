@@ -45,6 +45,9 @@ verification in Explorer.
 
 ### Fixed
 
+- Turning a scan no longer changes which holes count as its open border.
+- Moving one scan of an Align pair to another scene removes the exclusion paint left on the other.
+- Saving settings no longer writes through a link left at the temporary file.
 - Bridge Split closes the rim of a scaled layer within the limit in scene millimetres.
 - Align: a mask command also restores the faded companion scan, a turn in place reports the
   distance the scan moved, a drag that cannot be undone says so, and the Brush window opens below
