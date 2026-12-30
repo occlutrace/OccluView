@@ -205,6 +205,8 @@ verification in Explorer.
 - A file named by a relative path on the command line opens from the folder the command was run
   in, also when a window is already running. The running window used to look for it in its own
   folder and could open another file of the same name.
+- The contact map shows penetration of any depth. Places more than 0.6 mm deep were left unpainted
+  and the greatest depth read too small. Gaps are still shown up to 0.6 mm.
 
 ### Removed
 
