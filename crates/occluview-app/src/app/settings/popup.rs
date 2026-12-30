@@ -176,7 +176,9 @@ pub(in crate::app::settings) fn settings_popup(
                         // folded group opens, and the group hides below the edge.
                         .min_scrolled_height(scroll_budget.max(SETTINGS_SCROLL_MIN_HEIGHT))
                         .show(ui, |ui| {
-                            ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
+                            // Narrower by the scrollbar once there is one, so
+                            // it never cuts the right edge of a row.
+                            ui.set_width(ui.available_width().min(SETTINGS_POPUP_INNER_WIDTH));
                             appearance_section(
                                 ui,
                                 settings,
