@@ -253,79 +253,7 @@ mesh-export-failed-summary = Не удалось экспортировать с
 ## Repair card and toasts.
 
 repair-title = Исправление сетки
-repair-clean-headline = Нечего исправлять — сетка чистая
-repair-line-welded = { $count ->
-    [one] Сварена { $grouped } дублирующаяся вершина
-    [few] Сварены { $grouped } дублирующиеся вершины
-    [many] Сварено { $grouped } дублирующихся вершин
-   *[other] Сварено { $grouped } дублирующихся вершин
-}
-repair-line-slivers = { $count ->
-    [one] Удалена { $grouped } тонкая грань
-    [few] Удалены { $grouped } тонкие грани
-    [many] Удалено { $grouped } тонких граней
-   *[other] Удалено { $grouped } тонких граней
-}
-repair-line-duplicate-faces = { $count ->
-    [one] Удалена { $grouped } дублирующаяся грань
-    [few] Удалены { $grouped } дублирующиеся грани
-    [many] Удалено { $grouped } дублирующихся граней
-   *[other] Удалено { $grouped } дублирующихся граней
-}
-repair-line-nonmanifold = { $count ->
-    [one] Исправлено { $grouped } неманифолдное ребро
-    [few] Исправлены { $grouped } неманифолдных ребра
-    [many] Исправлено { $grouped } неманифолдных рёбер
-   *[other] Исправлено { $grouped } неманифолдных рёбер
-}
-repair-line-bowtie = { $count ->
-    [one] Разделена { $grouped } вершина-бабочка
-    [few] Разделены { $grouped } вершины-бабочки
-    [many] Разделено { $grouped } вершин-бабочек
-   *[other] Разделено { $grouped } вершин-бабочек
-}
-repair-line-reoriented = { $count ->
-    [one] Переориентирован { $grouped } треугольник
-    [few] Переориентированы { $grouped } треугольника
-    [many] Переориентировано { $grouped } треугольников
-   *[other] Переориентировано { $grouped } треугольников
-}
-repair-line-flipped = { $count ->
-    [one] Развёрнута { $grouped } вывернутая часть
-    [few] Развёрнуты { $grouped } вывернутые части
-    [many] Развёрнуто { $grouped } вывернутых частей
-   *[other] Развёрнуто { $grouped } вывернутых частей
-}
-repair-line-debris = { $count ->
-    [one] Удалена { $grouped } мусорная часть
-    [few] Удалены { $grouped } мусорные части
-    [many] Удалено { $grouped } мусорных частей
-   *[other] Удалено { $grouped } мусорных частей
-}
-repair-line-pinholes = { $count ->
-    [one] Закрыто { $grouped } точечное отверстие
-    [few] Закрыты { $grouped } точечных отверстия
-    [many] Закрыто { $grouped } точечных отверстий
-   *[other] Закрыто { $grouped } точечных отверстий
-}
-repair-line-unused = { $count ->
-    [one] Удалена { $grouped } неиспользуемая вершина
-    [few] Удалены { $grouped } неиспользуемые вершины
-    [many] Удалено { $grouped } неиспользуемых вершин
-   *[other] Удалено { $grouped } неиспользуемых вершин
-}
-repair-open-rims = { $count ->
-    [one] Осталась { $grouped } открытая кромка (граница скана)
-    [few] Остались { $grouped } открытые кромки (граница скана)
-    [many] Осталось { $grouped } открытых кромок (граница скана)
-   *[other] Осталось { $grouped } открытых кромок (граница скана)
-}
-repair-skipped-rims = { $count ->
-    [one] { $grouped } кромка не заполнена (непростой контур)
-    [few] { $grouped } кромки не заполнены (непростой контур)
-    [many] { $grouped } кромок не заполнено (непростой контур)
-   *[other] { $grouped } кромок не заполнено (непростой контур)
-}
+repair-clean-headline = Сетка чистая
 repair-copy-title = Отчёт о ремонте — { $layer }
 repair-copy-before = Было: { $vertices } вершин, { $triangles } треугольников
 repair-copy-after = Стало: { $vertices } вершин, { $triangles } треугольников
@@ -417,7 +345,7 @@ repair-toast-clean-rims = Скан уже чист: { $layer }, { $count ->
 }
 repair-toast-clean = Скан уже чист: { $layer }
 repair-edit-busy = Слой уже редактируется
-repair-units-unconfirmed = Единицы слоя { $layer } не подтверждены, поэтому его размер неизвестен. Подтвердите миллиметры или метры в меню этого слоя и запустите ремонт снова
+repair-units-unconfirmed = Единицы { $layer } не подтверждены — задайте их в меню слоя
 repair-edit-failed-title = Не удалось изменить слой
 repair-edit-failed-summary = Не удалось изменить слой: { $detail }
 edit-locked-status = { $status } (без отмены: снимок слишком велик)
@@ -1260,7 +1188,7 @@ mesh-export-unsupported-format = неподдерживаемый формат �
 mesh-export-invalid-action = экспорт слоя получил действие, не являющееся экспортом
 mesh-export-layer-unavailable = слой { $index } больше недоступен
 mesh-export-identity-changed = идентификатор слоя изменился перед экспортом
-export-units-unconfirmed = единицы отмеченного слоя не подтверждены, поэтому его размер неизвестен. Подтвердите миллиметры или метры в меню этого слоя и сохраните снова
+export-units-unconfirmed = единицы не подтверждены — задайте их в меню слоя
 dialog-filter-stl-mesh = Сетка STL
 dialog-filter-ply-mesh = Сетка PLY
 dialog-filter-obj-mesh = Сетка OBJ

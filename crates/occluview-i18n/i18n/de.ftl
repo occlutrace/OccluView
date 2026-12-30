@@ -230,55 +230,7 @@ mesh-export-failed-summary = Ebene konnte nicht exportiert werden: { $detail }
 ## Repair card and toasts.
 
 repair-title = Netzreparatur
-repair-clean-headline = Nichts zu reparieren — Netz ist sauber
-repair-line-welded = { $count ->
-    [one] { $grouped } doppelten Vertex verschweißt
-   *[other] { $grouped } doppelte Vertices verschweißt
-}
-repair-line-slivers = { $count ->
-    [one] { $grouped } Sliver-Fläche entfernt
-   *[other] { $grouped } Sliver-Flächen entfernt
-}
-repair-line-duplicate-faces = { $count ->
-    [one] { $grouped } doppelte Fläche entfernt
-   *[other] { $grouped } doppelte Flächen entfernt
-}
-repair-line-nonmanifold = { $count ->
-    [one] { $grouped } nicht-mannigfaltige Kante repariert
-   *[other] { $grouped } nicht-mannigfaltige Kanten repariert
-}
-repair-line-bowtie = { $count ->
-    [one] { $grouped } Bowtie-Vertex getrennt
-   *[other] { $grouped } Bowtie-Vertices getrennt
-}
-repair-line-reoriented = { $count ->
-    [one] { $grouped } Dreieck neu orientiert
-   *[other] { $grouped } Dreiecke neu orientiert
-}
-repair-line-flipped = { $count ->
-    [one] { $grouped } umgekrempeltes Teil gewendet
-   *[other] { $grouped } umgekrempelte Teile gewendet
-}
-repair-line-debris = { $count ->
-    [one] { $grouped } Trümmerteil entfernt
-   *[other] { $grouped } Trümmerteile entfernt
-}
-repair-line-pinholes = { $count ->
-    [one] { $grouped } Pinhole geschlossen
-   *[other] { $grouped } Pinholes geschlossen
-}
-repair-line-unused = { $count ->
-    [one] { $grouped } ungenutzten Vertex entfernt
-   *[other] { $grouped } ungenutzte Vertices entfernt
-}
-repair-open-rims = { $count ->
-    [one] { $grouped } offener Rand (Scangrenze)
-   *[other] { $grouped } offene Ränder (Scangrenze)
-}
-repair-skipped-rims = { $count ->
-    [one] { $grouped } Rand nicht gefüllt (nicht einfach)
-   *[other] { $grouped } Ränder nicht gefüllt (nicht einfach)
-}
+repair-clean-headline = Netz ist sauber
 repair-copy-title = Reparaturbericht — { $layer }
 repair-copy-before = Vorher: { $vertices } Vertices, { $triangles } Dreiecke
 repair-copy-after = Nachher: { $vertices } Vertices, { $triangles } Dreiecke
@@ -346,7 +298,7 @@ repair-toast-clean-rims = Netz bereits sauber: { $layer }, { $count ->
 }
 repair-toast-clean = Netz bereits sauber: { $layer }
 repair-edit-busy = Ebenenbearbeitung läuft bereits
-repair-units-unconfirmed = Die Einheiten von { $layer } sind nicht bestätigt, daher ist die Größe unbekannt. Im Menü dieser Ebene Millimeter oder Meter bestätigen und erneut reparieren
+repair-units-unconfirmed = Einheiten von { $layer } unbestätigt — im Ebenenmenü festlegen
 repair-edit-failed-title = Ebene konnte nicht bearbeitet werden
 repair-edit-failed-summary = Ebene konnte nicht bearbeitet werden: { $detail }
 edit-locked-status = { $status } (nicht rückgängig: Snapshot zu groß)
@@ -1167,7 +1119,7 @@ mesh-export-unsupported-format = Nicht unterstütztes Exportformat .{ $extension
 mesh-export-invalid-action = Ebenenexport erhielt eine Nicht-Export-Aktion
 mesh-export-layer-unavailable = Ebene { $index } ist nicht mehr verfügbar
 mesh-export-identity-changed = Ebenenidentität hat sich vor dem Export geändert
-export-units-unconfirmed = Die Einheiten einer markierten Ebene sind nicht bestätigt, daher ist ihre Größe unbekannt. Im Menü dieser Ebene Millimeter oder Meter bestätigen und erneut speichern
+export-units-unconfirmed = Einheiten unbestätigt — im Ebenenmenü festlegen
 dialog-filter-stl-mesh = STL-Netz
 dialog-filter-ply-mesh = PLY-Netz
 dialog-filter-obj-mesh = OBJ-Netz

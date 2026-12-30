@@ -15,18 +15,21 @@ const REPAIR_PASS_COUNT: usize = 10;
 /// Number of detail rows copied for the repair report.
 const REPAIR_COPY_ROW_COUNT: usize = 13;
 
-/// Gutter glyph for a report line: removal, closed rim, or neutral fix.
+/// Gutter glyph for a report line: removal, closed rim, neutral fix, or a rim
+/// left as it was.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LineIcon {
     Removed,
     Closed,
     Fixed,
+    Left,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ReportLine {
     icon: LineIcon,
-    text: String,
+    label: String,
+    count: String,
 }
 
 /// One line per non-zero pass, in pipeline order; a clean report yields none.
@@ -37,52 +40,52 @@ fn report_lines(report: &RepairReport, locale: &LocaleManager) -> Vec<ReportLine
         (
             LineIcon::Fixed,
             report.welded_vertices,
-            crate::i18n::message_id!("repair-line-welded"),
+            crate::i18n::message_id!("repair-copy-welded"),
         ),
         (
             LineIcon::Removed,
             report.removed_degenerate_triangles,
-            crate::i18n::message_id!("repair-line-slivers"),
+            crate::i18n::message_id!("repair-copy-slivers"),
         ),
         (
             LineIcon::Removed,
             report.removed_duplicate_triangles,
-            crate::i18n::message_id!("repair-line-duplicate-faces"),
+            crate::i18n::message_id!("repair-copy-duplicate-faces"),
         ),
         (
             LineIcon::Fixed,
             report.split_nonmanifold_edges,
-            crate::i18n::message_id!("repair-line-nonmanifold"),
+            crate::i18n::message_id!("repair-copy-nonmanifold"),
         ),
         (
             LineIcon::Fixed,
             report.split_bowtie_vertices,
-            crate::i18n::message_id!("repair-line-bowtie"),
+            crate::i18n::message_id!("repair-copy-bowtie"),
         ),
         (
             LineIcon::Fixed,
             report.reoriented_triangles,
-            crate::i18n::message_id!("repair-line-reoriented"),
+            crate::i18n::message_id!("repair-copy-reoriented"),
         ),
         (
             LineIcon::Fixed,
             report.flipped_components,
-            crate::i18n::message_id!("repair-line-flipped"),
+            crate::i18n::message_id!("repair-copy-flipped"),
         ),
         (
             LineIcon::Removed,
             report.removed_debris_components,
-            crate::i18n::message_id!("repair-line-debris"),
+            crate::i18n::message_id!("repair-copy-debris"),
         ),
         (
             LineIcon::Closed,
             report.filled_holes,
-            crate::i18n::message_id!("repair-line-pinholes"),
+            crate::i18n::message_id!("repair-copy-pinholes"),
         ),
         (
             LineIcon::Removed,
             report.removed_unreferenced_vertices,
-            crate::i18n::message_id!("repair-line-unused"),
+            crate::i18n::message_id!("repair-copy-unused"),
         ),
     ];
     passes
@@ -90,39 +93,33 @@ fn report_lines(report: &RepairReport, locale: &LocaleManager) -> Vec<ReportLine
         .filter(|&(_, count, _)| count > 0)
         .map(|(icon, count, key)| ReportLine {
             icon,
-            text: locale.tr_plural(
-                key,
-                &[("grouped", &number_format.grouped(count))],
-                &[("count", count)],
-            ),
+            label: locale.tr(key),
+            count: number_format.grouped(count),
         })
         .collect()
 }
 
-/// Informational line for rims left open; `None` when there are none.
+/// Rims left open and rims the fill refused; each is absent when there is none.
 #[must_use]
-fn open_rims_line(report: &RepairReport, locale: &LocaleManager) -> Option<String> {
-    let rims = report.open_rims_left;
-    (rims > 0).then(|| {
-        locale.tr_plural(
-            crate::i18n::message_id!("repair-open-rims"),
-            &[("grouped", &locale.number_format().grouped(rims))],
-            &[("count", rims)],
-        )
+fn rim_lines(report: &RepairReport, locale: &LocaleManager) -> Vec<ReportLine> {
+    [
+        (
+            report.open_rims_left,
+            crate::i18n::message_id!("repair-copy-open-rims"),
+        ),
+        (
+            report.warnings.len(),
+            crate::i18n::message_id!("repair-copy-skipped-rims"),
+        ),
+    ]
+    .into_iter()
+    .filter(|&(count, _)| count > 0)
+    .map(|(count, key)| ReportLine {
+        icon: LineIcon::Left,
+        label: locale.tr(key),
+        count: locale.number_format().grouped(count),
     })
-}
-
-/// Informational line for rims the fill refused; `None` when there are none.
-#[must_use]
-fn skipped_rims_line(report: &RepairReport, locale: &LocaleManager) -> Option<String> {
-    let count = report.warnings.len();
-    (count > 0).then(|| {
-        locale.tr_plural(
-            crate::i18n::message_id!("repair-skipped-rims"),
-            &[("grouped", &locale.number_format().grouped(count))],
-            &[("count", count)],
-        )
-    })
+    .collect()
 }
 
 #[must_use]
@@ -263,8 +260,7 @@ struct RepairCardContent {
     changed: bool,
     layer_label: String,
     lines: Vec<ReportLine>,
-    open_rims: Option<String>,
-    skipped: Option<String>,
+    rims: Vec<ReportLine>,
     details: String,
     body_height: f32,
 }
@@ -277,17 +273,14 @@ impl RepairCardContent {
         } else {
             Vec::new()
         };
-        let open_rims = open_rims_line(&card.report, locale);
-        let skipped = skipped_rims_line(&card.report, locale);
+        let rims = rim_lines(&card.report, locale);
         let details = copy_details(&card.layer_label, &card.report, locale);
-        let body_height =
-            repair_body_height(changed, lines.len(), open_rims.is_some(), skipped.is_some());
+        let body_height = repair_body_height(changed, lines.len(), rims.len());
         Self {
             changed,
             layer_label: card.layer_label.clone(),
             lines,
-            open_rims,
-            skipped,
+            rims,
             details,
             body_height,
         }
@@ -301,10 +294,10 @@ pub(crate) struct RepairReportDialog {
 
 const REPAIR_MODAL_ID: &str = "repair_report_card";
 
-const REPAIR_MODAL_DEFAULT_SIZE: egui::Vec2 = egui::vec2(440.0, 320.0);
+const REPAIR_MODAL_DEFAULT_SIZE: egui::Vec2 = egui::vec2(360.0, 320.0);
 
 /// Width of the repair report modal content in points.
-const REPAIR_MODAL_CONTENT_WIDTH: f32 = 400.0;
+const REPAIR_MODAL_CONTENT_WIDTH: f32 = 320.0;
 
 /// Row height of the repair report modal body in points.
 const REPAIR_MODAL_BODY_ROW_HEIGHT: f32 = metrics::REPAIR_GUTTER_ICON_PX + metrics::SPACE_M;
@@ -335,14 +328,8 @@ fn show_repair_modal<T>(
     )
 }
 
-fn repair_body_height(
-    changed: bool,
-    report_line_count: usize,
-    has_open_rim: bool,
-    has_skipped_rim: bool,
-) -> f32 {
+fn repair_body_height(changed: bool, report_line_count: usize, info_rows: usize) -> f32 {
     let main_rows = if changed { report_line_count } else { 1 };
-    let info_rows = usize::from(has_open_rim) + usize::from(has_skipped_rim);
     let info_gap = if info_rows > 0 { metrics::SPACE_S } else { 0.0 };
     let row_height =
         (0..main_rows + info_rows).fold(0.0, |height, _| height + REPAIR_MODAL_BODY_ROW_HEIGHT);
@@ -469,7 +456,7 @@ fn show_repair_card_body(
                 .show(ui, |ui| {
                     if content.changed {
                         for line in &content.lines {
-                            line_row(ui, line.icon, &line.text, tokens);
+                            line_row(ui, line, tokens);
                         }
                     } else {
                         ui.horizontal(|ui| {
@@ -483,17 +470,10 @@ fn show_repair_card_body(
                         });
                     }
 
-                    if content.open_rims.is_some() || content.skipped.is_some() {
+                    if !content.rims.is_empty() {
                         ui.add_space(metrics::SPACE_S);
-                        for info in [content.open_rims.as_ref(), content.skipped.as_ref()]
-                            .into_iter()
-                            .flatten()
-                        {
-                            ui.label(
-                                egui::RichText::new(info)
-                                    .size(metrics::FONT_SMALL_PX)
-                                    .color(tokens.text_weak()),
-                            );
+                        for line in &content.rims {
+                            line_row(ui, line, tokens);
                         }
                     }
                 });
@@ -501,10 +481,20 @@ fn show_repair_card_body(
     );
 }
 
-fn line_row(ui: &mut egui::Ui, icon: LineIcon, text: &str, tokens: ThemeTokens) {
+/// One pass as a table row: glyph, what it did, how many.
+fn line_row(ui: &mut egui::Ui, line: &ReportLine, tokens: ThemeTokens) {
+    let ink = if line.icon == LineIcon::Left {
+        tokens.text_weak()
+    } else {
+        tokens.text()
+    };
     ui.horizontal(|ui| {
-        gutter_icon(ui, icon, tokens);
-        ui.label(egui::RichText::new(text).color(tokens.text()));
+        gutter_icon(ui, line.icon, tokens);
+        ui.label(egui::RichText::new(&line.label).color(ink));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_space(metrics::SPACE_M);
+            ui.label(egui::RichText::new(&line.count).color(ink));
+        });
     });
 }
 
@@ -524,6 +514,8 @@ fn gutter_icon(ui: &mut egui::Ui, icon: LineIcon, tokens: ThemeTokens) {
         LineIcon::Fixed => {
             crate::ui::icons::paint(painter, rect, AppIcon::Check, tokens.accent());
         }
+        // The slot stays empty so the labels keep one left edge.
+        LineIcon::Left => {}
     }
 }
 

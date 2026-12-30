@@ -230,55 +230,7 @@ mesh-export-failed-summary = No se pudo exportar la capa: { $detail }
 ## Repair card and toasts.
 
 repair-title = Reparación de mallas
-repair-clean-headline = Nada que reparar — malla limpia
-repair-line-welded = { $count ->
-    [one] Soldado { $grouped } vértice duplicado
-   *[other] Soldados { $grouped } vértices duplicados
-}
-repair-line-slivers = { $count ->
-    [one] Eliminada { $grouped } cara degenerada
-   *[other] Eliminadas { $grouped } caras degeneradas
-}
-repair-line-duplicate-faces = { $count ->
-    [one] Eliminada { $grouped } cara duplicada
-   *[other] Eliminadas { $grouped } caras duplicadas
-}
-repair-line-nonmanifold = { $count ->
-    [one] Arreglada { $grouped } arista no manifold
-   *[other] Arregladas { $grouped } aristas no manifold
-}
-repair-line-bowtie = { $count ->
-    [one] Dividido { $grouped } vértice bowtie
-   *[other] Divididos { $grouped } vértices bowtie
-}
-repair-line-reoriented = { $count ->
-    [one] Reorientado { $grouped } triángulo
-   *[other] Reorientados { $grouped } triángulos
-}
-repair-line-flipped = { $count ->
-    [one] Volteada { $grouped } parte invertida
-   *[other] Volteadas { $grouped } partes invertidas
-}
-repair-line-debris = { $count ->
-    [one] Eliminada { $grouped } parte residual
-   *[other] Eliminadas { $grouped } partes residuales
-}
-repair-line-pinholes = { $count ->
-    [one] Cerrado { $grouped } poro
-   *[other] Cerrados { $grouped } poros
-}
-repair-line-unused = { $count ->
-    [one] Eliminado { $grouped } vértice sin uso
-   *[other] Eliminados { $grouped } vértices sin uso
-}
-repair-open-rims = { $count ->
-    [one] { $grouped } borde abierto (límite del escaneo)
-   *[other] { $grouped } bordes abiertos (límite del escaneo)
-}
-repair-skipped-rims = { $count ->
-    [one] { $grouped } borde sin rellenar (no simple)
-   *[other] { $grouped } bordes sin rellenar (no simples)
-}
+repair-clean-headline = Malla limpia
 repair-copy-title = Informe de reparación — { $layer }
 repair-copy-before = Antes: { $vertices } vértices, { $triangles } triángulos
 repair-copy-after = Después: { $vertices } vértices, { $triangles } triángulos
@@ -346,7 +298,7 @@ repair-toast-clean-rims = Malla ya limpia: { $layer }, { $count ->
 }
 repair-toast-clean = Malla ya limpia: { $layer }
 repair-edit-busy = Edición de capa en curso
-repair-units-unconfirmed = Las unidades de { $layer } no están confirmadas, así que su tamaño se desconoce. Confirma milímetros o metros en el menú de esta capa y repara de nuevo
+repair-units-unconfirmed = Unidades de { $layer } sin confirmar — defínalas en su menú
 repair-edit-failed-title = No se pudo editar la capa
 repair-edit-failed-summary = No se pudo editar la capa: { $detail }
 edit-locked-status = { $status } (sin deshacer: instantánea demasiado grande)
@@ -1168,7 +1120,7 @@ mesh-export-unsupported-format = formato de exportación no compatible .{ $exten
 mesh-export-invalid-action = la exportación de capa recibió una acción que no es de exportación
 mesh-export-layer-unavailable = la capa { $index } ya no está disponible
 mesh-export-identity-changed = la identidad de la capa cambió antes de exportar
-export-units-unconfirmed = las unidades de una capa marcada no están confirmadas, así que su tamaño se desconoce. Confirma milímetros o metros en el menú de esa capa y guarda de nuevo
+export-units-unconfirmed = unidades sin confirmar — defínalas en el menú de capa
 dialog-filter-stl-mesh = Malla STL
 dialog-filter-ply-mesh = Malla PLY
 dialog-filter-obj-mesh = Malla OBJ

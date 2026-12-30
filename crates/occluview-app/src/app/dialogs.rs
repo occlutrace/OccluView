@@ -12,10 +12,12 @@ use crate::ui::icons::AppIcon;
 use crate::ui::modal_surface::{DialogSpec, show_dialog};
 use crate::ui::theme;
 
+/// Temporary state: whether the error details are unfolded.
+const ERROR_DETAILS_OPEN_ID: &str = "occluview-error-details-open";
 /// Preferred error dialog width in points.
-const ERROR_DIALOG_WIDTH: f32 = 540.0;
+const ERROR_DIALOG_WIDTH: f32 = 420.0;
 /// Preferred error dialog height in points.
-const ERROR_DIALOG_HEIGHT: f32 = 340.0;
+const ERROR_DIALOG_HEIGHT: f32 = 220.0;
 /// Vertical space reserved for the error details scroll area in points.
 const ERROR_DETAILS_HEIGHT_RESERVE: f32 = 240.0;
 /// Minimum height of the error details scroll area in points.
@@ -24,6 +26,7 @@ const ERROR_DETAILS_MIN_HEIGHT: f32 = 48.0;
 const ERROR_DETAILS_MAX_HEIGHT: f32 = 240.0;
 /// Default row count of the read-only error details text area.
 const ERROR_DETAILS_ROWS: usize = 8;
+
 impl SceneContext<'_> {
     pub(super) fn app_logo_texture(&mut self, ctx: &egui::Context) -> Option<&egui::TextureHandle> {
         if self.ui.app_logo.is_none()
@@ -178,6 +181,7 @@ impl SceneContext<'_> {
         );
         if crate::ui::modal_surface::explicit_dismiss(&modal, ctx) || close_clicked || retry {
             self.ui.app_error = None;
+            ctx.data_mut(|data| data.remove::<bool>(egui::Id::new(ERROR_DETAILS_OPEN_ID)));
             ctx.request_repaint();
         }
         if retry {
@@ -226,6 +230,17 @@ fn show_error_details(
     details_text: &str,
     details_label: &str,
 ) {
+    // The full report is a wall of text; it opens on demand and Copy takes it
+    // either way.
+    let id = egui::Id::new(ERROR_DETAILS_OPEN_ID);
+    let mut open = ui.data(|data| data.get_temp::<bool>(id)).unwrap_or(false);
+    if theme::disclosure(ui, details_label, "", open).clicked() {
+        open = !open;
+        ui.data_mut(|data| data.insert_temp(id, open));
+    }
+    if !open {
+        return;
+    }
     let mut details = details_text.to_owned();
     egui::ScrollArea::vertical()
         .id_salt("error-details")
