@@ -59,6 +59,7 @@ verification in Explorer.
 
 ### Fixed
 
+- Choosing meters or millimeters for a model of unknown size now fits the view to it.
 - An OBJ whose material has a color of its own opens. The scan keeps its own colors, and a note
   says that the material color is not shown.
 - A PLY that names its face list `vertex_index` opens.

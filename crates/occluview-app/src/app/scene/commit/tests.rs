@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use glam::Vec3;
-use occluview_core::{Mesh, SceneMesh, Vertex};
+use occluview_core::{Mesh, SceneMesh, SourceUnit, UnitInterpretation, Vertex};
 
 use super::*;
 use crate::app::test_support::test_app;
@@ -254,4 +254,31 @@ fn a_structural_commit_without_a_previous_scene_starts_with_blank_paths() {
         context.document.scene.is_some(),
         "the draft becomes the live scene"
     );
+}
+
+#[test]
+fn a_unit_change_reframes_the_camera_both_ways() {
+    let before = named_layer("Arch").with_import_units(UnitInterpretation::ambiguous_gltf());
+    let mut after = before.clone();
+    assert!(after.confirm_import_units(SourceUnit::Meters));
+    let small = scene_with_layers([before]);
+    let large = scene_with_layers([after]);
+    let mut app = test_app("unit-change-framing");
+    let ctx = egui::Context::default();
+    let mut context = app.active_context().expect("live test scene");
+    context.set_scene(small.clone(), true);
+    let height = |context: &SceneContext<'_>| {
+        context
+            .render
+            .camera
+            .expect("framed scene")
+            .orthographic_height
+    };
+    let opened = height(&context);
+
+    context.commit_structural_scene(Some(&small), large.clone(), &ctx);
+    assert!(height(&context) > opened * 100.0, "{}", height(&context));
+
+    context.commit_structural_scene(Some(&large), small, &ctx);
+    assert!((height(&context) - opened).abs() <= opened * 1e-3);
 }

@@ -80,6 +80,17 @@ impl DocumentState {
     }
 }
 
+/// Whether a layer present in both scenes changed the scale of its source unit.
+fn unit_scale_changed(previous: &Scene, draft: &Scene) -> bool {
+    draft.meshes().iter().any(|layer| {
+        previous.meshes().iter().any(|old| {
+            old.id() == layer.id()
+                && old.import_units().scale_to_mm.to_bits()
+                    != layer.import_units().scale_to_mm.to_bits()
+        })
+    })
+}
+
 impl SceneContext<'_> {
     /// Install `draft` as the live scene, or clear when it is empty; `previous_scene`
     /// supplies source paths.
@@ -95,13 +106,15 @@ impl SceneContext<'_> {
             return;
         }
 
+        let rescaled = previous_scene.is_some_and(|previous| unit_scale_changed(previous, &draft));
         let reconciled_paths = previous_scene.map_or_else(
             || vec![PathBuf::new(); draft.meshes().len()],
             |scene| self.document.reconcile_paths_across_history(scene, &draft),
         );
         self.document.retain_unsaved_edit_layer_ids(&draft);
         self.document.current_paths = reconciled_paths;
-        self.set_scene(draft, false);
+        // A layer scaled by a unit choice is far outside the view that framed it.
+        self.set_scene(draft, rescaled);
         ctx.request_repaint();
     }
 }
