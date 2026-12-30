@@ -16,7 +16,11 @@ use super::{parse_color_channel, push_finite_point};
 /// `Err(Deferred)` leaves the file to the canonical reader.
 pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let text = String::from_utf8_lossy(bytes);
-    let (total_vertices, face_records) = obj_vertex_and_face_counts(&text);
+    let ObjCounts {
+        vertices: total_vertices,
+        faces: face_records,
+        authored_normals,
+    } = obj_counts(&text);
     if total_vertices == 0 {
         return Err(FormatError::Malformed {
             format: "OBJ",
@@ -36,7 +40,14 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
 
     let (min, max) = obj_robust_bounds(&source_vertices);
     let mut cluster = SurfaceGridCluster::new("OBJ", min, max, CLUSTER_GRID_CELLS);
-    cluster_obj_faces(body, raw_body, bom_len, &source_vertices, &mut cluster)?;
+    let source = ObjSource {
+        body,
+        raw_body,
+        bom_len,
+        vertices: &source_vertices,
+        authored_normals,
+    };
+    cluster_obj_faces(&source, &mut cluster)?;
 
     // No renderable surface: defer to the full reader.
     if cluster.triangle_count() == 0 {
@@ -79,20 +90,29 @@ fn read_obj_vertices(
     Ok(source_vertices)
 }
 
-fn cluster_obj_faces(
-    body: &str,
-    raw_body: &[u8],
+/// The file text and what was read from it before the faces.
+struct ObjSource<'a> {
+    body: &'a str,
+    raw_body: &'a [u8],
     bom_len: usize,
-    source_vertices: &[Vertex],
+    vertices: &'a [Vertex],
+    authored_normals: bool,
+}
+
+fn cluster_obj_faces(
+    source: &ObjSource<'_>,
     cluster: &mut SurfaceGridCluster,
 ) -> Result<(), FormatError> {
+    let source_vertices = source.vertices;
+    let mut normals = Vec::new();
     let mut seen_vertices = 0usize;
-    let mut cursor = bom_len;
+    let mut cursor = source.bom_len;
     let mut points = Vec::new();
     let mut triangles = Vec::new();
-    for (line, raw_line) in body
+    for (line, raw_line) in source
+        .body
         .split_inclusive('\n')
-        .zip(raw_body.split_inclusive(|byte| *byte == b'\n'))
+        .zip(source.raw_body.split_inclusive(|byte| *byte == b'\n'))
     {
         let line_offset = cursor;
         cursor += raw_line.len();
@@ -103,17 +123,42 @@ fn cluster_obj_faces(
             seen_vertices += 1;
             continue;
         }
+        if tag == "vn" && source.authored_normals {
+            let normal = obj_vertex_from_tokens(&mut tokens).ok_or(FormatError::Malformed {
+                format: "OBJ",
+                offset: line_offset,
+                reason: "malformed normal line".to_string(),
+            })?;
+            normals.push(normal.position);
+            continue;
+        }
         if tag != "f" {
             continue;
         }
 
-        let indices = obj_face_indices(&mut tokens, source_vertices.len(), seen_vertices).ok_or(
-            FormatError::Malformed {
-                format: "OBJ",
-                offset: line_offset,
-                reason: "malformed face line".to_string(),
-            },
-        )?;
+        let malformed = || FormatError::Malformed {
+            format: "OBJ",
+            offset: line_offset,
+            reason: "malformed face line".to_string(),
+        };
+        let mut corners = Vec::new();
+        let indices = obj_face_indices(
+            &mut tokens.inspect(|token| corners.push(*token)),
+            source_vertices.len(),
+            seen_vertices,
+        )
+        .ok_or_else(malformed)?;
+        let corner = |at: usize| {
+            let mut vertex = source_vertices[indices[at]];
+            if let Some(normal) = corners
+                .get(at)
+                .and_then(|token| obj_normal_index(token, normals.len()))
+                .and_then(|index| normals.get(index))
+            {
+                vertex.normal = *normal;
+            }
+            vertex
+        };
         points.clear();
         points.extend(
             indices
@@ -122,11 +167,7 @@ fn cluster_obj_faces(
         );
         triangulate_polygon(&points, &mut triangles, "OBJ", line_offset)?;
         for &[a, b, c] in &triangles {
-            cluster.push_triangle(
-                source_vertices[indices[a]],
-                source_vertices[indices[b]],
-                source_vertices[indices[c]],
-            );
+            cluster.push_triangle(corner(a), corner(b), corner(c));
         }
     }
     Ok(())
@@ -143,20 +184,48 @@ fn obj_robust_bounds(source_vertices: &[Vertex]) -> (Vec3, Vec3) {
     sampler.finish().unwrap_or((Vec3::ZERO, Vec3::ZERO))
 }
 
-fn obj_vertex_and_face_counts(text: &str) -> (usize, usize) {
-    let mut vertices = 0usize;
-    let mut faces = 0usize;
+/// The normal a `v/t/n` face corner names, counted from the `vn` lines seen so far.
+fn obj_normal_index(token: &str, preceding: usize) -> Option<usize> {
+    let raw = token.split('/').nth(2)?.parse::<i32>().ok()?;
+    match raw.cmp(&0) {
+        Ordering::Greater => usize::try_from(raw - 1).ok(),
+        Ordering::Less => preceding.checked_sub(usize::try_from(raw.unsigned_abs()).ok()?),
+        Ordering::Equal => None,
+    }
+}
+
+struct ObjCounts {
+    vertices: usize,
+    faces: usize,
+    /// Every face corner names a normal. A partial set would leave the rest unshaded.
+    authored_normals: bool,
+}
+
+fn obj_counts(text: &str) -> ObjCounts {
+    let mut counts = ObjCounts {
+        vertices: 0,
+        faces: 0,
+        authored_normals: true,
+    };
     for line in text.lines() {
-        let Some((tag, _)) = obj_line_tokens(line) else {
+        let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
         match tag {
-            "v" => vertices += 1,
-            "f" => faces += 1,
+            "v" => counts.vertices += 1,
+            "f" => {
+                counts.faces += 1;
+                counts.authored_normals &= tokens.all(|token| {
+                    token
+                        .split('/')
+                        .nth(2)
+                        .is_some_and(|normal| !normal.is_empty())
+                });
+            }
             _ => {}
         }
     }
-    (vertices, faces)
+    counts
 }
 
 fn obj_line_tokens(line: &str) -> Option<(&str, impl Iterator<Item = &str>)> {

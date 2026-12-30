@@ -130,3 +130,22 @@ fn obj_concave_quad_keeps_its_polygon_area() {
         "concave quad area must stay 3.0, got {area}"
     );
 }
+
+#[test]
+fn obj_faces_keep_authored_vertex_normals() {
+    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 1 0 0\nf 1//1 2//1 3//1\n";
+    match fast_obj_thumbnail_mesh(bytes) {
+        Ok(mesh) => {
+            assert!(!mesh.vertices().is_empty(), "face must produce vertices");
+            for vertex in mesh.vertices() {
+                assert_eq!(
+                    vertex.normal,
+                    [1.0, 0.0, 0.0],
+                    "the authored vn normal must not be replaced by a smoothed one"
+                );
+            }
+        }
+        Err(FormatError::Deferred { .. }) => {}
+        Err(error) => panic!("unexpected OBJ error: {error}"),
+    }
+}
