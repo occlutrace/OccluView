@@ -31,10 +31,9 @@ pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats 
 }
 
 fn count_unmeasured(map: &DeviationMap) -> Unmeasured {
-    map.validity
-        .iter()
-        .enumerate()
-        .fold(Unmeasured::default(), |mut count, (vertex, state)| {
+    let mut count = map.validity.iter().enumerate().fold(
+        Unmeasured::default(),
+        |mut count, (vertex, state)| {
             match state {
                 Validity::Measured => {
                     if !map
@@ -54,7 +53,12 @@ fn count_unmeasured(map: &DeviationMap) -> Unmeasured {
                 }
             }
             count
-        })
+        },
+    );
+    let unpaired =
+        u32::try_from(map.signed_mm.len().saturating_sub(map.validity.len())).unwrap_or(u32::MAX);
+    count.unusable = count.unusable.saturating_add(unpaired);
+    count
 }
 
 fn summarize_measured(values: &mut [f64], tolerance_mm: f64) -> DeviationSummary {

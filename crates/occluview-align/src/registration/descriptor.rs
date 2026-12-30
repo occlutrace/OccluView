@@ -18,32 +18,6 @@ pub(super) const DESCRIPTOR_LEN: usize = PER_SCALE * SCALES;
 /// One point's descriptor: square roots of three angle histograms per scale.
 pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
-fn normal_precedes(first: DVec3, second: DVec3) -> bool {
-    let first = first.to_array();
-    let second = second.to_array();
-    for index in 0..3 {
-        match first[index].total_cmp(&second[index]) {
-            std::cmp::Ordering::Less => return true,
-            std::cmp::Ordering::Greater => return false,
-            std::cmp::Ordering::Equal => {}
-        }
-    }
-    false
-}
-
-fn canonical_direction(direction: DVec3) -> DVec3 {
-    for component in direction.to_array() {
-        if component != 0.0 {
-            return if component < 0.0 {
-                -direction
-            } else {
-                direction
-            };
-        }
-    }
-    direction
-}
-
 /// Three FPFH angles mapped onto the unit interval and equal from either end; `None` when
 /// the points coincide or are not finite, or the line is parallel to a normal.
 fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -> Option<[f64; 3]> {
@@ -65,7 +39,7 @@ fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -
     } else if first_length > second_length {
         false
     } else {
-        normal_precedes(other_normal, normal)
+        along_first < 0.0
     };
     let (first, second) = if swap {
         line = -line;
@@ -73,8 +47,10 @@ fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -
     } else {
         (normal, other_normal)
     };
-    if first.to_array().map(f64::to_bits) == second.to_array().map(f64::to_bits) {
-        line = canonical_direction(line);
+    if first.to_array().map(f64::to_bits) == second.to_array().map(f64::to_bits)
+        && first.dot(line) < 0.0
+    {
+        line = -line;
     }
     let side = line.cross(first).try_normalize()?;
     let up = first.cross(side);
