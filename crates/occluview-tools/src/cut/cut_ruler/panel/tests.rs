@@ -3,3 +3,4 @@
 mod drag_gesture;
 mod mapping;
 mod panel;
+mod thickness;

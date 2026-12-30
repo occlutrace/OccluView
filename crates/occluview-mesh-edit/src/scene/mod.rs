@@ -10,7 +10,7 @@ use occluview_core::{Scene, SceneMesh, SceneMeshId};
 pub mod section;
 
 use self::section::plane_section_f64;
-pub use self::section::{SectionPlane, SectionPolyline, SectionResult};
+pub use self::section::{ContourSide, SectionPlane, SectionPolyline, SectionResult};
 
 fn contributes_contour(entry: &SceneMesh) -> bool {
     !entry.mesh.is_point_cloud() && entry.visible
@@ -82,11 +82,15 @@ fn world_plane_to_local(plane: SectionPlane, transform: &Affine3A) -> Option<(DV
 
 fn to_world(polylines: Vec<SectionPolyline>, transform: &Affine3A) -> Vec<SectionPolyline> {
     let affine = to_daffine3(transform);
+    let mirrored = affine.matrix3.determinant() < 0.0;
     polylines
         .into_iter()
         .map(|mut line| {
             for point in &mut line.points {
                 *point = affine.transform_point3(*point);
+            }
+            if mirrored {
+                line.material = line.material.map(ContourSide::opposite);
             }
             line
         })

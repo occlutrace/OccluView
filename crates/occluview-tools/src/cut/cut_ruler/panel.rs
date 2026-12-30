@@ -557,9 +557,8 @@ fn place_measurement(
                 return;
             };
             let click_world = map.panel_to_world(click);
-            let segments = section_segments(section);
             if let Some(probe) =
-                probe_section::slice_wall_thickness(click_world, placement.cam.normal, &segments)
+                probe_section::slice_wall_thickness(click_world, placement.cam.normal, section)
             {
                 ruler.set_thickness(probe.entry, probe.exit, probe.thickness_mm, placement.cam);
             }

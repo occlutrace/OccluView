@@ -68,7 +68,7 @@ pub use repair::{RepairOptions, RepairReport, RepairResult, repair_mesh};
 pub use scene::{LayerSection, SceneSection, SectionCache};
 
 pub use scene::section::{
-    SectionError, SectionPlane, SectionPolyline, SectionResult, plane_section,
+    ContourSide, SectionError, SectionPlane, SectionPolyline, SectionResult, plane_section,
 };
 
 pub use model::types::{

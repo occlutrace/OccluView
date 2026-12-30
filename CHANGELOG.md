@@ -51,6 +51,8 @@ verification in Explorer.
   closing or replacing a scene does.
 - The contact map no longer shows penetration beside an open rim of the opposing scan, where there
   is no surface to penetrate.
+- Cut View: Thick measures through the material of the clicked layer only, no longer the gap to
+  another layer or the space between two walls.
 - Sculpt: Relax measures against the surface as the dab left it, one split pass stays within the
   group limit, and a very long session no longer yields empty axes or normals.
 - Sculpt: a press queued behind Undo or Redo follows a camera turn, stays one stroke when the pointer

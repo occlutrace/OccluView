@@ -8,6 +8,24 @@ use super::stitch::{cmp_point, stitch};
 /// Segments shorter than this fraction of the triangle's longest edge are point touches.
 const SEGMENT_MIN_RELATIVE_SQ: f64 = 1.0e-9 * 1.0e-9;
 
+/// A side of a contour's walk direction, seen with the plane normal toward the viewer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContourSide {
+    /// Counter-clockwise of the walk direction.
+    Left,
+    /// Clockwise of the walk direction.
+    Right,
+}
+
+impl ContourSide {
+    pub(crate) const fn opposite(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
+}
+
 /// One contour where the plane crosses the mesh.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionPolyline {
@@ -15,6 +33,9 @@ pub struct SectionPolyline {
     pub points: Vec<DVec3>,
     /// Whether the last point links back to the first.
     pub closed: bool,
+    /// Side behind the outward-wound triangles, taken from most of the contour's segments;
+    /// `None` when their windings are evenly split.
+    pub material: Option<ContourSide>,
 }
 
 /// All contours from one plane cut.
@@ -55,6 +76,7 @@ pub(crate) fn plane_section_f64(
     stitch(segments)
 }
 
+/// Section of one triangle, directed with the triangle's back on the left.
 pub(super) struct Segment {
     pub(super) a: DVec3,
     pub(super) b: DVec3,
@@ -88,10 +110,13 @@ fn triangle_segment(
     if (first - second).length_squared() < edge_scale_sq * SEGMENT_MIN_RELATIVE_SQ {
         return None;
     }
-    Some(Segment {
-        a: first,
-        b: second,
-    })
+    // With the apex above the plane, `first` to `second` has the back of the face on its left.
+    let (a, b) = if positive[apex] {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    Some(Segment { a, b })
 }
 
 fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {

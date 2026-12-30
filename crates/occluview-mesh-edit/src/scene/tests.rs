@@ -266,3 +266,41 @@ fn non_finite_layer_transform_is_skipped() {
     let section = SceneSection::compute(&scene, xplane(0.5));
     assert!(section.per_layer.is_empty());
 }
+
+/// Which way the triangles behind a contour lie, by stepping off its first edge.
+fn material_direction(line: &SectionPolyline, normal: DVec3) -> DVec3 {
+    let left = normal.cross(line.points[1] - line.points[0]).normalize();
+    match line.material.expect("consistent winding") {
+        ContourSide::Left => left,
+        ContourSide::Right => -left,
+    }
+}
+
+#[test]
+fn a_contour_names_the_side_behind_the_faces_under_any_transform() {
+    // One triangle in the plane z = 0 facing +Z, so its material is toward -Z.
+    let triangle = |indices: Vec<u32>| {
+        let corners = [Vec3::ZERO, Vec3::X * 4.0, Vec3::Y * 4.0];
+        Mesh::new(None, corners.map(Vertex::at).to_vec(), indices).expect("triangle")
+    };
+    let mirror = Affine3A::from_scale(Vec3::new(-1.0, 1.0, 1.0));
+    let turned = Affine3A::from_quat(Quat::from_rotation_y(std::f32::consts::PI));
+    for (indices, transform, expected) in [
+        (vec![0, 1, 2], Affine3A::IDENTITY, DVec3::NEG_Z),
+        (vec![0, 2, 1], Affine3A::IDENTITY, DVec3::Z),
+        (vec![0, 1, 2], mirror, DVec3::NEG_Z),
+        (vec![0, 1, 2], turned, DVec3::Z),
+    ] {
+        let mut scene = Scene::new();
+        scene.add(SceneMesh::new(triangle(indices)).with_transform(transform));
+        for normal in [Vec3::Y, Vec3::NEG_Y] {
+            for height in [1.0, 3.0] {
+                let plane = SectionPlane::new(normal, height * normal.y).expect("plane");
+                let section = SceneSection::compute(&scene, plane);
+                let line = &section.per_layer[0].polylines[0];
+                let found = material_direction(line, normal.as_dvec3());
+                assert!((found - expected).length() < 1e-6, "{found} at {plane:?}");
+            }
+        }
+    }
+}

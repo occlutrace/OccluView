@@ -1,7 +1,9 @@
 //! Section-plane geometry for the wall-thickness probe: the cut disc through a
 //! probe chord and the in-slice wall measurement.
 
-use glam::{Vec2, Vec3};
+use glam::{DVec3, Vec2, Vec3};
+use occluview_mesh_edit::ContourSide;
+use occluview_mesh_edit::scene::{LayerSection, SceneSection};
 use occluview_render::slice_view_basis;
 
 use crate::cut::cut_manipulator::{DiscPose, MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM};
@@ -72,39 +74,31 @@ pub struct SliceProbe {
     pub thickness_mm: f32,
 }
 
-/// Measure wall thickness through `click_world` in the section plane, or `None`
-/// without an opposite edge or for invalid input.
+/// Wall thickness of the layer whose contour is nearest to `click_world`, measured through its
+/// material in the section plane; `None` without an opposite edge or for invalid input.
+/// `normal` is the normal of the plane `section` was cut with.
 #[must_use]
 pub fn slice_wall_thickness(
     click_world: Vec3,
     normal: Vec3,
-    segments: &[(Vec3, Vec3)],
+    section: &SceneSection,
 ) -> Option<SliceProbe> {
-    if !click_world.is_finite()
-        || !normal.is_finite()
-        || normal.length_squared() <= f32::EPSILON
-        || segments.is_empty()
-    {
+    if !click_world.is_finite() || !normal.is_finite() || normal.length_squared() <= f32::EPSILON {
         return None;
     }
-    let (right, up) = slice_view_basis(normal);
-    let origin = click_world;
-    let to_2d = |world: Vec3| -> Vec2 {
-        let d = world - origin;
-        Vec2::new(right.dot(d), up.dot(d))
+    // `y_axis` is `normal x x_axis`, so the left of a contour stays its left in 2D.
+    let (y_axis, x_axis) = slice_view_basis(normal);
+    let to_2d = |world: DVec3| -> Vec2 {
+        let d = world.as_vec3() - click_world;
+        Vec2::new(x_axis.dot(d), y_axis.dot(d))
     };
-    let segments_2d: Vec<(Vec2, Vec2)> = segments
+    let outlines: Vec<Outline> = section
+        .per_layer
         .iter()
-        .filter(|&&(a, b)| {
-            a.is_finite() && b.is_finite() && (b - a).length_squared() > MIN_CHORD_MM.powi(2)
-        })
-        .map(|&(a, b)| (to_2d(a), to_2d(b)))
+        .map(|layer| Outline::project(layer, to_2d))
         .collect();
-    if segments_2d.is_empty() {
-        return None;
-    }
-    let probe = wall_thickness_2d(Vec2::ZERO, &segments_2d)?;
-    let to_world = |p: Vec2| origin + right * p.x + up * p.y;
+    let probe = wall_thickness_2d(Vec2::ZERO, &outlines)?;
+    let to_world = |p: Vec2| click_world + x_axis * p.x + y_axis * p.y;
     Some(SliceProbe {
         entry: to_world(probe.entry),
         exit: to_world(probe.exit),
@@ -119,40 +113,119 @@ struct WallProbe2d {
     thickness_mm: f32,
 }
 
-/// Snap `click` to the nearest segment and measure across its normal; `None` without an
-/// opposite edge.
-#[must_use]
-fn wall_thickness_2d(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<WallProbe2d> {
+/// One contour edge with the side its mesh winding puts the material on.
+#[derive(Clone, Copy)]
+struct Edge {
+    a: Vec2,
+    b: Vec2,
+    material: Option<ContourSide>,
+}
+
+/// All contours of one layer in slice coordinates.
+struct Outline {
+    edges: Vec<Edge>,
+    /// Every contour is a complete loop, so the layer has an inside.
+    closed: bool,
+}
+
+impl Outline {
+    fn project(layer: &LayerSection, to_2d: impl Fn(DVec3) -> Vec2) -> Self {
+        let mut outline = Self {
+            edges: Vec::new(),
+            closed: true,
+        };
+        for line in &layer.polylines {
+            outline.closed &= line.closed;
+            let points: Vec<Vec2> = line.points.iter().map(|point| to_2d(*point)).collect();
+            let closing = points.last().zip(points.first()).filter(|_| line.closed);
+            let pairs = points.windows(2).map(|pair| (pair[0], pair[1]));
+            for (a, b) in pairs.chain(closing.map(|(last, first)| (*last, *first))) {
+                if a.is_finite() && b.is_finite() {
+                    outline.edges.push(Edge {
+                        a,
+                        b,
+                        material: line.material,
+                    });
+                } else {
+                    outline.closed = false;
+                }
+            }
+        }
+        outline
+    }
+
+    /// Side of edge `index` the material is on. Loops decide by crossing parity, which holds
+    /// for inverted meshes too; an open contour has no inside and follows the mesh winding.
+    fn material_side(&self, index: usize) -> Option<ContourSide> {
+        let edge = self.edges[index];
+        if self.closed {
+            let left = (edge.b - edge.a).perp();
+            let (on_left, on_right) = self.crossings(edge.a.midpoint(edge.b), left, index);
+            match (on_left % 2, on_right % 2) {
+                (1, 0) => return Some(ContourSide::Left),
+                (0, 1) => return Some(ContourSide::Right),
+                _ => {}
+            }
+        }
+        edge.material
+    }
+
+    /// Edges other than `skip` that the line through `origin` crosses ahead and behind. An
+    /// edge owns one of its two ends, so a shared corner counts once.
+    fn crossings(&self, origin: Vec2, dir: Vec2, skip: usize) -> (usize, usize) {
+        let (mut ahead, mut behind) = (0, 0);
+        for (index, edge) in self.edges.iter().enumerate() {
+            let (from, to) = (edge.a - origin, edge.b - origin);
+            let (from_side, to_side) = (dir.perp_dot(from), dir.perp_dot(to));
+            if index == skip || (from_side >= 0.0) == (to_side >= 0.0) {
+                continue;
+            }
+            let at = from.lerp(to, from_side / (from_side - to_side));
+            if at.dot(dir) > 0.0 {
+                ahead += 1;
+            } else {
+                behind += 1;
+            }
+        }
+        (ahead, behind)
+    }
+}
+
+/// Snap `click` to the nearest edge of any layer and measure across that layer's material;
+/// `None` without an opposite edge.
+fn wall_thickness_2d(click: Vec2, outlines: &[Outline]) -> Option<WallProbe2d> {
     if !click.is_finite() {
         return None;
     }
-    let (origin_index, entry) = nearest_segment_point(click, segments)?;
-    let (a, b) = segments[origin_index];
-    let along = (b - a).normalize_or_zero();
-    if along.length_squared() < 0.5 {
+    let (_, outline, index, entry) = outlines
+        .iter()
+        .filter_map(|outline| {
+            let (distance_sq, index, point) = nearest_edge_point(click, &outline.edges)?;
+            Some((distance_sq, outline, index, point))
+        })
+        .min_by(|left, right| left.0.total_cmp(&right.0))?;
+    let edge = outline.edges[index];
+    let left = (edge.b - edge.a).normalize_or_zero().perp();
+    if left.length_squared() < 0.5 {
         return None;
     }
-    let perp = Vec2::new(-along.y, along.x);
-    let mut best: Option<(f32, Vec2)> = None;
-    for dir in [perp, -perp] {
-        if let Some(t) = nearest_ray_crossing(entry, dir, segments, origin_index)
-            && best.is_none_or(|(best_t, _)| t < best_t)
-        {
-            best = Some((t, entry + dir * t));
-        }
-    }
-    let (thickness_mm, exit) = best?;
+    let inward = match outline.material_side(index)? {
+        ContourSide::Left => left,
+        ContourSide::Right => -left,
+    };
+    let thickness_mm = nearest_ray_crossing(entry, inward, &outline.edges, index)?;
     Some(WallProbe2d {
         entry,
-        exit,
+        exit: entry + inward * thickness_mm,
         thickness_mm,
     })
 }
 
-fn nearest_segment_point(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<(usize, Vec2)> {
+/// Squared distance, index and point of the edge nearest to `click`.
+fn nearest_edge_point(click: Vec2, edges: &[Edge]) -> Option<(f32, usize, Vec2)> {
     let mut best: Option<(f32, usize, Vec2)> = None;
-    for (index, &(a, b)) in segments.iter().enumerate() {
-        if !a.is_finite() || !b.is_finite() || (b - a).length_squared() <= MIN_CHORD_MM.powi(2) {
+    for (index, &Edge { a, b, .. }) in edges.iter().enumerate() {
+        if (b - a).length_squared() <= MIN_CHORD_MM.powi(2) {
             continue;
         }
         let (t, dist_sq) = occluview_geometry::closest_param_on_segment_2d(click, a, b);
@@ -161,22 +234,17 @@ fn nearest_segment_point(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<(usiz
             best = Some((dist_sq, index, point));
         }
     }
-    best.map(|(_, index, point)| (index, point))
+    best
 }
 
-/// Nearest `t > SELF_HIT_EPS_MM` where the ray crosses another segment; `dir` is unit.
-fn nearest_ray_crossing(
-    origin: Vec2,
-    dir: Vec2,
-    segments: &[(Vec2, Vec2)],
-    skip_index: usize,
-) -> Option<f32> {
+/// Nearest `t > SELF_HIT_EPS_MM` where the ray crosses another edge; `dir` is unit.
+fn nearest_ray_crossing(origin: Vec2, dir: Vec2, edges: &[Edge], skip_index: usize) -> Option<f32> {
     let mut nearest: Option<f32> = None;
-    for (index, &(p, q)) in segments.iter().enumerate() {
+    for (index, &Edge { a: p, b: q, .. }) in edges.iter().enumerate() {
         if index == skip_index {
             continue;
         }
-        if !p.is_finite() || !q.is_finite() || (q - p).length_squared() <= MIN_CHORD_MM.powi(2) {
+        if (q - p).length_squared() <= MIN_CHORD_MM.powi(2) {
             continue;
         }
         let Some(t) = ray_segment_t(origin, dir, p, q) else {
