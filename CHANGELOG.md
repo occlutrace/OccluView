@@ -45,6 +45,19 @@ verification in Explorer.
 
 ### Fixed
 
+- Bridge Split closes the rim of a scaled layer within the limit in scene millimetres.
+- Align: a mask command also restores the faded companion scan, a turn in place reports the
+  distance the scan moved, a drag that cannot be undone says so, and the Brush window opens below
+  the Layers panel.
+- The layer panel keeps its footer and frame inside its bounds, and Shift+F10 opens the layer menu
+  from the eye, opacity, tint and remove controls.
+- A straight ruler angle is labelled beside its arc, and axis gizmo ends close to the hub can be
+  clicked.
+- Recent files are saved through a temporary file, so a failed write keeps the previous list.
+- Cancelling a mesh edit restores the paths of removed layers, and Split bridge from the layer menu
+  works while Align is open.
+- The oversize-hole message uses the singular for one hole, and a file just above the size limit
+  no longer displays as equal to it.
 - Button labels stay readable while a button is focused or pressed; they turned dark on a dark
   fill.
 - Keyboard focus is visible on layer rows and names, the colour swatch, filled buttons,
