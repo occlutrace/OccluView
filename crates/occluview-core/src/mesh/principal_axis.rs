@@ -27,60 +27,9 @@ pub(super) fn principal_frame_of<T: Sync>(
     items: &[T],
     position: impl Fn(&T) -> Vec3 + Sync,
 ) -> Option<PrincipalFrame> {
-    let sums: Vec<(DVec3, u64)> = items
-        .par_chunks(FRAME_BLOCK)
-        .map(|block| {
-            let mut sum = DVec3::ZERO;
-            let mut count = 0u64;
-            for p in block.iter().map(&position).filter(|p| p.is_finite()) {
-                sum += p.as_dvec3();
-                count += 1;
-            }
-            (sum, count)
-        })
-        .collect();
-    let (centroid, count) = sums
-        .into_iter()
-        .fold((DVec3::ZERO, 0u64), |(sum, count), (s, c)| {
-            (sum + s, count + c)
-        });
-    if count < 3 {
-        return None;
-    }
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "point count is small relative to f32 precision"
-    )]
-    let centroid = centroid / count as f64;
+    let centroid = centroid_of(items, &position)?;
     let centroid_f32 = centroid.as_vec3();
-
-    let scatters: Vec<[[f64; 3]; 3]> = items
-        .par_chunks(FRAME_BLOCK)
-        .map(|block| {
-            let mut scatter = [[0.0_f64; 3]; 3];
-            for p in block.iter().map(&position).filter(|p| p.is_finite()) {
-                let d = p.as_dvec3() - centroid;
-                scatter[0][0] += d.x * d.x;
-                scatter[0][1] += d.x * d.y;
-                scatter[0][2] += d.x * d.z;
-                scatter[1][1] += d.y * d.y;
-                scatter[1][2] += d.y * d.z;
-                scatter[2][2] += d.z * d.z;
-            }
-            scatter
-        })
-        .collect();
-    let mut scatter = [[0.0_f64; 3]; 3];
-    for block in scatters {
-        for (row, block_row) in scatter.iter_mut().zip(block) {
-            for (entry, value) in row.iter_mut().zip(block_row) {
-                *entry += value;
-            }
-        }
-    }
-    scatter[1][0] = scatter[0][1];
-    scatter[2][0] = scatter[0][2];
-    scatter[2][1] = scatter[1][2];
+    let scatter = scatter_of(items, &position, centroid);
 
     let (eigenvalues, eigenvectors) = jacobi_eigen_symmetric_3x3(scatter)?;
 
@@ -125,6 +74,72 @@ pub(super) fn principal_frame_of<T: Sync>(
         centroid: centroid_f32,
         axes: [a0, a1, a2],
     })
+}
+
+/// Mean of the finite positions among `items`; `None` below three of them.
+fn centroid_of<T: Sync>(items: &[T], position: &(impl Fn(&T) -> Vec3 + Sync)) -> Option<DVec3> {
+    let sums: Vec<(DVec3, u64)> = items
+        .par_chunks(FRAME_BLOCK)
+        .map(|block| {
+            let mut sum = DVec3::ZERO;
+            let mut count = 0u64;
+            for p in block.iter().map(position).filter(|p| p.is_finite()) {
+                sum += p.as_dvec3();
+                count += 1;
+            }
+            (sum, count)
+        })
+        .collect();
+    let (centroid, count) = sums
+        .into_iter()
+        .fold((DVec3::ZERO, 0u64), |(sum, count), (s, c)| {
+            (sum + s, count + c)
+        });
+    if count < 3 {
+        return None;
+    }
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "point count is small relative to f32 precision"
+    )]
+    let centroid = centroid / count as f64;
+    Some(centroid)
+}
+
+/// Scatter matrix of the finite positions among `items` about `centroid`.
+fn scatter_of<T: Sync>(
+    items: &[T],
+    position: &(impl Fn(&T) -> Vec3 + Sync),
+    centroid: DVec3,
+) -> [[f64; 3]; 3] {
+    let scatters: Vec<[[f64; 3]; 3]> = items
+        .par_chunks(FRAME_BLOCK)
+        .map(|block| {
+            let mut scatter = [[0.0_f64; 3]; 3];
+            for p in block.iter().map(position).filter(|p| p.is_finite()) {
+                let d = p.as_dvec3() - centroid;
+                scatter[0][0] += d.x * d.x;
+                scatter[0][1] += d.x * d.y;
+                scatter[0][2] += d.x * d.z;
+                scatter[1][1] += d.y * d.y;
+                scatter[1][2] += d.y * d.z;
+                scatter[2][2] += d.z * d.z;
+            }
+            scatter
+        })
+        .collect();
+    let mut scatter = [[0.0_f64; 3]; 3];
+    for block in scatters {
+        for (row, block_row) in scatter.iter_mut().zip(block) {
+            for (entry, value) in row.iter_mut().zip(block_row) {
+                *entry += value;
+            }
+        }
+    }
+    scatter[1][0] = scatter[0][1];
+    scatter[2][0] = scatter[0][2];
+    scatter[2][1] = scatter[1][2];
+    scatter
 }
 
 const JACOBI_MAX_SWEEPS: usize = 64;
