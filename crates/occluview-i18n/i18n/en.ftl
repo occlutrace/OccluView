@@ -175,6 +175,13 @@ load-adding = { $count ->
 }
 load-open-failed-start = Open failed: could not start loader
 load-add-failed-start = Add failed: could not start loader
+load-reason-incomplete = The file is incomplete
+load-reason-damaged = The file is damaged
+load-reason-unsupported = This format is not supported
+load-reason-unsafe = The archive is unsafe
+load-reason-missing = The file was not found
+load-reason-denied = No permission to read it
+load-reason-unreadable = The file cannot be read
 load-loader-failed-summary = The background scene loader could not be started.
 # File size limit; the message states both the file size and the limit.
 load-file-too-large = This file is { $size } GiB, which is above the { $limit } GiB the viewer reads in one piece
@@ -301,7 +308,7 @@ repair-toast-clean-rims = Mesh is already clean: { $layer }, { $count ->
 }
 repair-toast-clean = Mesh is already clean: { $layer }
 repair-edit-busy = Layer edit already in progress
-repair-units-unconfirmed = Units of { $layer } not confirmed — set them in its menu
+repair-units-unconfirmed = Set units first: { $layer }
 repair-edit-failed-title = Could not edit layer
 repair-edit-failed-summary = Could not edit layer: { $detail }
 edit-locked-status = { $status } (not undoable: snapshot too large)

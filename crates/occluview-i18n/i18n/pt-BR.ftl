@@ -175,6 +175,13 @@ load-adding = { $count ->
 }
 load-open-failed-start = Falha ao abrir: carregador não iniciou
 load-add-failed-start = Falha ao adicionar: carregador não iniciou
+load-reason-incomplete = O arquivo está incompleto
+load-reason-damaged = O arquivo está danificado
+load-reason-unsupported = Formato não compatível
+load-reason-unsafe = O arquivo compactado é inseguro
+load-reason-missing = Arquivo não encontrado
+load-reason-denied = Sem permissão de leitura
+load-reason-unreadable = Não é possível ler
 load-loader-failed-summary = Não deu para iniciar o carregador de cena.
 load-file-too-large = O arquivo tem { $size } GiB, acima dos { $limit } GiB lidos de uma vez
 load-memory-budget-exceeded = A cena atual e estes arquivos precisam de cerca de { $size } GiB; o limite de importação é { $limit } GiB. Feche camadas ou carregue menos arquivos.
@@ -300,7 +307,7 @@ repair-toast-clean-rims = Malha limpa: { $layer }, { $count ->
 }
 repair-toast-clean = Malha limpa: { $layer }
 repair-edit-busy = Edição em curso
-repair-units-unconfirmed = Unidades de { $layer } não confirmadas — defina no menu dela
+repair-units-unconfirmed = Defina as unidades antes: { $layer }
 repair-edit-failed-title = Não deu para editar a camada
 repair-edit-failed-summary = Não deu para editar a camada: { $detail }
 edit-locked-status = { $status } (sem desfazer: snapshot grande demais)

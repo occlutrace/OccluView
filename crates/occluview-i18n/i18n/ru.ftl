@@ -181,6 +181,13 @@ load-adding = { $count ->
 }
 load-open-failed-start = Не удалось открыть: загрузчик не запустился
 load-add-failed-start = Не удалось добавить: загрузчик не запустился
+load-reason-incomplete = Файл неполный
+load-reason-damaged = Файл повреждён
+load-reason-unsupported = Этот формат не поддерживается
+load-reason-unsafe = Архив небезопасен
+load-reason-missing = Файл не найден
+load-reason-denied = Нет прав на чтение
+load-reason-unreadable = Файл не читается
 load-loader-failed-summary = Не удалось запустить фоновый загрузчик сцены.
 load-file-too-large = Файл { $size } GiB — больше, чем программа читает за один раз ({ $limit } GiB)
 load-memory-budget-exceeded = Текущая сцена и эти файлы займут около { $size } GiB; лимит импорта программы — { $limit } GiB. Закройте слои или загрузите меньше файлов.
@@ -346,7 +353,7 @@ repair-toast-clean-rims = Скан уже чист: { $layer }, { $count ->
 }
 repair-toast-clean = Скан уже чист: { $layer }
 repair-edit-busy = Слой уже редактируется
-repair-units-unconfirmed = Единицы { $layer } не подтверждены — задайте их в меню слоя
+repair-units-unconfirmed = Сначала задайте единицы: { $layer }
 repair-edit-failed-title = Не удалось изменить слой
 repair-edit-failed-summary = Не удалось изменить слой: { $detail }
 edit-locked-status = { $status } (без отмены: снимок слишком велик)
