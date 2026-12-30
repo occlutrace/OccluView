@@ -1,5 +1,7 @@
 //! Deviation statistics in millimeters; the summary is `None` below the minimum measured count.
 
+use rayon::prelude::*;
+
 use super::{DeviationMap, DeviationStats, DeviationSummary, MIN_MEASURED, Unmeasured, Validity};
 
 /// Statistics over one map in millimeters; `within_tolerance` counts `|value| <= tolerance_mm`
@@ -71,8 +73,8 @@ fn summarize_measured(values: &mut [f64], tolerance_mm: f64) -> DeviationSummary
     let rms = (values.iter().map(|value| value * value).sum::<f64>() / count).sqrt();
 
     let mut magnitudes: Vec<f64> = values.iter().map(|value| value.abs()).collect();
-    magnitudes.sort_by(f64::total_cmp);
-    values.sort_by(f64::total_cmp);
+    magnitudes.par_sort_unstable_by(f64::total_cmp);
+    values.par_sort_unstable_by(f64::total_cmp);
     let middle = values.len() / 2;
     let median = if values.len().is_multiple_of(2) {
         values[middle - 1].midpoint(values[middle])
