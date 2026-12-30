@@ -108,6 +108,25 @@ fn information_modal_shrinks_to_the_current_content_rect_after_resize() -> Resul
 }
 
 #[test]
+fn audit_ui_136_1_height_only_shrink_keeps_the_modal_inside_the_bounds() -> Result<(), String> {
+    let ctx = egui::Context::default();
+    let wide_screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0));
+    let short_screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 240.0));
+
+    let _ = responsive_information_modal_frame(&ctx, wide_screen)?;
+    let _ = responsive_information_modal_frame(&ctx, wide_screen)?;
+    let _ = responsive_information_modal_frame(&ctx, short_screen)?;
+    let rect = responsive_information_modal_frame(&ctx, short_screen)?;
+    let bounds = short_screen.shrink(16.0);
+
+    assert!(
+        bounds.contains_rect(rect),
+        "information modal {rect:?} escaped the current content bounds {bounds:?}"
+    );
+    Ok(())
+}
+
+#[test]
 fn scrollable_information_modal_stays_near_its_declared_size() -> Result<(), String> {
     let ctx = egui::Context::default();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
