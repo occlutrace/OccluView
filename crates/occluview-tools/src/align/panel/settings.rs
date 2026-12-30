@@ -5,7 +5,7 @@ use occluview_align::Orientation;
 
 use crate::align::settings::AlignSettings;
 use crate::ui::icons::AppIcon;
-use crate::ui::theme::{self, EditableSliderRow, Segment, metrics};
+use crate::ui::theme::{self, EditableSliderRow, Segment};
 
 /// Minimum influence radius, in millimeters.
 const INFLUENCE_MIN_MM: f64 = 0.2;
@@ -49,7 +49,7 @@ pub(super) fn influence(
     let mut open = ui
         .data(|data| data.get_temp::<bool>(open_id))
         .unwrap_or(false);
-    let header = disclosure(ui, &label, &format!("{value}{suffix}"), open);
+    let header = theme::disclosure(ui, &label, &format!("{value}{suffix}"), open);
     if header.on_hover_text(&hint).clicked() {
         open = !open;
         ui.data_mut(|data| data.insert_temp(open_id, open));
@@ -71,57 +71,6 @@ pub(super) fn influence(
             tooltip: Some(&hint),
         },
     );
-}
-
-/// A full-width row that opens a rare setting and shows its value while closed.
-fn disclosure(ui: &mut egui::Ui, label: &str, value: &str, open: bool) -> egui::Response {
-    let tokens = theme::ThemeTokens::from_ui(ui);
-    let width = ui.available_width().max(1.0);
-    let (rect, response) = ui.allocate_exact_size(
-        egui::vec2(width, metrics::WINDOW_CONTROL_HEIGHT_PX),
-        egui::Sense::click(),
-    );
-    let ink = if response.hovered() {
-        tokens.text()
-    } else {
-        tokens.text_weak()
-    };
-    let triangle = ui.interact(
-        egui::Rect::from_center_size(
-            egui::pos2(rect.left() + metrics::SPACE_S, rect.center().y),
-            egui::Vec2::splat(metrics::SPACE_M),
-        ),
-        response.id.with("triangle"),
-        egui::Sense::hover(),
-    );
-    theme::paint_disclosure_icon(ui, if open { 1.0 } else { 0.0 }, &triangle);
-    let painter = ui.painter();
-    let font = egui::FontId::proportional(metrics::WINDOW_SECONDARY_PX);
-    painter.text(
-        egui::pos2(rect.left() + metrics::SPACE_XL, rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        label,
-        font.clone(),
-        ink,
-    );
-    if !open {
-        painter.text(
-            egui::pos2(rect.right(), rect.center().y),
-            egui::Align2::RIGHT_CENTER,
-            value,
-            font,
-            ink,
-        );
-    }
-    theme::paint_focus_ring(
-        painter,
-        &response,
-        rect,
-        metrics::RADIUS_CONTROL_PX,
-        tokens.accent(),
-    );
-    crate::ui::accessibility::button(&response, label, true, Some(open));
-    response
 }
 
 fn orientation_controls(

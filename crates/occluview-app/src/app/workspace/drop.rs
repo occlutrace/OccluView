@@ -67,7 +67,6 @@ impl OccluViewApp {
 
     fn show_drop_target_dialog(&mut self, ctx: &egui::Context) {
         let title = self.ui.locale.tr(message_id!("workspace-drop-title"));
-        let description = self.ui.locale.tr(message_id!("workspace-drop-description"));
         let cancel = self.ui.locale.tr(message_id!("workspace-cancel"));
         let mut target = None;
         let mut cancel_drop = false;
@@ -81,7 +80,6 @@ impl OccluViewApp {
                 close_label: &cancel,
             },
             |ui| {
-                ui.label(&description);
                 for scene in self.workspace.summaries() {
                     let available = ui.available_width().max(1.0);
                     if theme::window_button_sized(

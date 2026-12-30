@@ -42,3 +42,34 @@ fn the_orientation_rule_is_disabled_while_a_fit_runs() {
         "a running fit must disable the orientation rule"
     );
 }
+
+#[test]
+fn an_opened_influence_header_shows_its_slider_and_field() {
+    let locale = crate::i18n::LocaleManager::for_tests();
+    let label = locale.tr(crate::i18n::message_id!("align-max-influence"));
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut settings = crate::align::settings::AlignSettings::default();
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let open_id = ui.id().with("align-influence-open");
+        ui.data_mut(|data| data.insert_temp(open_id, true));
+        super::influence(ui, &mut settings, true, &locale);
+    });
+    out.textures_delta.clear();
+    let update = out
+        .platform_output
+        .accesskit_update
+        .unwrap_or_else(|| panic!("accessibility is on"));
+    for role in [
+        egui::accesskit::Role::Slider,
+        egui::accesskit::Role::SpinButton,
+    ] {
+        assert!(
+            update
+                .nodes
+                .iter()
+                .any(|(_, node)| node.role() == role && node.label() == Some(label.as_str())),
+            "the opened header must offer a {role:?} named {label:?}"
+        );
+    }
+}

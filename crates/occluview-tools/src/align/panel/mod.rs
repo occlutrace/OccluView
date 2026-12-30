@@ -270,12 +270,7 @@ fn body(
     };
     status(ui, view.status);
     // Keep Cancel and Done available while work is in flight.
-    action = action.or(commit(
-        ui,
-        view.history.moved,
-        next == NextStep::Done,
-        locale,
-    ));
+    action = action.or(commit(ui, view.history.moved, locale));
     action
 }
 
@@ -648,7 +643,6 @@ fn status(ui: &mut egui::Ui, status: Option<&str>) {
 fn commit(
     ui: &mut egui::Ui,
     moved: bool,
-    done_is_next: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
     let mut action = None;
@@ -661,12 +655,8 @@ fn commit(
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
             let done = locale.tr(crate::i18n::message_id!("align-commit-done"));
-            let kind = if done_is_next {
-                ButtonKind::Primary
-            } else {
-                ButtonKind::Quiet
-            };
-            if theme::window_button(ui, Some(AppIcon::Check), &done, kind, true)
+            // Done keeps the filled look it has in Edit Mesh.
+            if theme::primary_icon_button(ui, AppIcon::Check, &done, true)
                 .on_hover_text(locale.tr(crate::i18n::message_id!("align-commit-done-hint")))
                 .clicked()
             {

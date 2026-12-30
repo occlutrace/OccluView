@@ -129,17 +129,20 @@ fn about_header(
             .color(tokens.text_weak()),
         );
         if let Some(adapter) = graphics {
+            // The card shows the card's name; the driver details stay on hover.
+            let name = adapter.split(" (").next().unwrap_or(adapter);
             ui.add(
                 egui::Label::new(
                     egui::RichText::new(locale.text_with(
                         message_id!("about-graphics"),
-                        Some(&args(&[("adapter", adapter)])),
+                        Some(&args(&[("adapter", name)])),
                     ))
                     .size(metrics::WINDOW_SECONDARY_PX)
                     .color(tokens.text_weak()),
                 )
                 .truncate(),
-            );
+            )
+            .on_hover_text(adapter);
         }
     });
 }
