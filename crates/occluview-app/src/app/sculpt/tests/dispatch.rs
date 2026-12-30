@@ -329,8 +329,16 @@ fn leaving_after_the_endpoint_does_not_break_the_queued_segment() {
         );
     }
     app.workspace.scenes[0].tools.sculpt.pending_history = None;
-    // A start waits for a later frame while the worker holds its queue lock.
+    // A start waits for a later frame while the worker holds its queue lock, so each
+    // frame begins once the worker is parked again.
     for _ in 0..200 {
+        let worker = app.workspace.scenes[0]
+            .tools
+            .sculpt
+            .worker
+            .as_ref()
+            .expect("worker");
+        assert!(worker.wait_until_paused_for_tests(std::time::Duration::from_secs(2)));
         drive_sculpt_frame(&mut app, Vec::new());
         if app.workspace.scenes[0]
             .tools
@@ -340,7 +348,6 @@ fn leaving_after_the_endpoint_does_not_break_the_queued_segment() {
         {
             break;
         }
-        std::thread::sleep(std::time::Duration::from_millis(5));
     }
     let trace = app.workspace.scenes[0]
         .tools
