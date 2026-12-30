@@ -1089,6 +1089,7 @@ mesh-export-unsupported-format = formato de exportação não suportado .{ $exte
 mesh-export-invalid-action = a exportação de camada recebeu uma ação que não é de exportação
 mesh-export-layer-unavailable = a camada { $index } não está mais disponível
 mesh-export-identity-changed = a identidade da camada mudou antes da exportação
+export-units-unconfirmed = as unidades de uma camada marcada não estão confirmadas, então o tamanho dela é desconhecido. Confirme milímetros ou metros no menu dessa camada e salve novamente
 dialog-filter-stl-mesh = Malha STL
 dialog-filter-ply-mesh = Malha PLY
 dialog-filter-obj-mesh = Malha OBJ

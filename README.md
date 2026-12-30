@@ -69,7 +69,7 @@ repair a mesh or export a single layer.
 
 OccluView reads STL, PLY, OBJ and OFF coordinates as millimeters. If a GLB
 shows a unit warning, confirm meters or millimeters in the layer menu before
-measuring. Confirmed meters are stored as millimeters. The contact map shows
+measuring or saving. Confirmed meters are stored as millimeters. The contact map shows
 gaps and overlaps between surfaces. It does not measure bite force.
 
 ## Installation

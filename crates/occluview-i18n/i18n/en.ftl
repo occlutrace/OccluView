@@ -1090,6 +1090,7 @@ mesh-export-unsupported-format = unsupported export format .{ $extension }; use 
 mesh-export-invalid-action = layer export received a non-export action
 mesh-export-layer-unavailable = layer { $index } is no longer available
 mesh-export-identity-changed = layer identity changed before export
+export-units-unconfirmed = the units of a marked layer are not confirmed, so its size is unknown. Confirm millimeters or meters in that layer’s menu, then save again
 dialog-filter-stl-mesh = STL mesh
 dialog-filter-ply-mesh = PLY mesh
 dialog-filter-obj-mesh = OBJ mesh

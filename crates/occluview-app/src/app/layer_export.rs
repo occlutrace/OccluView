@@ -3,10 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use eframe::egui;
 use glam::{Affine3A, DAffine3, DMat3, DVec3};
-use occluview_core::{Mesh, MeshKind, Scene, SceneMesh, SceneMeshId, Vertex};
+use occluview_core::{Mesh, MeshKind, Scene, SceneMesh, SceneMeshId, UnitConfidence, Vertex};
 use occluview_formats::write::{MeshWriteFormat, MeshWriteReport, MeshWriteWarning};
 
 use crate::app::SceneContext;
@@ -63,9 +63,17 @@ impl SceneContext<'_> {
             ),
             _ => MeshWriteFormat::PlyBinaryLittleEndian,
         };
-        let mut dialog = layer_export_file_dialog(default_format, &self.ui.locale).set_file_name(
-            default_layer_export_name(paths, scene, request.index, default_format),
-        );
+        let default_name = default_layer_export_name(paths, scene, request.index, default_format);
+        if scene
+            .meshes()
+            .get(request.index)
+            .is_some_and(has_unconfirmed_units)
+        {
+            let reason = self.ui.locale.tr(message_id!("export-units-unconfirmed"));
+            return self.report_layer_export_error(Path::new(&default_name), anyhow!(reason));
+        }
+        let mut dialog =
+            layer_export_file_dialog(default_format, &self.ui.locale).set_file_name(default_name);
         if let Some(directory) = default_layer_export_directory(
             paths,
             request.index,
@@ -275,10 +283,20 @@ fn write_layer_export_to_path(
         bail!("{}", locale.tr(message_id!("mesh-export-identity-changed")));
     }
 
+    if has_unconfirmed_units(entry) {
+        bail!("{}", locale.tr(message_id!("export-units-unconfirmed")));
+    }
+
     let format = mesh_export_format_from_path(target.path(), locale)?;
     target
         .write(&posed_mesh(entry), format, locale)
         .with_context(|| format!("writing {}", target.path().display()))
+}
+
+/// Whether the size of the layer is still a guess. An exported file is read as millimeters, so
+/// such a layer is not written.
+pub(in crate::app) fn has_unconfirmed_units(entry: &SceneMesh) -> bool {
+    entry.import_units().confidence == UnitConfidence::Ambiguous
 }
 
 /// The layer's mesh with its scene transform applied to positions and normals.
