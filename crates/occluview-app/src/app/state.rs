@@ -413,6 +413,13 @@ impl eframe::App for OccluViewApp {
             .update_notice
             .show(&ctx, &self.ui.locale, install_allowed);
         self.show_workspace_close_guard(&ctx);
+        self.show_parked_guards(&ctx);
+    }
+}
+
+impl OccluViewApp {
+    /// Draw the unsaved-work prompts of a parked Replace and a parked layer removal.
+    fn show_parked_guards(&mut self, ctx: &egui::Context) {
         if let Some(key) = self
             .ui
             .pending_replace_open
@@ -420,9 +427,16 @@ impl eframe::App for OccluViewApp {
             .map(|pending| pending.scene_key)
         {
             if let Some(mut scene) = self.scene_context(key) {
-                scene.guard_pending_replace_open(&ctx);
+                scene.guard_pending_replace_open(ctx);
             } else {
                 self.ui.pending_replace_open = None;
+            }
+        }
+        if let Some(pending) = self.ui.pending_layer_removal {
+            if let Some(mut scene) = self.scene_context(pending.scene_key) {
+                scene.guard_pending_layer_removal(pending.layer_id, ctx);
+            } else {
+                self.ui.pending_layer_removal = None;
             }
         }
     }

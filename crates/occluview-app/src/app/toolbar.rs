@@ -139,6 +139,7 @@ impl SceneContext<'_> {
         let ctx = root_ui.ctx().clone();
         if self.ui.close_guard_open
             || self.ui.pending_replace_open.is_some()
+            || self.ui.pending_layer_removal.is_some()
             || self.ui.app_error.is_some()
             || self.ui.information_dialog.is_open()
         {

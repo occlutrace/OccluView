@@ -362,6 +362,13 @@ impl OccluViewApp {
         {
             self.ui.pending_replace_open = None;
         }
+        if self
+            .ui
+            .pending_layer_removal
+            .is_some_and(|pending| pending.scene_key == key)
+        {
+            self.ui.pending_layer_removal = None;
+        }
     }
 
     /// Cancel an unconfirmed window close and open the guard when any scene has unsaved

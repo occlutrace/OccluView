@@ -303,6 +303,10 @@ fn remove_layer(app: &mut OccluViewApp, index: usize) {
         .clone();
     let layer_id = scene.meshes()[index].id();
     let paths = app.workspace.scenes[0].document.current_paths.clone();
+    // As after an export; an unsaved part would wait for the removal prompt.
+    app.workspace.scenes[0]
+        .document
+        .forget_unsaved_edits(&[layer_id]);
     app.active_context()
         .expect("live test scene")
         .apply_layer_overlay_changes(

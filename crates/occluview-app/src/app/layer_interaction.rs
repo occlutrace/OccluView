@@ -286,7 +286,7 @@ impl SceneContext<'_> {
         }
     }
 
-    fn apply_layer_edits_to_scene(
+    pub(super) fn apply_layer_edits_to_scene(
         &mut self,
         scene: Arc<Scene>,
         paths: &[PathBuf],

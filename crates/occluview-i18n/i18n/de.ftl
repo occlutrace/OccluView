@@ -593,6 +593,9 @@ guard-replace-headline-one = 1 bearbeitete Ebene mit ungespeicherten Änderungen
 guard-replace-headline-many = { $count } bearbeitete Ebenen mit ungespeicherten Änderungen.
 guard-replace-detail = Szenenöffnung schließt die Sitzung und verwirft ungespeicherte Änderungen.
 guard-replace-destructive = Verwerfen und öffnen
+guard-remove-headline = { $layer } hat ungespeicherte Änderungen.
+guard-remove-detail = Beim Entfernen der Ebene werden ungespeicherte Änderungen verworfen.
+guard-remove-destructive = Verwerfen und entfernen
 guard-save = Speichern…
 guard-cancel = Abbrechen
 

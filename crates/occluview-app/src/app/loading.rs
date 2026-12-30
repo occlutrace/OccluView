@@ -484,7 +484,10 @@ impl SceneContext<'_> {
             );
             return;
         }
-        if self.ui.pending_replace_open.is_some() || self.ui.close_guard_open {
+        if self.ui.pending_replace_open.is_some()
+            || self.ui.pending_layer_removal.is_some()
+            || self.ui.close_guard_open
+        {
             self.loader.requeue_front(SceneLoadRequest {
                 scene_key: pending.scene_key,
                 paths: pending.paths,

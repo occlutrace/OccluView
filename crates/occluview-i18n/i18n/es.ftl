@@ -593,6 +593,9 @@ guard-replace-headline-one = 1 capa con cambios sin guardar.
 guard-replace-headline-many = { $count } capas con cambios sin guardar.
 guard-replace-detail = Abrir una escena cierra la sesión y descarta lo no guardado.
 guard-replace-destructive = Descartar y abrir
+guard-remove-headline = { $layer } tiene cambios sin guardar.
+guard-remove-detail = Eliminar la capa descarta lo no guardado.
+guard-remove-destructive = Descartar y eliminar
 guard-save = Guardar…
 guard-cancel = Cancelar
 

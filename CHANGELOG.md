@@ -47,6 +47,8 @@ verification in Explorer.
 
 - Repair on a textured scan treats the texture charts as one surface: it no longer deletes small
   charts as debris or caps the rim they left, and the texture stays in place.
+- Removing a layer with edits not saved to disk asks first, with Save, Discard and Cancel, as
+  closing or replacing a scene does.
 - Sculpt: Relax measures against the surface as the dab left it, one split pass stays within the
   group limit, and a very long session no longer yields empty axes or normals.
 - Sculpt: a press queued behind Undo or Redo follows a camera turn, stays one stroke when the pointer

@@ -593,6 +593,9 @@ guard-replace-headline-one = 1 livello modificato non salvato.
 guard-replace-headline-many = { $count } livelli modificati non salvati.
 guard-replace-detail = Aprire una scena chiude la sessione e scarta il non salvato.
 guard-replace-destructive = Scarta e apri
+guard-remove-headline = { $layer } ha modifiche non salvate.
+guard-remove-detail = Rimuovere il livello scarta il non salvato.
+guard-remove-destructive = Scarta e rimuovi
 guard-save = Salva…
 guard-cancel = Annulla
 

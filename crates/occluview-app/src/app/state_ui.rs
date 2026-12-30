@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use occluview_core::SceneMeshId;
 
 use crate::i18n::LocaleManager;
 use crate::repair_report::RepairReportDialog;
@@ -32,10 +33,10 @@ pub(super) struct AppErrorDialog {
 
 fn information_blocked_by_foreground(
     close_guard_open: bool,
-    pending_replace_open: bool,
+    parked_guard_open: bool,
     app_error_open: bool,
 ) -> bool {
-    close_guard_open || pending_replace_open || app_error_open
+    close_guard_open || parked_guard_open || app_error_open
 }
 
 /// Dialog and presentation booleans, grouped to keep [`UiState`] compact.
@@ -103,6 +104,7 @@ pub(super) struct UiState {
     pub(super) app_logo: Option<egui::TextureHandle>,
     pub(super) foreground_pulse_until: Option<Instant>,
     pub(super) pending_replace_open: Option<PendingReplaceOpen>,
+    pub(super) pending_layer_removal: Option<PendingLayerRemoval>,
 }
 
 impl Deref for UiState {
@@ -127,6 +129,13 @@ pub(super) struct PendingReplaceOpen {
     pub(super) source: &'static str,
     /// Request time, so a finishing older load cannot overwrite a newer request.
     pub(super) requested_at: Instant,
+}
+
+/// A layer removal parked behind the unsaved-edit guard dialog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct PendingLayerRemoval {
+    pub(super) scene_key: SceneKey,
+    pub(super) layer_id: SceneMeshId,
 }
 
 #[derive(Default)]
@@ -226,6 +235,7 @@ impl UiState {
             app_logo: None,
             foreground_pulse_until: None,
             pending_replace_open: None,
+            pending_layer_removal: None,
         }
     }
 
@@ -237,6 +247,7 @@ impl UiState {
         OpenDialogs::default()
             .close_guard(self.close_guard_open)
             .pending_replace(self.pending_replace_open.is_some())
+            .pending_removal(self.pending_layer_removal.is_some())
             .error(self.app_error.is_some())
             // Any popup, from the frame-start snapshot; a live query is too late.
             .any_popup(self.popup_open_at_frame_start)
@@ -251,14 +262,14 @@ impl UiState {
     }
 
     /// Whether a decision dialog is open: workspace modal, close guard, parked
-    /// replace prompt, or app error. Informational dialogs yield to these.
+    /// replace or removal prompt, or app error. Informational dialogs yield to these.
     pub(super) fn foreground_dialog_open(&self) -> bool {
         if self.workspace_modal_open {
             return true;
         }
         information_blocked_by_foreground(
             self.close_guard_open,
-            self.pending_replace_open.is_some(),
+            self.pending_replace_open.is_some() || self.pending_layer_removal.is_some(),
             self.app_error.is_some(),
         )
     }

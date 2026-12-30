@@ -670,6 +670,9 @@ guard-replace-headline-one = 1 изменённый слой с несохран
 guard-replace-headline-many = Слоёв с несохранёнными изменениями: { $count }.
 guard-replace-detail = Открытие сцены закрывает сессию и отбрасывает несохранённые правки.
 guard-replace-destructive = Отбросить и открыть
+guard-remove-headline = На слое { $layer } есть несохранённые изменения.
+guard-remove-detail = Удаление слоя отбрасывает его несохранённые правки.
+guard-remove-destructive = Отбросить и удалить
 guard-save = Сохранить…
 guard-cancel = Отмена
 

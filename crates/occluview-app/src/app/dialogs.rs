@@ -98,7 +98,7 @@ impl SceneContext<'_> {
         }
     }
 
-    fn refuse_busy_guard_action(&mut self) -> bool {
+    pub(super) fn refuse_busy_guard_action(&mut self) -> bool {
         if self.document.edit_mode.is_busy() || self.sculpt_has_live_work() {
             self.scene_ui.status_message = Some(
                 self.ui

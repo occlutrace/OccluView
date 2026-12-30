@@ -594,6 +594,9 @@ guard-replace-headline-one = 1 camada com mudanças não salvas.
 guard-replace-headline-many = { $count } camadas com mudanças não salvas.
 guard-replace-detail = Abrir uma cena fecha a sessão e descarta o não salvo.
 guard-replace-destructive = Descartar e abrir
+guard-remove-headline = { $layer } tem mudanças não salvas.
+guard-remove-detail = Remover a camada descarta o não salvo.
+guard-remove-destructive = Descartar e remover
 guard-save = Salvar…
 guard-cancel = Cancelar
 

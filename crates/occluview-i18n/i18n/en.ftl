@@ -596,6 +596,9 @@ guard-replace-headline-one = 1 edited layer has unsaved changes.
 guard-replace-headline-many = { $count } edited layers have unsaved changes.
 guard-replace-detail = Opening a scene closes the session and discards edits not saved to disk.
 guard-replace-destructive = Discard and open
+guard-remove-headline = { $layer } has unsaved changes.
+guard-remove-detail = Removing the layer discards its edits not saved to disk.
+guard-remove-destructive = Discard and remove
 guard-save = Save…
 guard-cancel = Cancel
 

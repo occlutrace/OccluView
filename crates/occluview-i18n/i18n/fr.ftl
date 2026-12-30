@@ -593,6 +593,9 @@ guard-replace-headline-one = 1 calque modifié non enregistré.
 guard-replace-headline-many = { $count } calques modifiés non enregistrés.
 guard-replace-detail = Ouvrir une scène ferme la session et jette le non enregistré.
 guard-replace-destructive = Jeter et ouvrir
+guard-remove-headline = { $layer } a des modifications non enregistrées.
+guard-remove-detail = Supprimer le calque jette le non enregistré.
+guard-remove-destructive = Jeter et supprimer
 guard-save = Enregistrer…
 guard-cancel = Annuler
 

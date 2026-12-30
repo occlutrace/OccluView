@@ -1,7 +1,9 @@
 //! Layer-context action dispatch: whole-mesh actions, visible-selection edits,
-//! cut and separate, repair, source-unit confirmation, and undo/redo.
+//! cut and separate, removal, repair, source-unit confirmation, and undo/redo.
 
 mod cut_separate;
+
+mod removal;
 
 mod repair;
 
@@ -160,9 +162,12 @@ pub(super) fn apply_layer_context_action_with_status(
         return layer_actions::apply_layer_context_action(scene, request);
     }
 
-    let Some((_, removed_label)) = resolve_layer(scene, paths, &request, &app.ui.locale) else {
+    let Some((entry, removed_label)) = resolve_layer(scene, paths, &request, &app.ui.locale) else {
         return LayerContextApply::default();
     };
+    if app.park_removal_of_unsaved_layer(entry.id()) {
+        return LayerContextApply::default();
+    }
     let apply = layer_actions::apply_layer_context_action(scene, request);
     if apply.scene_changed {
         app.scene_ui.status_message = Some(app.ui.locale.tr_with(
