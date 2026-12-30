@@ -76,10 +76,17 @@ fn click_section_panel(
     }
 }
 
-fn fault_offscreen(app: &mut OccluViewApp) {
+/// Give the app a faulted renderer; `false` on a machine without a GPU adapter.
+fn fault_offscreen(app: &mut OccluViewApp) -> bool {
     let offscreen = match pollster::block_on(Offscreen::new_prefer_hardware()) {
         Ok(offscreen) => offscreen,
-        Err(RenderError::NoAdapter) => return,
+        Err(RenderError::NoAdapter) => {
+            occluview_core::test_support::report_gpu_test_skip(
+                "a_failed_bridge_section_render_requests_the_slice_again",
+                "no GPU adapter",
+            );
+            return false;
+        }
         Err(error) => panic!("offscreen renderer initialization failed: {error:?}"),
     };
     let device = offscreen.renderer().device();
@@ -102,6 +109,7 @@ fn fault_offscreen(app: &mut OccluViewApp) {
         "the invalid texture must latch the offscreen renderer fault"
     );
     app.workspace.scenes[0].render.offscreen = Some(offscreen);
+    true
 }
 
 #[test]
@@ -135,7 +143,9 @@ fn a_failed_bridge_section_render_requests_the_slice_again() {
         "the panel must be in Mesh mode before the slice can be requested"
     );
 
-    fault_offscreen(&mut app);
+    if !fault_offscreen(&mut app) {
+        return;
+    }
     assert!(
         app.active_context()
             .expect("live test scene")

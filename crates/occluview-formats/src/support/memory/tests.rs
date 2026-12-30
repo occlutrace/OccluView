@@ -118,11 +118,23 @@ fn the_total_is_read_from_meminfo() {
 
 #[test]
 fn a_refusal_names_the_computer_that_would_open_the_scene() {
+    let size_for = |estimate| larger_size_for(estimate, Some(4 << 30));
     // Half of 95 % of the size sold, within 2 to 8 GiB: 1.9 (so 2), 3.8, 7.6 and 8 GiB.
-    assert_eq!(memory_size_for(2 << 30), Some(4));
-    assert_eq!(memory_size_for(3 << 30), Some(8));
+    assert_eq!(size_for(2 << 30), Some(4));
+    assert_eq!(size_for(3 << 30), Some(8));
     // The estimate of a 2.6 GB scan.
-    assert_eq!(memory_size_for(7_930_000_000), Some(16));
-    assert_eq!(memory_size_for(8 << 30), Some(32));
-    assert_eq!(memory_size_for((8 << 30) + 1), None);
+    assert_eq!(size_for(7_930_000_000), Some(16));
+    assert_eq!(size_for(8 << 30), Some(32));
+    assert_eq!(size_for((8 << 30) + 1), None);
+}
+
+#[test]
+fn an_unknown_memory_size_names_no_computer() {
+    assert_eq!(larger_size_for(3 << 30, None), None);
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+#[test]
+fn this_computer_says_how_much_memory_it_has() {
+    assert!(physical_memory_bytes().is_some_and(|total| total >= 1 << 30));
 }

@@ -17,9 +17,15 @@ pub fn scene_import_memory_budget_bytes() -> u64 {
 }
 
 /// The smallest common memory size, in gigabytes, whose budget admits `estimated_bytes`, or
-/// `None` when no computer's budget does.
+/// `None` when no computer's budget does or this computer's memory size is unknown: it could
+/// already have the size named.
 #[must_use]
 pub fn memory_size_for(estimated_bytes: u64) -> Option<u32> {
+    larger_size_for(estimated_bytes, physical_memory_bytes())
+}
+
+fn larger_size_for(estimated_bytes: u64, physical_bytes: Option<u64>) -> Option<u32> {
+    physical_bytes?;
     // A computer reports a few percent less than the size it is sold as.
     [4_u32, 8, 16, 32].into_iter().find(|&size| {
         let reported = (u64::from(size) << 30) / 20 * 19;
@@ -59,7 +65,26 @@ fn physical_memory_bytes() -> Option<u64> {
     Some(status.ullTotalPhys)
 }
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code, reason = "the memory size has no safe std API on macOS")]
+fn physical_memory_bytes() -> Option<u64> {
+    let mut total = 0_u64;
+    let mut length = size_of::<u64>();
+    // SAFETY: the name is NUL terminated, `total` has `length` writable bytes, and no new
+    // value is passed in.
+    let status = unsafe {
+        libc::sysctlbyname(
+            c"hw.memsize".as_ptr(),
+            (&raw mut total).cast(),
+            &raw mut length,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    (status == 0 && length == size_of::<u64>()).then_some(total)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn physical_memory_bytes() -> Option<u64> {
     None
 }

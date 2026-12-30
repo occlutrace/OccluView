@@ -113,9 +113,7 @@ fn short_reason_key(error: &Error) -> crate::i18n::MessageId {
             return crate::i18n::message_id!("load-reason-incomplete");
         }
         Some(
-            FormatError::BadSignature { .. }
-            | FormatError::Malformed { .. }
-            | FormatError::Core(_),
+            FormatError::BadSignature { .. } | FormatError::Malformed { .. } | FormatError::Core(_),
         ) => return crate::i18n::message_id!("load-reason-damaged"),
         Some(FormatError::Unsupported | FormatError::Deferred { .. }) => {
             return crate::i18n::message_id!("load-reason-unsupported");
@@ -124,7 +122,9 @@ fn short_reason_key(error: &Error) -> crate::i18n::MessageId {
             return crate::i18n::message_id!("load-reason-unsafe");
         }
         Some(FormatError::Io(io)) => Some(io.kind()),
-        _ => error.downcast_ref::<std::io::Error>().map(std::io::Error::kind),
+        _ => error
+            .downcast_ref::<std::io::Error>()
+            .map(std::io::Error::kind),
     };
     match io_kind {
         Some(std::io::ErrorKind::NotFound) => crate::i18n::message_id!("load-reason-missing"),

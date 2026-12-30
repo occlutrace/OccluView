@@ -19,7 +19,11 @@ use crate::edit_mode::{EditModeController, StructuralHistoryStep};
 use crate::i18n::LocaleManager;
 use crate::layer_actions::LayerContextAction;
 
-use super::super::whole_mesh::{apply_layer_mesh_edit, close_holes_in_mesh, close_holes_status};
+use super::super::selection_batch::SelectionBatchRefusal;
+use super::super::whole_mesh::{
+    apply_layer_mesh_edit, apply_layer_mesh_edit_action_with_status, close_holes_in_mesh,
+    close_holes_status,
+};
 use super::{request, vertex};
 
 fn scene_with_a_tube() -> Option<Scene> {
@@ -546,4 +550,64 @@ fn close_holes_undo_names_a_changed_layer() {
         context.scene_ui.status_message.as_deref(),
         Some(expected.as_str())
     );
+}
+
+/// The tube as it arrives from a glTF file: its size is still a guess.
+fn scene_with_a_tube_of_unknown_size() -> Scene {
+    let mut scene = scene_with_a_tube().expect("the tube fixture must build");
+    let entry = scene.meshes()[0]
+        .clone()
+        .with_import_units(UnitInterpretation::ambiguous_gltf());
+    scene.meshes_mut()[0] = entry;
+    scene
+}
+
+#[test]
+fn layer_menu_close_holes_waits_for_confirmed_units() {
+    let mut scene = scene_with_a_tube_of_unknown_size();
+    let imported = Arc::clone(&scene.meshes()[0].mesh);
+    let mut app = crate::app::OccluViewApp::new_for_tests(egui::Context::default());
+    let mut context = app.active_context().expect("active scene");
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let entry = scene.meshes()[0].clone();
+    assert!(
+        context
+            .document
+            .edit_mode
+            .begin_face_selection(&entry, &scene)
+    );
+    assert!(context.document.edit_mode.select_all_faces());
+    let close = request(&scene, 0, LayerContextAction::CloseHoles);
+
+    let apply = apply_layer_mesh_edit_action_with_status(&mut context, &mut scene, &[], close);
+
+    assert!(!apply.scene_changed);
+    assert!(Arc::ptr_eq(&scene.meshes()[0].mesh, &imported));
+    assert_eq!(context.document.edit_mode.undo_len(), 0);
+    let status = context.scene_ui.status_message.clone().unwrap_or_default();
+    assert!(status.starts_with("Set units first"), "{status}");
+}
+
+#[test]
+fn mesh_editor_close_holes_waits_for_confirmed_units() {
+    let mut scene = scene_with_a_tube_of_unknown_size();
+    let imported = Arc::clone(&scene.meshes()[0].mesh);
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    let entry = scene.meshes()[0].clone();
+    assert!(edit_mode.begin_face_selection(&entry, &scene));
+    assert!(edit_mode.select_all_faces());
+
+    let refused = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::CloseHoles,
+    )
+    .expect("close holes must answer");
+
+    assert!(matches!(
+        refused.refusal,
+        Some(SelectionBatchRefusal::UnconfirmedUnits(_))
+    ));
+    assert!(Arc::ptr_eq(&scene.meshes()[0].mesh, &imported));
+    assert_eq!(edit_mode.undo_len(), 0);
 }

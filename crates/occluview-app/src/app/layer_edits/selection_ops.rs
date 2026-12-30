@@ -77,6 +77,10 @@ pub(in crate::app) fn selection_batch_status(
                 locale.tr(message_id!("workspace-history-budget"))
             }
             SelectionBatchRefusal::Busy => locale.tr(message_id!("repair-edit-busy")),
+            SelectionBatchRefusal::UnconfirmedUnits(id) => locale.tr_with(
+                message_id!("repair-units-unconfirmed"),
+                &[("layer", &label(*id))],
+            ),
             SelectionBatchRefusal::NoSelection | SelectionBatchRefusal::StaleSelection => {
                 locale.tr(message_id!("edit-select-faces-first"))
             }
