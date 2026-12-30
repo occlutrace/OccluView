@@ -172,6 +172,9 @@ pub(in crate::app::settings) fn settings_popup(
                     egui::ScrollArea::vertical()
                         .animated(false)
                         .max_height(scroll_budget.max(SETTINGS_SCROLL_MIN_HEIGHT))
+                        // Without this the popup keeps its closed height when a
+                        // folded group opens, and the group hides below the edge.
+                        .min_scrolled_height(scroll_budget.max(SETTINGS_SCROLL_MIN_HEIGHT))
                         .show(ui, |ui| {
                             ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
                             appearance_section(
