@@ -204,3 +204,33 @@ fn a_replaced_scene_beyond_its_headroom_still_counts_while_the_file_is_read() {
     // Of 1.5 GiB, the 0.5 GiB beyond that stays counted.
     assert_eq!(reader_reserved_bytes(limit, gib + gib / 2), limit - gib);
 }
+
+#[test]
+fn an_ignored_material_color_is_reported_once_per_load() {
+    use crate::app::test_support::{delivered_load_for, named_scene, test_app};
+
+    let mut app = test_app("material-color");
+    let mut context = app.active_context().expect("live scene");
+    let notice = context
+        .ui
+        .locale
+        .tr(crate::i18n::message_id!("load-material-color-ignored"));
+    for (ignored, expected) in [(true, Some(notice.as_str())), (false, None)] {
+        let mut scene = occluview_core::Scene::new();
+        scene.add(
+            named_scene("scan", 0.0).meshes()[0]
+                .clone()
+                .with_ignored_material_color(ignored),
+        );
+        let pending = delivered_load_for(
+            context.scene_key,
+            context.document.content_revision,
+            scene,
+            SceneLoadMode::Append,
+            "/cases/scan.obj",
+        );
+        let loaded = pending.receiver.recv().expect("the loader result");
+        context.apply_scene_load_result(pending, loaded, &egui::Context::default());
+        assert_eq!(context.scene_ui.status_message.as_deref(), expected);
+    }
+}

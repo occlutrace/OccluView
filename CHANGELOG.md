@@ -57,6 +57,8 @@ verification in Explorer.
 
 ### Fixed
 
+- An OBJ whose material has a color of its own opens. The scan keeps its own colors, and a note
+  says that the material color is not shown.
 - Turning a scan no longer changes which holes count as its open border.
 - Moving one scan of an Align pair to another scene removes the exclusion paint left on the other.
 - Saving settings no longer writes through a link left at the temporary file.

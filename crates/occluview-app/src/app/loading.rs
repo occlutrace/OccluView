@@ -634,6 +634,7 @@ impl SceneContext<'_> {
         };
         let scene_ready_ms = pending.started_at.elapsed().as_millis();
         let old_key = self.scene_key;
+        let material_notice = self.material_color_notice(&scene);
         let (scene, current_paths) = self.resolve_loaded_scene(&pending, scene, append);
         let recent_paths = current_paths.clone();
         if !append {
@@ -660,7 +661,11 @@ impl SceneContext<'_> {
         }
         self.persistence.push_recent_paths(&recent_paths);
         self.persistence.save_recent_files();
-        self.scene_ui.status_message = self.ambiguous_units_notice();
+        let notices: Vec<String> = [self.ambiguous_units_notice(), material_notice]
+            .into_iter()
+            .flatten()
+            .collect();
+        self.scene_ui.status_message = (!notices.is_empty()).then(|| notices.join(" · "));
         tracing::info!(
             source = pending.source,
             append,
@@ -695,6 +700,18 @@ impl SceneContext<'_> {
             scene_id = pending.scene_key.id.get(),
             "scene load failed"
         );
+    }
+
+    fn material_color_notice(&self, loaded: &Scene) -> Option<String> {
+        loaded
+            .meshes()
+            .iter()
+            .any(occluview_core::SceneMesh::ignored_material_color)
+            .then(|| {
+                self.ui
+                    .locale
+                    .tr(crate::i18n::message_id!("load-material-color-ignored"))
+            })
     }
 
     fn ambiguous_units_notice(&self) -> Option<String> {

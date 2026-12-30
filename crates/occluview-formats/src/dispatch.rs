@@ -34,31 +34,37 @@ pub struct LoadedMesh {
     pub kind: FormatKind,
     /// Unit interpretation reported for the file; the coordinates are not scaled.
     pub units: UnitInterpretation,
+    /// The OBJ material has a color of its own, which the mesh does not carry.
+    pub material_color_ignored: bool,
 }
 
 /// Dispatch bytes the caller already owns; `path` only locates companion images.
 ///
 /// # Errors
-/// Fails when dispatch fails or a companion material uses an unsupported property.
+/// Fails when dispatch fails or a companion material has opacity or a texture transform.
 pub fn dispatch_file_bytes_loaded_shaded_with_companions(
     path: &Path,
     bytes: &FileBytes,
     shading: crate::MeshShading,
 ) -> Result<LoadedMesh, FormatError> {
     let kind = probe_kind(bytes.extension(), bytes.as_slice())?;
-    let sidecar = crate::support::companions::locate(
+    let companion = crate::support::companions::locate(
         path,
         crate::support::companions::LocateKind::for_kind(kind),
         bytes.as_slice(),
     )?;
     let file_estimate = estimate_file_peak_bytes(kind, bytes.as_slice(), 0)?;
-    check_estimate(file_estimate.saturating_add(estimate_companion_peak_bytes(sidecar.is_some())))?;
-    let atlas = sidecar
+    check_estimate(
+        file_estimate.saturating_add(estimate_companion_peak_bytes(companion.image.is_some())),
+    )?;
+    let atlas = companion
+        .image
         .as_deref()
         .and_then(crate::support::companions::load);
     let mut loaded =
         dispatch_by_kind_loaded_admitted(kind, bytes.as_slice(), shading, atlas.is_some())?;
     crate::support::companions::attach(&mut loaded.mesh, atlas);
+    loaded.material_color_ignored = companion.material_color_ignored;
     Ok(loaded)
 }
 
@@ -116,6 +122,7 @@ pub(crate) fn dispatch_by_kind_loaded_admitted(
         mesh,
         kind,
         units: policy_for(kind),
+        material_color_ignored: false,
     })
 }
 

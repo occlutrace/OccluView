@@ -1048,6 +1048,7 @@ layer-units-confirmed = Layer units confirmed. Undo restores the previous interp
 measure-units-unverified = Units not confirmed: check the marked layer before using measurements.
 layer-units-source-scope = Applies to all pieces of this source in this scene. Other scenes keep their own unit decisions.
 load-units-multiple = Units are not confirmed for multiple layers. Review each marked layer’s menu.
+load-material-color-ignored = The OBJ material color is not shown; the scan keeps its own colors
 
 ## Startup notices, transfer and export diagnostics.
 

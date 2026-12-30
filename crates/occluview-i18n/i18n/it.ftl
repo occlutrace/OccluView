@@ -1046,6 +1046,7 @@ layer-units-confirmed = Unità del livello confermate. Annulla ripristina l’in
 measure-units-unverified = Unità non confermate: controlla il livello contrassegnato prima di utilizzare le misure.
 layer-units-source-scope = Si applica a tutte le parti di questa sorgente nella scena attuale. Le altre scene mantengono le proprie scelte di unità.
 load-units-multiple = Le unità di più livelli non sono confermate. Controlla il menu di ogni livello contrassegnato.
+load-material-color-ignored = Il colore del materiale OBJ non viene mostrato; la scansione mantiene i propri colori
 
 ## Startup notices, transfer and export diagnostics.
 

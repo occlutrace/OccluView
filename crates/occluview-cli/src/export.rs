@@ -110,6 +110,9 @@ pub(crate) fn convert_file(
 /// Read a mesh whose coordinates are millimeters, refusing a file that leaves its unit open.
 fn read_millimeters(input: &Path, verb: &str, units: Option<SourceUnit>) -> Result<Mesh> {
     let loaded = read_file_loaded(input).with_context(|| format!("loading {}", input.display()))?;
+    if loaded.material_color_ignored {
+        eprintln!("Warning: OBJ material color not included");
+    }
     millimeter_mesh(loaded, units).with_context(|| format!("{verb}: {}", input.display()))
 }
 

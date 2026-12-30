@@ -461,3 +461,25 @@ fn convert_warns_about_each_dropped_attribute() {
     );
     assert!(stderr.contains("Warning: UVs not included"), "{stderr}");
 }
+
+#[test]
+fn convert_warns_about_an_obj_material_color() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    std::fs::write(
+        directory.path().join("scan.obj"),
+        format!("mtllib scan.mtl\nusemtl used\n{}", triangle_obj()),
+    )
+    .expect("OBJ fixture");
+    std::fs::write(
+        directory.path().join("scan.mtl"),
+        "newmtl used\nKd 0.8 0.8 0.8\n",
+    )
+    .expect("MTL fixture");
+    let output = run(directory.path(), &["convert", "scan.obj", "-o", "scan.stl"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("Warning: OBJ material color not included"),
+        "{stderr}"
+    );
+}
