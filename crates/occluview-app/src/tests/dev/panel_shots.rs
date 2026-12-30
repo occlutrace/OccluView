@@ -213,6 +213,7 @@ struct AlignShot {
     brush_open: bool,
 }
 
+#[allow(clippy::too_many_lines, reason = "one list of review frames")]
 fn draw_align(ctx: &egui::Context, shot: &AlignShot, locale: &crate::i18n::LocaleManager) {
     let ids = [
         SceneMesh::new(Mesh::empty()).id(),
@@ -301,6 +302,7 @@ fn draw_align(ctx: &egui::Context, shot: &AlignShot, locale: &crate::i18n::Local
     }
 }
 
+#[allow(clippy::too_many_lines, reason = "one list of review frames")]
 #[test]
 #[ignore = "writes review PNGs; run by name"]
 fn panel_frames() {

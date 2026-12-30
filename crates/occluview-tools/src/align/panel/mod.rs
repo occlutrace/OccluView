@@ -304,14 +304,7 @@ fn automatic_tab(
     };
     prompt(ui, view.tool, locale);
     action = action.or(points_row(ui, view.tool, enabled, locale));
-    action = action.or(fit_buttons(
-        ui,
-        view.tool,
-        next,
-        enabled,
-        view.worker.busy,
-        locale,
-    ));
+    action = action.or(fit_buttons(ui, view, next, enabled, locale));
     if view.fit == FitState::Unsure {
         unsure(ui, locale);
     }
@@ -547,13 +540,13 @@ fn pair_dots(ui: &mut egui::Ui, tool: &AlignTool, locale: &crate::i18n::LocaleMa
 
 fn fit_buttons(
     ui: &mut egui::Ui,
-    tool: &AlignTool,
+    view: &AlignPanelView<'_>,
     next: NextStep,
     enabled: bool,
-    busy: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
-    let refused = if busy {
+    let tool = view.tool;
+    let refused = if view.worker.busy {
         Some(locale.tr(crate::i18n::message_id!("align-fit-busy")))
     } else if !enabled {
         Some(locale.tr(crate::i18n::message_id!("align-status-worker-unavailable")))

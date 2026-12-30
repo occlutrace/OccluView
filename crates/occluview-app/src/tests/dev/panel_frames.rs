@@ -26,6 +26,10 @@ struct Texture {
 }
 
 impl Texture {
+    #[allow(
+        clippy::many_single_char_names,
+        reason = "the four corners of a bilinear sample"
+    )]
     fn sample(&self, uv: egui::Pos2) -> [f32; 4] {
         let [width, height] = self.size;
         let x = (uv.x * width as f32 - 0.5).clamp(0.0, width as f32 - 1.0);
@@ -173,7 +177,7 @@ pub(crate) fn render(
             (primitive.clip_rect.min.to_vec2() * SCALE).to_pos2(),
             (primitive.clip_rect.max.to_vec2() * SCALE).to_pos2(),
         );
-        for triangle in mesh.indices.chunks_exact(3) {
+        for triangle in mesh.indices.as_chunks::<3>().0 {
             let corners = [0, 1, 2].map(|i| mesh.vertices[triangle[i] as usize]);
             paint_triangle(&mut pixmap, texture, clip, corners);
         }
