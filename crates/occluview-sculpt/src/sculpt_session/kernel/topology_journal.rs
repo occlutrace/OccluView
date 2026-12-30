@@ -41,6 +41,8 @@ pub(crate) struct MaterialEdit {
     pub(crate) vertex: u32,
     pub(crate) before: [f32; 3],
     pub(crate) after: [f32; 3],
+    pub(crate) normal_before: [f32; 3],
+    pub(crate) normal_after: [f32; 3],
 }
 
 /// Topology edits for one stroke, replayed forward for redo and backward for undo.

@@ -190,6 +190,8 @@ fn build_journal_with_every_record_kind() -> TopoJournal {
         vertex: 1,
         before: [0.0, 0.0, 0.0],
         after: [0.1, 0.2, 0.3],
+        normal_before: [0.0, 0.0, 1.0],
+        normal_after: [0.0, 0.6, 0.8],
     });
     journal
 }

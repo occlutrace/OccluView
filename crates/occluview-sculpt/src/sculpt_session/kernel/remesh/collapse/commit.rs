@@ -26,7 +26,8 @@ impl SculptSession {
         self.set_v(plan.survivor_raw, plan.survivor_target);
         self.set_v(plan.retired_raw, plan.survivor_target);
         if let Some(material) = plan.survivor_material {
-            self.set_group_material(journal, plan.survivor, material);
+            let normal = Some(material.normal);
+            self.set_group_material(journal, plan.survivor, material.point, normal);
             if self.reference_wall_mm[plan.retired as usize].is_nan() {
                 self.reference_wall_mm[plan.survivor as usize] = f32::NAN;
             } else {

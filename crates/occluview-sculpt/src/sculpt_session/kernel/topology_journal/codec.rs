@@ -28,6 +28,9 @@ fn push_added_vert_floats(out: &mut Vec<f32>, added: &TopoAddedVert) {
     out.push(added.component as f32);
 }
 
+/// Floats per material edit: opening point and normal, before and after.
+const MATERIAL_EDIT_FLOATS: usize = 12;
+
 impl TopoJournal {
     /// Word count of both encoded streams; zero for an empty journal.
     pub fn encoded_size_words(&self) -> usize {
@@ -47,7 +50,7 @@ impl TopoJournal {
         };
         let u32_words =
             11 + rewired + added_tris + origins + collapsed + retired + events + material;
-        let f32_words = self.added_verts.len() * 15 + self.material.len() * 6;
+        let f32_words = self.added_verts.len() * 15 + self.material.len() * MATERIAL_EDIT_FLOATS;
         u32_words + f32_words
     }
 
@@ -97,15 +100,19 @@ impl TopoJournal {
         out
     }
 
-    /// 15 floats per appended vertex, then 6 per material edit.
+    /// 15 floats per appended vertex, then 12 per material edit.
     pub fn encode_f32(&self) -> Vec<f32> {
-        let mut out = Vec::with_capacity(self.added_verts.len() * 15 + self.material.len() * 6);
+        let mut out = Vec::with_capacity(
+            self.added_verts.len() * 15 + self.material.len() * MATERIAL_EDIT_FLOATS,
+        );
         for added in &self.added_verts {
             push_added_vert_floats(&mut out, added);
         }
         for edit in &self.material {
             out.extend_from_slice(&edit.before);
             out.extend_from_slice(&edit.after);
+            out.extend_from_slice(&edit.normal_before);
+            out.extend_from_slice(&edit.normal_after);
         }
         out
     }
@@ -213,7 +220,8 @@ impl TopoJournal {
         decode_events(&mut cursor, &mut journal)?;
         let material_vertices = decode_material_vertices(&mut cursor)?;
         if !cursor.is_exhausted()
-            || floats.len() != header.n_added_verts * 15 + material_vertices.len() * 6
+            || floats.len()
+                != header.n_added_verts * 15 + material_vertices.len() * MATERIAL_EDIT_FLOATS
         {
             return None;
         }
@@ -465,7 +473,8 @@ fn decode_material(
 ) -> Option<()> {
     let material_floats = &floats[header.n_added_verts * 15..];
     for (index, &vertex) in material_vertices.iter().enumerate() {
-        let value = &material_floats[index * 6..index * 6 + 6];
+        let start = index * MATERIAL_EDIT_FLOATS;
+        let value = &material_floats[start..start + MATERIAL_EDIT_FLOATS];
         if value.iter().any(|component| !component.is_finite()) {
             return None;
         }
@@ -473,6 +482,8 @@ fn decode_material(
             vertex,
             before: [value[0], value[1], value[2]],
             after: [value[3], value[4], value[5]],
+            normal_before: [value[6], value[7], value[8]],
+            normal_after: [value[9], value[10], value[11]],
         });
     }
     Some(())

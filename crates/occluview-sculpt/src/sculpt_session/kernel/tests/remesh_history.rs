@@ -276,3 +276,79 @@ fn same_cycle_collapse_skips_split_faces() {
         "the split cycle must not collapse faces appended by split"
     );
 }
+
+#[test]
+fn collapse_interpolates_the_opening_normal() {
+    // A 5x5 grid on the curved sheet z = 0.5 * px^2. At px = 0 the opening
+    // normal is (0, 0, 1); at px = 1 it is (-1, 0, 1) / sqrt(2), so merging
+    // those two opening points has the hand-calculated opening normal
+    // (-0.38268343, 0, 0.92387953), the normalized sum of the parent normals.
+    let side = 5usize;
+    let mut verts = Vec::with_capacity(side * side * 3);
+    for y in 0..side {
+        for x in 0..side {
+            let px = x as f64 - 2.0;
+            let py = y as f64 - 2.0;
+            let pz = 0.5 * px * px;
+            verts.extend_from_slice(&[px as f32, py as f32, pz as f32]);
+        }
+    }
+    let mut tris = Vec::new();
+    for y in 0..side - 1 {
+        for x in 0..side - 1 {
+            let a = (y * side + x) as u32;
+            let b = (y * side + x + 1) as u32;
+            let c = ((y + 1) * side + x) as u32;
+            let d = ((y + 1) * side + x + 1) as u32;
+            tris.extend_from_slice(&[a, b, d, a, d, c]);
+        }
+    }
+    let mut session = SculptSession::new(verts, tris).expect("valid mesh fixture");
+    let raw_a = (2 * side + 2) as u32;
+    let raw_b = (2 * side + 3) as u32;
+    let group_a = session.topology.group_of(raw_a);
+    let group_b = session.topology.group_of(raw_b);
+    let normal_a = session.reference_group_n(group_a);
+    let normal_b = session.reference_group_n(group_b);
+    assert!(
+        (normal_a - normal_b).length() > 0.5,
+        "fixture needs distinct opening normals"
+    );
+
+    // Bring the second endpoint within 0.001 mm of the first along their
+    // original edge direction so only that edge falls under the collapse
+    // threshold; the opening coordinates and normals stay at the original
+    // surface points.
+    let a_pos = session.group_v(group_a);
+    let b_pos = session.group_v(group_b);
+    let direction = (b_pos - a_pos).normalize();
+    session.write_group_position(group_b, a_pos + direction * 0.001);
+    select_all(&mut session);
+    let region = session.region_points.clone();
+    let mut policy = RemeshPolicy::standard();
+    policy.collapse_hysteresis = 0.001;
+    policy.split_hysteresis = 1.0;
+    let tolerance = SculptSession::tolerance_for_target_mm(4.0);
+    let mut journal = std::mem::take(&mut session.topo_journal);
+    session.collapse_footprint(
+        &region,
+        CollapseLimits {
+            policy: &policy,
+            target: 4.0,
+            append_base: session.live_tris,
+            tolerance_mm: tolerance,
+        },
+        &mut journal,
+    );
+    assert_eq!(
+        journal.retired,
+        vec![group_b],
+        "the fixture must collapse the short edge into the lower id"
+    );
+    let expected = (normal_a + normal_b).normalize();
+    let actual = session.reference_group_n(group_a);
+    assert!(
+        (actual - expected).length() < 1e-5,
+        "collapse must interpolate the opening normal: got {actual:?}, expected {expected:?}"
+    );
+}

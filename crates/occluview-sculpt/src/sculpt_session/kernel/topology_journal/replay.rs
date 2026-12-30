@@ -268,6 +268,8 @@ impl TopoJournal {
                         .before
                         .iter()
                         .chain(&edit.after)
+                        .chain(&edit.normal_before)
+                        .chain(&edit.normal_after)
                         .all(|value| value.is_finite())
             })
     }

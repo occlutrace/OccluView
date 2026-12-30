@@ -203,7 +203,7 @@ impl SculptSession {
             let material = self.star_material(group, target);
             self.write_group_position(group, target);
             if let Some(material) = material {
-                self.set_group_material(journal, group, material);
+                self.set_group_material(journal, group, material, None);
             }
             pass_moved += 1;
             largest_pull = largest_pull.max(step);
