@@ -4,7 +4,7 @@ use eframe::egui;
 
 use crate::i18n::{LocaleManager, message_id};
 use crate::ui::icons::{AppIcon, paint};
-use crate::ui::theme::{self, ThemeTokens, button_width, metrics};
+use crate::ui::theme::{self, ButtonKind, ThemeTokens, button_width, metrics};
 
 use super::{MeshEditorAction, MeshEditorPanelState};
 
@@ -128,12 +128,12 @@ fn cancel_done_buttons(
 ) {
     let cancel = locale.tr(message_id!("meshedit-session-cancel"));
     let done = locale.tr(message_id!("meshedit-session-done"));
-    let done = theme::primary_action_button(ui, &done, enabled)
+    let done = theme::window_button(ui, None, &done, ButtonKind::Primary, enabled)
         .on_hover_text(locale.tr(message_id!("meshedit-session-done-hint")));
     if done.clicked() {
         *action = Some(MeshEditorAction::Done);
     }
-    let cancel = theme::quiet_button(ui, &cancel, enabled)
+    let cancel = theme::window_button(ui, None, &cancel, ButtonKind::Quiet, enabled)
         .on_hover_text(locale.tr(message_id!("meshedit-session-cancel-hint")));
     if cancel.clicked() {
         *action = Some(MeshEditorAction::Cancel);

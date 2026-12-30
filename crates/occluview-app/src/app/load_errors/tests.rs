@@ -166,3 +166,23 @@ fn a_file_just_over_the_limit_rounds_up() {
         "one byte above the limit must not display as the limit: {summary}"
     );
 }
+
+#[test]
+fn a_failed_open_names_the_file_and_one_short_reason() {
+    let locale = crate::i18n::LocaleManager::for_tests();
+    let error = Error::new(occluview_formats::FormatError::Truncated {
+        format: "STL",
+        expected: 134,
+        got: 84,
+    })
+    .context("upper.stl: format reader failed");
+
+    let dialog = load_error_dialog(
+        &locale,
+        LoadAction::Open,
+        &error,
+        &[PathBuf::from("/cases/sample-case/upper.stl")],
+    );
+
+    assert_eq!(dialog.summary, "upper.stl\nThe file is incomplete");
+}
