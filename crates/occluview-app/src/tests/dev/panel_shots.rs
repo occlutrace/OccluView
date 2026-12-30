@@ -84,11 +84,15 @@ fn render_align(name: &str, tab: AlignTab, refined: bool, brush_open: bool) {
             moving: "upper-arch-scan.stl".to_owned(),
             fixed: "lower-arch-scan.stl".to_owned(),
             implied: false,
+            moving_tint: MOVING_TINT,
+            fixed_tint: FIXED_TINT,
         });
         let brush_roles = Some(crate::align::panel::roles::AlignRoles {
             moving: "upper-arch-scan.stl".to_owned(),
             fixed: "lower-arch-scan.stl".to_owned(),
             implied: false,
+            moving_tint: MOVING_TINT,
+            fixed_tint: FIXED_TINT,
         });
         let _ = crate::align::panel::show(
             ctx,
@@ -194,5 +198,212 @@ fn align_and_mesh_editor_wireframes_for_visual_review() {
             state,
             &locale,
         );
+    });
+}
+
+const MOVING_TINT: egui::Color32 = egui::Color32::from_rgb(122, 176, 214);
+const FIXED_TINT: egui::Color32 = egui::Color32::from_rgb(229, 205, 160);
+
+/// The Align window in one state, as the operator meets it.
+struct AlignShot {
+    name: &'static str,
+    tab: AlignTab,
+    pairs: usize,
+    fit: crate::align::panel::FitState,
+    brush_open: bool,
+}
+
+fn draw_align(ctx: &egui::Context, shot: &AlignShot, locale: &crate::i18n::LocaleManager) {
+    let ids = [
+        SceneMesh::new(Mesh::empty()).id(),
+        SceneMesh::new(Mesh::empty()).id(),
+    ];
+    let mut tool = AlignTool::default();
+    tool.arm();
+    tool.imply_pair(&ids);
+    for x in [0.0, 1.0, 2.0].into_iter().take(shot.pairs) {
+        for layer in ids {
+            let _ = tool.click(AlignPoint {
+                layer,
+                local: Vec3::new(x, 0.0, 0.0),
+                normal: Vec3::Z,
+            });
+        }
+    }
+    let ready = shot.fit.ready();
+    let mut settings = AlignSettings {
+        show_deviation: ready,
+        ..AlignSettings::default()
+    };
+    let mut constraint = DragConstraint::Free;
+    let mut excluding = shot.brush_open;
+    let mut drop_pending = false;
+    let mut tab = shot.tab;
+    let roles = || crate::align::panel::roles::AlignRoles {
+        moving: "big-moving.stl".to_owned(),
+        fixed: "big.stl".to_owned(),
+        implied: shot.pairs == 0,
+        moving_tint: MOVING_TINT,
+        fixed_tint: FIXED_TINT,
+    };
+    let status = match shot.fit {
+        crate::align::panel::FitState::Ready => {
+            Some(locale.tr(crate::i18n::message_id!("align-status-refined")))
+        }
+        crate::align::panel::FitState::Seated => {
+            Some(locale.tr(crate::i18n::message_id!("align-status-aligned")))
+        }
+        _ => None,
+    };
+    let _ = crate::align::panel::show(
+        ctx,
+        ctx.content_rect(),
+        egui::Id::new("panel-frame-scene"),
+        AlignPanelView {
+            tool: &tool,
+            layer_count: 2,
+            settings: &mut settings,
+            constraint: &mut constraint,
+            excluding: &mut excluding,
+            drop_pending: &mut drop_pending,
+            status: status.as_deref(),
+            fit: shot.fit,
+            roles: Some(roles()),
+            worker: crate::align::panel::WorkerState {
+                busy: false,
+                worker_failed: false,
+            },
+            history: crate::align::panel::HistoryState {
+                moved: ready,
+                can_undo: ready,
+                can_redo: false,
+            },
+            tab: &mut tab,
+        },
+        locale,
+    );
+    if shot.brush_open {
+        let mut brush = AlignBrush::default();
+        brush.set_armed(true);
+        let roles = roles();
+        let _ = crate::align::panel::brush::show(
+            ctx,
+            egui::Id::new("panel-frame-scene"),
+            crate::align::panel::brush::BrushPanelView {
+                viewport_rect: ctx.content_rect(),
+                layer_count: 2,
+                brush: &mut brush,
+                roles: Some(&roles),
+                enabled: true,
+                locale,
+            },
+        );
+    }
+}
+
+#[test]
+#[ignore = "writes review PNGs; run by name"]
+fn panel_frames() {
+    use crate::align::panel::FitState;
+    use crate::settings::ThemePreference;
+
+    let shot = |name, tab, pairs, fit, brush_open| AlignShot {
+        name,
+        tab,
+        pairs,
+        fit,
+        brush_open,
+    };
+    let shots = [
+        shot(
+            "align-start",
+            AlignTab::Automatically,
+            0,
+            FitState::NotReady,
+            false,
+        ),
+        shot(
+            "align-ready",
+            AlignTab::Automatically,
+            3,
+            FitState::NotReady,
+            false,
+        ),
+        shot(
+            "align-seated",
+            AlignTab::Automatically,
+            3,
+            FitState::Seated,
+            false,
+        ),
+        shot(
+            "align-fitted",
+            AlignTab::Automatically,
+            3,
+            FitState::Ready,
+            false,
+        ),
+        shot(
+            "align-manual",
+            AlignTab::Manually,
+            0,
+            FitState::NotReady,
+            false,
+        ),
+        shot(
+            "align-brush",
+            AlignTab::Automatically,
+            3,
+            FitState::NotReady,
+            true,
+        ),
+    ];
+    let size = egui::vec2(1280.0, 720.0);
+    for language in ["en", "ru", "de"] {
+        let locale = crate::i18n::LocaleManager::for_tests_in(&[language]);
+        for case in &shots {
+            super::panel_frames::render(
+                &format!("{}-{language}", case.name),
+                size,
+                ThemePreference::Light,
+                |ctx| draw_align(ctx, case, &locale),
+            );
+        }
+        for (name, tab) in [
+            ("edit-mesh", EditorTab::EditMesh),
+            ("sculpt", EditorTab::Sculpt),
+        ] {
+            super::panel_frames::render(
+                &format!("{name}-{language}"),
+                size,
+                ThemePreference::Light,
+                |ctx| {
+                    let state = MeshEditorPanelState {
+                        selected_face_count: 12,
+                        history: MeshEditorHistoryState {
+                            undo: true,
+                            redo: false,
+                        },
+                        status: MeshEditorStatusState {
+                            dirty: true,
+                            ..Default::default()
+                        },
+                        active_tab: tab,
+                        ..Default::default()
+                    };
+                    let _ = crate::mesh_editor::overlay::show(
+                        ctx,
+                        crate::app::workspace::id::SceneKey::INITIAL,
+                        ctx.content_rect(),
+                        state,
+                        &locale,
+                    );
+                },
+            );
+        }
+    }
+    let dark = crate::i18n::LocaleManager::for_tests();
+    super::panel_frames::render("align-fitted-dark", size, ThemePreference::Dark, |ctx| {
+        draw_align(ctx, &shots[2], &dark);
     });
 }

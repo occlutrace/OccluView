@@ -6,7 +6,7 @@ use super::orientation_controls;
 #[test]
 fn the_orientation_rule_is_disabled_while_a_fit_runs() {
     let locale = crate::i18n::LocaleManager::for_tests();
-    let target = locale.tr(crate::i18n::message_id!("align-orientation-match"));
+    let target = locale.tr(crate::i18n::message_id!("align-orient-same"));
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
 

@@ -61,7 +61,7 @@ fn text_center_containing(output: &egui::FullOutput, needle: &str) -> Option<egu
 }
 
 #[test]
-fn hovering_a_single_scan_target_shows_no_tooltip() {
+fn hovering_a_scan_target_names_the_scan() {
     let ctx = egui::Context::default();
     ctx.all_styles_mut(|style| {
         style.interaction.tooltip_delay = 0.0;
@@ -72,18 +72,15 @@ fn hovering_a_single_scan_target_shows_no_tooltip() {
         moving: "lower.stl".to_owned(),
         fixed: "upper.stl".to_owned(),
         implied: false,
+        moving_tint: egui::Color32::WHITE,
+        fixed_tint: egui::Color32::WHITE,
     };
     let locale = LocaleManager::for_tests();
 
     let output = mesh_selection_frame(&ctx, &mut brush, &roles, &locale, Vec::new());
-    let moving = text_center_containing(&output, "Moving");
-    let both = text_center_containing(&output, "Both");
-    assert!(moving.is_some(), "the Moving target must be rendered");
-    assert!(both.is_some(), "the Both target must be rendered");
-    let (Some(moving), Some(both)) = (moving, both) else {
-        return;
+    let Some(moving) = text_center_containing(&output, "Moving") else {
+        panic!("the Moving target must be rendered");
     };
-
     let _ = mesh_selection_frame(
         &ctx,
         &mut brush,
@@ -91,27 +88,10 @@ fn hovering_a_single_scan_target_shows_no_tooltip() {
         &locale,
         vec![egui::Event::PointerMoved(moving)],
     );
-    let _ = mesh_selection_frame(&ctx, &mut brush, &roles, &locale, Vec::new());
+    let output = mesh_selection_frame(&ctx, &mut brush, &roles, &locale, Vec::new());
     assert!(
-        ctx.memory(|memory| memory.areas().visible_layer_ids())
-            .iter()
-            .all(|layer| layer.order != egui::Order::Tooltip),
-        "a single scan target has no hint and must not open an empty tooltip"
-    );
-
-    let _ = mesh_selection_frame(
-        &ctx,
-        &mut brush,
-        &roles,
-        &locale,
-        vec![egui::Event::PointerMoved(both)],
-    );
-    let _ = mesh_selection_frame(&ctx, &mut brush, &roles, &locale, Vec::new());
-    assert!(
-        ctx.memory(|memory| memory.areas().visible_layer_ids())
-            .iter()
-            .any(|layer| layer.order == egui::Order::Tooltip),
-        "the Both target keeps its hint tooltip"
+        text_center_containing(&output, "lower.stl").is_some(),
+        "the Moving target must say which scan it is"
     );
 }
 

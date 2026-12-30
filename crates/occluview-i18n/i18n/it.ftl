@@ -12,12 +12,12 @@ settings-language-catalog-fallback = { $tag } non è disponibile; viene usato l�
 settings-language-save-error = Lingua non salvata. Riprovo…
 
 about-title = Su OccluView
-about-tagline = Visualizzazione, allineamento e modifica mesh per scansioni dentali
+about-tagline = Visualizzatore di scansioni dentali
 about-version = Versione { $version }
 
 update-window-title = Aggiornamento di OccluView
 update-available-title = Aggiornamento disponibile
-update-available-body = La versione { $version } è pronta da installare.
+update-available-body = Versione { $version } disponibile
 update-current-version = Hai la { $version }.
 update-download = Scarica aggiornamento
 update-open-release = Apri la pagina di release
@@ -25,11 +25,17 @@ update-later = Più tardi
 update-skip = Salta questa versione
 update-skip-tooltip = Non proporre più questa versione; verrà proposta la prossima
 update-downloading = Scaricamento di OccluView { $version }
-update-ready-title = OccluView { $version } pronto da installare
-update-ready-hint-windows = Installer verificato. OccluView si chiuderà mentre Windows applica l’aggiornamento.
-update-ready-hint-other = Pacchetto verificato. Si aprirà l’installer di sistema — conferma lì.
+update-ready-title = OccluView { $version } pronto
+update-ready-hint-windows =
+    OccluView si chiuderà.
+    Installer verificato. OccluView si chiuderà mentre Windows applica l’aggiornamento.
+update-ready-hint-other =
+    Si aprirà l’installatore.
+    Pacchetto verificato. Si aprirà l’installer di sistema — conferma lì.
 update-install-close = Installa e chiudi
-update-save-first = Salva le modifiche e termina lo strumento attivo prima di installare.
+update-save-first =
+    Prima salva le modifiche.
+    Salva le modifiche e termina lo strumento attivo prima di installare.
 update-failed-title = Aggiornamento fallito
 update-dismiss = Ignora
 
@@ -446,22 +452,28 @@ meshedit-session-done-hint = Applica e chiudi l’editor
 
 ## Align Scans window.
 
-align-tab-auto = Allinea
-align-tab-manual = Regola posizione
-align-constraint-free = Muovi/ruota in ogni direzione
+align-tab-auto = Auto
+align-tab-manual = Manuale
+align-constraint-free = Libero
 align-constraint-free-hint = Trascina la scansione ovunque
-align-constraint-z = Muovi in z
+align-constraint-z = Verticale
 align-constraint-z-hint = Trascina solo in verticale
-align-constraint-xy = Muovi nel piano xy
+align-constraint-xy = Piano
 align-constraint-xy-hint = Trascina solo in orizzontale
 align-manual-drag-hint = Trascina una scansione per spostarla · Ctrl+trascina la ruota attorno al suo centro seguendo il cursore; al bordo la fa rollare
 align-undo = Annulla
 align-undo-hint = Un passo indietro
 align-redo = Ripeti
 align-redo-hint = Un passo avanti
-align-prompt-moving = Clic su un punto della mesh da muovere
-align-prompt-other = Clic nella stessa posizione sull’altra mesh
-align-prompt-alternate = Clic alternati nelle stesse posizioni delle due mesh
+align-prompt-moving = Clicca la scansione mobile
+align-prompt-other = Stesso punto, altra scansione
+align-prompt-alternate = Clicca punti corrispondenti
+align-prompt-hint = Clic alternati nelle stesse posizioni delle due mesh
+align-prompt-drag = Trascina una scansione
+align-prompt-more = Ancora una coppia
+align-orient-any = Libera
+align-orient-facing = Opposta
+align-orient-same = Uguale
 align-prompt-placed = { $count ->
     [one] { $count } freccia piazzata
    *[other] { $count } frecce piazzate
@@ -470,19 +482,17 @@ align-back = Indietro
 align-back-hint = Annulla una freccia — clic destro uguale
 align-clear = Pulisci
 align-clear-hint = Butta le frecce e riscegli due scansioni — restano dove sono
-align-fit-perform = Esegui allineamento
+align-fit-perform = Allinea
 align-fit-perform-hint = Porta la mesh sulle frecce — almeno due frecce
 align-fit-refine = Matching preciso
 align-fit-refine-hint = Affina la posa approssimativa attuale sulle superfici corrispondenti vicine. Posiziona prima i punti in modo approssimativo, oppure salta quel passo se le scansioni sono già vicine. Controlla il risultato prima di accettarlo
 align-max-influence = Influenza max
 align-max-influence-hint = Sulla mappa di deviazione viene misurata solo la superficie entro questa distanza dalla scansione fissa. Un valore alto può peggiorare il risultato
-align-orientation-title = L’orientamento deve coincidere
 align-orientation-match = L’orientamento deve coincidere
 align-orientation-inverted = L’orientamento deve coincidere invertito
 align-orientation-ignored = Orientamento ignorato
 align-orientation-either-hint = Accetta entrambi i versi. Il calcolo spesso è molto più lungo
-align-orientation-facing-hint = Come le due superfici si fronteggiano
-align-exclude = Matching: escludi le parti marcate
+align-exclude = Escludi
 align-exclude-hint = Dipingi la superficie da ignorare
 align-commit-cancel = Annulla
 align-commit-cancel-hint-moved = Rimette tutto e chiudi — Ctrl+Z riporta l’allineamento
@@ -516,86 +526,117 @@ align-brush-moving = Mobile
 align-brush-fixed = Fissa
 align-brush-both = Entrambi
 align-brush-both-hint = Disegna e applica su entrambe le scansioni — la superficie sotto il cursore riceve il tratto
-align-brush-size = Misura del pennello
-align-brush-inverse = Pennello inverso
+align-brush-size = Dimensione
+align-brush-inverse = Cancella
 align-brush-inverse-hint = Un trascinamento cancella invece di marcare. Shift inverte di nuovo
-align-brush-auto-radius = Raggio automatico
+align-brush-auto-radius = Raggio auto
 align-brush-auto-radius-hint = Raggio tenuto a ogni capo freccia
 align-brush-size-status = Pennello { $size } mm
 align-status-no-summary = Nessuna superficie comparabile
 
-align-mask-fit-everywhere = Adatta ovunque
+align-mask-fit-everywhere = Ovunque
 align-mask-fit-everywhere-hint = Pulisci ogni marcatura
-align-mask-fit-everywhere-report = Marcature pulite — matching su tutta la scansione
+align-mask-fit-everywhere-report =
+    Marcature pulite
+    matching su tutta la scansione
 align-mask-fit-everywhere-report-one = { $name }: marcature cancellate
-align-mask-fit-nowhere = Non adattare da nessuna parte
+align-mask-fit-nowhere = Nessuno
 align-mask-fit-nowhere-hint = Marca tutta la mesh — matching senza effetto
-align-mask-fit-nowhere-report = Mesh intera marcata — matching senza effetto
+align-mask-fit-nowhere-report =
+    Mesh intera marcata
+    matching senza effetto
 align-mask-fit-nowhere-report-one = { $name }: scansione intera esclusa dal matching
-align-mask-invert = Inverti marcature
+align-mask-invert = Inverti
 align-mask-invert-hint = Marca le non marcate e viceversa
 align-mask-invert-report = Marcature invertite
 align-mask-invert-report-one = { $name }: marcature invertite
-align-mask-automatic = Marca automatica
+align-mask-automatic = Auto
 align-mask-automatic-hint = Adatta solo su una piccola zona a ogni capo
 align-mask-automatic-report = Matching ai capi freccia
 align-mask-automatic-report-one = { $name }: matching solo attorno alle punte delle frecce
-align-mask-automatic-empty = Matching ovunque: la regione copriva l’intera scansione, quindi nulla è stato escluso
+align-mask-automatic-empty =
+    Matching ovunque
+    la regione copriva l’intera scansione, quindi nulla è stato escluso
 
 align-status-half-dropped = Freccia a metà scartata
 align-status-turned = Coppia girata
 align-status-cleared = Coppia pulita
-align-status-click-moving = Clic su un punto della scansione da muovere
-align-status-click-alternate = Clic alternati nelle stesse posizioni
 align-status-two-scans = Due scansioni in vista — un punto per una
-align-status-no-surface = Una nuvola di punti non ha superficie da accoppiare
-align-status-now-other = Ora clic nel punto gemello dell’altra scansione
+align-status-no-surface =
+    Nessuna superficie lì
+    Una nuvola di punti non ha superficie da accoppiare
 align-status-moved = Punto spostato
-align-status-wrong-scan = Questa scansione non è della coppia — Pulisci e ricomincia
+align-status-wrong-scan =
+    Terza scansione
+    Questa scansione non è della coppia — Pulisci e ricomincia
 align-status-one-scan = Una delle scansioni
-align-status-place-first = Prima un punto per scansione
-align-status-scaled = Questa scansione ha una posa scalata, non allineabile
-align-status-pose-refused = Adattamento finito, ma la sua scansione non c’è più
-align-status-worker-unavailable = Il worker di allineamento si è fermato — riavvia lo strumento
+align-status-place-first =
+    Prima clicca entrambe
+    Prima un punto per scansione
+align-status-scaled =
+    Scansione scalata
+    Questa scansione ha una posa scalata, non allineabile
+align-status-pose-refused =
+    Scansione non disponibile
+    Adattamento finito, ma la sua scansione non c’è più
+align-status-worker-unavailable =
+    Allineamento interrotto
+    Il worker di allineamento si è fermato — riavvia lo strumento
 align-fit-busy = Un adattamento è già in corso — la finestra si sblocca al termine
-align-status-measure-dropped = Misura scartata — il pennello ha i colori
-align-status-measure-unavailable = Misura non applicata — la scansione è cambiata; esegui di nuovo Matching preciso
-align-status-map-elsewhere = Mappa di calore rimossa: qui la posa può cambiare — riesegui Matching preciso per riaverla
+align-status-measure-dropped =
+    Misura scartata
+    il pennello ha i colori
+align-status-measure-unavailable =
+    Misura non applicata
+    la scansione è cambiata; esegui di nuovo Matching preciso
+align-status-map-elsewhere =
+    Mappa di calore rimossa
+    Mappa di calore rimossa: qui la posa può cambiare — riesegui Matching preciso per riaverla
 
 ## Align result status lines.
 
 align-status-measured = Mappa di calore aggiornata
 align-status-aligned-points = Allineato sui punti
-align-status-aligned = Allineato sui punti — esegui Matching preciso per posare le superfici.
+align-status-aligned =
+    Allineato sui punti
+    esegui Matching preciso per posare le superfici.
 align-status-refined = Matching preciso pronto
-align-status-remeasure = { $reason } — rilancia Matching preciso per misurare
+align-status-remeasure =
+    { $reason }
+    rilancia Matching preciso per misurare
 align-status-settings-changed = Impostazioni di matching cambiate
 align-status-visibility-changed = Visibilità di una scansione selezionata modificata
 align-drag-moving = Spostamento di { $name } a mano
-align-drag-unrecorded = Spostato a mano, ma questo passo non è entrato nella cronologia — Ctrl+Z non lo annullerà
-align-drag-moved = { $name }: spostamento di { $moved } mm a mano (Ctrl+Z annulla)
+align-drag-unrecorded =
+    Fuori cronologia
+    Spostato a mano, ma questo passo non è entrato nella cronologia — Ctrl+Z non lo annullerà
+align-drag-moved =
+    { $name }: spostamento di { $moved } mm a mano
+    (Ctrl+Z annulla)
 align-status-moved-hand = Spostato a mano
-align-pair-placed = Coppia { $n } piazzata
-align-roles-swapped = { $moving } si muove ora; { $fixed } resta al suo posto
 align-status-scan-changed = La scansione è cambiata
-align-status-hidden = Livello nascosto: { $name }. Mostralo per allineare su di esso
-align-arrow-removed = { $n ->
-    [one] Freccia rimossa — resta { $n } coppia
-   *[other] Freccia rimossa — restano { $n } coppie
-}
+align-status-hidden =
+    Livello nascosto
+    { $name }. Mostralo per allineare su di esso
 align-status-markings-changed = Marcature cambiate
-align-status-place-arrow-first = Piazza almeno una freccia prima di marcare
+align-status-place-arrow-first =
+    Piazza una freccia
+    Piazza almeno una freccia prima di marcare
 
 ## Unsaved-work guards and error dialog buttons.
 
 guard-replace-title = Editing in corso
-guard-replace-headline-session = Sessione attiva su { $layer }.
-guard-replace-headline-one = 1 livello modificato non salvato.
-guard-replace-headline-many = { $count } livelli modificati non salvati.
-guard-replace-detail = Aprire una scena chiude la sessione e scarta il non salvato.
+guard-replace-headline-session = Non salvato: { $layer }
+guard-replace-headline-one = 1 livello non salvato
+guard-replace-headline-many = { $count } livelli non salvati
+guard-replace-detail =
+    Le modifiche andranno perse.
+    Aprire una scena chiude la sessione e scarta il non salvato.
 guard-replace-destructive = Scarta e apri
-guard-remove-headline = { $layer } ha modifiche non salvate.
-guard-remove-detail = Rimuovere il livello scarta il non salvato.
+guard-remove-headline = Non salvato: { $layer }
+guard-remove-detail =
+    Le sue modifiche andranno perse.
+    Rimuovere il livello scarta il non salvato.
 guard-remove-destructive = Scarta e rimuovi
 guard-save = Salva…
 guard-cancel = Annulla
@@ -900,24 +941,54 @@ gpu-failed-summary = Il driver ha segnalato un problema durante il disegno. La v
 align-job-align = Allineo…
 align-job-refine = Rifinisco…
 align-job-measure = Misuro…
-align-markings-dropped = Marcature mollate — la superficie è cambiata da quando sono state dipinte
+align-markings-dropped =
+    Marcature mollate
+    la superficie è cambiata da quando sono state dipinte
 
 ## Align failures and status lines.
 
-align-fail-no-surface-fixed = La scansione fissa non ha superficie utile
-align-fail-no-surface-moving = La scansione mobile non ha superficie utile
-align-fail-recolor = Misura scartata prima di colorare
-align-fail-unobservable = La superficie non consente una mappa di calore affidabile
-align-fail-unvalidated = La corrispondenza migliore non è partita: le scansioni sono troppo grandi o la verifica ha impiegato troppo tempo
-align-fail-incomplete = Il matching preciso non è terminato. Eseguilo di nuovo.
-align-reject-toofew = Aggiungi frecce o avvicina le scansioni
-align-reject-toomany = Usa al massimo 128 coppie di frecce
-align-reject-unpaired = Completa entrambi i lati di ogni freccia
-align-reject-degenerate-plain = Distribuisci i punti sulla superficie
-align-reject-unit = Le scansioni usano unità diverse
-align-reject-apart = Controlla le frecce e avvicina le scansioni
-align-reject-inconsistent = Le frecce non concordano: controlla che ognuna colleghi lo stesso punto su entrambe le scansioni
-align-reject-nonfinite = Il punto o la superficie selezionati non sono validi
+align-fail-no-surface-fixed =
+    Fissa: nessuna superficie
+    La scansione fissa non ha superficie utile
+align-fail-no-surface-moving =
+    Mobile: nessuna superficie
+    La scansione mobile non ha superficie utile
+align-fail-recolor =
+    Mappa scartata
+    Misura scartata prima di colorare
+align-fail-unobservable =
+    Mappa inaffidabile
+    La superficie non consente una mappa di calore affidabile
+align-fail-unvalidated =
+    Scansioni troppo grandi
+    La corrispondenza migliore non è partita: le scansioni sono troppo grandi o la verifica ha impiegato troppo tempo
+align-fail-incomplete =
+    Matching incompleto
+    Il matching preciso non è terminato. Eseguilo di nuovo.
+align-reject-toofew =
+    Servono più frecce
+    Aggiungi frecce o avvicina le scansioni
+align-reject-toomany =
+    Troppe frecce
+    Usa al massimo 128 coppie di frecce
+align-reject-unpaired =
+    Completa ogni freccia
+    Completa entrambi i lati di ogni freccia
+align-reject-degenerate-plain =
+    Distribuisci meglio i punti
+    Distribuisci i punti sulla superficie
+align-reject-unit =
+    Unità diverse
+    Le scansioni usano unità diverse
+align-reject-apart =
+    Scansioni troppo lontane
+    Controlla le frecce e avvicina le scansioni
+align-reject-inconsistent =
+    Frecce incoerenti
+    Le frecce non concordano: controlla che ognuna colleghi lo stesso punto su entrambe le scansioni
+align-reject-nonfinite =
+    Punto non valido
+    Il punto o la superficie selezionati non sono validi
 align-status-stepped = Passo nella cronologia
 align-status-moving-hand = Muovo a mano
 
@@ -1016,8 +1087,10 @@ workspace-drop-description = Dove aggiungere questi file?
 workspace-cancel = Annulla
 workspace-close = Chiudi scena
 workspace-close-title = Modifiche non salvate
-workspace-close-question = Salvare le modifiche in { $scenes } prima di chiudere?
-workspace-close-detail = Attendi il completamento delle modifiche in sospeso prima di salvare. Se le scarti, le scene si chiudono senza salvare.
+workspace-close-question = Salvare le modifiche in { $scenes }?
+workspace-close-detail =
+    Il non salvato andrà perso.
+    Attendi il completamento delle modifiche in sospeso prima di salvare. Se le scarti, le scene si chiudono senza salvare.
 workspace-discard-close = Scarta e chiudi
 workspace-two-scene-limit = Questo spazio di lavoro supporta due scene.
 layers-row-drag-hint = Fai clic per attivare il livello; trascinalo in un’altra scena per spostarlo
@@ -1038,9 +1111,16 @@ workspace-close-dialog = Prima chiudi la finestra di dialogo aperta.
 workspace-import-cancelled = Le importazioni in attesa sono state annullate alla chiusura della scena.
 
 ## Align fit outcome messages.
-align-fit-outdated = Le scansioni sono cambiate durante il matching — ripetilo
-align-fit-unsure = Il matching è incerto — controllalo sulla mappa di calore
-align-input-nonfinite = Valore numerico non valido: { $field } alla posizione { $index }.
+align-fit-outdated =
+    Scansioni modificate
+    Le scansioni sono cambiate durante il matching
+    ripetilo
+align-fit-unsure =
+    Il matching è incerto
+    controllalo sulla mappa di calore
+align-input-nonfinite =
+    Input non valido
+    Valore numerico non valido: { $field } alla posizione { $index }.
 
 layer-units-unverified = Unità non confermate
 layer-units-use-mm = Conferma millimetri (mantieni scala)

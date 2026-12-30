@@ -12,9 +12,10 @@ mod floating;
 pub use controls::{
     ButtonKind, CheckboxRowResponse, CheckboxRowSpec, EditableSliderRow, MENU_HOVER_FILL_OPACITY,
     Segment, SliderChange, SliderRow, SliderTrack, button_width, checkbox_row, editable_slider_row,
-    menu_frame, menu_gap, menu_item, primary_action_button, quiet_button, quiet_icon_button,
-    section, segment_cell, segmented, segmented_measure, segmented_row, slider_row, slider_track,
-    window_button, window_button_sized,
+    menu_frame, menu_gap, menu_item, picture_choice, primary_action_button, primary_icon_button,
+    quiet_button, quiet_icon_button, section, segment_cell, segmented, segmented_measure,
+    segmented_row, short_label, slider_row, slider_track, toggle_cell, window_button,
+    window_button_sized,
 };
 pub use floating::{FloatingWindow, TitleBar, close_cross, style_window_body, title_bar};
 
@@ -46,6 +47,10 @@ pub mod metrics {
     pub const WINDOW_CONTROL_HEIGHT_PX: f32 = 26.0;
     /// Height of a segmented choice row, in points.
     pub const SEGMENT_HEIGHT_PX: f32 = 26.0;
+    /// Height of a picture-over-word choice cell, in points.
+    pub const PICTURE_CELL_HEIGHT_PX: f32 = 48.0;
+    /// Size of the picture in a choice cell, in points.
+    pub const PICTURE_ICON_PX: f32 = 24.0;
     /// Height of a slider row, in points.
     pub const SLIDER_ROW_HEIGHT_PX: f32 = 24.0;
     /// Thickness of a slider track, in points.

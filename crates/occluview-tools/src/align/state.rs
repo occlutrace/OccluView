@@ -53,6 +53,8 @@ pub struct AlignState {
 
     /// Best-fit result the pair sits in; only this authorizes a heatmap.
     pub fitted: Option<FittedAlignment>,
+    /// Pair count of the point fit the scans sit on; Best fit is then the next step.
+    pub seated_pairs: Option<usize>,
     /// What the job in flight was computed from; mismatched results are dropped.
     pub pending_fit: Option<FitKey>,
     /// Zero-based indices of pairs the last fit rejected.

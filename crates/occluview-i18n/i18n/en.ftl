@@ -12,12 +12,12 @@ settings-language-catalog-fallback = { $tag } is not available; using English.
 settings-language-save-error = Language preference could not be saved. Retrying…
 
 about-title = About OccluView
-about-tagline = Dental scan viewer, alignment and mesh editing
+about-tagline = Dental scan viewer
 about-version = Version { $version }
 
 update-window-title = OccluView update
 update-available-title = Update available
-update-available-body = Version { $version } is ready to install.
+update-available-body = Version { $version } available
 update-current-version = You are on { $version }.
 update-download = Download update
 update-open-release = Open release page
@@ -25,11 +25,17 @@ update-later = Later
 update-skip = Skip this version
 update-skip-tooltip = Do not offer this version again; the next release will be offered
 update-downloading = Downloading OccluView { $version }
-update-ready-title = OccluView { $version } is ready to install
-update-ready-hint-windows = The installer was verified. OccluView will close while Windows applies the update.
-update-ready-hint-other = The package was verified. Your system package installer will open — confirm the update there.
+update-ready-title = OccluView { $version } ready
+update-ready-hint-windows =
+    OccluView closes to update.
+    The installer was verified. OccluView will close while Windows applies the update.
+update-ready-hint-other =
+    Your installer will open.
+    The package was verified. Your system package installer will open — confirm the update there.
 update-install-close = Install and close
-update-save-first = Save your edits and finish the active tool before installing.
+update-save-first =
+    Save your edits first.
+    Save your edits and finish the active tool before installing.
 update-failed-title = Update failed
 update-dismiss = Dismiss
 
@@ -449,22 +455,28 @@ meshedit-session-done-hint = Apply the edits and close the editor
 
 ## Align Scans window.
 
-align-tab-auto = Align scans
-align-tab-manual = Adjust pose
-align-constraint-free = Move/rotate in all directions
+align-tab-auto = Auto
+align-tab-manual = Manual
+align-constraint-free = Free
 align-constraint-free-hint = Drag the scan in any direction
-align-constraint-z = Move in z-direction
+align-constraint-z = Vertical
 align-constraint-z-hint = Drag only along the vertical axis
-align-constraint-xy = Move in xy-plane
+align-constraint-xy = Plane
 align-constraint-xy-hint = Drag only across the horizontal plane
 align-manual-drag-hint = Drag a scan to move it · Ctrl+drag turns it about its centre, following the cursor; at the edge it rolls
 align-undo = Undo
 align-undo-hint = Go back one step
 align-redo = Redo
 align-redo-hint = Go forward one step
-align-prompt-moving = Click a point on the mesh that should move
-align-prompt-other = Click the same position on the other mesh
-align-prompt-alternate = Click alternating points at the same positions on the two meshes
+align-prompt-moving = Click the moving scan
+align-prompt-other = Same spot, other scan
+align-prompt-alternate = Click matching points
+align-prompt-hint = Click alternating points at the same positions on the two meshes
+align-prompt-drag = Drag a scan
+align-prompt-more = One more pair
+align-orient-any = Any
+align-orient-facing = Opposite
+align-orient-same = Same
 align-prompt-placed = { $count ->
     [one] { $count } arrow placed
    *[other] { $count } arrows placed
@@ -473,19 +485,17 @@ align-back = Back
 align-back-hint = Undo an arrow — a right-click in the view does the same
 align-clear = Clear
 align-clear-hint = Drop every arrow and pick two scans again — the scans stay where they are
-align-fit-perform = Perform alignment
+align-fit-perform = Align
 align-fit-perform-hint = Move the mesh onto the arrows — needs at least two arrows
-align-fit-refine = Best fit matching
+align-fit-refine = Best fit
 align-fit-refine-hint = Refine the current rough pose on nearby matching surfaces. Place roughly with points first, or skip that step if the scans are already close. Check the result before accepting it
 align-max-influence = Max influence
 align-max-influence-hint = Only moving surface within this distance of the fixed scan is measured on the deviation map. A large value can worsen the result
-align-orientation-title = Surface orientation must match
 align-orientation-match = Surface orientation must match
 align-orientation-inverted = Surface orientation must match when inverted
 align-orientation-ignored = Surface orientation is ignored
 align-orientation-either-hint = Accepts either facing. The calculation often takes significantly longer
-align-orientation-facing-hint = How the two surfaces are taken to face each other
-align-exclude = Matching: Exclude selected parts
+align-exclude = Exclude
 align-exclude-hint = Paint the surface best-fit matching must ignore
 align-commit-cancel = Cancel
 align-commit-cancel-hint-moved = Put every scan back where it was and close — Ctrl+Z brings the alignment back
@@ -519,86 +529,117 @@ align-brush-moving = Moving
 align-brush-fixed = Fixed
 align-brush-both = Both
 align-brush-both-hint = Paint and command both scans — the surface under the cursor takes the stroke
-align-brush-size = Brush size
-align-brush-inverse = Brush inverse
+align-brush-size = Size
+align-brush-inverse = Erase
 align-brush-inverse-hint = A plain drag clears instead of marks. Shift inverts it again
-align-brush-auto-radius = Automatic radius
+align-brush-auto-radius = Auto radius
 align-brush-auto-radius-hint = The radius of the mesh area kept at each arrow end
 align-brush-size-status = Brush { $size } mm
 align-status-no-summary = No comparable surface
 
-align-mask-fit-everywhere = Fit everywhere
+align-mask-fit-everywhere = Everywhere
 align-mask-fit-everywhere-hint = Clear all existing markings
-align-mask-fit-everywhere-report = Markings cleared — matching on the whole scan
+align-mask-fit-everywhere-report =
+    Markings cleared
+    matching on the whole scan
 align-mask-fit-everywhere-report-one = { $name }: markings cleared
-align-mask-fit-nowhere = Fit nowhere
+align-mask-fit-nowhere = Nowhere
 align-mask-fit-nowhere-hint = Mark the complete mesh — best-fit matching will have no effect
-align-mask-fit-nowhere-report = Whole mesh marked — best-fit matching will have no effect
+align-mask-fit-nowhere-report =
+    Whole mesh marked
+    best-fit matching will have no effect
 align-mask-fit-nowhere-report-one = { $name }: whole scan marked out of the match
-align-mask-invert = Invert markings
+align-mask-invert = Invert
 align-mask-invert-hint = Mark unmarked areas and vice versa
 align-mask-invert-report = Markings inverted
 align-mask-invert-report-one = { $name }: markings inverted
-align-mask-automatic = Mark automatic
+align-mask-automatic = Auto
 align-mask-automatic-hint = Match only on a small area around each arrow end
 align-mask-automatic-report = Matching only around the arrow ends
 align-mask-automatic-report-one = { $name }: matching only around the arrow ends
-align-mask-automatic-empty = Matching everywhere: the region covered the whole scan, so nothing was excluded
+align-mask-automatic-empty =
+    Matching everywhere
+    the region covered the whole scan, so nothing was excluded
 
 align-status-half-dropped = Half-placed arrow dropped
 align-status-turned = Pair turned around
 align-status-cleared = Pair cleared
-align-status-click-moving = Click a point on the scan that should move
-align-status-click-alternate = Click alternating points at the same positions on the two meshes
 align-status-two-scans = Two scans in view — click a point on each to pair them
-align-status-no-surface = A point cloud has no surface to pair
-align-status-now-other = Now click the matching spot on the other scan
+align-status-no-surface =
+    No surface there
+    A point cloud has no surface to pair
 align-status-moved = Point moved
-align-status-wrong-scan = That scan is not in this pair — press Clear to start over
+align-status-wrong-scan =
+    Third scan
+    That scan is not in this pair — press Clear to start over
 align-status-one-scan = One of the scans
-align-status-place-first = Place a point on each scan first
-align-status-scaled = That scan carries a scaled placement, which cannot be aligned
-align-status-pose-refused = The fit finished, but the scan it was for is no longer available
-align-status-worker-unavailable = Alignment worker stopped — restart the alignment tool
+align-status-place-first =
+    Click both scans first
+    Place a point on each scan first
+align-status-scaled =
+    Scaled scan: cannot align
+    That scan carries a scaled placement, which cannot be aligned
+align-status-pose-refused =
+    Scan is gone
+    The fit finished, but the scan it was for is no longer available
+align-status-worker-unavailable =
+    Alignment stopped
+    Alignment worker stopped — restart the alignment tool
 align-fit-busy = A fit is already running — the window unlocks when it lands
-align-status-measure-dropped = Measurement dropped — the marking brush owns the colours
-align-status-measure-unavailable = Measurement not applied — the scan changed; run Best fit matching again
-align-status-map-elsewhere = Heatmap removed: the pose can change here — run Best fit matching again to bring it back
+align-status-measure-dropped =
+    Measurement dropped
+    the marking brush owns the colours
+align-status-measure-unavailable =
+    Measurement not applied
+    the scan changed; run Best fit matching again
+align-status-map-elsewhere =
+    Heatmap removed
+    Heatmap removed: the pose can change here — run Best fit matching again to bring it back
 
 ## Align result status lines.
 
 align-status-measured = Heatmap updated
 align-status-aligned-points = Aligned on points
-align-status-aligned = Aligned on points — run Best fit matching to seat the surfaces.
+align-status-aligned =
+    Aligned on points
+    run Best fit matching to seat the surfaces.
 align-status-refined = Best fit ready
-align-status-remeasure = { $reason } — run Best fit matching to measure again
+align-status-remeasure =
+    { $reason }
+    run Best fit matching to measure again
 align-status-settings-changed = Matching settings changed
 align-status-visibility-changed = Selected scan visibility changed
 align-drag-moving = Moving { $name } by hand
-align-drag-unrecorded = Moved by hand, but this step could not be added to the history — Ctrl+Z will not undo it
-align-drag-moved = { $name } moved { $moved } mm by hand (Ctrl+Z undoes)
+align-drag-unrecorded =
+    Not in undo history
+    Moved by hand, but this step could not be added to the history — Ctrl+Z will not undo it
+align-drag-moved =
+    { $name } moved { $moved } mm by hand
+    (Ctrl+Z undoes)
 align-status-moved-hand = Moved by hand
-align-pair-placed = Pair { $n } placed
-align-roles-swapped = { $moving } moves now, { $fixed } stays put
 align-status-scan-changed = The scan changed
-align-status-hidden = { $name } is hidden — show it to align against it
-align-arrow-removed = { $n ->
-    [one] Arrow removed — { $n } pair left
-   *[other] Arrow removed — { $n } pairs left
-}
+align-status-hidden =
+    { $name } is hidden
+    show it to align against it
 align-status-markings-changed = Markings changed
-align-status-place-arrow-first = Place at least one arrow before marking automatically
+align-status-place-arrow-first =
+    Place an arrow first
+    Place at least one arrow before marking automatically
 
 ## Unsaved-work guards and error dialog buttons.
 
 guard-replace-title = Edit in progress
-guard-replace-headline-session = An edit session is active on { $layer }.
-guard-replace-headline-one = 1 edited layer has unsaved changes.
-guard-replace-headline-many = { $count } edited layers have unsaved changes.
-guard-replace-detail = Opening a scene closes the session and discards edits not saved to disk.
+guard-replace-headline-session = Unsaved edit: { $layer }
+guard-replace-headline-one = 1 layer not saved
+guard-replace-headline-many = { $count } layers not saved
+guard-replace-detail =
+    Unsaved edits will be lost.
+    Opening a scene closes the session and discards edits not saved to disk.
 guard-replace-destructive = Discard and open
-guard-remove-headline = { $layer } has unsaved changes.
-guard-remove-detail = Removing the layer discards its edits not saved to disk.
+guard-remove-headline = Unsaved edit: { $layer }
+guard-remove-detail =
+    Its edits will be lost.
+    Removing the layer discards its edits not saved to disk.
 guard-remove-destructive = Discard and remove
 guard-save = Save…
 guard-cancel = Cancel
@@ -901,24 +942,54 @@ gpu-failed-summary = The graphics driver reported a problem while drawing. The v
 align-job-align = Aligning…
 align-job-refine = Refining…
 align-job-measure = Measuring…
-align-markings-dropped = Markings dropped — the scan's surface changed since they were painted
+align-markings-dropped =
+    Markings dropped
+    the scan's surface changed since they were painted
 
 ## Align failures and status lines; no message in this block takes a placeholder.
 
-align-fail-no-surface-fixed = The fixed scan has no usable surface
-align-fail-no-surface-moving = The moving scan has no usable surface
-align-fail-recolor = The measurement was dropped before it could be coloured
-align-fail-unobservable = The surface is not observable enough for a reliable heatmap
-align-fail-unvalidated = Best fit did not run — the scans are too large or took too long to check
-align-fail-incomplete = Best fit did not finish. Run it again.
-align-reject-toofew = Place more matching arrows or move the scans closer
-align-reject-toomany = Use at most 128 matching arrow pairs
-align-reject-unpaired = Complete both sides of each matching arrow
-align-reject-degenerate-plain = Spread the matching points across the surface
-align-reject-unit = The scans use different units
-align-reject-apart = Check the matching arrows and move the scans closer
-align-reject-inconsistent = The matching arrows disagree — check that each arrow joins the same point on both scans
-align-reject-nonfinite = The selected point or surface is invalid
+align-fail-no-surface-fixed =
+    Fixed: no surface
+    The fixed scan has no usable surface
+align-fail-no-surface-moving =
+    Moving: no surface
+    The moving scan has no usable surface
+align-fail-recolor =
+    Heatmap dropped
+    The measurement was dropped before it could be coloured
+align-fail-unobservable =
+    Heatmap unreliable
+    The surface is not observable enough for a reliable heatmap
+align-fail-unvalidated =
+    Scans too large
+    Best fit did not run — the scans are too large or took too long to check
+align-fail-incomplete =
+    Best fit unfinished
+    Best fit did not finish. Run it again.
+align-reject-toofew =
+    Need more arrows
+    Place more matching arrows or move the scans closer
+align-reject-toomany =
+    Too many arrows
+    Use at most 128 matching arrow pairs
+align-reject-unpaired =
+    Finish each arrow
+    Complete both sides of each matching arrow
+align-reject-degenerate-plain =
+    Spread the points out
+    Spread the matching points across the surface
+align-reject-unit =
+    Different units
+    The scans use different units
+align-reject-apart =
+    Scans too far apart
+    Check the matching arrows and move the scans closer
+align-reject-inconsistent =
+    Arrows disagree
+    The matching arrows disagree — check that each arrow joins the same point on both scans
+align-reject-nonfinite =
+    Invalid point
+    The selected point or surface is invalid
 align-status-stepped = Stepped through history
 align-status-moving-hand = Moving by hand
 
@@ -1018,8 +1089,10 @@ workspace-drop-description = Where should these files be added?
 workspace-cancel = Cancel
 workspace-close = Close scene
 workspace-close-title = Unsaved changes
-workspace-close-question = Save changes in { $scenes } before closing?
-workspace-close-detail = Wait for pending edits to finish before saving. Discard closes without saving.
+workspace-close-question = Save changes in { $scenes }?
+workspace-close-detail =
+    Unsaved changes will be lost.
+    Wait for pending edits to finish before saving. Discard closes without saving.
 workspace-discard-close = Discard and close
 workspace-two-scene-limit = This workspace supports two scenes.
 layers-row-drag-hint = Click to focus; drag to move to another scene
@@ -1040,9 +1113,16 @@ workspace-close-dialog = Close the open dialog first.
 workspace-import-cancelled = Pending imports were cancelled when their scene closed.
 
 ## Align fit outcome messages.
-align-fit-outdated = The scans changed while matching ran — run it again
-align-fit-unsure = The match is uncertain — check it on the heatmap
-align-input-nonfinite = Invalid numeric input: { $field } at scalar { $index }.
+align-fit-outdated =
+    Scans changed
+    The scans changed while matching ran
+    run it again
+align-fit-unsure =
+    The match is uncertain
+    check it on the heatmap
+align-input-nonfinite =
+    Invalid input
+    Invalid numeric input: { $field } at scalar { $index }.
 
 layer-units-unverified = Units not confirmed
 layer-units-use-mm = Confirm millimeters (keep scale)

@@ -19,7 +19,7 @@ macro_rules! app_icons {
 
         /// Every icon, in declaration order.
         #[cfg(test)]
-        const ALL: [AppIcon; 60] = [$(AppIcon::$variant),*];
+        const ALL: [AppIcon; 63] = [$(AppIcon::$variant),*];
     };
 }
 
@@ -144,6 +144,12 @@ app_icons!(
     MoveVertical,
     /// Constrain movement to a plane.
     MovePlane,
+    /// Match surfaces that face the same way.
+    OrientSame,
+    /// Match surfaces that face each other.
+    OrientFacing,
+    /// Match surfaces facing either way.
+    OrientAny,
 );
 
 impl AppIcon {
@@ -214,6 +220,9 @@ impl AppIcon {
             Self::MoveLayer => lucide!("move"),
             Self::MoveVertical => lucide!("move-vertical"),
             Self::MovePlane => lucide!("move-3d"),
+            Self::OrientSame => lucide!("align-same"),
+            Self::OrientFacing => lucide!("align-facing"),
+            Self::OrientAny => lucide!("align-any"),
         }
     }
 }
