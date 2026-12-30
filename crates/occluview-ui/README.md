@@ -11,8 +11,8 @@ Rank: 4
   `occluview-i18n`, plus `egui`, `resvg`, `serde`, `serde_json`, `thiserror`,
   `fluent-bundle`, `sys-locale`, and `tracing`.
 - The crate owns the accessible custom controls, chip and toggle buttons, modal
-  surfaces, icon rasterization, palette tokens, scale bar math, interaction hint
-  catalog, Fluent locale manager, and shared presentation settings enums.
+  surfaces, icon rasterization, palette tokens, interaction hint catalog, Fluent
+  locale manager, and shared presentation settings enums.
 - `build.rs` parses the shared `occluview-i18n` catalogs once to check key parity
   against English and generate the `message_id!` macro.
 - Belongs here: presentation primitives and localized UI text shared by app UI

@@ -7,12 +7,12 @@ use occluview_render::{GpuMeshUniform, PreparedSceneSource};
 
 use crate::edit_mode::EditModeController;
 
-const SELECTION_OVERLAY_TINT: [f32; 4] = [1.0, 0.58, 0.06, 1.0];
+const SELECTION_OVERLAY_TINT: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
 
 /// Opacity of the selected-face overlay fill.
 const SELECTION_OVERLAY_OPACITY: f32 = 0.34;
 
-const SELECTION_OVERLAY_VERTEX_COLOR: [u8; 4] = [255, 182, 48, 255];
+const SELECTION_OVERLAY_VERTEX_COLOR: [u8; 4] = [255, 255, 0, 255];
 
 /// Number of vertex indices per triangle.
 const VERTICES_PER_TRIANGLE: usize = 3;
@@ -28,7 +28,7 @@ impl SelectionOverlaySource {
             mesh: &self.mesh,
             uniform: self.uniform,
             visible: true,
-            wireframe: true,
+            wireframe: false,
             // Display-only selection highlight; no contact map is attached.
             contact: None,
         }
@@ -50,8 +50,8 @@ impl SelectionOverlayScene {
     }
 }
 
-/// Wireframe overlay for the visible face selection in `scene`; `None` when no
-/// layer has a drawable selection.
+/// Translucent fill overlay for the visible face selection in `scene`; `None`
+/// when no layer has a drawable selection.
 pub(super) fn selection_overlay_for_scene(
     scene: &Scene,
     edit_mode: &EditModeController,

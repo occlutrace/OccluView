@@ -63,7 +63,69 @@ fn selection_overlay_source_contains_only_selected_faces() {
     );
     assert!(overlay.uniform.opacity > 0.0 && overlay.uniform.opacity < 1.0);
     assert!(overlay.source().visible);
-    assert!(overlay.source().wireframe);
+    assert!(!overlay.source().wireframe);
+}
+
+#[test]
+fn selection_overlay_source_is_a_translucent_yellow_fill() {
+    let scene = two_triangle_scene();
+    let layer_id = scene.meshes()[0].id();
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    assert!(edit_mode.select_face_hit(
+        &scene,
+        ScenePickHit {
+            layer_index: 0,
+            layer_id,
+            triangle_index: 0,
+            point: Vec3::new(0.25, 0.25, 0.0),
+            distance: 10.0,
+        },
+    ));
+
+    let Some(overlay) = selection_overlay_for_scene(&scene, &edit_mode) else {
+        panic!("selected face should create an overlay");
+    };
+    let source = overlay.layers[0].source();
+    let tint = overlay.layers[0].uniform.tint;
+    let [red, green, blue, alpha] = tint;
+
+    assert!(!source.wireframe, "the selection overlay must be a fill");
+    assert!(
+        overlay.layers[0].uniform.opacity > 0.0 && overlay.layers[0].uniform.opacity < 1.0,
+        "the fill must be translucent"
+    );
+    assert!(
+        red > 0.9 && green > 0.9 && blue < 0.1 && alpha > 0.9,
+        "the fill tint must be yellow, got {tint:?}"
+    );
+}
+
+#[test]
+fn selection_overlay_leaves_a_users_wireframe_layer_unchanged() {
+    let mut scene = two_triangle_scene();
+    scene.meshes_mut()[0].wireframe = true;
+    let layer_id = scene.meshes()[0].id();
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    assert!(edit_mode.select_face_hit(
+        &scene,
+        ScenePickHit {
+            layer_index: 0,
+            layer_id,
+            triangle_index: 0,
+            point: Vec3::new(0.25, 0.25, 0.0),
+            distance: 10.0,
+        },
+    ));
+
+    let Some(overlay) = selection_overlay_for_scene(&scene, &edit_mode) else {
+        panic!("selected face should create an overlay");
+    };
+
+    assert!(
+        scene.meshes()[0].wireframe,
+        "the user's wireframe layer must keep its wire"
+    );
+    assert!(!overlay.layers[0].source().wireframe);
 }
 
 #[test]
@@ -114,7 +176,7 @@ fn builder_can_prepare_multiple_selection_layers_as_one_scene() {
     assert!(
         sources
             .iter()
-            .all(|source| source.visible && source.wireframe)
+            .all(|source| source.visible && !source.wireframe)
     );
 }
 

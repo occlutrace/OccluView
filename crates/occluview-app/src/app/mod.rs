@@ -53,8 +53,6 @@ mod recent_popup;
 
 mod ruler_options;
 
-mod scale_bar;
-
 #[cfg(test)]
 mod test_support;
 
