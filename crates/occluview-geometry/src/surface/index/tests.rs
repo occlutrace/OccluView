@@ -13,6 +13,9 @@ mod support;
 
 use glam::{DAffine3, DMat3, DVec3};
 
+use super::build::bounded_grid;
+use super::{CELLS_PER_TRIANGLE, MAX_CELLS};
+use crate::surface::grid::cell_count;
 use crate::surface::{BuildOutcome, GeometryControl, GeometryStop, Soup, SurfaceIndex};
 use support::{plane, soup};
 
@@ -216,6 +219,16 @@ fn the_cell_size_follows_triangle_size() {
     );
     assert!(coarse.nearest(DVec3::new(6.0, 6.0, 1.0), 10.0).is_some());
     assert!(fine.nearest(DVec3::new(4.0, 4.0, 1.0), 10.0).is_some());
+}
+
+#[test]
+fn a_very_large_scan_gets_cells_in_step_with_its_triangles() {
+    let extent = DVec3::new(70.0, 60.0, 25.0);
+    let cells = |triangles| cell_count(bounded_grid(extent, 0.05, triangles).1);
+    assert_eq!(cells(1), cells(1_300_000));
+    assert!(cells(1_300_000) <= MAX_CELLS);
+    let large = cells(10_000_000);
+    assert!(large > MAX_CELLS && large <= 10_000_000 * CELLS_PER_TRIANGLE);
 }
 
 #[test]

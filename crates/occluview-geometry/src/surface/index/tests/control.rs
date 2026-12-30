@@ -145,6 +145,8 @@ fn temporal_facet_hints_preserve_exact_queries_across_population_passes() {
             *hint = scratch.facet_hint();
         }
     }
+    // Without work ceilings the scratch reports its last queries when it goes.
+    drop(scratch);
     assert_eq!(control.counters().query_calls, 10_000);
     let cancel = CancelFlag::new();
     let limited = GeometryControl::new(cancel.clone(), Duration::MAX, GeometryLimits::default());
