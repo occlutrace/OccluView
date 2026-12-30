@@ -4,14 +4,43 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Instant;
 
-use eframe::egui;
+use eframe::{egui, egui_wgpu};
 use glam::Vec3;
+use occluview_core::test_support::report_gpu_test_skip;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 
 use crate::app::workspace::id::SceneKey;
+use crate::live_viewport::{LiveViewport, SharedLiveViewport};
 use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
 
 use super::{OccluViewApp, SceneContext};
+
+/// A live viewport on this machine's adapter, or `None` with the skip reported.
+pub(super) fn live_viewport_on_gpu(
+    test_name: &str,
+) -> Option<(egui_wgpu::RenderState, SharedLiveViewport)> {
+    let config = egui_wgpu::WgpuConfiguration::default();
+    let instance = pollster::block_on(config.wgpu_setup.new_instance());
+    let state = match pollster::block_on(egui_wgpu::RenderState::create(
+        &config,
+        &instance,
+        None,
+        egui_wgpu::RendererOptions::default(),
+    )) {
+        Ok(state) => state,
+        Err(error) => {
+            report_gpu_test_skip(test_name, &format!("GPU initialization failed: {error:?}"));
+            return None;
+        }
+    };
+    match LiveViewport::from_render_state(&state, 1) {
+        Ok(viewport) => Some((state, viewport)),
+        Err(error) => {
+            report_gpu_test_skip(test_name, &format!("live viewport init failed: {error:?}"));
+            None
+        }
+    }
+}
 
 pub(super) fn test_app(_name: &str) -> OccluViewApp {
     OccluViewApp::new_for_tests(egui::Context::default())

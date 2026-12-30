@@ -59,6 +59,7 @@ verification in Explorer.
 
 ### Fixed
 
+- Aligning two very large scans no longer runs a 4 GB graphics card out of memory.
 - Choosing meters or millimeters for a model of unknown size now fits the view to it.
 - An OBJ whose material has a color of its own opens. The scan keeps its own colors, and a note
   says that the material color is not shown.

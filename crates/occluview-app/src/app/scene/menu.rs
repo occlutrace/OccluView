@@ -98,7 +98,7 @@ impl SceneContext<'_> {
             tracing::warn!(?finish, "reset positions finish did not apply");
         }
         let undoable = self.document.edit_mode.last_edit_undoable();
-        self.set_scene(next, false);
+        self.set_posed_scene(next);
         for layer in moved {
             self.document.mark_mesh_edits_unsaved(layer);
         }

@@ -4,6 +4,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, AtomicU32, Ordering},
 };
+use std::time::Duration;
 
 use occluview_core::{MeshKind, Vertex};
 
@@ -436,11 +437,24 @@ impl Renderer {
     /// # Errors
     /// Returns the error from polling the waited submission.
     pub fn wait_for_queue_idle(&self) -> Result<(), wgpu::PollError> {
+        self.wait_for_queue(None)
+    }
+
+    /// [`Self::wait_for_queue_idle`] with a bound, for the UI thread, which must
+    /// not hang on a driver that never signals.
+    ///
+    /// # Errors
+    /// Returns the polling error, including the bound running out.
+    pub fn wait_for_queue_idle_within(&self, limit: Duration) -> Result<(), wgpu::PollError> {
+        self.wait_for_queue(Some(limit))
+    }
+
+    fn wait_for_queue(&self, timeout: Option<Duration>) -> Result<(), wgpu::PollError> {
         let submission = self.queue.submit(std::iter::empty());
         self.device
             .poll(wgpu::PollType::Wait {
                 submission_index: Some(submission),
-                timeout: None,
+                timeout,
             })
             .map(|_| ())
     }

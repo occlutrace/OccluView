@@ -1,40 +1,13 @@
 //! GPU error dialog tests: a second error waits for the open dialog, and the
 //! retry command still runs while that dialog is open.
 
-use eframe::{egui, egui_wgpu, wgpu};
-use occluview_core::test_support::{acquire_render_test_guard, report_gpu_test_skip};
+use eframe::{egui, wgpu};
+use occluview_core::test_support::acquire_render_test_guard;
 
 use crate::app::state_ui::AppErrorAction;
-use crate::app::test_support::test_app;
+use crate::app::test_support::{live_viewport_on_gpu, test_app};
 use crate::app::workspace::commands::WorkspaceCommand;
 use crate::i18n::message_id;
-use crate::live_viewport::{LiveViewport, SharedLiveViewport};
-
-const TEST_NAME: &str = "two-gpu-errors-while-dialog-open";
-
-fn live_viewport_on_gpu() -> Option<(egui_wgpu::RenderState, SharedLiveViewport)> {
-    let config = egui_wgpu::WgpuConfiguration::default();
-    let instance = pollster::block_on(config.wgpu_setup.new_instance());
-    let state = match pollster::block_on(egui_wgpu::RenderState::create(
-        &config,
-        &instance,
-        None,
-        egui_wgpu::RendererOptions::default(),
-    )) {
-        Ok(state) => state,
-        Err(error) => {
-            report_gpu_test_skip(TEST_NAME, &format!("GPU initialization failed: {error:?}"));
-            return None;
-        }
-    };
-    match LiveViewport::from_render_state(&state, 1) {
-        Ok(viewport) => Some((state, viewport)),
-        Err(error) => {
-            report_gpu_test_skip(TEST_NAME, &format!("live viewport init failed: {error:?}"));
-            None
-        }
-    }
-}
 
 fn inject_gpu_error(device: &wgpu::Device, label: &str) {
     drop(device.create_texture(&wgpu::TextureDescriptor {
@@ -56,7 +29,7 @@ fn inject_gpu_error(device: &wgpu::Device, label: &str) {
 #[test]
 fn a_second_gpu_error_waits_for_the_open_dialog_and_the_retry_still_runs() {
     let _gpu = acquire_render_test_guard("render");
-    let Some((state, viewport)) = live_viewport_on_gpu() else {
+    let Some((state, viewport)) = live_viewport_on_gpu("two-gpu-errors-while-dialog-open") else {
         return;
     };
     let mut app = test_app("gpu-errors-defer");

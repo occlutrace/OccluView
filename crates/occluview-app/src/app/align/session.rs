@@ -122,7 +122,7 @@ impl SceneContext<'_> {
         self.document
             .edit_mode
             .finish_scene_edit_success(token, &next);
-        self.set_scene(next, false);
+        self.set_posed_scene(next);
         for layer in restored {
             self.document.mark_mesh_edits_unsaved(layer);
         }

@@ -2,11 +2,16 @@
 
 use std::sync::Arc;
 
+use occluview_core::test_support::acquire_render_test_guard;
+
 use glam::{Affine3A, Vec3};
 
+use crate::app::SceneContext;
+use crate::app::test_support::live_viewport_on_gpu;
 use crate::edit_mode::EditModeCommand;
+use crate::live_viewport::SharedLiveViewport;
 
-use super::super::test_support::app_with_a_landed_fit;
+use super::super::test_support::{app_with_a_landed_fit, app_with_a_pair};
 
 #[test]
 fn a_pose_equal_to_the_current_one_records_nothing() {
@@ -185,4 +190,37 @@ fn a_matching_pose_is_refused_while_another_edit_owns_the_transaction() {
         .document
         .edit_mode
         .finish_edit_error(token, "Canceled".into());
+}
+
+/// Syncs the GPU scene as a frame does; true when the layers were uploaded again.
+fn uploads_again(context: &SceneContext<'_>, viewport: &SharedLiveViewport) -> bool {
+    let scene = context.document.scene.clone().expect("live scene");
+    let sources = context.prepared_scene_sources(&scene);
+    let updates = context.prepared_scene_updates(&scene);
+    viewport
+        .lock()
+        .expect("viewport lock")
+        .sync_scene(&sources, &updates)
+}
+
+#[test]
+fn a_committed_pose_moves_a_layer_without_uploading_the_scene_again() {
+    let _gpu = acquire_render_test_guard("render");
+    let Some((_state, viewport)) = live_viewport_on_gpu("pose-keeps-gpu-buffers") else {
+        return;
+    };
+    let (mut app, ..) = app_with_a_pair("pose-keeps-gpu-buffers");
+    app.workspace.scenes[0].render.live_viewport = Some(Arc::clone(&viewport));
+    let mut context = app.active_context().expect("live test scene");
+    assert!(
+        uploads_again(&context, &viewport),
+        "the first frame uploads"
+    );
+
+    assert!(context.commit_align_affine(Affine3A::from_translation(Vec3::Y)));
+
+    assert!(
+        !uploads_again(&context, &viewport),
+        "a pose is a new matrix for the same buffers"
+    );
 }

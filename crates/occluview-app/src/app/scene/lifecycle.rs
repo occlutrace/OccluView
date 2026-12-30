@@ -1,14 +1,41 @@
 //! Scene install, material refresh and clear.
 //! `set_scene` tears down pose-owning tool state before the new scene arrives.
 
+use std::sync::Arc;
+
 use occluview_core::Scene;
 
 use crate::app::SceneContext;
+
+/// Whether both scenes hold the very same mesh in every layer, in order.
+fn same_meshes(shown: &Scene, next: &Scene) -> bool {
+    shown.meshes().len() == next.meshes().len()
+        && shown
+            .meshes()
+            .iter()
+            .zip(next.meshes())
+            .all(|(shown, next)| Arc::ptr_eq(&shown.mesh, &next.mesh))
+}
 
 impl SceneContext<'_> {
     /// Install `scene` as the live document, clearing measurements and render caches
     /// and framing the camera when `reset_camera` is set or the pane has no camera.
     pub(in crate::app) fn set_scene(&mut self, scene: Scene, reset_camera: bool) {
+        self.install_scene(scene, reset_camera, false);
+    }
+
+    /// Install `scene` after layers only moved. The GPU keeps its buffers and takes new
+    /// matrices; a scene that does not hold the very same meshes is uploaded again.
+    pub(in crate::app) fn set_posed_scene(&mut self, scene: Scene) {
+        let keep_buffers = self
+            .document
+            .scene
+            .as_deref()
+            .is_some_and(|shown| same_meshes(shown, &scene));
+        self.install_scene(scene, false, keep_buffers);
+    }
+
+    fn install_scene(&mut self, scene: Scene, reset_camera: bool, keep_buffers: bool) {
         self.document.begin_scene_install();
         self.finish_align_drag();
         self.tools.bridge_split.cancel();
@@ -19,7 +46,11 @@ impl SceneContext<'_> {
         self.tools.sculpt.invalidate_session();
         self.document.install_scene_content(scene);
         self.enrol_align_arrivals();
-        self.clear_live_viewport();
+        if keep_buffers {
+            self.clear_live_overlays();
+        } else {
+            self.clear_live_viewport();
+        }
         self.render.drop_prepared_scene();
         self.render.section_cache.clear();
         if reset_camera || self.render.camera.is_none() {

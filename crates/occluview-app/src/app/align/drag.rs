@@ -354,7 +354,7 @@ impl SceneContext<'_> {
             .edit_mode
             .finish_scene_edit_success(token, &after);
         let undoable = self.document.edit_mode.last_edit_undoable();
-        self.set_scene(after, false);
+        self.set_posed_scene(after);
         if !undoable {
             self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-drag-unrecorded")));
             return false;

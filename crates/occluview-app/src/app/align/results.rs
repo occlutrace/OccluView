@@ -353,7 +353,7 @@ impl SceneContext<'_> {
             PoseMutation::Unchanged => return true,
             PoseMutation::Changed(next) => next,
         };
-        self.set_scene(next, false);
+        self.set_posed_scene(next);
         self.document.mark_mesh_edits_unsaved(moving_id);
         true
     }
