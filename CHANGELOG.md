@@ -13,6 +13,9 @@ verification in Explorer.
 
 ### Added
 
+- The sculpt cursor shows the tip that will work the surface: a cone and dome for Ball, a
+  tapered flat cylinder, and a blade for Knife that turns with the stroke. Smooth has its own
+  dome and colour, and holding Shift shows the inverted action before the button is pressed.
 - Press `P` in the contact view to pin the reading at the pointer.
 - Release packaging runs the reusable checks on the release commit before publishing.
 - `occluview-cli convert` and `close-holes` accept `--units mm|m` for glTF files.
@@ -21,6 +24,11 @@ verification in Explorer.
 
 ### Changed
 
+- Smooth evens the surface as one height field over the footprint: broad anatomy stays, narrow
+  ridges and grooves go, and the open rim stays where it is.
+- Selected faces are filled with translucent yellow instead of being drawn as a wireframe.
+- The windows that open over the view are smaller and share one look: a single title row,
+  one row per slider, and help text moved into tooltips.
 - `occluview-cli convert` and `close-holes` now refuse a glTF whose unit is ambiguous unless
   `--units` names it. They used to warn and write the file, so scripts that pass such files
   need the flag.
@@ -90,6 +98,7 @@ verification in Explorer.
 
 ### Removed
 
+- The scale ruler at the bottom left of the view.
 - The Criterion benchmark suite, its nightly workflow and the benchmark and measurement
   documents, the architecture decision records, and the private acceptance harness.
   Its timings depended on the machine and gated nothing; the performance limits are asserted
