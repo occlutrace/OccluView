@@ -26,11 +26,15 @@ pub(super) fn run_job(
     cancel: &CancelFlag,
     cached: &mut WorkerCache,
 ) -> AlignOutcome {
-    match job.kind {
+    let started = std::time::Instant::now();
+    let outcome = match job.kind {
         AlignJobKind::Align => align_from_pairs(job),
         AlignJobKind::Refine => execute_search(job, cancel),
         AlignJobKind::Measure => measure(job, cancel, cached),
-    }
+    };
+    let elapsed_ms = started.elapsed().as_millis();
+    tracing::info!(kind = ?job.kind, elapsed_ms, "align job finished");
+    outcome
 }
 
 fn moving_soup(job: &AlignJob) -> Soup<'_> {
