@@ -202,6 +202,9 @@ verification in Explorer.
 - GPU error recovery stays available while a dialog is open, Bridge Split slice requests are
   re-armed after a failed render, and interactive Preview waits for the GPU with a deadline.
 - The texture fuzz dictionary parses, so the scheduled fuzz run starts.
+- A file named by a relative path on the command line opens from the folder the command was run
+  in, also when a window is already running. The running window used to look for it in its own
+  folder and could open another file of the same name.
 
 ### Removed
 
