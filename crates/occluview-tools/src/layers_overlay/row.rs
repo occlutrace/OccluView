@@ -620,6 +620,8 @@ fn tint_swatch(
             // Bounded and scrolling, so a row near the window edge stays usable.
             egui::ScrollArea::vertical()
                 .max_height(metrics::TINT_PALETTE_MAX_HEIGHT_PX)
+                // The popup remembers its first height; without this the last row is cut.
+                .min_scrolled_height(metrics::TINT_PALETTE_MAX_HEIGHT_PX)
                 .show(ui, |ui| {
                     // Two groups: the model shades are close neighbors.
                     for (heading_key, presets) in [
