@@ -73,7 +73,12 @@ fn world_center(entry: &SceneMesh) -> Vec3 {
         min = min.min(world);
         max = max.max(world);
     }
-    (min + max) * 0.5
+    // The plain sum overflows for a finite box near the top of the f32 range.
+    Vec3::new(
+        min.x.midpoint(max.x),
+        min.y.midpoint(max.y),
+        min.z.midpoint(max.z),
+    )
 }
 
 /// Whether `layer` is a visible non-point mesh with a finite transform and at

@@ -320,13 +320,11 @@ impl AlignWorker {
         if self.has_failed() {
             return false;
         }
-        let queued = if let Ok(state) = self.queue.state.lock() {
-            !state.jobs.is_empty()
-        } else {
+        let Ok(state) = self.queue.state.lock() else {
             mark_failed(&self.failed, "queue lock poisoned", None);
-            false
+            return false;
         };
-        queued || self.busy.load(Ordering::SeqCst) > 0
+        !state.jobs.is_empty() || self.busy.load(Ordering::SeqCst) > 0
     }
 
     /// Whether an undrained completion is waiting; a poisoned lock marks the worker failed

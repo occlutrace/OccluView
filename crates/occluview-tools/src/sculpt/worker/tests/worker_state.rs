@@ -258,3 +258,53 @@ fn wall_prime_is_refused_while_a_stroke_is_open() {
         "even a nearby repeat must not report success during an open stroke"
     );
 }
+
+#[test]
+fn a_queue_poisoned_while_waiting_reports_failure() {
+    let mesh = quad_mesh(Some("poisoned-wait")).expect("test mesh");
+    let mut worker = SculptWorker::spawn_for_tests(session_for(&mesh));
+    worker.set_queue_paused_for_tests(true);
+    assert!(
+        worker.wait_until_paused_for_tests(Duration::from_secs(2)),
+        "the test worker must block in the paused queue wait"
+    );
+    let queue = Arc::clone(&worker.queue);
+    let poison = thread::spawn(move || {
+        let _guard = queue.state.lock().expect("queue state lock");
+        panic!("test poison");
+    });
+    assert!(
+        poison.join().is_err(),
+        "the helper thread must poison the queue"
+    );
+    worker.queue.wake.notify_all();
+    let handle = worker.worker_thread.take().expect("worker thread");
+    drop(handle.join());
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::WorkerStatePoisoned),
+        "a queue poisoned while the test worker waits must latch WorkerStatePoisoned"
+    );
+}
+
+#[test]
+fn clearing_pause_after_a_poison_wakes_the_worker() {
+    let mesh = quad_mesh(Some("resume-poison")).expect("test mesh");
+    let mut worker = SculptWorker::spawn_for_tests(session_for(&mesh));
+    worker.set_queue_paused_for_tests(true);
+    assert!(
+        worker.wait_until_paused_for_tests(Duration::from_secs(2)),
+        "the test worker must block in the paused queue wait"
+    );
+    let queue = Arc::clone(&worker.queue);
+    let poison = thread::spawn(move || {
+        let _guard = queue.state.lock().expect("queue state lock");
+        panic!("test poison");
+    });
+    assert!(
+        poison.join().is_err(),
+        "the helper thread must poison the queue"
+    );
+    worker.set_queue_paused_for_tests(false);
+    wait_for_worker_stop(&mut worker);
+}

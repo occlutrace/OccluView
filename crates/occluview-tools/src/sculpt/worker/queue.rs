@@ -42,7 +42,7 @@ impl SculptCommandQueue {
         }
     }
 
-    fn report_failure(&self) {
+    pub(super) fn report_failure(&self) {
         record_failure(&self.error, SculptFailure::WorkerStatePoisoned);
     }
 
@@ -183,7 +183,8 @@ impl SculptCommandQueue {
             self.wake.notify_one();
             return true;
         }
-        if state.commands.len() >= MAX_QUEUED_COMMANDS - 1 {
+        // No stroke is open, so no slot has to stay reserved for a Finish marker.
+        if state.commands.len() >= MAX_QUEUED_COMMANDS {
             return false;
         }
         state.commands.push_back(SculptCommand::PrimeWallRegion {

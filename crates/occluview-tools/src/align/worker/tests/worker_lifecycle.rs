@@ -206,3 +206,46 @@ fn an_older_same_generation_completion_is_not_applied() {
     );
     assert_eq!(completions[0].request_id, 2);
 }
+
+/// An idle worker with the given busy counter and no thread to reap.
+fn worker_without_thread(busy: u64) -> AlignWorker {
+    AlignWorker {
+        queue: Arc::new(JobQueue {
+            state: Mutex::new(QueueState {
+                jobs: VecDeque::new(),
+                shutdown: false,
+            }),
+            wake: Condvar::new(),
+        }),
+        completions: Arc::new(Mutex::new(Vec::new())),
+        running: Arc::new(Mutex::new(None)),
+        generation: Arc::new(AtomicU64::new(0)),
+        request_sequence: Arc::new(AtomicU64::new(0)),
+        busy: Arc::new(AtomicU64::new(busy)),
+        failed: Arc::new(AtomicBool::new(false)),
+        handle: None,
+    }
+}
+
+#[test]
+fn is_busy_is_false_once_a_queue_poison_fails_the_worker() {
+    let worker = worker_without_thread(1);
+    let queue = Arc::clone(&worker.queue);
+    drop(
+        thread::spawn(move || {
+            let _guard = queue.state.lock().expect("queue lock before poisoning");
+            panic!("poison the align worker queue");
+        })
+        .join(),
+    );
+
+    let busy = worker.is_busy();
+    assert!(
+        worker.has_failed(),
+        "the poisoned queue lock must latch the worker as failed"
+    );
+    assert!(
+        !busy,
+        "a failed worker reports not busy even while its busy counter is nonzero"
+    );
+}

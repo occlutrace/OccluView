@@ -161,3 +161,15 @@ fn a_non_finite_transform_cannot_join_a_contact_measurement() {
     assert!(!can_read_contacts(&scene, ids[0]));
     assert_eq!(contact_job_keys(&scene, pair, false), None);
 }
+
+#[test]
+fn world_center_of_a_finite_box_far_from_origin_stays_finite() {
+    let mut scene = scene_of(vec![slab(0.0, 0.0)]);
+    scene.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::splat(2.0e38));
+    let entry = &scene.meshes()[0];
+    assert_eq!(
+        world_center(entry),
+        Vec3::splat(2.0e38),
+        "every transformed corner sits at 2e38 mm, so the box center is 2e38 mm"
+    );
+}

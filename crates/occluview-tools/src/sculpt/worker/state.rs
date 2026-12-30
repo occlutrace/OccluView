@@ -34,6 +34,8 @@ pub(super) struct WorkerState {
     pub(super) publish_boundary: Mutex<()>,
     /// Odd while a geometry update is open.
     pub(super) geometry_revision: AtomicU64,
+    /// Advances only when stroke geometry changes; the commit fence.
+    pub(super) content_revision: AtomicU64,
     pub(super) geometry_dirty: AtomicBool,
     pub(super) completion_wake: Condvar,
     pub(super) stopping: AtomicBool,
@@ -85,6 +87,12 @@ impl WorkerState {
 
     pub(super) fn finish_geometry_update(&self) {
         self.geometry_revision.fetch_add(1, Ordering::Release);
+    }
+
+    /// Call under the publish boundary.
+    fn mark_content_changed(&self) {
+        self.content_revision.fetch_add(1, Ordering::AcqRel);
+        self.geometry_dirty.store(true, Ordering::Release);
     }
 
     pub(super) fn reset_pick_geometry(&self, mesh: Arc<Mesh>, indices: Vec<u32>) {
@@ -177,31 +185,15 @@ impl WorkerState {
             return;
         };
         topology_deltas.push_back(delta);
-        self.geometry_dirty.store(true, Ordering::Release);
+        self.mark_content_changed();
     }
 
     /// Queue touched vertex ids and dirty pick triangles; a touched overflow forces a full sync.
     pub(super) fn record_touched(&self, touched: Vec<usize>, dirty_triangles: Vec<usize>) {
-        let has_touched = !touched.is_empty();
         let Ok(_publish) = self.publish_boundary.lock() else {
             self.set_error(SculptFailure::WorkerStatePoisoned);
             return;
         };
-        if !touched.is_empty() && !self.full_sync.load(Ordering::Acquire) {
-            let Ok(mut pending) = self.pending_touched.lock() else {
-                self.set_error(SculptFailure::WorkerStatePoisoned);
-                return;
-            };
-            pending.extend(touched);
-            if pending.len() > MAX_PENDING_TOUCHED_VERTICES {
-                pending.clear();
-                self.full_sync.store(true, Ordering::Release);
-            }
-        }
-        if has_touched {
-            self.geometry_dirty.store(true, Ordering::Release);
-        }
-
         let Ok(mut pick) = self.pick.write() else {
             self.set_error(SculptFailure::WorkerStatePoisoned);
             return;
@@ -220,6 +212,25 @@ impl WorkerState {
         {
             self.set_error(SculptFailure::ShadowShapeMismatch);
             return;
+        }
+        if touched.iter().any(|&vertex| vertex >= shadow_len) {
+            self.set_error(SculptFailure::InvalidVertexIndex);
+            return;
+        }
+        // Only a validated update is queued for the frame thread.
+        if !touched.is_empty() {
+            if !self.full_sync.load(Ordering::Acquire) {
+                let Ok(mut pending) = self.pending_touched.lock() else {
+                    self.set_error(SculptFailure::WorkerStatePoisoned);
+                    return;
+                };
+                pending.extend(touched);
+                if pending.len() > MAX_PENDING_TOUCHED_VERTICES {
+                    pending.clear();
+                    self.full_sync.store(true, Ordering::Release);
+                }
+            }
+            self.mark_content_changed();
         }
         pick.dirty_triangles.extend(dirty_triangles);
         if let Err(failure) = Self::refit_dirty_pick_mesh(&mut pick) {

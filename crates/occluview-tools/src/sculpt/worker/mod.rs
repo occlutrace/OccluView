@@ -204,7 +204,7 @@ pub struct SculptCompletion {
     pub before: Arc<Mesh>,
     /// Mesh after the stroke.
     pub mesh: Arc<Mesh>,
-    /// Display revision after this stroke's commit; the uncommitted flag clears only while current.
+    /// Content revision of this stroke's commit; the uncommitted flag clears only while current.
     pub geometry_revision: u64,
 }
 
@@ -327,7 +327,7 @@ impl SculptWorker {
             return;
         };
         // The lock keeps an older completion's clear from racing a later stroke.
-        if self.state.geometry_revision.load(Ordering::Acquire) == geometry_revision {
+        if self.state.content_revision.load(Ordering::Acquire) == geometry_revision {
             self.state.geometry_dirty.store(false, Ordering::Release);
         }
     }
@@ -492,6 +492,7 @@ fn build_worker_state(
         completions: Mutex::new(VecDeque::new()),
         publish_boundary: Mutex::new(()),
         geometry_revision: AtomicU64::new(0),
+        content_revision: AtomicU64::new(0),
         geometry_dirty: AtomicBool::new(false),
         completion_wake: Condvar::new(),
         stopping: AtomicBool::new(false),
