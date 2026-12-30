@@ -36,6 +36,10 @@ fuzz = []
 version = "0.62.2"
 features = ["Win32_Storage_FileSystem", "Win32_System_SystemInformation"]
 
+# `sysctlbyname` for the same budget.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 zip = { workspace = true }
 occluview-core = { workspace = true, features = ["test-support"] }

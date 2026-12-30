@@ -2662,6 +2662,7 @@ dependencies = [
  "earcutr",
  "glam",
  "image",
+ "libc",
  "occluview-core",
  "proptest",
  "rayon",
