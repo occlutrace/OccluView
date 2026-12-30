@@ -315,11 +315,7 @@ fn read_faces(
     builder: &mut MeshBuilder,
     faces: &mut Faces,
 ) -> Result<(), FormatError> {
-    let indices_prop_idx = element
-        .properties
-        .iter()
-        .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
-        .unwrap_or(usize::MAX);
+    let indices_prop_idx = super::plan::face_corner_list(element).unwrap_or(usize::MAX);
 
     if indices_prop_idx == usize::MAX
         && element

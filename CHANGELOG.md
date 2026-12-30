@@ -47,6 +47,7 @@ verification in Explorer.
 
 - An OBJ whose material has a color of its own opens. The scan keeps its own colors, and a note
   says that the material color is not shown.
+- A PLY that names its face list `vertex_index` opens.
 - Repair on a textured scan treats the texture charts as one surface: it no longer deletes small
   charts as debris or caps the rim they left, and the texture stays in place.
 - Removing a layer with edits not saved to disk asks first, with Save, Discard and Cancel, as

@@ -61,6 +61,19 @@ pub(super) fn has_texture_coordinates(plan: &[(FieldPlan, ScalarType)]) -> bool 
         .any(|(field, _)| matches!(field, FieldPlan::Uv(_)))
 }
 
+/// Position of the list with the corners of a face. Writers name it `vertex_indices` or
+/// `vertex_index`; the first name wins when a file has both.
+pub(super) fn face_corner_list(element: &Element) -> Option<usize> {
+    ["vertex_indices", "vertex_index"]
+        .iter()
+        .find_map(|wanted| {
+            element
+                .properties
+                .iter()
+                .position(|p| matches!(p, Property::List { name, .. } if name == wanted))
+        })
+}
+
 fn route(name: &str) -> FieldPlan {
     match name {
         "x" => FieldPlan::Position(0),

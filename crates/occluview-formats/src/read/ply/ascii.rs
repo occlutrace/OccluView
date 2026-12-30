@@ -166,12 +166,8 @@ fn read_faces<'a, I>(
 where
     I: Iterator<Item = &'a str>,
 {
-    // Read `vertex_indices` by name; every list must be consumed or rows misalign.
-    let Some(indices_prop_idx) = element
-        .properties
-        .iter()
-        .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
-    else {
+    // The corner list is found by name; every list must be consumed or rows misalign.
+    let Some(indices_prop_idx) = super::plan::face_corner_list(element) else {
         if element.properties.is_empty() && element.count > 0 {
             return Err(FormatError::Malformed {
                 format: "PLY (ascii)",
