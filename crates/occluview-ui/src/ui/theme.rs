@@ -238,13 +238,13 @@ pub mod metrics {
     /// Layer overlay width as a fraction of the viewport width.
     pub const LAYER_OVERLAY_WIDTH_RATIO: f32 = 0.22;
     /// Width of the tint palette, in points.
-    pub const TINT_PALETTE_WIDTH_PX: f32 = 170.0;
+    pub const TINT_PALETTE_WIDTH_PX: f32 = 156.0;
     /// Maximum height of the tint palette, in points.
     pub const TINT_PALETTE_MAX_HEIGHT_PX: f32 = 300.0;
     /// Size of a tint swatch, in points.
-    pub const TINT_SWATCH_SIZE_PX: f32 = 16.0;
+    pub const TINT_SWATCH_SIZE_PX: f32 = 28.0;
     /// Corner radius of a tint swatch, in points.
-    pub const TINT_SWATCH_RADIUS_PX: f32 = 3.0;
+    pub const TINT_SWATCH_RADIUS_PX: f32 = 5.0;
 
     // Context-menu row geometry.
     /// Height of a context menu row, in points.

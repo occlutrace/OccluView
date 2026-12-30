@@ -926,7 +926,7 @@ render-failed-status = Отрисовка не удалась
 
 tint-choose = Выбрать оттенок
 tint-group-model = Модель
-tint-group-overlays = Контрастные наложения
+tint-group-overlays = Контрастные
 tint-color-stone-iv = Камень IV
 tint-color-baked = Обожжённый
 tint-color-plaster = Штукатурка
@@ -1051,17 +1051,17 @@ contact-status-measuring = Измерение…
 contact-status-measuring-hint = Поверхности читаются одна относительно другой
 contact-status-remeasuring = Повторное измерение…
 contact-status-remeasuring-hint = Скан переместился, расстояния изменились. Карта читается заново.
-contact-status-needs-second = Для чтения контактов нужен второй видимый скан
+contact-status-needs-second = Нужен второй скан
 contact-status-needs-second-hint = Откройте встречный скан или покажите его снова и начните чтение
 contact-probe-none = Под указателем нет точки скана; наведите указатель на точку любого скана и нажмите P
-contact-status-subject-unusable = Скан, о котором идёт чтение, сейчас нельзя измерить
+contact-status-subject-unusable = Этот скан не измерить
 contact-status-subject-unusable-hint = Покажите его снова или оставьте полигональной сеткой — чтение возобновится
-contact-status-antagonist-unusable = Встречный скан, относительно которого идёт измерение, сейчас нельзя измерить
+contact-status-antagonist-unusable = Антагонист не измерить
 contact-status-antagonist-unusable-hint = Покажите его снова или оставьте полигональной сеткой — чтение возобновится
-contact-status-no-overlap = Сканы слишком далеко друг от друга
+contact-status-no-overlap = Сканы слишком далеко
 contact-status-no-overlap-hint = Ни одна из поверхностей не попала в зону чтения. Проверьте, что сканы стоят в окклюзии.
-contact-status-no-surface = У одного из сканов нет поверхности для измерения
-contact-status-worker-failed = Измерение не завершилось
+contact-status-no-surface = У скана нет поверхности
+contact-status-worker-failed = Измерение не удалось
 contact-status-failed-hint = Прочитать заново; если снова не удаётся, пару, возможно, нужно сначала отремонтировать.
 contact-retry = Прочитать заново
 
@@ -1140,8 +1140,9 @@ align-input-nonfinite =
     Недопустимое число: { $field }, позиция { $index }.
 
 layer-units-unverified = Единицы не подтверждены
-layer-units-use-mm = Подтвердить миллиметры (сохранить масштаб)
-layer-units-use-meters = Подтвердить метры (масштаб ×1000)
+layer-units-use-mm = Миллиметры
+layer-units-use-meters = Метры ×1000
+layer-units-likely = { $unit } — вероятно
 layer-units-confirmed = Единицы слоя подтверждены. Отмена возвращает прежнюю интерпретацию.
 measure-units-unverified = Единицы не подтверждены: проверьте отмеченный слой перед использованием измерений.
 layer-units-source-scope = Применяется ко всем частям этого источника в текущей сцене. В других сценах решение по единицам сохраняется отдельно.

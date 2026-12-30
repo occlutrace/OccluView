@@ -859,7 +859,7 @@ render-failed-status = Render failed
 
 tint-choose = Choose tint
 tint-group-model = Model
-tint-group-overlays = Contrasting overlays
+tint-group-overlays = Contrast
 tint-color-stone-iv = Stone IV
 tint-color-baked = Baked
 tint-color-plaster = Plaster
@@ -984,17 +984,17 @@ contact-status-measuring = Measuring…
 contact-status-measuring-hint = Reading the two surfaces against each other
 contact-status-remeasuring = Re-measuring…
 contact-status-remeasuring-hint = A scan moved, so the distances changed. The map is being read again.
-contact-status-needs-second = A contact reading needs a second visible scan to measure against
+contact-status-needs-second = Needs a second scan
 contact-status-needs-second-hint = Open the opposing scan, or show it again, and start the reading
 contact-probe-none = No scan point under the pointer; hover a point on either scan, then press P
-contact-status-subject-unusable = The scan this reading is about cannot be measured right now
+contact-status-subject-unusable = Cannot measure this scan
 contact-status-subject-unusable-hint = Show it again, or leave it as a triangle mesh, and the reading resumes
-contact-status-antagonist-unusable = The scan this reading is measured against cannot be measured right now
+contact-status-antagonist-unusable = Cannot measure the opposing scan
 contact-status-antagonist-unusable-hint = Show it again, or leave it as a triangle mesh, and the reading resumes
-contact-status-no-overlap = The two scans are too far apart to read
+contact-status-no-overlap = Scans too far apart
 contact-status-no-overlap-hint = Nothing on either surface came within the reading's reach. Check that the scans are in occlusion.
-contact-status-no-surface = One of the two scans has no surface to measure
-contact-status-worker-failed = The measurement did not complete
+contact-status-no-surface = A scan has no surface
+contact-status-worker-failed = Measurement failed
 contact-status-failed-hint = Read again; if it keeps failing, the pair may need repairing first.
 contact-retry = Read again
 
@@ -1073,8 +1073,9 @@ align-input-nonfinite =
     Invalid numeric input: { $field } at scalar { $index }.
 
 layer-units-unverified = Units not confirmed
-layer-units-use-mm = Confirm millimeters (keep scale)
-layer-units-use-meters = Confirm meters (scale ×1000)
+layer-units-use-mm = Millimeters
+layer-units-use-meters = Meters ×1000
+layer-units-likely = { $unit } — likely
 layer-units-confirmed = Layer units confirmed. Undo restores the previous interpretation.
 measure-units-unverified = Units not confirmed: check the marked layer before using measurements.
 layer-units-source-scope = Applies to all pieces of this source in this scene. Other scenes keep their own unit decisions.

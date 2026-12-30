@@ -857,7 +857,7 @@ render-failed-status = Rendern fehlgeschlagen
 
 tint-choose = Tönung wählen
 tint-group-model = Modell
-tint-group-overlays = Kontrastüberlagerungen
+tint-group-overlays = Kontrast
 tint-color-stone-iv = Stein IV
 tint-color-baked = Gebrannt
 tint-color-plaster = Putz
@@ -982,17 +982,17 @@ contact-status-measuring = Messung…
 contact-status-measuring-hint = Die beiden Flächen werden gegeneinander gelesen
 contact-status-remeasuring = Erneute Messung…
 contact-status-remeasuring-hint = Ein Scan hat sich bewegt, die Abstände haben sich geändert. Die Karte wird neu gelesen.
-contact-status-needs-second = Eine Kontaktlesung braucht einen zweiten sichtbaren Scan zum Messen
+contact-status-needs-second = Zweiter Scan nötig
 contact-status-needs-second-hint = Den Gegenscan öffnen oder wieder einblenden und die Lesung starten
 contact-probe-none = Kein Scanpunkt unter dem Zeiger; Punkt auf einem der Scans überfahren und P drücken
-contact-status-subject-unusable = Der Scan, um den es in dieser Lesung geht, lässt sich gerade nicht messen
+contact-status-subject-unusable = Scan nicht messbar
 contact-status-subject-unusable-hint = Wieder einblenden oder als Dreiecksnetz belassen — die Lesung läuft weiter
-contact-status-antagonist-unusable = Der Scan, gegen den gemessen wird, lässt sich gerade nicht messen
+contact-status-antagonist-unusable = Gegenkiefer nicht messbar
 contact-status-antagonist-unusable-hint = Wieder einblenden oder als Dreiecksnetz belassen — die Lesung läuft weiter
-contact-status-no-overlap = Die Scans liegen zu weit auseinander
+contact-status-no-overlap = Scans zu weit auseinander
 contact-status-no-overlap-hint = Auf keiner der beiden Flächen lag etwas in Reichweite der Lesung. Prüfen, ob die Scans in Okklusion stehen.
-contact-status-no-surface = Einer der beiden Scans hat keine Fläche zum Messen
-contact-status-worker-failed = Die Messung wurde nicht abgeschlossen
+contact-status-no-surface = Scan ohne Oberfläche
+contact-status-worker-failed = Messung fehlgeschlagen
 contact-status-failed-hint = Erneut lesen; scheitert es weiter, muss das Paar eventuell zuerst repariert werden.
 contact-retry = Erneut lesen
 
@@ -1071,8 +1071,9 @@ align-input-nonfinite =
     Ungültige Zahl: { $field } an Position { $index }.
 
 layer-units-unverified = Einheiten nicht bestätigt
-layer-units-use-mm = Millimeter bestätigen (Maßstab beibehalten)
-layer-units-use-meters = Meter bestätigen (Maßstab ×1000)
+layer-units-use-mm = Millimeter
+layer-units-use-meters = Meter ×1000
+layer-units-likely = { $unit } — wahrscheinlich
 layer-units-confirmed = Einheiten der Ebene bestätigt. Rückgängig stellt die vorherige Interpretation wieder her.
 measure-units-unverified = Einheiten nicht bestätigt: Die markierte Ebene vor der Verwendung von Messungen prüfen.
 layer-units-source-scope = Gilt für alle Teile dieser Quelle in dieser Szene. Andere Szenen behalten ihre eigenen Einheitenentscheidungen.

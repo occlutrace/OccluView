@@ -858,7 +858,7 @@ render-failed-status = Falló el render
 
 tint-choose = Elegir tinte
 tint-group-model = Modelo
-tint-group-overlays = Superposiciones de contraste
+tint-group-overlays = Contraste
 tint-color-stone-iv = Piedra IV
 tint-color-baked = Cocido
 tint-color-plaster = Yeso
@@ -983,17 +983,17 @@ contact-status-measuring = Midiendo…
 contact-status-measuring-hint = Se están leyendo las dos superficies entre sí
 contact-status-remeasuring = Volviendo a medir…
 contact-status-remeasuring-hint = Un escaneo se movió, así que las distancias cambiaron. El mapa se lee de nuevo.
-contact-status-needs-second = Una lectura de contactos necesita un segundo escaneo visible contra el que medir
+contact-status-needs-second = Falta un segundo escaneo
 contact-status-needs-second-hint = Abre el escaneo antagonista o muéstralo de nuevo y empieza la lectura
 contact-probe-none = No hay ningún punto de escaneo bajo el puntero; sitúa el puntero sobre un punto de cualquiera de los escaneos y pulsa P
-contact-status-subject-unusable = El escaneo del que trata esta lectura no se puede medir ahora mismo
+contact-status-subject-unusable = Este escaneo no se mide
 contact-status-subject-unusable-hint = Muéstralo de nuevo o déjalo como malla de triángulos, y la lectura continúa
-contact-status-antagonist-unusable = El escaneo contra el que se mide no se puede medir ahora mismo
+contact-status-antagonist-unusable = El antagonista no se mide
 contact-status-antagonist-unusable-hint = Muéstralo de nuevo o déjalo como malla de triángulos, y la lectura continúa
-contact-status-no-overlap = Los escaneos están demasiado separados
+contact-status-no-overlap = Escaneos demasiado separados
 contact-status-no-overlap-hint = Nada de ninguna de las dos superficies quedó al alcance de la lectura. Comprueba que estén en oclusión.
-contact-status-no-surface = Uno de los dos escaneos no tiene superficie que medir
-contact-status-worker-failed = La medición no se completó
+contact-status-no-surface = Un escaneo sin superficie
+contact-status-worker-failed = La medición falló
 contact-status-failed-hint = Lee de nuevo; si sigue fallando, puede que el par necesite reparación primero.
 contact-retry = Leer de nuevo
 
@@ -1072,8 +1072,9 @@ align-input-nonfinite =
     Valor numérico inválido: { $field } en la posición { $index }.
 
 layer-units-unverified = Unidades sin confirmar
-layer-units-use-mm = Confirmar milímetros (mantener escala)
-layer-units-use-meters = Confirmar metros (escala ×1000)
+layer-units-use-mm = Milímetros
+layer-units-use-meters = Metros ×1000
+layer-units-likely = { $unit } — probable
 layer-units-confirmed = Unidades de la capa confirmadas. Deshacer restaura la interpretación anterior.
 measure-units-unverified = Unidades sin confirmar: revisa la capa marcada antes de utilizar las mediciones.
 layer-units-source-scope = Se aplica a todas las piezas de esta fuente en esta escena. Las otras escenas conservan sus propias decisiones de unidades.
