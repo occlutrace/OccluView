@@ -189,3 +189,36 @@ fn a_legend_with_fewer_than_two_steps_stays_on_the_scale() {
     assert!(legend_value_mm(0, 0, RampMode::Magnitude, 0.5).abs() < f64::EPSILON);
     assert!((legend_value_mm(0, 1, RampMode::Signed, 0.5) + 0.5).abs() < f64::EPSILON);
 }
+
+#[test]
+fn audit_tools_111_1_legend_colors_apply_the_ramp_limit_rules() {
+    let base = ramp(RampMode::Magnitude, 0.10);
+    let with_nan_minimum = RampSettings {
+        min_mm: f64::NAN,
+        ..base
+    };
+    let with_negative_minimum = RampSettings {
+        min_mm: -0.02,
+        ..base
+    };
+    for step in [0, LEGEND_STEPS / 2, LEGEND_STEPS - 1] {
+        assert_eq!(
+            legend_color_at(step, LEGEND_STEPS, &with_nan_minimum),
+            legend_color_at(step, LEGEND_STEPS, &base),
+            "a NaN minimum reads as zero at step {step}"
+        );
+        assert_eq!(
+            legend_color_at(step, LEGEND_STEPS, &with_negative_minimum),
+            legend_color_at(step, LEGEND_STEPS, &base),
+            "a negative minimum clamps to zero at step {step}"
+        );
+    }
+    for scale_mm in [f64::NAN, f64::INFINITY] {
+        let with_nonfinite_scale = RampSettings { scale_mm, ..base };
+        assert_eq!(
+            legend_color_at(0, LEGEND_STEPS, &with_nonfinite_scale),
+            ramp_color(0.0, &with_nonfinite_scale),
+            "a non-finite scale keeps the zero stop cold at {scale_mm}"
+        );
+    }
+}

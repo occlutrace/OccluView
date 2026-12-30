@@ -32,8 +32,15 @@ pub fn probe_wall_thickness(
     let end = base.checked_add(TRIANGLE_VERTICES)?;
     let tri = entry.mesh.indices().get(base..end)?;
     let world = world_triangle(entry, tri)?;
-    let inward = -surface_normal_at(entry, tri, &world, point)?;
-    let reading = match nearest_exit(entry, triangle_index, point, inward) {
+    let (normal, face) = surface_normal_at(entry, tri, &world, point)?;
+    // Stored normals may be inverted as a whole. They then point the ray out of the part, so
+    // a miss along normals that oppose the face is tried again along the face.
+    let exit = nearest_exit(entry, triangle_index, point, -normal).or_else(|| {
+        (normal.dot(face) < 0.0)
+            .then(|| nearest_exit(entry, triangle_index, point, -face))
+            .flatten()
+    });
+    let reading = match exit {
         Some((thickness_mm, exit)) => ThicknessReading::Wall { exit, thickness_mm },
         None => ThicknessReading::Open,
     };
@@ -56,14 +63,14 @@ fn world_triangle(entry: &SceneMesh, tri: &[u32]) -> Option<[Vec3; TRIANGLE_VERT
     Some(out)
 }
 
-/// Interpolated world-space normal at `point`, falling back to the face normal;
-/// `None` when the face is degenerate.
+/// Interpolated world-space normal at `point`, falling back to the face normal, and the face
+/// normal itself; `None` when the face is degenerate.
 fn surface_normal_at(
     entry: &SceneMesh,
     tri: &[u32],
     world: &[Vec3; TRIANGLE_VERTICES],
     point: Vec3,
-) -> Option<Vec3> {
+) -> Option<(Vec3, Vec3)> {
     let cross = (world[1] - world[0]).cross(world[2] - world[0]);
     let mut face = cross.normalize_or_zero();
     if !face.is_finite() || face.length_squared() <= 0.5 {
@@ -83,13 +90,13 @@ fn surface_normal_at(
     let normal_matrix = entry.transform.matrix3.inverse().transpose();
     let interpolated = Vec3::from(normal_matrix * Vec3A::from(local)).normalize_or_zero();
     if !interpolated.is_finite() || interpolated.length_squared() <= 0.5 {
-        return Some(face);
+        return Some((face, face));
     }
     // Stored normals can cancel or be fabricated; a resolved face decides when they lie along it.
     if facet_direction_is_resolved(world) && interpolated.dot(face).abs() < DUPLICATE_NORMAL_DOT {
-        return Some(face);
+        return Some((face, face));
     }
-    Some(interpolated)
+    Some((interpolated, face))
 }
 
 /// Whether a facet is wide enough for its corners to fix its direction: its width is above

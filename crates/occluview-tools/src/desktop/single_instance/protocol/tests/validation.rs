@@ -423,3 +423,17 @@ fn empty_activation_token_is_rejected() {
         "unexpected error: {error:?}"
     );
 }
+
+#[test]
+fn audit_tools_123_1_legacy_paths_keep_bytes() {
+    let trailing = parse_request(b"/tmp/scan.stl \n").expect("legacy request must parse");
+    assert_eq!(
+        trailing.paths,
+        vec![PathBuf::from("/tmp/scan.stl ")],
+        "a newline-delimited legacy path keeps its trailing space"
+    );
+    assert!(
+        parse_request(b"\x0b/tmp/scan.stl\n").is_err(),
+        "leading control whitespace must not be trimmed away before validation"
+    );
+}

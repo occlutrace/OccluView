@@ -241,3 +241,14 @@ fn progress_fraction_saturates_when_received_exceeds_total() {
 fn progress_fraction_is_half_for_equal_parts() {
     assert_eq!(progress_fraction(1, Some(2)), 0.5);
 }
+
+#[test]
+#[expect(
+    clippy::float_cmp,
+    reason = "Half of a total is the exact binary fraction 0.5."
+)]
+fn audit_tools_124_1_progress_fraction_large_total_is_half() {
+    let total = 4_000_000_000_000_000_000_u64;
+    let half = 2_000_000_000_000_000_000_u64;
+    assert_eq!(progress_fraction(half, Some(total)), 0.5);
+}

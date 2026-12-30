@@ -420,10 +420,12 @@ impl ContactState {
             return;
         }
         self.in_flight = None;
-        if !matches!(self.status, Some(ContactStatus::Failed(_))) {
-            self.status = Some(ContactStatus::Remeasuring);
-            self.flags.remove(ContactFlags::OVERRIDE_ACTIVE);
-        }
+        // A failure still recorded blocks its retry, so it stays the thing to show.
+        self.status = Some(
+            self.failure
+                .map_or(ContactStatus::Remeasuring, ContactStatus::Failed),
+        );
+        self.flags.remove(ContactFlags::OVERRIDE_ACTIVE);
     }
 
     /// Record a failure for the matching in-flight request, drop fields, and return
@@ -534,6 +536,9 @@ impl ContactState {
     pub fn forget_failure(&mut self) {
         self.failed = None;
         self.failure = None;
+        if self.refused() {
+            self.status = Some(ContactStatus::Remeasuring);
+        }
     }
 
     /// Close the reading when a pair member left the scene; returns the layers to repaint.

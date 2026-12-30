@@ -491,3 +491,41 @@ fn non_finite_tilt_radius_preserves_the_pose() {
         assert_eq!(pose, before, "radius {radius} must not rotate the disc");
     }
 }
+
+#[test]
+fn audit_tools_117_1_tilt_returning_pointer_to_start_restores_normal() {
+    let center = pos2(200.0, 200.0);
+    let mut pose = pose();
+    let normal0 = pose.plane_normal;
+    let drag = DiscDrag::Tilt {
+        normal0,
+        pointer0: center,
+    };
+    let away = probe_input(center, pos2(240.0, 200.0), 40.0, true);
+    apply_drag(&mut pose, drag, &away);
+    let tilted = pose.plane_normal;
+    assert!(
+        tilted.distance(normal0) > 0.1,
+        "sanity: dragging away must tilt the disc, got {tilted}"
+    );
+    let back = probe_input(center, center, 40.0, true);
+    apply_drag(&mut pose, drag, &back);
+    let restored = pose.plane_normal;
+    assert!(
+        restored.distance(normal0) < 1e-5,
+        "returning the pointer to pointer0 must restore {normal0}, got {restored}"
+    );
+}
+
+#[test]
+fn audit_tools_117_2_non_finite_wheel_notches_preserve_an_explicit_radius() {
+    let radius = 0.75_f32;
+    for notches in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let kept = scale_radius(radius, notches);
+        assert_eq!(
+            kept.to_bits(),
+            radius.to_bits(),
+            "non-finite notches {notches} must preserve the explicit radius, got {kept}"
+        );
+    }
+}
