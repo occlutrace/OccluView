@@ -498,8 +498,17 @@ fn handle_panel_gesture(
             .data_mut(|data| data.insert_temp(rmb_press_id, press));
     }
     if response.dragged() {
-        if let Some(pointer) = response.interact_pointer_pos() {
-            pan_delta = map.pan_delta_for_drag(pointer, response.drag_delta());
+        // The first drag frame also carries the movement spent reaching the threshold.
+        let delta = if response.drag_started() {
+            response.total_drag_delta().unwrap_or_default()
+        } else {
+            response.drag_delta()
+        };
+        // A still hold counts as a drag but moves nothing.
+        if delta != egui::Vec2::ZERO
+            && let Some(pointer) = response.interact_pointer_pos()
+        {
+            pan_delta = map.pan_delta_for_drag(pointer, delta);
             panned = true;
         }
     } else if response.secondary_clicked() {

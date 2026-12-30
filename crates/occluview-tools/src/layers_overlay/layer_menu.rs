@@ -320,7 +320,7 @@ fn show_mesh_edit_actions(
         (
             AppIcon::EditMesh,
             message_id!("layer-menu-mesh-editing"),
-            target.mesh.face_editable,
+            target.visible && target.mesh.face_editable,
             LayerContextAction::EditMesh,
         ),
         (

@@ -131,7 +131,9 @@ pub struct MeshEditorPanelState {
 fn window_width(viewport: egui::Rect) -> f32 {
     let max_width = (viewport.width() - metrics::MESH_EDITOR_WINDOW_VIEWPORT_MARGIN_PX)
         .max(metrics::MESH_EDITOR_WINDOW_MIN_VIEWPORT_WIDTH_PX);
-    WINDOW_WIDTH_PX.min(max_width)
+    WINDOW_WIDTH_PX
+        .min(max_width)
+        .min(viewport.width().max(0.0))
 }
 
 /// The part of the viewport the window may cover: everything above the status strip.

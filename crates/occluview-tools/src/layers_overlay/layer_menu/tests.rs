@@ -361,3 +361,116 @@ fn shift_f10_on_the_layer_name_opens_the_menu_and_escape_restores_its_focus() {
         "Escape returns focus to the layer name that opened the menu"
     );
 }
+
+#[test]
+fn layer_menu_keeps_its_pinned_width() {
+    let (ctx, locale, layer_id) = setup();
+    let mut request = None;
+    let (output, _, row_id) =
+        run_row_frame(&ctx, &locale, layer_id, RowInput::default(), &mut request);
+    output.drop_without_applying_deltas();
+    let opened = RowInput {
+        events: vec![key_event(egui::Key::F10, egui::Modifiers::SHIFT)],
+        focus: Some(row_id),
+    };
+    run_row_frame(&ctx, &locale, layer_id, opened, &mut request)
+        .0
+        .drop_without_applying_deltas();
+    run_next_frame(&ctx, &locale, layer_id);
+    let (output, _, _) = run_row_frame(&ctx, &locale, layer_id, RowInput::default(), &mut request);
+    output.drop_without_applying_deltas();
+    let popup_rect = ctx
+        .read_response(row_id.with("popup"))
+        .expect("the open menu has an area response")
+        .rect;
+    // egui gives a popup with no stored size 600 points; the menu fits its rows.
+    assert!(
+        popup_rect.width() <= 320.0,
+        "the menu must fit its rows, got {} ({popup_rect:?})",
+        popup_rect.width()
+    );
+}
+
+#[test]
+fn hidden_layer_disables_mesh_editing() {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let locale = LocaleManager::for_tests();
+    let mut entry = SceneMesh::new(
+        occluview_core::test_support::simple_triangle_mesh(Some("Hidden"))
+            .expect("valid triangle mesh"),
+    );
+    entry.visible = false;
+    let contacts = super::super::LayerContactRows {
+        marked: &[],
+        readable: &[],
+    };
+    let view = super::super::layer_row_view(&entry, &contacts, 0);
+    let target = super::LayerMenuTarget {
+        label: "Hidden".to_owned(),
+        index: 0,
+        layer_id: entry.id(),
+        visible: view.visible,
+        mesh: super::LayerMenuMesh {
+            wireframe: view.mesh.wireframe,
+            face_editable: view.mesh.face_editable,
+            can_export: view.mesh.can_export,
+        },
+        color_display: super::LayerMenuColorDisplay {
+            vertex_colors: view.color_display.show_vertex_colors,
+            texture: view.color_display.show_texture,
+        },
+        color_data: super::LayerMenuColorData {
+            colors: view.color_data.has_color_data,
+            texture: view.color_data.has_texture,
+        },
+        contacts: super::LayerMenuContacts {
+            marked: view.contacts.marked,
+            readable: view.contacts.can_read,
+        },
+        unverified_units_extent: view.unverified_units_extent,
+    };
+    let first = hidden_layer_menu_frame(&ctx, &target, &locale);
+    first.drop_without_applying_deltas();
+    let mut output = hidden_layer_menu_frame(&ctx, &target, &locale);
+    output.textures_delta.clear();
+    let disabled = output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .and_then(|update| {
+            update.nodes.iter().find_map(|(_, node)| {
+                (node.label() == Some("Mesh Editing")).then(|| node.is_disabled())
+            })
+        });
+    assert_eq!(
+        disabled,
+        Some(true),
+        "a hidden layer cannot enter mesh editing, so the menu row must be disabled"
+    );
+}
+
+fn hidden_layer_menu_frame(
+    ctx: &egui::Context,
+    target: &super::LayerMenuTarget,
+    locale: &LocaleManager,
+) -> egui::FullOutput {
+    let mut request = None;
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            ..Default::default()
+        },
+        |ui| {
+            let render_ctx = ui.ctx().clone();
+            egui::Area::new(egui::Id::new("tools-125-hidden-layer-menu"))
+                .fixed_pos(egui::Pos2::new(20.0, 20.0))
+                .show(&render_ctx, |ui| {
+                    super::show_layer_context_menu(ui, target, &mut request, locale);
+                });
+        },
+    )
+}
