@@ -35,10 +35,16 @@ pub(crate) fn oversized(path: &Path, reserved_bytes: u64, soup_file_limit: u64) 
     if !metadata.is_file() || length > MAX_STREAMED_STL_BYTES {
         return None;
     }
+    // Reading soup must fit, and so must the scene it becomes.
     let soup_estimate = |count: u32| {
+        let triangles = count as usize;
         u64::from(count)
             .saturating_mul(ESTIMATED_BYTES_PER_TRIANGLE)
             .saturating_add(length)
+            .max(Mesh::estimated_scene_bytes_for(
+                triangles,
+                triangles.saturating_mul(3),
+            ))
             .saturating_add(reserved_bytes)
     };
     // The cheap test first, so an ordinary file is not opened twice.
@@ -56,9 +62,11 @@ pub(crate) fn oversized(path: &Path, reserved_bytes: u64, soup_file_limit: u64) 
 /// Read `count` triangles of the binary STL at `path` into a welded mesh.
 pub(crate) fn read(path: &Path, count: u32, reserved_bytes: u64) -> Result<Mesh, FormatError> {
     let triangles = count as usize;
-    check_estimate(
-        reserved_bytes.saturating_add(u64::from(count).saturating_mul(WELDED_BYTES_PER_TRIANGLE)),
-    )?;
+    // Both the read and the scene it ends in are admitted here, before the file is opened.
+    // A scanned surface has about half as many positions as triangles.
+    let reading = u64::from(count).saturating_mul(WELDED_BYTES_PER_TRIANGLE);
+    let scene = Mesh::estimated_scene_bytes_for(triangles, triangles / 20 * 11);
+    check_estimate(reserved_bytes.saturating_add(reading.max(scene)))?;
     let mut file = File::open(path)?;
     file.read_exact(&mut [0_u8; FIRST_TRIANGLE_OFFSET])?;
 

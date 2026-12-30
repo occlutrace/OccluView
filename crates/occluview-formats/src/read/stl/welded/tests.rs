@@ -37,3 +37,17 @@ fn only_a_file_the_soup_path_would_refuse_is_read_welded() {
     assert_eq!(mesh.vertices().len(), 4);
     assert_eq!(mesh.indices().len(), 6);
 }
+
+#[test]
+fn a_scan_whose_scene_would_not_fit_is_refused_before_it_is_read() {
+    let budget = scene_import_memory_budget_bytes();
+    let count = u32::try_from(budget / 100).expect("count");
+
+    // The file does not exist: an answer about memory proves nothing was opened.
+    let refused = read(Path::new("no-such-scan.stl"), count, 0);
+
+    assert!(matches!(
+        refused,
+        Err(FormatError::MemoryBudgetExceeded { .. })
+    ));
+}

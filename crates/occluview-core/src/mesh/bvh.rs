@@ -17,6 +17,12 @@ const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
+/// Most nodes a tree over `triangle_count` triangles can have: a node is halved only above
+/// eight triangles, so every leaf of a split tree holds four or more.
+fn node_limit(triangle_count: usize) -> usize {
+    (triangle_count / 2).max(1)
+}
+
 pub(super) struct BvhHit {
     pub(super) triangle_index: usize,
     pub(super) point: Vec3,
@@ -60,8 +66,7 @@ impl TriangleBvh {
     }
 
     pub(super) fn peak_memory_bytes_for_triangles(triangle_count: usize) -> u64 {
-        let node_capacity = triangle_count.max(1).saturating_mul(2);
-        let node_bytes = node_capacity.saturating_mul(size_of::<Node>());
+        let node_bytes = node_limit(triangle_count).saturating_mul(size_of::<Node>());
         let order_bytes = triangle_count.saturating_mul(size_of::<u32>());
         let bounds_bytes = triangle_count.saturating_mul(size_of::<TriangleBounds>());
         u64::try_from(node_bytes)
@@ -91,7 +96,7 @@ impl TriangleBvh {
             .collect();
 
         let mut order: Vec<u32> = (0..triangle_count as u32).collect();
-        let mut nodes: Vec<Node> = Vec::with_capacity(triangle_count.max(1) * 2);
+        let mut nodes: Vec<Node> = Vec::with_capacity(node_limit(triangle_count));
         if triangle_count > 0 {
             build_recursive(&mut nodes, &mut order, &bounds, 0, triangle_count);
         }

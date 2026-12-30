@@ -30,3 +30,13 @@ fn empty_triangle_wireframe_estimate() {
         "the uploader allocates a four-byte wireframe buffer for an empty triangle mesh"
     );
 }
+
+#[test]
+fn the_estimate_from_counts_of_a_2600_mb_scan_fits_an_8_gib_budget() {
+    // 52 million triangles over 26 million shared vertices: 936 MB of vertices, 624 MB of
+    // indices, a 3016 MB tree at its peak and 3159 MB of buffers.
+    assert_eq!(
+        Mesh::estimated_scene_bytes_for(52_000_000, 26_000_000),
+        936_000_000 + 624_000_000 + 3_016_000_000 + 3_159_000_000
+    );
+}

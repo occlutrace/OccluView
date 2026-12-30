@@ -13,6 +13,9 @@ verification in Explorer.
 
 ### Added
 
+- Binary STL files up to 3 GiB that do not fit in memory as they are stored now open, read in
+  pieces with shared corners joined. Alignment, the deviation map and sculpting treat them like
+  any other scan. A file that cannot fit is refused before it is read.
 - The sculpt cursor shows the tip that will work the surface: a cone and dome for Ball, a
   tapered flat cylinder, and a blade for Knife that turns with the stroke. Smooth has its own
   dome and colour, and holding Shift shows the inverted action before the button is pressed.
