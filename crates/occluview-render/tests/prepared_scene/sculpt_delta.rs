@@ -266,7 +266,7 @@ fn a_committed_stroke_keeps_its_buffers_and_refuses_another_shape() {
         wireframe: false,
         contact: None,
     };
-    assert!(!prepared.update(offscreen.renderer(), &[update.clone()]));
+    assert!(!prepared.update(offscreen.renderer(), std::slice::from_ref(&update)));
 
     let mut longer = mesh.indices().to_vec();
     longer.extend_from_slice(&mesh.indices()[..3]);
