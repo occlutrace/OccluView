@@ -157,7 +157,7 @@ fn spawn_sculpt_worker(entry: &SceneMesh) -> SculptWorker {
         dirty_stroke: false,
         topology_dirty_stroke: false,
         stroke_start_mesh: None,
-        standby: Default::default(),
+        standby: occluview_tools::sculpt::tool::StandbyVertices::default(),
     })
 }
 

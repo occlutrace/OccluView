@@ -33,7 +33,7 @@ pub(super) fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
         dirty_stroke: false,
         topology_dirty_stroke: false,
         stroke_start_mesh: None,
-        standby: Default::default(),
+        standby: occluview_tools::sculpt::tool::StandbyVertices::default(),
     })
 }
 

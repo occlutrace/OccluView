@@ -89,7 +89,7 @@ fn session_for(mesh: &Mesh) -> SculptSession {
         dirty_stroke: false,
         topology_dirty_stroke: false,
         stroke_start_mesh: None,
-        standby: Default::default(),
+        standby: occluview_tools::sculpt::tool::StandbyVertices::default(),
     }
 }
 
