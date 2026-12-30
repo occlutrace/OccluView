@@ -17,6 +17,10 @@ pub const MIN_DOUBLE_AREA: f64 = 1e-12;
 
 const CELL_EDGE_FACTOR: f64 = 2.0;
 
+/// Smallest absolute cosine between a query offset and the pseudonormal that still puts the
+/// query over a border hit rather than past the border; about 15 degrees.
+const MIN_BORDER_ALIGNMENT: f64 = 0.966;
+
 /// Cell ceiling; the cell doubles until the count fits.
 const MAX_CELLS: usize = 4_000_000;
 
@@ -128,6 +132,17 @@ pub struct SurfaceHit {
     pub pseudo_normal: DVec3,
     /// Whether the closest feature lies on an open mesh boundary.
     pub on_border: bool,
+}
+
+impl SurfaceHit {
+    /// Whether `query` lies past the open border it hit, where there is no surface to be
+    /// above or below; the distance is then coverage, not a signed deviation or a depth.
+    #[must_use]
+    pub fn is_beyond_border(&self, query: DVec3) -> bool {
+        let offset = query - self.point;
+        self.on_border
+            && offset.dot(self.pseudo_normal).abs() < offset.length() * MIN_BORDER_ALIGNMENT
+    }
 }
 
 /// Uniform grid index for exact nearest-triangle queries.

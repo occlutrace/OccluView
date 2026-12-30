@@ -13,9 +13,6 @@ use crate::sample::{surface_query_control, vertex_at};
 
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
-/// Minimum absolute cosine between offset and pseudonormal for a rim hit to count as over the rim.
-const MIN_BORDER_ALIGNMENT: f64 = 0.966;
-
 struct MeasurePass<'a> {
     moving: Soup<'a>,
     fixed: &'a SurfaceIndex,
@@ -164,8 +161,7 @@ pub(crate) fn measured_hit_with_scratch(
     if !distance.is_finite() || distance > f64::from(f32::MAX) {
         return Err(Validity::NonFinite);
     }
-    // Rim distance is coverage, not deviation, unless the vertex stands over the rim.
-    if hit.on_border && offset.dot(hit.pseudo_normal).abs() < distance * MIN_BORDER_ALIGNMENT {
+    if hit.is_beyond_border(point) {
         return Err(Validity::BeyondBorder);
     }
     Ok(hit)

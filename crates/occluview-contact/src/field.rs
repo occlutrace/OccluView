@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use glam::{DAffine3, DVec3};
 use occluview_geometry::surface::{
-    BuildOutcome, CancelFlag, GeometryControl, QueryOutcome, Soup, SurfaceIndex,
+    BuildOutcome, CancelFlag, GeometryControl, QueryOutcome, Soup, SurfaceHit, SurfaceIndex,
     SurfaceQueryScratch,
 };
 use rayon::prelude::*;
@@ -187,16 +187,22 @@ fn probe(
                 index.nearest(point, reach)
             };
             if let Some(hit) = hit {
-                *slot = classify(point - hit.point, hit.pseudo_normal, gap_gate);
+                *slot = classify(point, &hit, gap_gate);
             }
         },
     );
     values
 }
 
-fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
-    let signed = delta.dot(normal);
+/// Signed gap of `point`: depth along the pseudonormal inside the surface, distance outside.
+/// Behind the plane but past an open border there is no surface, so that reads as no contact.
+fn classify(point: DVec3, hit: &SurfaceHit, gap_gate_mm: f64) -> f32 {
+    let delta = point - hit.point;
+    let signed = delta.dot(hit.pseudo_normal);
     let value = if signed < -f64::from(PENETRATION_EPS_MM) {
+        if hit.is_beyond_border(point) {
+            return NO_CONTACT_MM;
+        }
         to_f32(signed)
     } else {
         let gap = delta.length();
