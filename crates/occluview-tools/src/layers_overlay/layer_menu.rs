@@ -218,12 +218,24 @@ fn show_unit_actions(
             .size(metrics::WINDOW_SECONDARY_PX)
             .color(theme::ThemeTokens::from_ui(ui).warning()),
     );
-    let suggestion = match recommend_glb_scale(extent) {
-        GlbScaleRecommendation::MetersToMillimeters => message_id!("load-units-suggest-meters"),
-        GlbScaleRecommendation::KeepAsMillimeters => message_id!("load-units-suggest-millimeters"),
-        GlbScaleRecommendation::Unclear => message_id!("load-units-unclear"),
+    // The likely reading is marked on its button; the sentence behind it, and
+    // what a confirmation reaches, are the tooltip.
+    let (likely, suggestion) = match recommend_glb_scale(extent) {
+        GlbScaleRecommendation::MetersToMillimeters => (
+            Some(LayerContextAction::ConfirmMeters),
+            message_id!("load-units-suggest-meters"),
+        ),
+        GlbScaleRecommendation::KeepAsMillimeters => (
+            Some(LayerContextAction::ConfirmMillimeters),
+            message_id!("load-units-suggest-millimeters"),
+        ),
+        GlbScaleRecommendation::Unclear => (None, message_id!("load-units-unclear")),
     };
-    ui.label(egui::RichText::new(locale.tr(suggestion)).size(metrics::WINDOW_SECONDARY_PX));
+    let hint = format!(
+        "{}\n{}",
+        locale.tr(suggestion),
+        locale.tr(message_id!("layer-units-source-scope"))
+    );
     for (key, action) in [
         (
             message_id!("layer-units-use-mm"),
@@ -234,9 +246,11 @@ fn show_unit_actions(
             LayerContextAction::ConfirmMeters,
         ),
     ] {
-        let label = locale.tr(key);
-        let button = theme::menu_item(ui, None, &label, true, None)
-            .on_hover_text(locale.tr(message_id!("layer-units-source-scope")));
+        let mut label = locale.tr(key);
+        if likely == Some(action) {
+            label = locale.tr_with(message_id!("layer-units-likely"), &[("unit", &label)]);
+        }
+        let button = theme::menu_item(ui, None, &label, true, None).on_hover_text(&hint);
         take_row_focus(&button);
         if button.clicked() {
             *request = Some(LayerContextRequest {
