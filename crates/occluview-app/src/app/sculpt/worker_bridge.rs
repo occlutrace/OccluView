@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use eframe::egui;
-use occluview_core::{Mesh, SceneMeshId, Vertex};
+use occluview_core::{Mesh, MeshDelta, SceneMeshId, Vertex};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
 use crate::app::SceneContext;
@@ -90,9 +90,13 @@ impl SceneContext<'_> {
             let SculptCompletion {
                 before,
                 mesh,
+                undo,
                 geometry_revision,
             } = completion;
-            if !self.commit_sculpt_result(before, mesh, geometry_revision, ctx) {
+            let committed = self.commit_sculpt_result(mesh, undo, geometry_revision, ctx);
+            // Freeing a dense mesh takes long enough to show in a frame.
+            std::thread::spawn(move || drop(before));
+            if !committed {
                 self.invalidate_sculpt_session_silent();
                 break;
             }
@@ -355,8 +359,8 @@ impl SceneContext<'_> {
 
     fn commit_sculpt_result(
         &mut self,
-        before: Arc<Mesh>,
         sculpted: Arc<Mesh>,
+        undo: MeshDelta,
         geometry_revision: u64,
         ctx: &egui::Context,
     ) -> bool {
@@ -378,11 +382,11 @@ impl SceneContext<'_> {
         if entry.mesh.topology_id() != topology_id {
             return false;
         }
-        let Some(token) = self.document.edit_mode.begin_layer_edit_with_snapshot(
-            entry,
-            before,
-            EditModeCommand::Sculpt,
-        ) else {
+        let Some(token) =
+            self.document
+                .edit_mode
+                .begin_sculpt_edit(entry, undo, EditModeCommand::Sculpt)
+        else {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale

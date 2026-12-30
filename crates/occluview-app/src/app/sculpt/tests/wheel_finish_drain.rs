@@ -35,6 +35,7 @@ fn modified_wheel_waits_for_queued_finish_then_works_when_worker_is_idle() {
         axis: None,
         hold: false,
         preserve_skirt: false,
+        at_ms: 0.0,
     }));
 
     let ctx = app.ui.repaint_ctx.clone();
@@ -107,6 +108,7 @@ fn busy_wheel_travel_does_not_complete_an_idle_notch() {
         axis: None,
         hold: false,
         preserve_skirt: false,
+        at_ms: 0.0,
     }));
 
     let ctx = app.ui.repaint_ctx.clone();

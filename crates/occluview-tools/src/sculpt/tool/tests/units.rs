@@ -257,6 +257,7 @@ fn sweep_step(x: f32, mode: BrushMode) -> BrushRayStep {
         axis: None,
         hold: false,
         preserve_skirt: false,
+        at_ms: 0.0,
     }
 }
 

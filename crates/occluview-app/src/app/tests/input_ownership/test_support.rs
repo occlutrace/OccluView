@@ -248,6 +248,7 @@ fn saturated_brush_step(mode: BrushMode, x: f32) -> BrushRayStep {
         axis: None,
         hold: false,
         preserve_skirt: false,
+        at_ms: 0.0,
     }
 }
 
@@ -275,6 +276,7 @@ pub(super) fn saturated_modifier_fixture() -> SaturatedModifierFixture {
     let layer_id = entry.id();
     let worker = spawn_sculpt_worker(entry);
     worker.set_queue_paused_for_tests(true);
+    worker.limit_stroke_backlog_for_tests(4);
     let queued = [
         saturated_brush_step(BrushMode::Add, 0.2),
         saturated_brush_step(BrushMode::Smooth, 0.3),

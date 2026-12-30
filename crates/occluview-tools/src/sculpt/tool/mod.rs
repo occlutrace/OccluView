@@ -34,7 +34,7 @@ pub use standby::StandbyVertices;
 /// Interval between held sculpt dabs in seconds.
 pub const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
 
-const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
+const MAX_RETAINED_SCULPT_SAMPLES: usize = 8192;
 
 const MAX_PENDING_SCULPT_PRESSES: usize = 64;
 
@@ -57,6 +57,8 @@ pub struct SculptTool {
     pub pending_history: Option<bool>,
     /// Modifier keys seen on the previous frame, used to detect release between events.
     pub pointer_modifiers: egui::Modifiers,
+    /// Time of the pointer input being handled, in milliseconds on the frame clock.
+    pub input_at_ms: f64,
     pending_preparation: Option<PendingSculptPreparation>,
     retired_preparations: Vec<thread::JoinHandle<()>>,
 }
@@ -92,6 +94,9 @@ pub struct PendingSculptPress {
     pub break_after_latest: bool,
     /// Whether the pointer was released before the press was consumed.
     pub released: bool,
+    /// The pointer positions between the press and the latest one, in order, so that a press
+    /// which waits for its session follows the same path as one that does not.
+    pub travel: Vec<RetainedSculptSample>,
 }
 
 struct PendingSculptPreparation {
@@ -374,19 +379,8 @@ pub struct RetainedSculptSample {
 }
 
 impl StrokeState {
-    /// Retain a sample, coalescing it into the previous one when contiguous; `false` when
-    /// the buffer is full.
+    /// Retain a sample; `false` when the buffer is full.
     pub fn retain_sample(&mut self, sample: RetainedSculptSample) -> bool {
-        if let Some(previous) = self.retained_samples.back_mut()
-            && !previous.break_before
-            && !sample.break_before
-            && crate::sculpt::worker::ray_samples_coalesce(&previous.step, &sample.step)
-        {
-            let input_pointer = sample.pointer;
-            *previous = sample;
-            self.input_pointer = input_pointer;
-            return true;
-        }
         if self.retained_samples.len() >= MAX_RETAINED_SCULPT_SAMPLES {
             return false;
         }

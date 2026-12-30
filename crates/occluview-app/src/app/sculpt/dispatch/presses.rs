@@ -7,12 +7,15 @@ use eframe::egui;
 
 use crate::app::SceneContext;
 use crate::sculpt::kernel::BrushRayStep;
-use crate::sculpt::tool::{PendingSculptPress, StrokeState};
+use crate::sculpt::tool::{PendingSculptPress, RetainedSculptSample, StrokeState};
 
 use super::super::input::{
     SculptFrameState, SculptRaySample, SculptSampleAdmission, SculptTargetRaySample,
     pointer_changed,
 };
+
+/// The most passed positions a waiting press keeps.
+const MAX_PENDING_TRAVEL: usize = 4096;
 
 impl SceneContext<'_> {
     pub(super) fn update_pending_pointer(
@@ -134,7 +137,7 @@ impl SceneContext<'_> {
         self.submit_pending_start(ctx, pending);
     }
 
-    fn submit_pending_start(&mut self, ctx: &egui::Context, pending: PendingSculptPress) {
+    fn submit_pending_start(&mut self, ctx: &egui::Context, mut pending: PendingSculptPress) {
         let start_step = pending.start_step.clone();
         let accepted = self
             .tools
@@ -153,17 +156,26 @@ impl SceneContext<'_> {
             input_pointer: pending.press_pointer,
             last_ray: Some(start_step),
             hold_seconds: 0.0,
-            path_break_pending: if pending.moved {
-                pending.break_before_latest
-            } else {
-                !pending.released && pending.break_after_latest
-            },
+            path_break_pending: !pending.moved && !pending.released && pending.break_after_latest,
             release_pending: false,
             retained_samples: VecDeque::new(),
         });
         self.document.mark_unsaved_sculpt_stroke();
 
         let endpoint_accepted = if pending.moved {
+            for passed in std::mem::take(&mut pending.travel) {
+                if let Some(stroke) = self.tools.sculpt.stroke.as_mut() {
+                    stroke.path_break_pending |= passed.break_before;
+                }
+                if self.submit_retained_sculpt_sample(passed.step, passed.pointer)
+                    == SculptSampleAdmission::Overflow
+                {
+                    return;
+                }
+            }
+            if let Some(stroke) = self.tools.sculpt.stroke.as_mut() {
+                stroke.path_break_pending |= pending.break_before_latest;
+            }
             let accepted = self
                 .submit_retained_sculpt_sample(pending.latest_step.clone(), pending.latest_pointer)
                 != SculptSampleAdmission::Overflow;
@@ -218,6 +230,14 @@ impl SceneContext<'_> {
 
 fn record_press_endpoint(pending: &mut PendingSculptPress, point: egui::Pos2, step: BrushRayStep) {
     if pointer_changed(pending.latest_pointer, [point.x, point.y]) {
+        // The position being left is part of the path; the break before it goes with it.
+        if pending.moved && pending.travel.len() < MAX_PENDING_TRAVEL {
+            pending.travel.push(RetainedSculptSample {
+                step: pending.latest_step.clone(),
+                pointer: pending.latest_pointer,
+                break_before: std::mem::take(&mut pending.break_before_latest),
+            });
+        }
         pending.latest_pointer = [point.x, point.y];
         pending.moved = true;
         // A new sample after a gap moves the break in front of it.

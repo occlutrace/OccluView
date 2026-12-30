@@ -99,6 +99,7 @@ fn queued_ray_press(layer_id: SceneMeshId, topology_id: u64, pointer_x: f32) -> 
         axis: None,
         hold: false,
         preserve_skirt: false,
+        at_ms: 0.0,
     };
     PendingSculptPress {
         layer_id,
@@ -113,6 +114,7 @@ fn queued_ray_press(layer_id: SceneMeshId, topology_id: u64, pointer_x: f32) -> 
         break_before_latest: false,
         break_after_latest: false,
         released: true,
+        travel: Vec::new(),
     }
 }
 

@@ -2,13 +2,19 @@
 
 use std::mem::{size_of, size_of_val};
 
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
+use occluview_core::{Mesh, MeshDelta, Scene, SceneMesh, SceneMeshId};
 
 use crate::app::workspace::history::{HistoryPayload, MemoryContribution};
 
 #[derive(Clone, Debug)]
 pub(crate) enum MeshEditUndoSnapshot {
     Layer(SceneMesh),
+    /// A sculpt stroke: only the rows it changed. `shell` is the layer with an empty mesh and
+    /// `delta` applies to the mesh the layer holds when this step is on top of its stack.
+    LayerDelta {
+        shell: SceneMesh,
+        delta: Box<MeshDelta>,
+    },
     Scene {
         scene: Scene,
         /// Layer ids the live scene must hold before restoring.
@@ -20,6 +26,7 @@ impl HistoryPayload for MeshEditUndoSnapshot {
     fn memory_contribution(&self, _declared_bytes: usize) -> MemoryContribution {
         match self {
             Self::Layer(layer) => MemoryContribution::layer(layer),
+            Self::LayerDelta { delta, .. } => MemoryContribution::layer_delta(delta),
             Self::Scene { scene, guard_ids } => {
                 MemoryContribution::scene(scene, guard_ids.capacity())
             }

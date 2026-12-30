@@ -36,8 +36,8 @@ pub use camera::{
 };
 pub use error::CoreError;
 pub use mesh::{
-    LivePickTree, LiveRayPick, Mesh, MeshBuilder, MeshKind, MeshTexture, PrincipalFrame, Vertex,
-    WeldedFacets,
+    LivePickTree, LiveRayPick, Mesh, MeshBuilder, MeshDelta, MeshKind, MeshTexture, PrincipalFrame,
+    Vertex, WeldedFacets,
 };
 pub use scene::{
     DEFAULT_UNTEXTURED_MESH_TINT, OverlayKind, Scene, SceneMesh, SceneMeshId, ScenePickHit,

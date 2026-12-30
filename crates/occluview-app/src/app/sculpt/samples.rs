@@ -209,6 +209,7 @@ impl SceneContext<'_> {
             break_before_latest: false,
             break_after_latest: false,
             released: false,
+            travel: Vec::new(),
         })
     }
 
@@ -229,7 +230,7 @@ impl SceneContext<'_> {
         camera.fit_clip_planes_to_bbox(bounds);
         let clip_plane = self.active_viewport_clip_plane(bounds);
         let tip = overlay::sculpt_tip(ctx, self.scene_key);
-        local_brush_ray_step(LocalBrushRayInput {
+        let step = local_brush_ray_step(LocalBrushRayInput {
             camera: &camera,
             viewport_rect: sample.viewport_rect,
             pointer: sample.pointer,
@@ -245,6 +246,10 @@ impl SceneContext<'_> {
                 strength: overlay::sculpt_strength(ctx, self.scene_key, sample.kind),
                 hold: sample.hold,
             },
+        })?;
+        Some(BrushRayStep {
+            at_ms: self.tools.sculpt.input_at_ms,
+            ..step
         })
     }
 }

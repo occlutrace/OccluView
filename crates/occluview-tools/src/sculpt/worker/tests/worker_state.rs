@@ -3,32 +3,6 @@
 use super::*;
 
 #[test]
-fn dispatch_clock_doses_elapsed_time_once_and_survives_stroke_boundaries() {
-    let start = Instant::now();
-    let mut clock = DabDispatchClock::default();
-    assert_eq!(
-        clock.next_elapsed_ms(start),
-        occluview_sculpt::DWELL_FULL_DOSE_MS,
-        "the first dispatched dab reports the full dose window"
-    );
-    assert_eq!(
-        clock.next_elapsed_ms(start + Duration::from_millis(30)),
-        30.0,
-        "the next dose is measured between dispatch starts"
-    );
-    // Finish and BreakPath do not advance the clock.
-    assert_eq!(
-        clock.next_elapsed_ms(start + Duration::from_millis(80)),
-        50.0
-    );
-    assert_eq!(
-        clock.next_elapsed_ms(start + Duration::from_millis(500)),
-        occluview_sculpt::DWELL_FULL_DOSE_MS,
-        "long kernel intervals are capped by the kernel dose window"
-    );
-}
-
-#[test]
 fn poisoned_live_shadow_stops_worker_without_publishing_a_stale_update() {
     let worker = test_worker();
     let shadow = worker.shadow();

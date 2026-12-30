@@ -6,8 +6,8 @@ use std::sync::atomic::Ordering;
 
 use glam::Vec3;
 
-use occluview_core::Vertex;
 use occluview_core::test_support::coarse_ridge_mesh;
+use occluview_core::{MeshDelta, Vertex};
 use occluview_render::{SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate};
 
 use super::*;
@@ -107,6 +107,7 @@ fn quiescence_counts_an_undrained_completion() {
     let mesh = Arc::new(coarse_ridge_mesh().expect("ridge mesh"));
     assert!(worker.state.push_completion(SculptCompletion {
         before: Arc::clone(&mesh),
+        undo: MeshDelta::between(&mesh, &mesh),
         mesh,
         geometry_revision: worker.state.geometry_revision.load(Ordering::Acquire),
     }));
@@ -171,6 +172,7 @@ fn topology_deltas_keep_append_order_with_the_matching_completion() {
     let mesh = Arc::new(coarse_ridge_mesh().expect("ridge mesh"));
     assert!(worker.state.push_completion(SculptCompletion {
         before: Arc::clone(&mesh),
+        undo: MeshDelta::between(&mesh, &mesh),
         mesh,
         geometry_revision: worker.state.geometry_revision.load(Ordering::Acquire),
     }));

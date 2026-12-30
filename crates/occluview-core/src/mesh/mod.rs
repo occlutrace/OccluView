@@ -4,6 +4,7 @@
 
 mod builder;
 mod bvh;
+mod delta;
 mod live_pick;
 mod memory;
 mod normals;
@@ -29,6 +30,7 @@ use crate::error::CoreError;
 use bvh::TriangleBvh;
 
 pub use builder::MeshBuilder;
+pub use delta::MeshDelta;
 pub use live_pick::LivePickTree;
 pub use principal_axis::PrincipalFrame;
 pub use texture::MeshTexture;

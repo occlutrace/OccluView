@@ -1,6 +1,8 @@
 //! Structural history steps that undo and redo edit-mode layer or scene snapshots.
 
-use occluview_core::{Scene, SceneMesh, SceneMeshId};
+use std::sync::Arc;
+
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 
 use crate::app::workspace::history::{HistoryDirection, HistorySnapshot, HistoryStepKind};
 
@@ -87,26 +89,47 @@ impl EditModeController {
             return None;
         }
         // Check the variant before navigate_edit swaps the payload and moves the cursor.
-        if !matches!(
-            self.history
-                .borrow()
-                .payload::<MeshEditUndoSnapshot>(step.command_id),
-            Some(MeshEditUndoSnapshot::Layer(_))
-        ) {
-            return None;
-        }
-        let restored = match self.history.borrow_mut().navigate_edit(
+        let (restored, reverse) = match self
+            .history
+            .borrow()
+            .payload::<MeshEditUndoSnapshot>(step.command_id)?
+        {
+            MeshEditUndoSnapshot::Layer(snapshot) => (
+                snapshot.clone(),
+                HistorySnapshot {
+                    value: MeshEditUndoSnapshot::Layer(current.clone()),
+                    bytes: layer_snapshot_bytes(current),
+                },
+            ),
+            MeshEditUndoSnapshot::LayerDelta { shell, delta } => {
+                let Some((mesh, back)) = delta.apply(&current.mesh) else {
+                    tracing::warn!("an undo step does not fit the mesh of its layer");
+                    return None;
+                };
+                // The next pick on the restored mesh must not build its tree on the frame thread.
+                let mesh = Arc::new(mesh);
+                let warm = Arc::clone(&mesh);
+                std::thread::spawn(move || warm.warm_bvh());
+                let bytes = back.bytes();
+                (
+                    shell.with_mesh(mesh),
+                    HistorySnapshot {
+                        value: MeshEditUndoSnapshot::LayerDelta {
+                            shell: current.with_mesh(Arc::new(Mesh::empty())),
+                            delta: Box::new(back),
+                        },
+                        bytes,
+                    },
+                )
+            }
+            MeshEditUndoSnapshot::Scene { .. } => return None,
+        };
+        self.history.borrow_mut().navigate_edit(
             self.history_scope,
             direction,
             step.command_id,
-            HistorySnapshot {
-                value: MeshEditUndoSnapshot::Layer(current.clone()),
-                bytes: layer_snapshot_bytes(current),
-            },
-        )? {
-            MeshEditUndoSnapshot::Layer(restored) => restored,
-            MeshEditUndoSnapshot::Scene { .. } => return None,
-        };
+            reverse,
+        )?;
         self.state = EditModeState::ActiveDirty {
             layer: LayerKey::from_scene_mesh_id(restored.id()),
         };
@@ -163,7 +186,8 @@ impl EditModeController {
             },
         ) {
             Some(MeshEditUndoSnapshot::Scene { scene, .. }) => scene,
-            Some(MeshEditUndoSnapshot::Layer(_)) | None => {
+            Some(MeshEditUndoSnapshot::Layer(_) | MeshEditUndoSnapshot::LayerDelta { .. })
+            | None => {
                 return StructuralHistoryStep::NotAvailable;
             }
         };

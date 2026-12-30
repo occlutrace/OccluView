@@ -60,6 +60,8 @@ pub struct BrushRayStep {
     pub hold: bool,
     /// Whether boundary vertices are protected from the dab.
     pub preserve_skirt: bool,
+    /// Time of the pointer input in milliseconds, on any clock that runs through a stroke.
+    pub at_ms: f64,
 }
 
 /// A prepared freeform-sculpting session over one mesh.

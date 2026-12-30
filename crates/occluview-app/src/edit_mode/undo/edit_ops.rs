@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
+use occluview_core::{Mesh, MeshDelta, Scene, SceneMesh, SceneMeshId};
 
 use crate::app::workspace::history::HistoryStepKind;
 
@@ -20,23 +20,37 @@ impl EditModeController {
         layer: &SceneMesh,
         command: EditModeCommand,
     ) -> Option<EditSessionToken> {
-        self.begin_layer_edit_with_snapshot(layer, layer.mesh.clone(), command)
-    }
-
-    pub(crate) fn begin_layer_edit_with_snapshot(
-        &mut self,
-        layer: &SceneMesh,
-        snapshot_mesh: Arc<Mesh>,
-        command: EditModeCommand,
-    ) -> Option<EditSessionToken> {
         let token = self.begin_session(LayerKey::from_scene_mesh_id(layer.id()), command)?;
-        let snapshot_bytes = scene_mesh_snapshot_bytes_from_mesh(&snapshot_mesh);
+        let snapshot_bytes = scene_mesh_snapshot_bytes_from_mesh(&layer.mesh);
         self.store_pending_snapshot(
             HistoryStepKind::LayerEdit {
                 layer_id: layer.id(),
             },
-            MeshEditUndoSnapshot::Layer(layer.with_mesh(snapshot_mesh)),
+            MeshEditUndoSnapshot::Layer(layer.with_mesh(layer.mesh.clone())),
             snapshot_bytes,
+        );
+        Some(token)
+    }
+
+    /// Start a sculpt stroke's edit. `undo` applies to the sculpted mesh the layer is about to
+    /// take and restores the one before the stroke.
+    pub(crate) fn begin_sculpt_edit(
+        &mut self,
+        layer: &SceneMesh,
+        undo: MeshDelta,
+        command: EditModeCommand,
+    ) -> Option<EditSessionToken> {
+        let token = self.begin_session(LayerKey::from_scene_mesh_id(layer.id()), command)?;
+        let bytes = undo.bytes();
+        self.store_pending_snapshot(
+            HistoryStepKind::LayerEdit {
+                layer_id: layer.id(),
+            },
+            MeshEditUndoSnapshot::LayerDelta {
+                shell: layer.with_mesh(Arc::new(Mesh::empty())),
+                delta: Box::new(undo),
+            },
+            bytes,
         );
         Some(token)
     }

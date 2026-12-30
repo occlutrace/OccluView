@@ -112,6 +112,7 @@ fn retained_sample(origin_x: f32, break_before: bool) -> RetainedSculptSample {
             axis: None,
             hold: false,
             preserve_skirt: false,
+            at_ms: 0.0,
         },
         pointer: [origin_x, 0.0],
         break_before,
@@ -132,12 +133,16 @@ fn empty_stroke() -> StrokeState {
 }
 
 #[test]
-fn adjacent_retained_samples_collapse_into_the_newest() {
+fn adjacent_retained_samples_are_all_kept_in_order() {
     let mut stroke = empty_stroke();
     assert!(stroke.retain_sample(retained_sample(0.0, false)));
     assert!(stroke.retain_sample(retained_sample(0.5, false)));
-    assert_eq!(stroke.retained_samples.len(), 1);
-    assert_eq!(stroke.retained_samples[0].pointer, [0.5, 0.0]);
+    let pointers: Vec<[f32; 2]> = stroke
+        .retained_samples
+        .iter()
+        .map(|sample| sample.pointer)
+        .collect();
+    assert_eq!(pointers, vec![[0.0, 0.0], [0.5, 0.0]]);
     assert_eq!(stroke.input_pointer, [0.5, 0.0]);
 }
 

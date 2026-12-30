@@ -21,6 +21,7 @@ use crate::sculpt::tool::SculptTip;
 use crate::sculpt::tool::mean_uniform_scale;
 
 mod output;
+mod path;
 mod queue;
 mod strokes;
 mod worker_state;
@@ -86,6 +87,7 @@ fn ray_step(x: f32, mode: BrushMode, radius_mm: f32, dose: DabDose) -> BrushRayS
         axis: None,
         hold: dose.hold,
         preserve_skirt: false,
+        at_ms: test_support::next_test_input_ms(),
     }
 }
 
