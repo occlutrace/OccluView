@@ -395,3 +395,45 @@ fn a_model_in_meters_gets_the_normals_of_the_same_model_in_millimeters() {
     let merged = Vec3::from_array(confirmed.vertices()[0].normal);
     assert!((merged - joined).length() < 1e-4, "{merged}");
 }
+
+#[test]
+fn audit_core_051_1_large_triangle_smooth_normal_stays_unit() {
+    let side = 1.0e10_f32;
+    let mut vertices = vec![
+        Vertex::at(Vec3::ZERO),
+        Vertex::at(Vec3::new(side, 0.0, 0.0)),
+        Vertex::at(Vec3::new(0.0, 0.0, side)),
+    ];
+
+    repair_vertex_normals(&mut vertices, &[0, 1, 2], 1.0);
+
+    for (index, vertex) in vertices.iter().enumerate() {
+        let normal = Vec3::from_array(vertex.normal);
+        assert!(
+            (normal - Vec3::NEG_Y).length() < 1.0e-4,
+            "vertex {index} should carry the facet normal -Y of the (b-a)x(c-a) \
+             cross product at scale {side}, got {normal:?}"
+        );
+    }
+}
+
+#[test]
+fn audit_core_051_3_tiny_triangle_smooth_normal_keeps_direction() {
+    let side = 1.0e-10_f32;
+    let mut vertices = vec![
+        Vertex::at(Vec3::ZERO),
+        Vertex::at(Vec3::new(side, 0.0, 0.0)),
+        Vertex::at(Vec3::new(0.0, 0.0, side)),
+    ];
+
+    repair_vertex_normals(&mut vertices, &[0, 1, 2], 1.0);
+
+    for (index, vertex) in vertices.iter().enumerate() {
+        let normal = Vec3::from_array(vertex.normal);
+        assert!(
+            (normal - Vec3::NEG_Y).length() < 1.0e-4,
+            "vertex {index} should carry the facet normal -Y of the (b-a)x(c-a) \
+             cross product at scale {side}, got {normal:?}"
+        );
+    }
+}

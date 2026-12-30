@@ -13,10 +13,12 @@ fn normal_is_usable(normal: [f32; 3]) -> bool {
     n.is_finite() && n.length_squared() > f32::EPSILON
 }
 
-/// A sum of area-weighted face normals scales with the square of the file unit, so only a sum
-/// that vanished is unusable.
-fn smooth_normal_is_usable(normal: Vec3) -> bool {
-    normal.is_finite() && normal.length_squared() > f32::MIN_POSITIVE
+/// Unit vector along a sum of area-weighted face normals, which scales with the square of the
+/// file unit: it is divided by its largest component first, so no length squared overflows or
+/// vanishes. `None` for a zero or non-finite sum.
+fn unit_of_sum(sum: Vec3) -> Option<Vec3> {
+    let largest = sum.abs().max_element();
+    (sum.is_finite() && largest > 0.0).then(|| (sum / largest).normalize())
 }
 
 pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
@@ -49,10 +51,9 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32], mm
             let mut disagree = 0usize;
             let mut total = 0usize;
             for (vertex, s) in vertices.iter().zip(&smooth) {
-                if smooth_normal_is_usable(*s) {
+                if let Some(b) = unit_of_sum(*s) {
                     let a = Vec3::from_array(vertex.normal).normalize_or_zero();
-                    let b = s.normalize_or_zero();
-                    if a.length_squared() > f32::EPSILON && b.length_squared() > f32::EPSILON {
+                    if a.length_squared() > f32::EPSILON {
                         total += 1;
                         if a.dot(b) < 0.85 {
                             disagree += 1;
@@ -62,8 +63,8 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32], mm
             }
             if total > 0 && disagree * 4 > total {
                 for (vertex, s) in vertices.iter_mut().zip(smooth) {
-                    if smooth_normal_is_usable(s) {
-                        vertex.normal = s.normalize().to_array();
+                    if let Some(unit) = unit_of_sum(s) {
+                        vertex.normal = unit.to_array();
                     }
                 }
             }
@@ -75,11 +76,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32], mm
     let normals = smooth_normals(vertices, indices);
     for (vertex, normal) in vertices.iter_mut().zip(normals) {
         if !normal_is_usable(vertex.normal) {
-            vertex.normal = if smooth_normal_is_usable(normal) {
-                normal.normalize().to_array()
-            } else {
-                Vec3::Z.to_array()
-            };
+            vertex.normal = unit_of_sum(normal).unwrap_or(Vec3::Z).to_array();
         }
     }
     smooth_duplicate_position_normals(vertices, mm_per_unit);
@@ -88,11 +85,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32], mm
 fn write_smoothed_normals(vertices: &mut [Vertex], indices: &[u32]) {
     let normals = smooth_normals(vertices, indices);
     for (vertex, normal) in vertices.iter_mut().zip(normals) {
-        vertex.normal = if smooth_normal_is_usable(normal) {
-            normal.normalize().to_array()
-        } else {
-            Vec3::Z.to_array()
-        };
+        vertex.normal = unit_of_sum(normal).unwrap_or(Vec3::Z).to_array();
     }
 }
 
@@ -180,7 +173,7 @@ pub(super) fn smooth_duplicate_position_normals(vertices: &mut [Vertex], mm_per_
     }
 
     for (vertex, normal) in vertices.iter_mut().zip(source_normals) {
-        if smooth_normal_is_usable(normal) {
+        if normal.is_finite() && normal != Vec3::ZERO {
             vertex.normal = normal.to_array();
         }
     }
