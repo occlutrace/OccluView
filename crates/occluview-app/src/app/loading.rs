@@ -39,7 +39,7 @@ fn load_scene(
 
 /// Memory a replaced scene, still loaded while its replacement is read, may take beyond the
 /// import budget.
-const REPLACE_HEADROOM_BYTES: u64 = occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES / 2;
+const REPLACE_HEADROOM_BYTES: u64 = 1 << 30;
 
 /// Bytes the reader counts as taken while it reads a file over `replaced`: what stays in the
 /// workspace, plus what the replaced scene holds beyond its headroom.
@@ -60,12 +60,11 @@ fn workspace_memory_error(
         SceneLoadMode::Append => retained_scene_bytes,
     };
     let estimated_bytes = retained_after_commit.saturating_add(imported_scene_bytes);
-    (estimated_bytes > occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES).then_some(
-        occluview_formats::FormatError::MemoryBudgetExceeded {
-            estimated_bytes,
-            limit: occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
-        },
-    )
+    let limit = occluview_formats::scene_import_memory_budget_bytes();
+    (estimated_bytes > limit).then_some(occluview_formats::FormatError::MemoryBudgetExceeded {
+        estimated_bytes,
+        limit,
+    })
 }
 
 /// Native drop paths in the order the backend reported them.

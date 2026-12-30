@@ -70,3 +70,20 @@ fn escaped_json_texture_keys_still_reserve_texture_workspace() {
         "escaped texture keys must reserve texture workspace: {escaped_estimate} < {reserve}"
     );
 }
+
+#[test]
+fn the_budget_is_half_of_memory_between_two_and_eight_gib() {
+    const GIB: u64 = 1 << 30;
+    assert_eq!(budget_for(None), 2 * GIB);
+    assert_eq!(budget_for(Some(3 * GIB)), 2 * GIB);
+    assert_eq!(budget_for(Some(10 * GIB)), 5 * GIB);
+    assert_eq!(budget_for(Some(16 * GIB)), 8 * GIB);
+    assert_eq!(budget_for(Some(64 * GIB)), 8 * GIB);
+}
+
+#[test]
+fn the_total_is_read_from_meminfo() {
+    let meminfo = "MemTotal:       16318172 kB\nMemFree:          100 kB\n";
+    assert_eq!(meminfo_total_bytes(meminfo), Some(16_318_172 * 1024));
+    assert_eq!(meminfo_total_bytes("MemFree: 100 kB\n"), None);
+}

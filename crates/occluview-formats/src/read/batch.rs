@@ -14,7 +14,7 @@ use crate::dispatch::{LoadedMesh, dispatch_by_kind_loaded_admitted, probe_kind};
 use crate::error::FormatError;
 use crate::probe::FormatKind;
 use crate::support::memory::{
-    SCENE_IMPORT_MEMORY_BUDGET_BYTES, check_estimate, estimate_file_peak_bytes,
+    check_estimate, estimate_file_peak_bytes, scene_import_memory_budget_bytes,
 };
 
 type PathResult<T> = Result<T, (PathBuf, FormatError)>;
@@ -97,12 +97,12 @@ fn read_files_internal(
     for batch in batches {
         let current_scene_bytes =
             retained_scene_bytes.saturating_add(scene.estimated_memory_bytes());
-        if current_scene_bytes > SCENE_IMPORT_MEMORY_BUDGET_BYTES {
+        if current_scene_bytes > scene_import_memory_budget_bytes() {
             return Err((
                 paths[batch.start].clone(),
                 FormatError::MemoryBudgetExceeded {
                     estimated_bytes: current_scene_bytes,
-                    limit: SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+                    limit: scene_import_memory_budget_bytes(),
                 },
             ));
         }
@@ -152,7 +152,7 @@ fn read_batch_inputs(
                 },
             ));
         }
-        let raw_limit = SCENE_IMPORT_MEMORY_BUDGET_BYTES
+        let raw_limit = scene_import_memory_budget_bytes()
             .saturating_sub(current_scene_bytes)
             .saturating_sub(raw_bytes)
             .min(MAX_IMPORT_BYTES);
@@ -247,7 +247,7 @@ fn parse_batch(admitted: Vec<AdmittedInput>) -> Vec<PathResult<LoadedMesh>> {
 fn memory_budget_error(estimated_bytes: u64) -> FormatError {
     FormatError::MemoryBudgetExceeded {
         estimated_bytes,
-        limit: SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+        limit: scene_import_memory_budget_bytes(),
     }
 }
 

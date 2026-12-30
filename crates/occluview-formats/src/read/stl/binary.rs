@@ -125,7 +125,7 @@ fn read_triangles(
         .checked_mul(3)
         .ok_or(FormatError::MemoryBudgetExceeded {
             estimated_bytes: u64::MAX,
-            limit: crate::support::memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+            limit: crate::support::memory::scene_import_memory_budget_bytes(),
         })?;
     let mut vertices = vec![Vertex::default(); vertex_count];
     let mut indices = vec![0u32; vertex_count];

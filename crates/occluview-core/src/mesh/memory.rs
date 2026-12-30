@@ -48,13 +48,20 @@ impl Mesh {
         total
     }
 
-    /// Round `required` up to a power of two with a four-byte floor; saturates at `u64::MAX`.
+    /// GPU buffer size for `required` bytes: the next power of two with a four-byte floor, and
+    /// above 256 MiB one eighth of headroom, so a large mesh does not take twice its size on the
+    /// card. Saturates at `u64::MAX`.
     #[must_use]
     pub fn gpu_buffer_capacity_bytes(required: usize) -> u64 {
-        u64::try_from(required.max(4))
-            .unwrap_or(u64::MAX)
-            .checked_next_power_of_two()
-            .unwrap_or(u64::MAX)
+        const LARGE_BUFFER_BYTES: u64 = 256 << 20;
+        let required = u64::try_from(required.max(4)).unwrap_or(u64::MAX);
+        if required > LARGE_BUFFER_BYTES {
+            return required
+                .saturating_add(required / 8)
+                .checked_next_multiple_of(4)
+                .unwrap_or(u64::MAX);
+        }
+        required.checked_next_power_of_two().unwrap_or(u64::MAX)
     }
 }
 

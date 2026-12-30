@@ -51,7 +51,7 @@ fn commit_budget_uses_current_workspace_bytes_and_respects_replace_semantics() {
     const OVER_BUDGET_RETAINED_MARGIN: u64 = 8;
     /// Bytes over the limit produced by the over-budget replace fixture.
     const OVER_BUDGET_EXCESS_BYTES: u64 = 56;
-    let limit = occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
+    let limit = occluview_formats::scene_import_memory_budget_bytes();
     let replaced_scene = REPLACED_SCENE_BYTES;
     let imported_scene = IMPORTED_SCENE_BYTES;
 
@@ -122,7 +122,7 @@ fn replace_within_workspace_budget_is_not_refused() {
 
     use crate::app::test_support::test_app;
 
-    let limit = occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
+    let limit = occluview_formats::scene_import_memory_budget_bytes();
     let dir = std::env::temp_dir().join(format!("occluview-replace-budget-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create fixture directory");
     let path = dir.join("replacement.stl");
@@ -197,11 +197,10 @@ fn replace_within_workspace_budget_is_not_refused() {
 
 #[test]
 fn a_replaced_scene_beyond_its_headroom_still_counts_while_the_file_is_read() {
-    let limit = occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
+    let limit = occluview_formats::scene_import_memory_budget_bytes();
     let gib = 1_u64 << 30;
-    assert_eq!(limit, 2 * gib);
-    // Up to 1 GiB of the replaced scene leaves the reader's count: the peak stays under 3 GiB.
+    // Up to 1 GiB of the replaced scene leaves the reader's count.
     assert_eq!(reader_reserved_bytes(limit, gib / 2), limit - gib / 2);
-    // Of 1.5 GiB, the 0.5 GiB beyond that stays counted: 2 - 1.5 + 0.5.
-    assert_eq!(reader_reserved_bytes(limit, gib + gib / 2), gib);
+    // Of 1.5 GiB, the 0.5 GiB beyond that stays counted.
+    assert_eq!(reader_reserved_bytes(limit, gib + gib / 2), limit - gib);
 }

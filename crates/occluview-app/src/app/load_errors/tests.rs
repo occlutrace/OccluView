@@ -6,6 +6,8 @@ const HALF_GIBIBYTE_SHIFT: u32 = 29;
 const FIVE_HALF_GIB_BYTES: u64 = 5_u64 << HALF_GIBIBYTE_SHIFT;
 /// Estimated byte count one byte above two gibibytes.
 const JUST_OVER_TWO_GIB_BYTES: u64 = (2_u64 << GIBIBYTE_SHIFT) + 1;
+/// Scene limit the summaries under test report.
+const TWO_GIB_LIMIT_BYTES: u64 = 2_u64 << GIBIBYTE_SHIFT;
 /// File size of three gibibytes in bytes.
 const THREE_GIB_BYTES: u64 = 3_u64 << GIBIBYTE_SHIFT;
 
@@ -13,7 +15,7 @@ const THREE_GIB_BYTES: u64 = 3_u64 << GIBIBYTE_SHIFT;
 fn memory_budget_failure_uses_the_localized_scene_limit_summary() {
     let error = Error::new(occluview_formats::FormatError::MemoryBudgetExceeded {
         estimated_bytes: FIVE_HALF_GIB_BYTES,
-        limit: occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+        limit: TWO_GIB_LIMIT_BYTES,
     })
     .context("upper.stl: format reader failed");
     assert!(
@@ -44,7 +46,7 @@ fn memory_budget_failure_uses_the_localized_scene_limit_summary() {
 
     let just_over_limit = Error::new(occluview_formats::FormatError::MemoryBudgetExceeded {
         estimated_bytes: JUST_OVER_TWO_GIB_BYTES,
-        limit: occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+        limit: TWO_GIB_LIMIT_BYTES,
     });
     let just_over_limit_summary = load_failure_summary(&locale, LoadAction::Open, &just_over_limit);
     let just_over_limit_without_directional_marks: String = just_over_limit_summary

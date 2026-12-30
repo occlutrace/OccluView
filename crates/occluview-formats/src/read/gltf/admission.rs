@@ -115,7 +115,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8], reserved_bytes: u64) -> Result<u
     estimate_peak_bytes_with_limit(
         bytes,
         reserved_bytes,
-        crate::support::memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+        crate::support::memory::scene_import_memory_budget_bytes(),
     )
 }
 

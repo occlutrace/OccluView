@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
+use crate::scene_import_memory_budget_bytes;
 
 pub(crate) fn one_triangle_binary_stl() -> Vec<u8> {
     one_triangle_binary_stl_with_x_offset(0.0)
@@ -191,7 +191,7 @@ fn scene_admission_includes_memory_retained_by_existing_layers() {
 
     let error = read_files_with_memory_budget(
         std::slice::from_ref(&path),
-        SCENE_IMPORT_MEMORY_BUDGET_BYTES - 1,
+        scene_import_memory_budget_bytes() - 1,
     )
     .expect_err("the existing scene and source buffer exceed the budget");
 
