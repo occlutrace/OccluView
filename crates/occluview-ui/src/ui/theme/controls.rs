@@ -242,7 +242,13 @@ pub(super) fn keep_focused_visible(ui: &egui::Ui, response: &egui::Response) {
 
 /// Quiet text button, 26 high.
 pub fn quiet_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Response {
-    window_button(ui, None, label, ButtonKind::Quiet, enabled)
+    word_button(ui, label, ButtonKind::Quiet, enabled)
+}
+
+/// A button sized by its word alone, with room between the word and the border.
+fn word_button(ui: &mut egui::Ui, label: &str, kind: ButtonKind, enabled: bool) -> egui::Response {
+    let width = text_width(ui, label) + metrics::FITTED_PAD_X_PX * 2.0;
+    window_button_sized(ui, width, None, label, kind, enabled)
 }
 
 /// Quiet icon-and-word button, 26 high.
@@ -257,7 +263,7 @@ pub fn quiet_icon_button(
 
 /// Filled primary button, 26 high.
 pub fn primary_action_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Response {
-    window_button(ui, None, label, ButtonKind::Primary, enabled)
+    word_button(ui, label, ButtonKind::Primary, enabled)
 }
 
 /// Primary icon-and-word button, 26 high.
