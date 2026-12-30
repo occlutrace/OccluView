@@ -7,7 +7,7 @@ use super::consensus::{Hypothesis, Pairing, consensus};
 use super::descriptor::{Descriptor, describe};
 use super::matching::match_descriptions;
 use super::seat::Probe;
-use super::solve::eigen;
+use super::solve::{WeightedCentroid, eigen};
 use crate::{
     AlignmentInput, FitBounds, FitRejection, MeshInput, RefinementTermination, Rigid, SeedOrigin,
 };
@@ -103,14 +103,13 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
 /// Poses turning `moving`'s principal axes onto `fixed`'s, centered.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
-        let (mut centre, mut total) = (DVec3::ZERO, 0.);
+        let mut centroid = WeightedCentroid::default();
         for point in &cloud.points {
-            total += point.area;
-            centre += (point.position - centre) * (point.area / total);
+            centroid.add(point.area, point.position);
         }
         let mut spread = [[0f64; 3]; 3];
         for point in &cloud.points {
-            let offset = (point.position - centre).to_array();
+            let offset = (point.position - centroid.point).to_array();
             for (i, row) in spread.iter_mut().enumerate() {
                 for (k, value) in row.iter_mut().enumerate() {
                     *value += point.area * offset[i] * offset[k];
@@ -119,7 +118,10 @@ pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
         }
         let (_, vectors) = eigen(spread);
         let (long, middle) = (DVec3::from_array(vectors[2]), DVec3::from_array(vectors[1]));
-        (centre, DMat3::from_cols(long, middle, long.cross(middle)))
+        (
+            centroid.point,
+            DMat3::from_cols(long, middle, long.cross(middle)),
+        )
     };
     let ((from, moving_axes), (to, fixed_axes)) = (frame(moving), frame(fixed));
     [

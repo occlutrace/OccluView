@@ -240,6 +240,18 @@ fn a_measured_vertex_without_a_signed_value_is_unusable() {
 }
 
 #[test]
+fn audit_align_001_1_a_signed_value_without_validity_is_unusable() {
+    let map = DeviationMap {
+        signed_mm: vec![0.05, 0.05],
+        validity: vec![Validity::Measured],
+    };
+    let stats = deviation_stats(&map, 0.2);
+    assert_eq!(stats.measured, 1);
+    assert_eq!(stats.unmeasured.unusable, 1);
+    assert_eq!(stats.measured + stats.unmeasured.total(), 2);
+}
+
+#[test]
 fn the_95th_percentile_is_the_nearest_rank_of_absolute_deviation() {
     let map = DeviationMap {
         signed_mm: (1_u8..=40).map(f32::from).collect(),

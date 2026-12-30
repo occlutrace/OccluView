@@ -335,3 +335,28 @@ fn inverting_treats_every_nonzero_byte_as_excluded() {
     invert(&mut mask);
     assert_eq!(mask, [INCLUDED, EXCLUDED, INCLUDED, INCLUDED]);
 }
+
+#[test]
+fn audit_align_002_1_vertex_exactly_on_the_brush_radius_is_included() {
+    // 3^2 + 4^2 + 12^2 = 169 = 13^2: this vertex sits exactly on the 13 mm sphere.
+    let positions = [3.0_f32, 4.0, 12.0];
+    let mut mask = [INCLUDED];
+    let mut touched = Vec::new();
+    let changed = apply_brush(
+        &mut mask,
+        &positions,
+        Rigid::IDENTITY,
+        &MaskEdit {
+            center: DVec3::ZERO,
+            radius_mm: 13.0,
+            erase: false,
+        },
+        &mut touched,
+    );
+    assert_eq!(
+        changed, 1,
+        "a vertex at exactly the brush radius must be included"
+    );
+    assert_eq!(mask, [EXCLUDED]);
+    assert_eq!(touched, vec![0]);
+}

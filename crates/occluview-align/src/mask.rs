@@ -58,8 +58,8 @@ pub fn apply_brush(
                 let Some(position) = vertex_at(positions, vertex) else {
                     continue;
                 };
-                let relative = (pose.apply(position) - edit.center) / edit.radius_mm;
-                if relative.length_squared() <= 1.0
+                let delta = pose.apply(position) - edit.center;
+                if delta.length() <= edit.radius_mm
                     && let Ok(index) = u32::try_from(vertex)
                 {
                     local.push(index);

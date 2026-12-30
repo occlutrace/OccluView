@@ -16,12 +16,31 @@ pub(super) fn positive(value: f64) -> bool {
     value.is_finite() && value > 0.
 }
 
+/// Weighted running mean updated in add order.
+#[derive(Default)]
+pub(super) struct WeightedCentroid {
+    pub(super) total: f64,
+    pub(super) point: DVec3,
+}
+
+impl WeightedCentroid {
+    /// Add `weight` at `point`, accumulating the total before the mean shifts.
+    pub(super) fn add(&mut self, weight: f64, point: DVec3) {
+        self.total += weight;
+        self.point += (point - self.point) * (weight / self.total);
+    }
+}
+
 /// Weighted least-squares rigid motion; `None` below three positive-weight pairs, with a
 /// negative or non-finite weight, or with a non-finite pose.
 pub(super) fn rigid_from_pairs(
     pairs: impl Iterator<Item = (DVec3, DVec3, f64)> + Clone,
 ) -> Option<Rigid> {
-    let (mut moving, mut fixed, mut total, mut count) = (DVec3::ZERO, DVec3::ZERO, 0., 0usize);
+    let (mut moving, mut fixed, mut count) = (
+        WeightedCentroid::default(),
+        WeightedCentroid::default(),
+        0usize,
+    );
     for (from, to, weight) in pairs.clone() {
         if !weight.is_finite() || weight < 0. {
             return None;
@@ -29,18 +48,16 @@ pub(super) fn rigid_from_pairs(
         if weight == 0. {
             continue;
         }
-        total += weight;
-        let share = if total == 0. { 0. } else { weight / total };
-        moving += (from - moving) * share;
-        fixed += (to - fixed) * share;
+        moving.add(weight, from);
+        fixed.add(weight, to);
         count += 1;
     }
-    if count < 3 || !positive(total) {
+    if count < 3 || !positive(moving.total) {
         return None;
     }
     let mut covariance = DMat3::ZERO;
     for (from, to, weight) in pairs {
-        let (left, right) = ((from - moving) * weight, to - fixed);
+        let (left, right) = ((from - moving.point) * weight, to - fixed.point);
         covariance += DMat3::from_cols(left * right.x, left * right.y, left * right.z);
     }
     if covariance
@@ -51,7 +68,7 @@ pub(super) fn rigid_from_pairs(
         return None;
     }
     let rotation = super::horn::horn_quaternion(&covariance);
-    let pose = Rigid::new(rotation, fixed - rotation * moving);
+    let pose = Rigid::new(rotation, fixed.point - rotation * moving.point);
     pose.is_finite().then_some(pose)
 }
 

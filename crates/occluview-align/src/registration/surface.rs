@@ -6,6 +6,7 @@ use occluview_geometry::surface::{BuildOutcome, GeometryControl, SurfaceIndex, m
 
 use super::cloud::{Cloud, CloudBuilder};
 use super::seat::{Exact, Probe};
+use super::solve::WeightedCentroid;
 use crate::MeshInput;
 use crate::sample::vertex_at;
 
@@ -67,15 +68,14 @@ fn authored_normal_matrix(matrix: DMat3) -> Option<DMat3> {
 
 /// Eligible triangle area, area-weighted centroid in the world frame, and out-of-range ids.
 pub(super) fn area_and_centre(mesh: MeshInput<'_>) -> (f64, DVec3, usize) {
-    let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
+    let (mut centroid, mut omitted) = (WeightedCentroid::default(), 0);
     for ([first, second, third], _) in world_triangles(mesh, DVec3::ZERO, &mut omitted, None) {
         let piece = (second - first).cross(third - first).length() * 0.5;
         if piece.is_finite() && piece > 0. {
-            area += piece;
-            centre += ((first + second + third) / 3. - centre) * (piece / area);
+            centroid.add(piece, (first + second + third) / 3.);
         }
     }
-    (area, centre, omitted)
+    (centroid.total, centroid.point, omitted)
 }
 
 pub(super) struct ReadScan {

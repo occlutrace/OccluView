@@ -6,7 +6,7 @@ use glam::DVec3;
 use rayon::prelude::*;
 
 use super::seat::{Meet, Probe, Schedule, Target, pairs, seat, tukey_weight};
-use super::solve::{eigen, positive, solve_symmetric};
+use super::solve::{WeightedCentroid, eigen, positive, solve_symmetric};
 use crate::{
     CandidateEvidence, Metric, MissingReason, PassStatus, RefinementTermination, ResidualSummary,
     Rigid,
@@ -140,11 +140,11 @@ pub(super) struct Hold {
 
 /// Information matrix of `shared` about its centroid; `None` when the region is degenerate.
 pub(super) fn hold(shared: &[Hit]) -> Option<Hold> {
-    let (mut centre, mut total) = (DVec3::ZERO, 0.0);
+    let mut centroid = WeightedCentroid::default();
     for s in shared {
-        total += s.area;
-        centre += (s.at - centre) * (s.area / total);
+        centroid.add(s.area, s.at);
     }
+    let (centre, total) = (centroid.point, centroid.total);
     if !positive(total) {
         return None;
     }
@@ -198,12 +198,12 @@ pub(super) fn size_trend<T: Target>(
     meet: Meet,
 ) -> Option<f64> {
     let rows = pairs(probes, target, pose, reach, meet);
-    let (mut centre, mut total, mut count) = (DVec3::ZERO, 0.0, 0usize);
+    let (mut centroid, mut count) = (WeightedCentroid::default(), 0usize);
     for (at, _, _, weight) in rows.iter().flatten() {
-        total += weight;
-        centre += (*at - centre) * (weight / total);
+        centroid.add(*weight, *at);
         count += 1;
     }
+    let (centre, total) = (centroid.point, centroid.total);
     if count < SIZE_PAIRS {
         return None;
     }
@@ -330,11 +330,16 @@ pub(super) fn combine_readings(
     );
     if near > 0.0 {
         evidence.orientation_fraction = Metric::Measured(shared / near);
+    } else {
+        evidence.orientation_fraction = Metric::Missing(MissingReason::NoSupport);
     }
     if shared > 0.0 {
         evidence.inlier_ratio = Metric::Measured((forward.seated + backward.seated) / shared);
         evidence.reciprocal_fraction =
             Metric::Measured(common / forward.common.max(backward.common));
+    } else {
+        evidence.inlier_ratio = Metric::Missing(MissingReason::NoSupport);
+        evidence.reciprocal_fraction = Metric::Missing(MissingReason::NoSupport);
     }
     let rms =
         |trained: bool| residual_summary(both().filter(|s| s.trained == trained)).map(|s| s.rms);
