@@ -568,10 +568,6 @@ struct AvailableChoices<'a> {
     skipped_version: &'a mut Option<String>,
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one window is laid out and painted in reading order"
-)]
 /// The folded "what is new" row; returns whether the notes are showing.
 fn release_notes_open(ui: &mut egui::Ui, label: &str) -> bool {
     let id = egui::Id::new("occluview-update-notes-open");
@@ -583,6 +579,10 @@ fn release_notes_open(ui: &mut egui::Ui, label: &str) -> bool {
     open
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one window is laid out and painted in reading order"
+)]
 fn draw_available(
     ui: &mut egui::Ui,
     locale: &LocaleManager,
