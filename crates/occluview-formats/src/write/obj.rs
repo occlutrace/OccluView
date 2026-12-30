@@ -36,15 +36,12 @@ pub(super) fn write_mesh<W: Write>(
     for (index, vertex) in mesh.vertices().iter().enumerate() {
         if write_colors {
             let color = baked.as_ref().map_or(vertex.color, |baked| baked[index]);
+            let [red, green, blue, _] = color.map(|channel| f64::from(channel) / 255.0);
+            // Always with a decimal point: readers take a bare `1` for a byte.
             writeln!(
                 writer,
-                "v {} {} {} {} {} {}",
-                vertex.position[0],
-                vertex.position[1],
-                vertex.position[2],
-                color[0],
-                color[1],
-                color[2],
+                "v {} {} {} {red:.6} {green:.6} {blue:.6}",
+                vertex.position[0], vertex.position[1], vertex.position[2],
             )?;
         } else {
             writeln!(

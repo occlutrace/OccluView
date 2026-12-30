@@ -59,6 +59,9 @@ verification in Explorer.
 
 ### Fixed
 
+- OBJ export writes vertex colors as 0 to 1, as other programs expect. OBJ files saved by earlier
+  versions still open with their colors, and an OBJ whose colors are whole zeros and ones is no
+  longer nearly black.
 - PLY colors stored as floats or as 16-bit integers are read in their own range. Floats used to be
   dropped, and 16-bit values above 255 turned white.
 - A PLY that names its face list `vertex_index` opens.

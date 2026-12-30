@@ -4,13 +4,14 @@ use std::cmp::Ordering;
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
+use occluview_formats::obj::color::ColorChannels;
 use occluview_formats::{FormatError, triangulate_polygon};
 
 use super::cluster::{
     CLUSTER_GRID_CELLS, FAST_POINT_CLOUD_TARGET, ROBUST_BOUNDS_SAMPLE_LIMIT, RobustBoundsSampler,
     SurfaceGridCluster, sample_stride,
 };
-use super::{parse_color_channel, push_finite_point};
+use super::push_finite_point;
 
 /// Read an OBJ surrogate: welded triangles when the file has faces, else sampled points.
 /// `Err(Deferred)` leaves the file to the canonical reader.
@@ -28,7 +29,11 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
     let body = text.trim_start_matches('\u{feff}');
     let bom_len = text.len() - body.len();
     let raw_body = &bytes[bom_len..];
-    let source_vertices = read_obj_vertices(body, raw_body, bom_len)?;
+    let mut colors = ColorChannels::default();
+    let mut source_vertices = read_obj_vertices(body, raw_body, bom_len, &mut colors)?;
+    if let Some(mut unit_colors) = colors.second_pass() {
+        source_vertices = read_obj_vertices(body, raw_body, bom_len, &mut unit_colors)?;
+    }
 
     if face_records == 0 {
         return sampled_obj_point_cloud(&source_vertices);
@@ -54,6 +59,7 @@ fn read_obj_vertices(
     body: &str,
     raw_body: &[u8],
     bom_len: usize,
+    colors: &mut ColorChannels,
 ) -> Result<Vec<Vertex>, FormatError> {
     let mut source_vertices = Vec::new();
     let mut cursor = bom_len;
@@ -69,7 +75,7 @@ fn read_obj_vertices(
         if tag != "v" {
             continue;
         }
-        let vertex = obj_vertex_from_tokens(&mut tokens).ok_or(FormatError::Malformed {
+        let vertex = obj_vertex_from_tokens(&mut tokens, colors).ok_or(FormatError::Malformed {
             format: "OBJ",
             offset: line_offset,
             reason: "malformed vertex line".to_string(),
@@ -215,7 +221,10 @@ fn sampled_obj_point_cloud(source_vertices: &[Vertex]) -> Result<Mesh, FormatErr
     builder.build_for_preview().map_err(FormatError::Core)
 }
 
-fn obj_vertex_from_tokens<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> Option<Vertex> {
+fn obj_vertex_from_tokens<'a>(
+    tokens: &mut impl Iterator<Item = &'a str>,
+    colors: &mut ColorChannels,
+) -> Option<Vertex> {
     let x = tokens.next()?.parse::<f32>().ok()?;
     let y = tokens.next()?.parse::<f32>().ok()?;
     let z = tokens.next()?.parse::<f32>().ok()?;
@@ -224,12 +233,7 @@ fn obj_vertex_from_tokens<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> Opt
     let g = tokens.next();
     let b = tokens.next();
     if let (Some(r), Some(g), Some(b)) = (r, g, b) {
-        vertex = vertex.with_color([
-            parse_color_channel(r)?,
-            parse_color_channel(g)?,
-            parse_color_channel(b)?,
-            255,
-        ]);
+        vertex = vertex.with_color([colors.read(r)?, colors.read(g)?, colors.read(b)?, 255]);
     }
     Some(vertex)
 }
