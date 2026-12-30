@@ -1,4 +1,4 @@
-//! PLY binary reader for little- and big-endian files; unknown elements are refused.
+//! PLY binary reader for little- and big-endian files; unknown scalar elements are skipped.
 #![expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -209,13 +209,7 @@ fn read_endian(
         match element.name.as_str() {
             "vertex" => read_vertices(&mut cursor, element, &mut builder, parsed.flip_uv_v)?,
             "face" => read_faces(&mut cursor, element, &mut builder, &mut faces)?,
-            _ => {
-                return Err(FormatError::Malformed {
-                    format: "PLY (binary)",
-                    offset: cursor.pos,
-                    reason: "cannot skip unknown binary element".to_string(),
-                });
-            }
+            _ => skip_element(&mut cursor, element)?,
         }
     }
     faces.finish(&mut builder)?;
@@ -230,6 +224,26 @@ fn read_endian(
     faces.apply(&mut builder);
 
     shading.build(builder).map_err(FormatError::Core)
+}
+
+/// Step over the rows of an element this reader does not know. An element with a list is
+/// refused, as in ASCII: it can hold the surface itself, like triangle strips.
+fn skip_element(cursor: &mut Cursor<'_>, element: &Element) -> Result<(), FormatError> {
+    let mut row_bytes = 0;
+    for property in &element.properties {
+        match property {
+            Property::Scalar { ty, .. } => row_bytes += ty.byte_size(),
+            Property::List { .. } => {
+                return Err(FormatError::Malformed {
+                    format: "PLY (binary)",
+                    offset: cursor.pos,
+                    reason: "cannot skip unknown list element".to_string(),
+                });
+            }
+        }
+    }
+    cursor.take(element.count.saturating_mul(row_bytes))?;
+    Ok(())
 }
 
 fn read_vertices(

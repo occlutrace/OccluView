@@ -113,9 +113,10 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// `COLOR_0` as `Vec<[u8; 4]>`; only `FLOAT` and `UNSIGNED_BYTE` components are
-/// accepted. FLOAT components are clamped to `0..=1` and scaled by 255, UBYTE
-/// components are copied, a missing alpha is 255, and `normalized` is ignored.
+/// `COLOR_0` as `Vec<[u8; 4]>` from `FLOAT`, `UNSIGNED_BYTE` or normalized `UNSIGNED_SHORT`
+/// components. FLOAT components are clamped to `0..=1` and scaled by 255, UBYTE components are
+/// copied whatever `normalized` says, USHORT components are rounded from `0..=65535` to
+/// `0..=255`, and a missing alpha is 255.
 pub(super) fn read_color(
     doc: &schema::Document,
     acc_idx: usize,
@@ -170,8 +171,25 @@ pub(super) fn read_color(
             }
             Ok(out)
         }
+        5123 => {
+            if acc.normalized != Some(true) {
+                return Err(malformed("UNSIGNED_SHORT COLOR_0 must be normalized"));
+            }
+            let bytes = read_accessor_elements(doc, acc, comp_per_elem * 2, bin_chunk)?;
+            Ok(bytes
+                .chunks_exact(comp_per_elem * 2)
+                .map(|element| {
+                    let mut color = [255; 4];
+                    for (channel, pair) in color.iter_mut().zip(element.as_chunks::<2>().0) {
+                        let value = (u32::from(u16::from_le_bytes(*pair)) * 255 + 32_767) / 65_535;
+                        *channel = u8::try_from(value).unwrap_or(u8::MAX);
+                    }
+                    color
+                })
+                .collect())
+        }
         _ => Err(malformed(
-            "COLOR_0 component_type not supported (FLOAT or UNSIGNED_BYTE only)",
+            "COLOR_0 component_type not supported (FLOAT, UNSIGNED_BYTE or UNSIGNED_SHORT only)",
         )),
     }
 }

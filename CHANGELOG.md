@@ -210,6 +210,8 @@ verification in Explorer.
 - Undo and Redo of a mesh edit keep the visibility, color and opacity set after the edit.
 - Repair of a GLB layer whose units are not confirmed is refused until the layer menu says
   millimeters or meters. It used to join points up to 1000 times too far apart.
+- An OFF that states its edge count opens, a binary PLY with an extra element of plain values opens
+  as the ASCII one does, and a GLB with 16-bit vertex colors opens.
 
 ### Removed
 

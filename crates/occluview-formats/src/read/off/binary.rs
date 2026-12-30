@@ -104,14 +104,8 @@ fn parse_binary_header(bytes: &[u8]) -> Result<(usize, usize, usize), FormatErro
     let mut cur = cursor_start;
     let v_count = read_count(bytes, &mut cur)?;
     let f_count = read_count(bytes, &mut cur)?;
-    let edge_count = read_i32_be(bytes, &mut cur)?;
-    if edge_count > 0 {
-        return Err(FormatError::Malformed {
-            format: "OFF (binary)",
-            offset: cur - 4,
-            reason: "edge records are not supported; expected an edge count of 0".to_string(),
-        });
-    }
+    // The edge count is only a statistic: OFF has no edge records.
+    let _ = read_i32_be(bytes, &mut cur)?;
     Ok((v_count, f_count, cur))
 }
 

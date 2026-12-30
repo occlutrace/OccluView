@@ -202,16 +202,83 @@ fn binary_data_after_the_declared_elements_is_refused() {
     );
 }
 
+/// A triangle with a scalar-only element before, between and after the vertices and faces.
+fn triangle_among_extra_elements(big_endian: bool) -> Vec<u8> {
+    let format = if big_endian { "big" } else { "little" };
+    let mut bytes = format!(
+        "ply\nformat binary_{format}_endian 1.0\n\
+         element camera 1\nproperty double view\nproperty uchar id\n\
+         element vertex 3\nproperty float x\nproperty float y\nproperty float z\n\
+         element material 0\nproperty int shine\n\
+         element edge 2\nproperty int vertex1\nproperty int vertex2\nproperty ushort crease\n\
+         element face 1\nproperty list uchar int vertex_indices\n\
+         element label 1\nproperty float weight\nend_header\n"
+    )
+    .into_bytes();
+    let push4 = |bytes: &mut Vec<u8>, value: u32| {
+        bytes.extend_from_slice(&if big_endian {
+            value.to_be_bytes()
+        } else {
+            value.to_le_bytes()
+        });
+    };
+    bytes.extend_from_slice(&[7; 9]);
+    for coordinate in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        push4(&mut bytes, coordinate.to_bits());
+    }
+    bytes.extend_from_slice(&[9; 2 * 10]);
+    bytes.push(3);
+    for index in [0, 1, 2] {
+        push4(&mut bytes, index);
+    }
+    push4(&mut bytes, f32::NAN.to_bits());
+    bytes
+}
+
 #[test]
-fn a_binary_unknown_element_is_refused() {
-    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nelement edge 1\nproperty float weight\nend_header\n".to_vec();
-    bytes.extend_from_slice(&[0_u8; 12]);
+fn binary_elements_other_than_vertices_and_faces_are_skipped() {
+    for big_endian in [false, true] {
+        let mesh = crate::ply::read(&triangle_among_extra_elements(big_endian))
+            .expect("extra elements carry no surface");
+        assert_eq!(mesh.indices(), &[0, 1, 2]);
+        assert_eq!(mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
+        assert_eq!(mesh.vertices()[2].position, [0.0, 1.0, 0.0]);
+    }
+}
+
+#[test]
+fn a_truncated_or_oversized_extra_element_is_refused() {
+    let mut bytes = triangle_among_extra_elements(false);
+    bytes.truncate(bytes.len() - 1);
+    assert!(matches!(
+        crate::ply::read(&bytes),
+        Err(FormatError::Truncated { .. })
+    ));
+
+    let header = format!(
+        "ply\nformat binary_little_endian 1.0\nelement edge {}\nproperty double weight\n\
+         element vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n",
+        usize::MAX
+    );
+    let mut bytes = header.into_bytes();
+    bytes.extend_from_slice(&[0; 12]);
+    let parsed = header::parse(&bytes).expect("header");
+    assert!(matches!(
+        read_le(&parsed),
+        Err(FormatError::Truncated { .. })
+    ));
+}
+
+#[test]
+fn an_extra_element_with_a_list_is_refused_since_it_may_hold_surface() {
+    // Triangle strips are a list element: skipping them would open the file without its faces.
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nelement tristrips 1\nproperty list int int vertex_indices\nend_header\n".to_vec();
+    bytes.extend_from_slice(&[0; 16]);
 
     let parsed = header::parse(&bytes).expect("header");
-    let error = read_le(&parsed).expect_err("an unknown binary element is refused");
-
+    let error = read_le(&parsed).expect_err("a list element is refused, as in ASCII");
     assert!(
-        error.to_string().contains("unknown binary element"),
+        error.to_string().contains("unknown list element"),
         "unexpected refusal: {error}"
     );
 }

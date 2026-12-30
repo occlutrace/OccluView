@@ -72,11 +72,35 @@ fn accepts_an_unknown_edge_count() {
 }
 
 #[test]
-fn ascii_edge_records_are_rejected_like_binary_off() {
-    let text = b"OFF\n3 1 1\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
-    let error = read(text).expect_err("positive ASCII edge counts are unsupported");
-    assert!(matches!(error, FormatError::Malformed { .. }), "{error}");
-    assert!(error.to_string().contains("edge"), "{error}");
+fn a_declared_edge_count_does_not_stop_the_file_from_opening() {
+    // The usual OFF cube header names its 12 edges; the format has no edge records.
+    let text = b"OFF\n8 6 12\n\
+        0 0 0\n1 0 0\n1 1 0\n0 1 0\n0 0 1\n1 0 1\n1 1 1\n0 1 1\n\
+        4 0 3 2 1\n4 4 5 6 7\n4 0 1 5 4\n4 1 2 6 5\n4 2 3 7 6\n4 3 0 4 7\n";
+    let mesh = read(text).expect("OFF cube");
+    assert_eq!(mesh.vertices().len(), 8);
+    assert_eq!(mesh.triangle_count(), 12);
+    assert_eq!(mesh.vertices()[6].position, [1.0, 1.0, 1.0]);
+
+    let mut bytes = b"OFF BINARY\n".to_vec();
+    for count in [3_i32, 1, 3] {
+        bytes.extend_from_slice(&count.to_be_bytes());
+    }
+    for coordinate in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&coordinate.to_be_bytes());
+    }
+    for index in [3_i32, 0, 1, 2, 0] {
+        bytes.extend_from_slice(&index.to_be_bytes());
+    }
+    let mesh = read(&bytes).expect("binary OFF triangle");
+    assert_eq!(mesh.indices(), &[0, 1, 2]);
+}
+
+#[test]
+fn data_after_the_faces_is_refused_whatever_the_edge_count_says() {
+    let text = b"OFF\n3 1 1\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n2 0 1\n";
+    let error = read(text).expect_err("a row after the last face");
+    assert!(error.to_string().contains("data remains"), "{error}");
 }
 
 #[test]
@@ -341,7 +365,7 @@ fn binary_vertex_count_bomb_errors_without_aborting() {
 }
 
 #[test]
-fn binary_off_with_edge_records_is_rejected_with_a_clear_reason() {
+fn binary_off_with_records_after_its_faces_is_rejected() {
     let mut bytes = b"OFF BINARY\n".to_vec();
     for count in [3_i32, 1, 1] {
         bytes.extend_from_slice(&count.to_be_bytes());
@@ -358,7 +382,7 @@ fn binary_off_with_edge_records_is_rejected_with_a_clear_reason() {
     }
     assert!(matches!(
         read(&bytes),
-        Err(FormatError::Malformed { reason, .. }) if reason.contains("edge")
+        Err(FormatError::Malformed { reason, .. }) if reason.contains("data remains")
     ));
 }
 
