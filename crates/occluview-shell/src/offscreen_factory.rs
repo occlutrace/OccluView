@@ -102,11 +102,15 @@ pub(crate) fn prewarm_shared_shell_offscreen() {
     drop(shared_shell_offscreen());
 }
 
+/// Longest wait for the shared slot when retiring a renderer. It is held for long only while a
+/// renderer is being created, and then there is none to retire.
+const DISCARD_WAIT: Duration = Duration::from_millis(250);
+
 /// Retire the shared renderer after a failed render; a concurrent replacement is kept.
 pub(crate) fn discard_shared_shell_offscreen(sick: &Arc<Offscreen>) {
-    let mut slot = shared_shell_offscreen_slot()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Ok(mut slot) = lock_by(shared_shell_offscreen_slot(), Instant::now() + DISCARD_WAIT) else {
+        return;
+    };
     if slot
         .as_ref()
         .is_some_and(|current| Arc::ptr_eq(current, sick))

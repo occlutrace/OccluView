@@ -1,5 +1,6 @@
 //! Batched file reading with parallel parsing and memory admission.
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use rayon::prelude::*;
@@ -97,7 +98,12 @@ fn read_files_internal(
         IMPORT_BATCH_BUDGET_BYTES,
         IMPORT_PARALLELISM,
     );
-    for batch in one_by_one_when_oversized(batches, paths, retained_scene_bytes) {
+    let mut pending = VecDeque::from(one_by_one_when_oversized(
+        batches,
+        paths,
+        retained_scene_bytes,
+    ));
+    while let Some(batch) = pending.pop_front() {
         let current_scene_bytes =
             retained_scene_bytes.saturating_add(scene.estimated_memory_bytes());
         if current_scene_bytes > scene_import_memory_budget_bytes() {
@@ -119,8 +125,20 @@ fn read_files_internal(
             scene.add(SceneMesh::new(mesh).with_import_units(policy_for(FormatKind::Stl)));
             continue;
         }
-        let inputs = read_batch_inputs(batch_paths, current_scene_bytes)?;
-        let admitted = admit_batch(inputs, current_scene_bytes)?;
+        let admitted = match read_batch_inputs(batch_paths, current_scene_bytes)
+            .and_then(|inputs| admit_batch(inputs, current_scene_bytes))
+        {
+            Ok(admitted) => admitted,
+            // Too much to hold at once is not too much to open: read one file at a time, as
+            // separate opens would, so a later large file can be read welded.
+            Err((_, FormatError::MemoryBudgetExceeded { .. })) if batch.len() > 1 => {
+                for index in batch.rev() {
+                    pending.push_front(index..index + 1);
+                }
+                continue;
+            }
+            Err(refused) => return Err(refused),
+        };
         let meshes = parse_batch(admitted);
         for result in meshes {
             let loaded = result?;

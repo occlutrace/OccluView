@@ -6,6 +6,7 @@ use occluview_core::{CoreError, Mesh, Scene, SceneMesh, SceneMeshId};
 use occluview_formats::scene_import_memory_budget_bytes;
 use occluview_mesh_edit::{FaceSelection, MeshEditReport, selected_connected_components_in_mesh};
 
+use crate::app::layer_export::has_unconfirmed_units;
 use crate::edit_mode::{EditModeCommand, EditModeController, EditSessionToken};
 use crate::layer_actions::{
     LayerContextAction, LayerContextApply, clone_layer_with_mesh, next_layer_tint,
@@ -47,6 +48,8 @@ pub(super) enum SelectionBatchRefusal {
     TextureBudget(SceneMeshId, usize),
     HistoryBudget,
     Busy,
+    /// Close Holes on a layer whose size is still a guess.
+    UnconfirmedUnits(SceneMeshId),
 }
 
 impl SelectionBatchOutcome {
@@ -386,6 +389,11 @@ fn apply_visible_close_holes(
         if selection.len() != source.mesh.triangle_count() {
             return Ok(SelectionBatchOutcome::refused(
                 SelectionBatchRefusal::StaleSelection,
+            ));
+        }
+        if has_unconfirmed_units(source) {
+            return Ok(SelectionBatchOutcome::refused(
+                SelectionBatchRefusal::UnconfirmedUnits(layer_id),
             ));
         }
         let repaired = close_holes_in_mesh(

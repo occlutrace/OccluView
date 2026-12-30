@@ -11,6 +11,7 @@ use occluview_mesh_edit::{
 };
 
 use crate::app::SceneContext;
+use crate::app::layer_export::has_unconfirmed_units;
 use crate::edit_mode::EditModeCommand;
 use crate::i18n::{LocaleManager, message_id};
 use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
@@ -42,6 +43,14 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
     let Some(command) = edit_command_for_layer_action(request.action) else {
         return LayerContextApply::default();
     };
+    // Hole limits are millimeters, so a layer whose size is still a guess is refused.
+    if request.action == LayerContextAction::CloseHoles && has_unconfirmed_units(entry) {
+        app.scene_ui.status_message = Some(app.ui.locale.tr_with(
+            message_id!("repair-units-unconfirmed"),
+            &[("layer", &layer_label)],
+        ));
+        return LayerContextApply::default();
+    }
 
     // Close Holes fills around the marked faces; Invert Normals flips the whole layer.
     let selection = if request.action == LayerContextAction::CloseHoles {

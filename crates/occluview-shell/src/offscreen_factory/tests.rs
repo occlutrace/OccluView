@@ -1,7 +1,10 @@
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
-use super::{answer_by, discard_shared_shell_offscreen, lock_by, shared_shell_offscreen};
+use super::{
+    answer_by, discard_shared_shell_offscreen, lock_by, shared_shell_offscreen,
+    shared_shell_offscreen_slot,
+};
 use crate::ShellError;
 
 #[test]
@@ -56,4 +59,29 @@ fn a_renderer_that_does_not_answer_is_given_up_at_the_deadline() {
     assert!(answer.is_err(), "the job takes forty times the wait");
     let later = Instant::now() + Duration::from_secs(20);
     assert_eq!(answer_by(later, || Ok(7)).expect("an answer in time"), 7);
+}
+
+#[test]
+fn retiring_a_renderer_does_not_wait_for_a_held_slot() {
+    let _guard = occluview_core::test_support::acquire_render_test_guard("shell");
+    let renderer = shared_shell_offscreen().expect("renderer");
+    let (held, is_held) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    let holder = std::thread::spawn(move || {
+        let _slot = shared_shell_offscreen_slot()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        held.send(()).expect("test thread waits");
+        // Bounded, so that a wait without a deadline fails instead of hanging.
+        released.recv_timeout(Duration::from_secs(3)).is_ok()
+    });
+    is_held.recv().expect("holder runs");
+
+    discard_shared_shell_offscreen(&renderer);
+    let _holder_may_be_gone = release.send(());
+
+    assert!(
+        holder.join().expect("holder ends"),
+        "retiring the renderer waited until the slot was let go"
+    );
 }

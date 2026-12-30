@@ -189,14 +189,18 @@ In the CLI, `convert` and `close-holes` take `--units mm|m` to settle an ambiguo
 glTF, refuse that file without the flag, and store confirmed meters as millimeters.
 
 Import memory is bounded before parsing. `MAX_IMPORT_BYTES` caps one file at
-1 GiB, `IMPORT_BATCH_BUDGET_BYTES` groups files into batches of up to 512 MiB of
-file bytes (a batch always takes its first file, so a larger file loads alone),
-and `IMPORT_PARALLELISM` limits concurrent imports. Companion textures for PLY
+1 GiB. A binary STL that is too large, on disk or in memory, to load as a
+triangle soup is read in pieces and welded on the way, up to 3 GiB.
+`IMPORT_BATCH_BUDGET_BYTES` groups files into batches of up to 512 MiB of file
+bytes (a batch always takes its first file, so a larger file loads alone), and
+`IMPORT_PARALLELISM` limits how many are parsed at once. A batch that does not
+fit in memory together is read one file at a time. Companion textures for PLY
 and OBJ are located beside the source file and attached after the mesh loads.
 
-The workspace and the import being read share `SCENE_IMPORT_MEMORY_BUDGET_BYTES`
-(2 GiB). While a file replaces a loaded scene, that scene is still in memory; up
-to half the budget of it is allowed on top, so the peak stays within 3 GiB.
+The workspace and the import being read share the budget returned by
+`scene_import_memory_budget_bytes`: half of the computer's memory, from 2 GiB to
+8 GiB, and 2 GiB when the size cannot be read. While a file replaces a loaded
+scene, that scene is still in memory; up to 1 GiB of it is allowed on top.
 
 The export side lives under `write/` and produces binary STL, binary
 little-endian PLY, and OBJ; `glb_writer` builds a textured GLB in memory for the
