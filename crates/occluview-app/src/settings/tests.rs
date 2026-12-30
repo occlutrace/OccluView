@@ -193,3 +193,23 @@ fn enabling_folder_memory_captures_the_current_session_folder() {
     assert!(!settings.remember_export_dir);
     assert!(settings.last_export_dir.is_none());
 }
+
+#[cfg(unix)]
+#[test]
+fn saving_does_not_write_through_a_symlinked_temp_file() -> Result<()> {
+    let root =
+        std::env::temp_dir().join(format!("occluview-settings-symlink-{}", std::process::id()));
+    drop(std::fs::remove_dir_all(&root));
+    std::fs::create_dir_all(&root)?;
+    let path = root.join("settings.json");
+    let victim = root.join("victim.txt");
+    std::fs::write(&victim, "keep me")?;
+    std::os::unix::fs::symlink(&victim, path.with_extension("json.tmp"))?;
+
+    Settings::default().save_to(&path)?;
+
+    assert_eq!(std::fs::read_to_string(&victim)?, "keep me");
+    assert!(!std::fs::symlink_metadata(&path)?.file_type().is_symlink());
+    std::fs::remove_dir_all(&root)?;
+    Ok(())
+}

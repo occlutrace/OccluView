@@ -116,7 +116,7 @@ pub(crate) fn save_recent_files(recent_files: &RecentFiles, may_write_recent: bo
 
 fn write_recent_files(path: &Path, stored: &str) -> std::io::Result<()> {
     let temporary = path.with_extension("txt.tmp");
-    if let Err(error) = write_temporary_recent_files(&temporary, stored) {
+    if let Err(error) = write_fresh_file(&temporary, stored.as_bytes()) {
         occluview_formats::remove_best_effort(&temporary);
         return Err(error);
     }
@@ -127,13 +127,14 @@ fn write_recent_files(path: &Path, stored: &str) -> std::io::Result<()> {
     Ok(())
 }
 
-fn write_temporary_recent_files(path: &Path, stored: &str) -> std::io::Result<()> {
+/// Write and flush `bytes` to a new file at `path`, never through a link left there.
+pub(crate) fn write_fresh_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     occluview_formats::remove_best_effort(path);
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(path)?;
-    file.write_all(stored.as_bytes())?;
+    file.write_all(bytes)?;
     file.sync_all()?;
     Ok(())
 }

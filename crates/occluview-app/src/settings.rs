@@ -1,6 +1,5 @@
 //! Persisted viewer preferences: schema, defaults, legacy migration, loading, and atomic save.
 
-use std::io::Write as _;
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -350,9 +349,9 @@ impl Settings {
 
         let bytes = serde_json::to_vec_pretty(self).context("could not serialize settings")?;
         let temporary = path.with_extension("json.tmp");
-        if let Err(error) = write_temporary_settings(&temporary, &bytes) {
+        if let Err(error) = crate::files::write_fresh_file(&temporary, &bytes) {
             occluview_formats::remove_best_effort(&temporary);
-            return Err(error);
+            return Err(error).context("could not write settings file");
         }
 
         if let Err(error) = std::fs::rename(&temporary, path) {
@@ -361,14 +360,6 @@ impl Settings {
         }
         Ok(())
     }
-}
-
-fn write_temporary_settings(path: &Path, bytes: &[u8]) -> Result<()> {
-    let mut file = std::fs::File::create(path).context("could not create settings file")?;
-    file.write_all(bytes)
-        .context("could not write settings file")?;
-    file.sync_all().context("could not flush settings file")?;
-    Ok(())
 }
 
 #[derive(Debug, Default)]
