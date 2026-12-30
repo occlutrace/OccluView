@@ -22,6 +22,7 @@ update-current-version = You are on { $version }.
 update-download = Download update
 update-open-release = Open release page
 update-later = Later
+update-notes = What’s new
 update-skip = Skip this version
 update-skip-tooltip = Do not offer this version again; the next release will be offered
 update-downloading = Downloading OccluView { $version }

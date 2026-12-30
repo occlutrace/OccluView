@@ -23,6 +23,7 @@ update-current-version = Você está na { $version }.
 update-download = Baixar atualização
 update-open-release = Abrir a página da versão
 update-later = Depois
+update-notes = Novidades
 update-skip = Pular esta versão
 update-skip-tooltip = Não oferecer mais esta versão; a próxima será oferecida
 update-downloading = Baixando o OccluView { $version }

@@ -44,6 +44,9 @@ fn gibibytes(bytes: u64) -> f64 {
     bytes as f64 / BYTES_PER_GIBIBYTE
 }
 
+/// File names the failure window lists before it counts the rest.
+const LISTED_FILE_NAMES: usize = 3;
+
 /// Localized GiB summary for a file above the import limit.
 fn too_large_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> Option<String> {
     let occluview_formats::FormatError::TooLarge { bytes, limit } =
@@ -73,7 +76,12 @@ pub(super) fn load_error_dialog(
         LoadAction::Add => crate::i18n::message_id!("error-add-title"),
         LoadAction::Open => crate::i18n::message_id!("error-open-title"),
     });
-    let summary = load_failure_summary(locale, action, error);
+    // The window names the file; the reader's own words wait under the details.
+    // A size refusal keeps its sentence, because it says what to do next.
+    let summary = memory_budget_summary(locale, error)
+        .or_else(|| too_large_summary(locale, error))
+        .or_else(|| file_names(paths))
+        .unwrap_or_else(|| load_failure_summary(locale, action, error));
     let files = paths
         .iter()
         .map(|path| path.display().to_string())
@@ -90,6 +98,21 @@ pub(super) fn load_error_dialog(
         ),
         action: AppErrorAction::None,
     }
+}
+
+/// The first few file names, one per line, with a count of the rest.
+fn file_names(paths: &[PathBuf]) -> Option<String> {
+    let mut names: Vec<String> = paths
+        .iter()
+        .filter_map(|path| path.file_name())
+        .map(|name| name.to_string_lossy().into_owned())
+        .collect();
+    if names.len() > LISTED_FILE_NAMES {
+        let rest = names.len() - LISTED_FILE_NAMES;
+        names.truncate(LISTED_FILE_NAMES);
+        names.push(format!("+{rest}"));
+    }
+    (!names.is_empty()).then(|| names.join("\n"))
 }
 
 /// Replace identifying file paths in a load failure before it reaches the crash log.
