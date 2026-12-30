@@ -5,8 +5,8 @@ use glam::{DAffine3, DVec3};
 use occluview_align::{
     AlignmentInput, CancelFlag, DeviationMap, DeviationStats, FitBounds, FitRejection, MAX_PAIRS,
     MeshInput, Observability, SearchControl, Soup, SurfaceIndex, bounds_of, deviation,
-    deviation_colors, deviation_stats, display_map_cancellable, fit_pairs, observability,
-    search_alignment,
+    deviation_colors, deviation_stats, deviation_stats_by_corner, display_map_cancellable,
+    fit_pairs, observability, observability_by_corner, search_alignment,
 };
 use occluview_geometry::surface::{BuildOutcome, GeometryControl};
 
@@ -71,7 +71,12 @@ fn measure(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
             rejection: AlignFailure::MeasurementUnavailable,
         };
     }
-    let seen = observability(moving, index, job.pose, &job.settings.deviation(), cancel);
+    let observe = if job.moving_welded {
+        observability_by_corner
+    } else {
+        observability
+    };
+    let seen = observe(moving, index, job.pose, &job.settings.deviation(), cancel);
     if cancel.is_cancelled() {
         return AlignOutcome::Failed {
             rejection: AlignFailure::MeasurementUnavailable,
@@ -104,7 +109,11 @@ fn recolor(job: &AlignJob, cached: &mut WorkerCache) -> AlignOutcome {
     let stats = match cached.summary {
         Some((key, at, stats)) if key == job.measure_key && at == tolerance => stats,
         _ => {
-            let stats = deviation_stats(map, job.settings.tolerance_mm);
+            let stats = if job.moving_welded {
+                deviation_stats_by_corner(map, &job.moving_indices, job.settings.tolerance_mm)
+            } else {
+                deviation_stats(map, job.settings.tolerance_mm)
+            };
             cached.summary = Some((job.measure_key, tolerance, stats));
             stats
         }

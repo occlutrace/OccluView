@@ -92,6 +92,8 @@ pub struct AlignJob {
     pub moving_positions: Arc<Vec<f32>>,
     /// Triangle indices of the moving mesh.
     pub moving_indices: Arc<Vec<u32>>,
+    /// The moving mesh was read welded: sample and weigh it by corners.
+    pub moving_welded: bool,
     /// Flat xyz positions of the fixed mesh in world millimeters.
     pub fixed_world_positions: Arc<Vec<f32>>,
     /// Triangle indices of the fixed mesh.

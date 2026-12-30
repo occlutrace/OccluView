@@ -193,6 +193,7 @@ fn measure_job_for(
         kind: AlignJobKind::Measure,
         moving_positions: Arc::new(moving_positions),
         moving_indices: Arc::new(moving_indices),
+        moving_welded: false,
         fixed_world_positions: Arc::new(fixed_world_positions),
         fixed_indices: Arc::new(fixed_indices),
         measure_key,

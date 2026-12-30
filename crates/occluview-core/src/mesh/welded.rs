@@ -10,8 +10,8 @@ use occluview_geometry::{average_duplicate_normal_group, facet_normal};
 use rayon::prelude::*;
 
 use super::{
-    Mesh, MeshKind, Vertex, VertexSummary, next_mesh_geometry_id, next_mesh_topology_id,
-    principal_axis,
+    Mesh, MeshKind, SampleUnit, Vertex, VertexSummary, next_mesh_geometry_id,
+    next_mesh_topology_id, principal_axis,
 };
 use crate::error::CoreError;
 
@@ -71,8 +71,9 @@ impl Mesh {
             });
         }
         repair_facet_normals(&positions, &corners, &mut normals);
-        let vertices = join_shared_positions(&positions, &mut corners, &normals);
+        let mut vertices = join_shared_positions(&positions, &mut corners, &normals);
         drop((positions, normals));
+        number_by_first_corner(&mut vertices, &mut corners);
 
         let summary = VertexSummary::of(&vertices);
         // Over the corners, not the vertices: the same sum as over the unwelded soup.
@@ -95,8 +96,31 @@ impl Mesh {
             cached_principal_frame,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
+            sample_unit: SampleUnit::Corner,
             bvh: Arc::new(OnceLock::new()),
         })
+    }
+}
+
+/// Number vertices by their first corner, the order an unwelded soup meets them in. Every
+/// vertex came from a corner, so the numbering is a permutation.
+fn number_by_first_corner(vertices: &mut [Vertex], corners: &mut [u32]) {
+    let mut number_of = vec![u32::MAX; vertices.len()];
+    let mut next = 0_u32;
+    for corner in corners.iter_mut() {
+        let number = &mut number_of[*corner as usize];
+        if *number == u32::MAX {
+            *number = next;
+            next += 1;
+        }
+        *corner = *number;
+    }
+    for at in 0..vertices.len() {
+        while number_of[at] as usize != at {
+            let to = number_of[at] as usize;
+            vertices.swap(at, to);
+            number_of.swap(at, to);
+        }
     }
 }
 

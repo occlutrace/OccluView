@@ -4,7 +4,7 @@ use glam::DVec3;
 
 use occluview_geometry::surface::Soup;
 
-use super::{bounds_of, sample_vertices};
+use super::{bounds_of, sample_corners, sample_vertices};
 
 #[test]
 fn vertex_lookup_rejects_overflowing_indices() {
@@ -200,4 +200,37 @@ fn bounds_of_returns_none_when_every_vertex_is_excluded() {
         mask: Some(&mask),
     };
     assert!(bounds_of(soup).is_none());
+}
+
+#[test]
+fn corners_of_a_welded_mesh_sample_as_the_vertices_of_its_soup() {
+    let (positions, indices) = quad();
+    let welded = Soup {
+        positions: &positions,
+        indices: &indices,
+        mask: None,
+    };
+    let soup_positions: Vec<f32> = indices
+        .iter()
+        .flat_map(|&v| positions[v as usize * 3..v as usize * 3 + 3].to_vec())
+        .collect();
+    let soup_indices: Vec<u32> = (0..6).collect();
+    let soup = Soup {
+        positions: &soup_positions,
+        indices: &soup_indices,
+        mask: None,
+    };
+    for budget in 1..=7 {
+        let at = |soup: Soup<'_>, sample: Vec<u32>| -> Vec<Option<DVec3>> {
+            sample
+                .into_iter()
+                .map(|v| super::vertex_at(soup.positions, v as usize))
+                .collect()
+        };
+        assert_eq!(
+            at(welded, sample_corners(welded, budget)),
+            at(soup, sample_vertices(soup, budget)),
+            "budget {budget}"
+        );
+    }
 }

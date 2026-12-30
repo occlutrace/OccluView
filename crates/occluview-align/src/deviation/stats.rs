@@ -8,15 +8,60 @@ use super::{DeviationMap, DeviationStats, DeviationSummary, MIN_MEASURED, Unmeas
 /// and `summary` is `None` below [`MIN_MEASURED`].
 #[must_use]
 pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats {
-    let mut values: Vec<f64> = map
-        .signed_mm
-        .iter()
-        .zip(&map.validity)
-        .filter(|(value, state)| **state == Validity::Measured && value.is_finite())
-        .map(|(value, _)| f64::from(*value))
+    let unpaired = map.signed_mm.len().saturating_sub(map.validity.len());
+    stats_over(map, 0..map.validity.len(), unpaired, tolerance_mm)
+}
+
+/// [`deviation_stats`] for a welded mesh, weighted as over the unwelded soup of the same
+/// triangles: one entry per corner in `corners`.
+#[must_use]
+pub fn deviation_stats_by_corner(
+    map: &DeviationMap,
+    corners: &[u32],
+    tolerance_mm: f64,
+) -> DeviationStats {
+    let vertices = corners.iter().map(|&vertex| vertex as usize);
+    stats_over(map, vertices, 0, tolerance_mm)
+}
+
+fn stats_over(
+    map: &DeviationMap,
+    vertices: impl Iterator<Item = usize> + Clone,
+    unpaired: usize,
+    tolerance_mm: f64,
+) -> DeviationStats {
+    let finite = |vertex: usize| {
+        map.signed_mm
+            .get(vertex)
+            .copied()
+            .filter(|value| value.is_finite())
+    };
+    let state = |vertex: usize| map.validity.get(vertex).copied();
+    let mut values: Vec<f64> = vertices
+        .clone()
+        .filter(|&vertex| state(vertex) == Some(Validity::Measured))
+        .filter_map(|vertex| finite(vertex).map(f64::from))
         .collect();
     let measured = u32::try_from(values.len()).unwrap_or(u32::MAX);
-    let unmeasured = count_unmeasured(map);
+    let mut unmeasured = vertices.fold(Unmeasured::default(), |mut count, vertex| {
+        match state(vertex) {
+            Some(Validity::Measured) => {
+                if finite(vertex).is_none() {
+                    count.unusable = count.unusable.saturating_add(1);
+                }
+            }
+            Some(Validity::Excluded) => count.excluded = count.excluded.saturating_add(1),
+            Some(Validity::OutOfReach | Validity::BeyondBorder) => {
+                count.out_of_reach = count.out_of_reach.saturating_add(1);
+            }
+            Some(Validity::DegenerateNormal | Validity::NonFinite) | None => {
+                count.unusable = count.unusable.saturating_add(1);
+            }
+        }
+        count
+    });
+    let unpaired = u32::try_from(unpaired).unwrap_or(u32::MAX);
+    unmeasured.unusable = unmeasured.unusable.saturating_add(unpaired);
     if measured < MIN_MEASURED {
         return DeviationStats {
             measured,
@@ -30,37 +75,6 @@ pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats 
         unmeasured,
         summary: Some(summary),
     }
-}
-
-fn count_unmeasured(map: &DeviationMap) -> Unmeasured {
-    let mut count = map.validity.iter().enumerate().fold(
-        Unmeasured::default(),
-        |mut count, (vertex, state)| {
-            match state {
-                Validity::Measured => {
-                    if !map
-                        .signed_mm
-                        .get(vertex)
-                        .is_some_and(|value| value.is_finite())
-                    {
-                        count.unusable = count.unusable.saturating_add(1);
-                    }
-                }
-                Validity::Excluded => count.excluded = count.excluded.saturating_add(1),
-                Validity::OutOfReach | Validity::BeyondBorder => {
-                    count.out_of_reach = count.out_of_reach.saturating_add(1);
-                }
-                Validity::DegenerateNormal | Validity::NonFinite => {
-                    count.unusable = count.unusable.saturating_add(1);
-                }
-            }
-            count
-        },
-    );
-    let unpaired =
-        u32::try_from(map.signed_mm.len().saturating_sub(map.validity.len())).unwrap_or(u32::MAX);
-    count.unusable = count.unusable.saturating_add(unpaired);
-    count
 }
 
 fn summarize_measured(values: &mut [f64], tolerance_mm: f64) -> DeviationSummary {

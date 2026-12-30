@@ -7,7 +7,7 @@ use super::super::test_support::{
 };
 use super::super::{
     DeviationMap, MIN_MEASURED, NO_DATA_COLOR, RampSettings, Unmeasured, Validity,
-    deviation_colors, deviation_stats,
+    deviation_colors, deviation_stats, deviation_stats_by_corner,
 };
 use crate::display_map;
 
@@ -304,4 +304,35 @@ fn unmeasured_total_saturates_at_u32_max() {
         unusable: 1,
     };
     assert_eq!(counts.total(), u32::MAX);
+}
+
+#[test]
+fn a_welded_map_weighed_by_corners_gives_the_soup_statistics() {
+    let corners: Vec<u32> = (0..600_u32)
+        .map(|corner| (corner * 7 + corner / 11) % 97)
+        .collect();
+    let welded = DeviationMap {
+        signed_mm: (0..97_u8).map(|v| f32::from(v) * 0.003 - 0.1).collect(),
+        validity: (0..97)
+            .map(|v| match v % 13 {
+                3 => Validity::Excluded,
+                5 => Validity::OutOfReach,
+                _ => Validity::Measured,
+            })
+            .collect(),
+    };
+    let soup = DeviationMap {
+        signed_mm: corners
+            .iter()
+            .map(|&v| welded.signed_mm[v as usize])
+            .collect(),
+        validity: corners
+            .iter()
+            .map(|&v| welded.validity[v as usize])
+            .collect(),
+    };
+    assert_eq!(
+        deviation_stats_by_corner(&welded, &corners, 0.05),
+        deviation_stats(&soup, 0.05)
+    );
 }

@@ -73,6 +73,13 @@ fn assert_same_as_soup(corners: &[[f32; 3]], normals: &[[f32; 3]]) {
     let welded = Mesh::from_welded_facets(None, facets).expect("welded");
 
     assert!(welded.vertices().len() < soup.vertices().len());
+    // Vertices are numbered as their first corners come.
+    let mut seen = 0;
+    for &index in welded.indices() {
+        assert!(index <= seen, "vertex {index} before {seen}");
+        seen += u32::from(index == seen);
+    }
+    assert!(welded.corners_are_samples() && !soup.corners_are_samples());
     assert_eq!(welded.indices().len(), soup.indices().len());
     for (corner, (&w, &s)) in welded.indices().iter().zip(soup.indices()).enumerate() {
         let (w, s) = (welded.vertices()[w as usize], soup.vertices()[s as usize]);
