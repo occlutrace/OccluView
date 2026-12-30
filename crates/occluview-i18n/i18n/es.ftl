@@ -174,6 +174,13 @@ load-adding = { $count ->
 }
 load-open-failed-start = Falló la apertura: no arranca el cargador
 load-add-failed-start = Falló la adición: no arranca el cargador
+load-reason-incomplete = El archivo está incompleto
+load-reason-damaged = El archivo está dañado
+load-reason-unsupported = Formato no compatible
+load-reason-unsafe = Archivo comprimido no seguro
+load-reason-missing = No se encontró el archivo
+load-reason-denied = Sin permiso para leerlo
+load-reason-unreadable = No se puede leer
 load-loader-failed-summary = No se pudo iniciar el cargador de escena en segundo plano.
 load-file-too-large = El archivo ocupa { $size } GiB, por encima de los { $limit } GiB que se leen de una vez
 load-memory-budget-exceeded = La escena actual y estos archivos necesitan unos { $size } GiB; el límite de importación es { $limit } GiB. Cierra capas o carga menos archivos.
@@ -299,7 +306,7 @@ repair-toast-clean-rims = Malla ya limpia: { $layer }, { $count ->
 }
 repair-toast-clean = Malla ya limpia: { $layer }
 repair-edit-busy = Edición de capa en curso
-repair-units-unconfirmed = Unidades de { $layer } sin confirmar — defínalas en su menú
+repair-units-unconfirmed = Primero defina unidades: { $layer }
 repair-edit-failed-title = No se pudo editar la capa
 repair-edit-failed-summary = No se pudo editar la capa: { $detail }
 edit-locked-status = { $status } (sin deshacer: instantánea demasiado grande)

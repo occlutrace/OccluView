@@ -174,6 +174,13 @@ load-adding = { $count ->
 }
 load-open-failed-start = Échec d’ouverture : chargeur non démarré
 load-add-failed-start = Échec d’ajout : chargeur non démarré
+load-reason-incomplete = Le fichier est incomplet
+load-reason-damaged = Le fichier est endommagé
+load-reason-unsupported = Format non pris en charge
+load-reason-unsafe = L’archive n’est pas sûre
+load-reason-missing = Fichier introuvable
+load-reason-denied = Lecture non autorisée
+load-reason-unreadable = Le fichier est illisible
 load-loader-failed-summary = Le chargeur de scène n’a pas pu démarrer.
 load-file-too-large = Le fichier fait { $size } GiB, au-delà des { $limit } GiB lus d’un seul tenant
 load-memory-budget-exceeded = La scène actuelle et ces fichiers nécessitent environ { $size } GiB ; la limite d’importation est de { $limit } GiB. Fermez des calques ou chargez moins de fichiers.
@@ -299,7 +306,7 @@ repair-toast-clean-rims = Maillage déjà propre : { $layer }, { $count ->
 }
 repair-toast-clean = Maillage déjà propre : { $layer }
 repair-edit-busy = Édition de calque en cours
-repair-units-unconfirmed = Unités de { $layer } non confirmées — à définir dans son menu
+repair-units-unconfirmed = Définissez d’abord les unités : { $layer }
 repair-edit-failed-title = Édition du calque impossible
 repair-edit-failed-summary = Édition du calque impossible : { $detail }
 edit-locked-status = { $status } (non annulable : instantané trop volumineux)

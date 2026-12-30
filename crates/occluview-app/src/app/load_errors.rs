@@ -76,11 +76,15 @@ pub(super) fn load_error_dialog(
         LoadAction::Add => crate::i18n::message_id!("error-add-title"),
         LoadAction::Open => crate::i18n::message_id!("error-open-title"),
     });
-    // The window names the file; the reader's own words wait under the details.
-    // A size refusal keeps its sentence, because it says what to do next.
+    // The window names the file and one short reason; the reader's own words wait
+    // under the details. A size refusal keeps its sentence, because it says what
+    // to do next.
     let summary = memory_budget_summary(locale, error)
         .or_else(|| too_large_summary(locale, error))
-        .or_else(|| file_names(paths))
+        .or_else(|| {
+            file_names(paths)
+                .map(|names| format!("{names}\n{}", locale.tr(short_reason_key(error))))
+        })
         .unwrap_or_else(|| load_failure_summary(locale, action, error));
     let files = paths
         .iter()
@@ -97,6 +101,40 @@ pub(super) fn load_error_dialog(
             locale.tr(crate::i18n::message_id!("detail-error-label")),
         ),
         action: AppErrorAction::None,
+    }
+}
+
+/// The kind of failure, in words a person opening a file can act on.
+fn short_reason_key(error: &Error) -> crate::i18n::MessageId {
+    use occluview_formats::FormatError;
+
+    let io_kind = match error.downcast_ref::<FormatError>() {
+        Some(FormatError::Truncated { .. }) => {
+            return crate::i18n::message_id!("load-reason-incomplete");
+        }
+        Some(
+            FormatError::BadSignature { .. }
+            | FormatError::Malformed { .. }
+            | FormatError::Core(_),
+        ) => return crate::i18n::message_id!("load-reason-damaged"),
+        Some(FormatError::Unsupported | FormatError::Deferred { .. }) => {
+            return crate::i18n::message_id!("load-reason-unsupported");
+        }
+        Some(FormatError::UnsafePath { .. }) => {
+            return crate::i18n::message_id!("load-reason-unsafe");
+        }
+        Some(FormatError::Io(io)) => Some(io.kind()),
+        _ => error.downcast_ref::<std::io::Error>().map(std::io::Error::kind),
+    };
+    match io_kind {
+        Some(std::io::ErrorKind::NotFound) => crate::i18n::message_id!("load-reason-missing"),
+        Some(std::io::ErrorKind::PermissionDenied) => {
+            crate::i18n::message_id!("load-reason-denied")
+        }
+        Some(std::io::ErrorKind::UnexpectedEof) => {
+            crate::i18n::message_id!("load-reason-incomplete")
+        }
+        _ => crate::i18n::message_id!("load-reason-unreadable"),
     }
 }
 

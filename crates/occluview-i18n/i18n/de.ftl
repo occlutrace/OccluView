@@ -174,6 +174,13 @@ load-adding = { $count ->
 }
 load-open-failed-start = Öffnen fehlgeschlagen: Loader startet nicht
 load-add-failed-start = Hinzufügen fehlgeschlagen: Loader startet nicht
+load-reason-incomplete = Die Datei ist unvollständig
+load-reason-damaged = Die Datei ist beschädigt
+load-reason-unsupported = Format wird nicht unterstützt
+load-reason-unsafe = Das Archiv ist unsicher
+load-reason-missing = Die Datei wurde nicht gefunden
+load-reason-denied = Keine Leseberechtigung
+load-reason-unreadable = Die Datei ist nicht lesbar
 load-loader-failed-summary = Szenen-Loader konnte nicht gestartet werden.
 load-file-too-large = Die Datei ist { $size } GiB groß — mehr als die { $limit } GiB, die das Programm am Stück liest
 load-memory-budget-exceeded = Die aktuelle Szene und diese Dateien benötigen etwa { $size } GiB; das Importlimit beträgt { $limit } GiB. Ebenen schließen oder weniger Dateien laden.
@@ -299,7 +306,7 @@ repair-toast-clean-rims = Netz bereits sauber: { $layer }, { $count ->
 }
 repair-toast-clean = Netz bereits sauber: { $layer }
 repair-edit-busy = Ebenenbearbeitung läuft bereits
-repair-units-unconfirmed = Einheiten von { $layer } unbestätigt — im Ebenenmenü festlegen
+repair-units-unconfirmed = Erst Einheiten festlegen: { $layer }
 repair-edit-failed-title = Ebene konnte nicht bearbeitet werden
 repair-edit-failed-summary = Ebene konnte nicht bearbeitet werden: { $detail }
 edit-locked-status = { $status } (nicht rückgängig: Snapshot zu groß)

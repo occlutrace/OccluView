@@ -174,6 +174,13 @@ load-adding = { $count ->
 }
 load-open-failed-start = Apertura fallita: loader non partito
 load-add-failed-start = Aggiunta fallita: loader non partito
+load-reason-incomplete = Il file è incompleto
+load-reason-damaged = Il file è danneggiato
+load-reason-unsupported = Formato non supportato
+load-reason-unsafe = L’archivio non è sicuro
+load-reason-missing = File non trovato
+load-reason-denied = Permesso di lettura negato
+load-reason-unreadable = Il file non è leggibile
 load-loader-failed-summary = Il loader di scena non si è avviato.
 load-file-too-large = Il file è di { $size } GiB, oltre i { $limit } GiB letti in un colpo solo
 load-memory-budget-exceeded = La scena attuale e questi file richiedono circa { $size } GiB; il limite di importazione è { $limit } GiB. Chiudi alcuni livelli o carica meno file.
@@ -299,7 +306,7 @@ repair-toast-clean-rims = Mesh già pulita: { $layer }, { $count ->
 }
 repair-toast-clean = Mesh già pulita: { $layer }
 repair-edit-busy = Editing del livello in corso
-repair-units-unconfirmed = Unità di { $layer } non confermate — impostarle nel suo menu
+repair-units-unconfirmed = Prima imposta le unità: { $layer }
 repair-edit-failed-title = Modifica del livello fallita
 repair-edit-failed-summary = Modifica del livello fallita: { $detail }
 edit-locked-status = { $status } (non annullabile: snapshot troppo grande)
