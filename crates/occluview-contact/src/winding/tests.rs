@@ -5,22 +5,23 @@ fn cube(half: f64, cells: u32) -> Vec<Facet> {
     let step = 2.0 * half / f64::from(cells);
     let mut facets = Vec::new();
     for (u, v) in [(0, 1), (1, 2), (2, 0)] {
-        let w = 3 - u - v;
-        for (i, j) in (0..cells * cells).map(|cell| (cell % cells, cell / cells)) {
+        let normal_axis = 3 - u - v;
+        for (column, row) in (0..cells * cells).map(|cell| (cell % cells, cell / cells)) {
             for side in [half, -half] {
-                let corner = |di: u32, dj: u32| {
+                let corner = |du: u32, dv: u32| {
                     let mut point = DVec3::ZERO;
-                    point[u] = f64::from(i + di) * step - half;
-                    point[v] = f64::from(j + dj) * step - half;
-                    point[w] = side;
+                    point[u] = f64::from(column + du) * step - half;
+                    point[v] = f64::from(row + dv) * step - half;
+                    point[normal_axis] = side;
                     point
                 };
-                let [a, b, c, d] = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
-                // (u, v, w) is right-handed, so a-b-c turns around +w.
+                let [low, right, far, up] =
+                    [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
+                // (u, v, normal) is right-handed, so low-right-far turns around +normal.
                 facets.extend(if side > 0.0 {
-                    [[a, b, c], [a, c, d]]
+                    [[low, right, far], [low, far, up]]
                 } else {
-                    [[a, c, b], [a, d, c]]
+                    [[low, far, right], [low, up, far]]
                 });
             }
         }
