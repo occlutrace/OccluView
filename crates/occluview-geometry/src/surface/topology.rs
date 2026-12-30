@@ -1,7 +1,6 @@
 //! Edge and vertex pseudonormals, open-border flags and winding coherence for an
 //! indexed triangle set.
 
-use std::collections::HashMap;
 
 use glam::{DVec3, Vec3};
 
@@ -73,19 +72,31 @@ impl Topology {
     }
 }
 
+/// One triangle's use of an edge, filed under the edge's lower vertex id.
 #[derive(Clone, Copy, Default)]
 struct EdgeUse {
-    count: u32,
-    normal_sum: DVec3,
-    direction_sum: i32,
+    other: u32,
+    /// Kept triangle that owns the edge, or [`CONNECTOR`].
+    triangle: u32,
+    slot: u8,
+    forward: bool,
 }
+
+/// Marks a welded vertex that has no dense id yet.
+const NO_ID: u32 = u32::MAX;
+
+/// Marks an edge use by a zero-area triangle: it counts, but has no normal or direction.
+const CONNECTOR: u32 = u32::MAX;
 
 #[derive(Default)]
 pub(super) struct TopologyBuilder {
-    dense_ids: HashMap<usize, u32>,
-    edges: HashMap<(u32, u32), EdgeUse>,
+    /// Dense id per welded vertex index, [`NO_ID`] where unused. A table, not a map: this is
+    /// read three times a triangle.
+    dense_ids: Vec<u32>,
     vertex_sums: Vec<DVec3>,
     triangle_ids: Vec<[u32; 3]>,
+    unit_normals: Vec<DVec3>,
+    connector_ids: Vec<[u32; 3]>,
 }
 
 impl TopologyBuilder {
@@ -94,29 +105,26 @@ impl TopologyBuilder {
         triangles: usize,
         control: &GeometryControl,
     ) -> Result<Self, GeometryStop> {
-        let mut dense_ids = HashMap::new();
-        dense_ids
-            .try_reserve(vertices)
-            .map_err(|_| control.stop(GeometryStop::ResourceLimit))?;
-        let mut edges = HashMap::new();
-        edges
-            .try_reserve(triangles.saturating_mul(3))
-            .map_err(|_| control.stop(GeometryStop::ResourceLimit))?;
         Ok(Self {
-            dense_ids,
-            edges,
+            dense_ids: allocated_vec(vertices, control)?,
             vertex_sums: allocated_vec(vertices, control)?,
             triangle_ids: allocated_vec(triangles, control)?,
+            unit_normals: allocated_vec(triangles, control)?,
+            connector_ids: Vec::new(),
         })
     }
 
     fn id(&mut self, vertex: usize) -> u32 {
         let next = u32::try_from(self.vertex_sums.len()).unwrap_or(u32::MAX);
-        let id = *self.dense_ids.entry(vertex).or_insert(next);
-        if id == next {
+        if vertex >= self.dense_ids.len() {
+            self.dense_ids.resize(vertex + 1, NO_ID);
+        }
+        let slot = &mut self.dense_ids[vertex];
+        if *slot == NO_ID {
+            *slot = next;
             self.vertex_sums.push(DVec3::ZERO);
         }
-        id
+        *slot
     }
 
     fn edge_key(ids: [u32; 3], edge: usize) -> (u32, u32) {
@@ -132,13 +140,11 @@ impl TopologyBuilder {
         control: &GeometryControl,
     ) -> Result<(), GeometryStop> {
         let ids = vertices.map(|vertex| self.id(vertex));
-        for edge in 0..3 {
-            control.charge_operations(1)?;
-            self.edges
-                .entry(Self::edge_key(ids, edge))
-                .or_default()
-                .count += 1;
-        }
+        control.charge_operations(3)?;
+        self.connector_ids
+            .try_reserve(1)
+            .map_err(|_| control.stop(GeometryStop::ResourceLimit))?;
+        self.connector_ids.push(ids);
         Ok(())
     }
 
@@ -151,18 +157,7 @@ impl TopologyBuilder {
         control: &GeometryControl,
     ) -> Result<(), GeometryStop> {
         let ids = vertices.map(|vertex| self.id(vertex));
-        for edge in 0..3 {
-            control.charge_operations(1)?;
-            let entry = self.edges.entry(Self::edge_key(ids, edge)).or_default();
-            entry.count += 1;
-            entry.normal_sum += unit_normal;
-            entry.direction_sum += if ids[edge] < ids[(edge + 1) % 3] {
-                1
-            } else {
-                -1
-            };
-        }
-
+        control.charge_operations(3)?;
         for corner in 0..3 {
             let to_next = corners[(corner + 1) % 3] - corners[corner];
             let to_previous = corners[(corner + 2) % 3] - corners[corner];
@@ -174,7 +169,51 @@ impl TopologyBuilder {
             }
         }
         self.triangle_ids.push(ids);
+        self.unit_normals.push(unit_normal);
         Ok(())
+    }
+
+    /// Every edge use grouped by the edge's lower vertex, each group in the order the
+    /// triangles were added: group `v` is `uses[starts[v]..starts[v + 1]]`.
+    fn edge_uses(
+        &self,
+        control: &GeometryControl,
+    ) -> Result<(Vec<usize>, Vec<EdgeUse>), GeometryStop> {
+        let vertices = self.vertex_sums.len();
+        let mut starts = allocated_vec(vertices + 1, control)?;
+        starts.resize(vertices + 1, 0usize);
+        for &ids in self.triangle_ids.iter().chain(&self.connector_ids) {
+            for edge in 0..3 {
+                starts[Self::edge_key(ids, edge).0 as usize + 1] += 1;
+            }
+        }
+        for vertex in 0..vertices {
+            starts[vertex + 1] += starts[vertex];
+        }
+        let total = starts[vertices];
+        let mut uses = allocated_vec(total, control)?;
+        uses.resize(total, EdgeUse::default());
+        let mut next = allocated_vec(vertices, control)?;
+        next.extend_from_slice(&starts[..vertices]);
+        let kept = self
+            .triangle_ids
+            .iter()
+            .enumerate()
+            .map(|(index, &ids)| (u32::try_from(index).unwrap_or(CONNECTOR), ids));
+        let connectors = self.connector_ids.iter().map(|&ids| (CONNECTOR, ids));
+        for (triangle, ids) in kept.chain(connectors) {
+            for (slot, edge) in (0u8..).zip(0..3) {
+                let (low, high) = Self::edge_key(ids, edge);
+                uses[next[low as usize]] = EdgeUse {
+                    other: high,
+                    triangle,
+                    slot,
+                    forward: ids[edge] < ids[(edge + 1) % 3],
+                };
+                next[low as usize] += 1;
+            }
+        }
+        Ok((starts, uses))
     }
 
     /// Consume the builder into a [`Topology`]; fails on a control stop or refused allocation.
@@ -187,32 +226,47 @@ impl TopologyBuilder {
             vertex_normals.push(sum.normalize_or_zero().as_vec3());
         }
 
+        let (starts, mut uses) = self.edge_uses(control)?;
         let mut edge_normals = allocated_vec(self.triangle_ids.len(), control)?;
+        edge_normals.resize(self.triangle_ids.len(), [Vec3::ZERO; 3]);
         let mut edge_border = allocated_vec(self.triangle_ids.len(), control)?;
+        edge_border.resize(self.triangle_ids.len(), 0u8);
         let mut orientation_coherent = true;
-        for &ids in &self.triangle_ids {
-            let mut normals = [Vec3::ZERO; 3];
-            let mut border = 0u8;
-            for (edge, normal) in normals.iter_mut().enumerate() {
+        for (low, range) in starts.windows(2).enumerate() {
+            let group = &mut uses[range[0]..range[1]];
+            // Stable, so normals are still summed in triangle order.
+            group.sort_by_key(|used| used.other);
+            for edge in group.chunk_by(|a, b| a.other == b.other) {
                 control.charge_operations(1)?;
-                let key = Self::edge_key(ids, edge);
-                let Some(entry) = self.edges.get(&key) else {
+                let mut normal_sum = DVec3::ZERO;
+                let mut direction_sum = 0i32;
+                let mut kept = false;
+                for used in edge.iter().filter(|used| used.triangle != CONNECTOR) {
+                    kept = true;
+                    normal_sum += self.unit_normals[used.triangle as usize];
+                    direction_sum += if used.forward { 1 } else { -1 };
+                }
+                if !kept {
                     continue;
-                };
-                orientation_coherent &=
-                    entry.count <= 2 && (entry.count != 2 || entry.direction_sum == 0);
-                *normal = entry.normal_sum.normalize_or_zero().as_vec3();
-                if entry.count == 1 {
-                    border |= 1 << edge;
-                    for vertex in [key.0, key.1] {
-                        if let Some(flag) = vertex_border.get_mut(vertex as usize) {
+                }
+                orientation_coherent &= edge.len() <= 2 && (edge.len() != 2 || direction_sum == 0);
+                let normal = normal_sum.normalize_or_zero().as_vec3();
+                let open = edge.len() == 1;
+                for used in edge.iter().filter(|used| used.triangle != CONNECTOR) {
+                    let triangle = used.triangle as usize;
+                    edge_normals[triangle][usize::from(used.slot)] = normal;
+                    if open {
+                        edge_border[triangle] |= 1 << used.slot;
+                    }
+                }
+                if open {
+                    for vertex in [low, edge[0].other as usize] {
+                        if let Some(flag) = vertex_border.get_mut(vertex) {
                             *flag = true;
                         }
                     }
                 }
             }
-            edge_normals.push(normals);
-            edge_border.push(border);
         }
 
         Ok(Topology {

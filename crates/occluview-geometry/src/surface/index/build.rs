@@ -1,16 +1,16 @@
 //! Builds `SurfaceIndex`: frame mapping, welding, facet filtering, component grouping
 //! and allocation.
 
-use std::collections::HashMap;
 
 use glam::{DAffine3, DMat3, DVec3};
+use rayon::prelude::*;
 
 use super::{CELL_EDGE_FACTOR, MAX_CELLS, MIN_DOUBLE_AREA, SurfaceIndex, mapped_normal};
 use crate::surface::control::{GeometryControl, GeometryStop, allocated_vec};
 use crate::surface::grid::{COARSE_BLOCK, block_count, cell_count, flat_index, grid_dims, sweep};
 use crate::surface::soup::Soup;
 use crate::surface::topology::TopologyBuilder;
-use crate::surface::triangle::{canonical_bits, longest_edge, read_triangle};
+use crate::surface::triangle::{longest_edge, read_triangle};
 use crate::surface::union_find::{join_components, root_of};
 
 fn bounded_grid(extent: DVec3, mean_edge: f64) -> (f64, [i64; 3]) {
@@ -31,8 +31,6 @@ struct IndexBuildState {
     sources: Vec<u32>,
     parent: Vec<usize>,
     sizes: Vec<usize>,
-    bounds: Vec<Option<(DVec3, DVec3)>>,
-    positions: HashMap<[u64; 3], usize>,
     anchors: Vec<usize>,
     topology: TopologyBuilder,
     min: DVec3,
@@ -55,17 +53,11 @@ impl IndexBuildState {
         let sources = allocated_vec(triangles, control)?;
         let mut parent: Vec<usize> = allocated_vec(vertices, control)?;
         let mut sizes = allocated_vec(vertices, control)?;
-        let mut bounds = allocated_vec(vertices, control)?;
         for vertex in 0..vertices {
             control.charge_operations(1)?;
             parent.push(vertex);
             sizes.push(1usize);
-            bounds.push(None::<(DVec3, DVec3)>);
         }
-        let mut positions = HashMap::<[u64; 3], usize>::new();
-        positions
-            .try_reserve(vertices.min(triangles.saturating_mul(3)))
-            .map_err(|_| control.stop(GeometryStop::ResourceLimit))?;
         let anchors = allocated_vec(triangles, control)?;
         let topology = TopologyBuilder::with_capacity(
             vertices.min(triangles.saturating_mul(3)),
@@ -79,8 +71,6 @@ impl IndexBuildState {
             sources,
             parent,
             sizes,
-            bounds,
-            positions,
             anchors,
             topology,
             min: DVec3::splat(f64::INFINITY),
@@ -100,6 +90,7 @@ impl IndexBuildState {
         control: &GeometryControl,
     ) -> Result<(), GeometryStop> {
         let vertices = self.vertices;
+        let welded_corners = weld_corners(soup, vertices, control)?;
         for (source, ids) in soup.indices.as_chunks::<3>().0.iter().enumerate() {
             control.charge_operations(1)?;
             if ids.iter().any(|&id| soup.is_excluded(id as usize)) {
@@ -116,8 +107,7 @@ impl IndexBuildState {
             for corner in 0..3 {
                 control.charge_operations(1)?;
                 let vertex = ids[corner] as usize;
-                let key = local[corner].to_array().map(canonical_bits);
-                let first = *self.positions.entry(key).or_insert(vertex);
+                let first = welded_corners[source * 3 + corner] as usize;
                 join_components(&mut self.parent, &mut self.sizes, first, vertex);
                 welded[corner] = first;
             }
@@ -183,8 +173,6 @@ impl IndexBuildState {
             sources,
             mut parent,
             sizes,
-            mut bounds,
-            positions,
             anchors,
             topology,
             min,
@@ -194,17 +182,26 @@ impl IndexBuildState {
             normal_frame_valid,
             vertices,
         } = self;
+        // One box per component, listed in the order of the component's root vertex.
+        let mut slot = allocated_vec(vertices, control)?;
+        slot.resize(vertices, u32::MAX);
+        let mut boxes: Vec<(DVec3, DVec3)> = allocated_vec(corners.len().min(vertices), control)?;
         for (&(low, high), &anchor) in facet_bounds.iter().zip(&anchors) {
             control.charge_operations(1)?;
             let root = root_of(&mut parent, anchor);
-            let entry = &mut bounds[root];
-            *entry = Some(entry.map_or((low, high), |(a, b)| (a.min(low), b.max(high))));
+            if slot[root] == u32::MAX {
+                slot[root] = u32::try_from(boxes.len()).unwrap_or(u32::MAX);
+                boxes.push((low, high));
+            } else {
+                let entry = &mut boxes[slot[root] as usize];
+                *entry = (entry.0.min(low), entry.1.max(high));
+            }
         }
-        let mut components = allocated_vec(corners.len().min(vertices), control)?;
-        for bound in bounds {
+        let mut components = allocated_vec(boxes.len(), control)?;
+        for &found in &slot {
             control.charge_operations(1)?;
-            if let Some(bound) = bound {
-                components.push(bound);
+            if found != u32::MAX {
+                components.push(boxes[found as usize]);
             }
         }
         let extent = max - min;
@@ -216,7 +213,6 @@ impl IndexBuildState {
         let topology = topology.finish(control)?;
         drop(parent);
         drop(sizes);
-        drop(positions);
         // Scratch is dropped; charge resident arrays.
         let resident = corners
             .capacity()
@@ -249,6 +245,62 @@ impl IndexBuildState {
         };
         Ok(Some(index.with_buckets(control)?.with_gaps(control)?))
     }
+}
+
+/// For every corner of a readable, included triangle, the vertex that first named that
+/// corner's position, in triangle order; other corners keep zero. Sorted on every core
+/// rather than hashed one by one.
+fn weld_corners(
+    soup: Soup<'_>,
+    vertices: usize,
+    control: &GeometryControl,
+) -> Result<Vec<u32>, GeometryStop> {
+    let corners = soup.indices.len() / 3 * 3;
+    if u32::try_from(corners).is_err() {
+        return Err(control.stop(GeometryStop::ResourceLimit));
+    }
+    let mut named: Vec<([u32; 3], u32)> = allocated_vec(corners, control)?;
+    named.par_extend(
+        soup.indices
+            .par_chunks_exact(3)
+            .enumerate()
+            .flat_map_iter(|(source, ids)| {
+                let included = !ids.iter().any(|&id| soup.is_excluded(id as usize));
+                let local = included
+                    .then(|| read_triangle(soup.positions, vertices, ids))
+                    .flatten();
+                local.into_iter().flat_map(move |local| {
+                    (0..3).map(move |corner| {
+                        #[allow(
+                            clippy::cast_possible_truncation,
+                            reason = "the coordinate was widened from f32"
+                        )]
+                        let key = local[corner]
+                            .to_array()
+                            .map(|value| if value == 0.0 { 0 } else { (value as f32).to_bits() });
+                        #[allow(
+                            clippy::cast_possible_truncation,
+                            reason = "the corner count fits u32"
+                        )]
+                        let ordinal = (source * 3 + corner) as u32;
+                        (key, ordinal)
+                    })
+                })
+            }),
+    );
+    if let Some(stop) = control.checkpoint() {
+        return Err(stop);
+    }
+    named.par_sort_unstable();
+    let mut welded = allocated_vec(corners, control)?;
+    welded.resize(corners, 0u32);
+    for run in named.chunk_by(|a, b| a.0 == b.0) {
+        let first = soup.indices[run[0].1 as usize];
+        for &(_, ordinal) in run {
+            welded[ordinal as usize] = first;
+        }
+    }
+    Ok(welded)
 }
 
 impl SurfaceIndex {

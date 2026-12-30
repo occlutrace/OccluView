@@ -1,11 +1,6 @@
-//! Triangle input helpers: welded position bits, validated corner reads, longest-edge measurement.
+//! Triangle input helpers: validated corner reads and longest-edge measurement.
 
 use glam::DVec3;
-
-/// Canonicalize signed zero so repeated STL coordinates weld; all other bits stay exact.
-pub(super) fn canonical_bits(value: f64) -> u64 {
-    if value == 0.0 { 0 } else { value.to_bits() }
-}
 
 /// Read one triangle's corners; `None` if `ids` is not three in-range indices with finite points.
 pub(super) fn read_triangle(
