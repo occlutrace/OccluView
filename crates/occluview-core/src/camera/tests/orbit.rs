@@ -301,3 +301,35 @@ fn zero_view_orbit_and_trackball_motion_leave_the_camera_unchanged() {
     camera.orbit_trackball(Vec2::new(2.0, 0.0), Vec2::new(3.0, 0.0));
     assert_eq!(camera, before);
 }
+
+#[test]
+fn audit_core_049_1_orbit_by_after_crossing_vertical_keeps_the_view_upright() {
+    let mut camera = Camera {
+        distance: 100.0,
+        yaw: 0.0,
+        pitch: 1.0,
+        ..Camera::default()
+    };
+
+    camera.orbit_view_by(0.0, 2.0);
+    let up_before = camera.view_up();
+    let derived = Camera {
+        orientation: None,
+        ..camera
+    };
+    assert!(
+        (derived.view_up() - up_before).length() < 1e-3,
+        "yaw/pitch must describe the orientation after crossing vertical: \
+         yaw={} pitch={} up={up_before} derived={}",
+        camera.yaw,
+        camera.pitch,
+        derived.view_up()
+    );
+
+    camera.orbit_by(0.0, 0.001);
+    assert!(
+        camera.view_up().dot(up_before) > 0.99,
+        "a 0.001 rad pitch delta must not flip the view: up={}",
+        camera.view_up()
+    );
+}

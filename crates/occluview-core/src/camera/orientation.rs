@@ -51,8 +51,8 @@ impl Camera {
         if eye_dir.length_squared() <= f32::EPSILON {
             return;
         }
-        let reference_pitch = self.pitch;
-        let (yaw, pitch) = yaw_pitch_from_direction_near(eye_dir, reference_pitch);
+        let up = self.resolved_orientation() * Vec3::Y;
+        let (yaw, pitch) = yaw_pitch_from_direction_near(eye_dir, up, self.pitch);
         self.yaw = yaw;
         self.pitch = pitch;
     }
@@ -65,6 +65,9 @@ impl Camera {
     }
 }
 
+/// Cosine below which an up vector says nothing about which side of vertical the view is on.
+const UP_MATCH_TOLERANCE: f32 = 1e-3;
+
 pub(super) fn wrap_angle_rad(angle: f32) -> f32 {
     (angle + core::f32::consts::PI).rem_euclid(core::f32::consts::TAU) - core::f32::consts::PI
 }
@@ -73,16 +76,23 @@ fn orientation_from_yaw_pitch(yaw: f32, pitch: f32) -> Quat {
     Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-pitch)
 }
 
-fn yaw_pitch_from_direction_near(dir: Vec3, reference_pitch: f32) -> (f32, f32) {
+/// Of the two yaw/pitch pairs that look along `dir`, the one whose up vector is closer to
+/// `up`; on a quarter roll, where neither is, the one nearer `reference_pitch`.
+fn yaw_pitch_from_direction_near(dir: Vec3, up: Vec3, reference_pitch: f32) -> (f32, f32) {
     let yaw = wrap_angle_rad(dir.x.atan2(dir.z));
     let pitch = dir.y.clamp(-1.0, 1.0).asin();
-    let alternate_pitch = wrap_angle_rad(core::f32::consts::PI - pitch);
-    if angular_distance(alternate_pitch, reference_pitch) < angular_distance(pitch, reference_pitch)
-    {
-        (wrap_angle_rad(yaw + core::f32::consts::PI), alternate_pitch)
+    let upright = (yaw, pitch);
+    let inverted = (
+        wrap_angle_rad(yaw + core::f32::consts::PI),
+        wrap_angle_rad(core::f32::consts::PI - pitch),
+    );
+    let lean = (orientation_from_yaw_pitch(upright.0, upright.1) * Vec3::Y).dot(up);
+    let use_inverted = if lean.abs() > UP_MATCH_TOLERANCE {
+        lean < 0.0
     } else {
-        (yaw, pitch)
-    }
+        angular_distance(inverted.1, reference_pitch) < angular_distance(upright.1, reference_pitch)
+    };
+    if use_inverted { inverted } else { upright }
 }
 
 fn angular_distance(a: f32, b: f32) -> f32 {

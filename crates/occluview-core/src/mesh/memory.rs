@@ -38,7 +38,7 @@ impl Mesh {
         let index_bytes = self.indices.len().saturating_mul(size_of::<u32>());
         let mut total = Self::gpu_buffer_capacity_bytes(vertex_bytes)
             .saturating_add(Self::gpu_buffer_capacity_bytes(index_bytes));
-        if include_wireframe && self.kind == MeshKind::TriangleMesh && !self.indices.is_empty() {
+        if include_wireframe && self.kind == MeshKind::TriangleMesh {
             let wireframe_bytes = index_bytes.saturating_mul(2);
             total = total.saturating_add(Self::gpu_buffer_capacity_bytes(wireframe_bytes));
         }

@@ -234,7 +234,11 @@ impl MeshBuilder {
     /// # Errors
     /// [`CoreError::MeshOutgrewItsSource`] over budget, or an error from [`Mesh::new_for_preview`].
     pub fn build_for_preview(self) -> Result<Mesh, CoreError> {
-        self.finish(Mesh::new_for_preview)
+        let mm_per_unit = self.mm_per_unit.unwrap_or(1.0);
+        self.finish(Mesh::new_for_preview).map(|mut mesh| {
+            mesh.mm_per_unit = mm_per_unit;
+            mesh
+        })
     }
 }
 
