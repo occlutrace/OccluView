@@ -1,8 +1,6 @@
 //! Italian and Brazilian terminology, history and status copy checks.
 
-use occluview_i18n::{Catalog, args, plural_args};
-
-use crate::strip_bidi_isolation;
+use occluview_i18n::{Catalog, args};
 
 #[test]
 fn italian_hole_hint_is_a_complete_sentence() {
@@ -146,7 +144,7 @@ fn italian_bridge_gap_error_uses_preserved() {
         .expect("it catalog builds")
         .text("bridge-err-gap")
         .expect("message is present");
-    assert!(text.contains("gap non conservato"), "{text}");
+    assert!(text.contains("Gap non conservato"), "{text}");
     assert!(!text.contains("gap non tenuto"), "{text}");
 }
 
@@ -213,36 +211,6 @@ fn italian_and_brazilian_locked_status_names_the_snapshot_limit() {
             assert!(text.contains(limit), "{tag}: {text}");
             assert!(!text.contains("snapshot enorme"), "{tag}: {text}");
         }
-    }
-}
-
-#[test]
-fn italian_and_brazilian_arrow_removed_keeps_one_arrow_removed() {
-    for (tag, two_expected, one_expected) in [
-        (
-            "it",
-            "Freccia rimossa — restano 2 coppie",
-            "Freccia rimossa — resta 1 coppia",
-        ),
-        (
-            "pt-BR",
-            "Seta removida — restam 2 pares",
-            "Seta removida — resta 1 par",
-        ),
-    ] {
-        let catalog = Catalog::build(tag).expect("catalog builds");
-        let two = strip_bidi_isolation(
-            catalog
-                .format("align-arrow-removed", Some(&plural_args(&[], &[("n", 2)])))
-                .expect("message is present"),
-        );
-        assert_eq!(two, two_expected, "{tag}");
-        let one = strip_bidi_isolation(
-            catalog
-                .format("align-arrow-removed", Some(&plural_args(&[], &[("n", 1)])))
-                .expect("message is present"),
-        );
-        assert_eq!(one, one_expected, "{tag}");
     }
 }
 

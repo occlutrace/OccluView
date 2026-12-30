@@ -1,0 +1,19 @@
+<!-- OccluView: two surfaces facing each other. Drawn to Lucide's grid and stroke. -->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M2 4q4 8 0 16" />
+  <path d="M6 12h4" />
+  <path d="M8 9.5l2.5 2.5L8 14.5" />
+  <path d="M22 4q-4 8 0 16" />
+  <path d="M18 12h-4" />
+  <path d="M16 9.5 13.500 12l2.5 2.5" />
+</svg>

@@ -18,7 +18,7 @@ const HELP_ROW_HEIGHT: f32 = 22.0;
 const HELP_GESTURE_WIDTH: f32 = 172.0;
 
 /// Preferred help dialog width in points.
-const HELP_DIALOG_WIDTH: f32 = 620.0;
+const HELP_DIALOG_WIDTH: f32 = 400.0;
 /// Preferred help dialog height in points.
 const HELP_DIALOG_HEIGHT: f32 = 370.0;
 /// Vertical spacing between help dialog items in points.
@@ -197,22 +197,26 @@ fn draw_help_rows(
             egui::vec2(ui.available_width(), row_height),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
-                ui.add_sized(
+                let gesture = egui::Label::new(
+                    egui::RichText::new(label)
+                        .strong()
+                        .size(theme::metrics::WINDOW_TEXT_PX)
+                        .color(theme::ThemeTokens::from_ui(ui).text()),
+                )
+                .wrap();
+                ui.allocate_ui_with_layout(
                     egui::vec2(HELP_GESTURE_WIDTH, row_height),
-                    egui::Label::new(
-                        egui::RichText::new(label)
-                            .strong()
-                            .size(theme::metrics::WINDOW_TEXT_PX)
-                            .color(theme::ThemeTokens::from_ui(ui).text()),
-                    )
-                    .wrap(),
+                    egui::Layout::left_to_right(egui::Align::Center)
+                        .with_main_align(egui::Align::Min)
+                        .with_main_justify(true),
+                    |ui| ui.add(gesture),
                 );
                 ui.add_space(HELP_COLUMN_GAP);
                 ui.add(
                     egui::Label::new(
                         egui::RichText::new(action)
                             .size(theme::metrics::WINDOW_SECONDARY_PX)
-                            .color(theme::ThemeTokens::from_ui(ui).text_weak()),
+                            .color(theme::ThemeTokens::from_ui(ui).text()),
                     )
                     .wrap(),
                 );

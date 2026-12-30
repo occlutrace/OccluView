@@ -7,6 +7,7 @@ use eframe::egui;
 use crate::desktop::recent_files::RecentFiles;
 use crate::files::{recent_scene_hover, recent_scene_label};
 use crate::i18n::{LocaleManager, message_id};
+use crate::ui::icons::AppIcon;
 use crate::ui::theme;
 
 /// Popup id of the recent-files menu; the version suffix scopes its egui state.
@@ -45,9 +46,15 @@ pub(super) fn show_recent_files_popup(
         .show(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for entry in recent_files.entries() {
-                if theme::menu_item(ui, None, &recent_scene_label(entry), true, None)
-                    .on_hover_text(recent_scene_hover(entry))
-                    .clicked()
+                if theme::menu_item(
+                    ui,
+                    Some(AppIcon::Open),
+                    &recent_scene_label(entry),
+                    true,
+                    None,
+                )
+                .on_hover_text(recent_scene_hover(entry))
+                .clicked()
                 {
                     return Some(RecentFilesAction::Open(entry.paths().to_vec()));
                 }
@@ -55,7 +62,7 @@ pub(super) fn show_recent_files_popup(
             ui.separator();
             theme::menu_item(
                 ui,
-                None,
+                Some(AppIcon::Delete),
                 &locale.tr(message_id!("recent-clear")),
                 true,
                 None,

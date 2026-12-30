@@ -12,12 +12,12 @@ settings-language-catalog-fallback = { $tag } no está disponible; se usa inglé
 settings-language-save-error = No se pudo guardar el idioma. Reintentando…
 
 about-title = Acerca de OccluView
-about-tagline = Visor, alineación y edición de mallas para escáneres dentales
+about-tagline = Visor de escaneos dentales
 about-version = Versión { $version }
 
 update-window-title = Actualización de OccluView
 update-available-title = Actualización disponible
-update-available-body = La versión { $version } está lista para instalar.
+update-available-body = Versión { $version } disponible
 update-current-version = Tienes la { $version }.
 update-download = Descargar actualización
 update-open-release = Abrir la página de la versión
@@ -25,11 +25,17 @@ update-later = Más tarde
 update-skip = Omitir esta versión
 update-skip-tooltip = No volver a ofrecer esta versión; se ofrecerá la siguiente
 update-downloading = Descargando OccluView { $version }
-update-ready-title = OccluView { $version } está listo para instalar
-update-ready-hint-windows = El instalador se verificó. OccluView se cerrará mientras Windows aplica la actualización.
-update-ready-hint-other = El paquete se verificó. Se abrirá el instalador del sistema — confirma allí.
+update-ready-title = OccluView { $version } listo
+update-ready-hint-windows =
+    OccluView se cerrará.
+    El instalador se verificó. OccluView se cerrará mientras Windows aplica la actualización.
+update-ready-hint-other =
+    Se abrirá el instalador.
+    El paquete se verificó. Se abrirá el instalador del sistema — confirma allí.
 update-install-close = Instalar y cerrar
-update-save-first = Guarda los cambios y termina la herramienta activa antes de instalar.
+update-save-first =
+    Guarda los cambios primero.
+    Guarda los cambios y termina la herramienta activa antes de instalar.
 update-failed-title = Falló la actualización
 update-dismiss = Descartar
 
@@ -38,7 +44,7 @@ error-add-title = No se puede añadir el archivo
 
 ## Help surface.
 
-help-title = Controles de teclado y ratón
+help-title = Atajos
 help-close = Cerrar
 help-gesture-rmb-drag = Arrastrar con BRM
 help-gesture-mmb-drag = Arrastrar con BCM
@@ -52,7 +58,7 @@ help-gesture-delete = Supr
 
 help-basic-tools = Editar / Alinear / Vista de corte
 help-basic-sculpt = Añadir/Quitar / Suavizar
-help-basic-close-scene = Cerrar la escena desde su pestaña o título
+help-basic-close-scene = Cerrar escena
 workspace-middle-close-hint = Clic central para cerrar la escena
 help-section-navigation = Navegación
 help-section-tools = Herramientas
@@ -71,14 +77,14 @@ help-hintline-align = IZM coloca · Ctrl/Command+arrastrar rota · Shift+arrastr
 help-hintline-cut = IZM planta o mueve · Ctrl+rueda en Sección redimensiona · F invierte · Esc cierra
 help-hintline-measure = IZM mide · BRM limpia · rueda zoom · Esc cierra
 
-help-hint-navigation-orbit-the-camera = Orbitar la cámara
-help-hint-navigation-pan-the-camera = Desplazar la cámara
-help-hint-navigation-pan-the-camera-2 = Desplazar la cámara
-help-hint-navigation-zoom-toward-the-pointer = Zoom hacia el puntero
-help-hint-navigation-recenter-on-the-surface = Recentrar en la superficie
+help-hint-navigation-orbit-the-camera = Rotar
+help-hint-navigation-pan-the-camera = Desplazar
+help-hint-navigation-pan-the-camera-2 = Desplazar
+help-hint-navigation-zoom-toward-the-pointer = Zoom
+help-hint-navigation-recenter-on-the-surface = Centrar
 help-hint-navigation-recenter-on-the-surface-when-enabled = Recentrar en la superficie si está activado
 help-hint-navigation-open-the-layer-or-scene-menu-when-stationary = Abrir el menú de capa o escena con clic quieto
-help-hint-tools-open-a-file = Abrir un archivo
+help-hint-tools-open-a-file = Abrir
 help-hint-tools-open-cut-view = Abrir vista de corte
 help-hint-tools-arm-the-ruler = Activar la regla
 help-hint-tools-arm-thickness = Activar grosor
@@ -91,9 +97,9 @@ help-hint-mesh-editing-draw-a-freehand-selection-outline = Dibujar un contorno l
 help-hint-mesh-editing-close-and-apply-a-lasso-outline = Cerrar y aplicar el lazo
 help-hint-mesh-editing-cancel-the-active-lasso-outline = Cancelar el lazo activo
 help-hint-mesh-editing-select-all-visible-faces = Seleccionar todas las caras visibles
-help-hint-mesh-editing-delete-selected-faces = Eliminar las caras seleccionadas
-help-hint-mesh-editing-undo-the-last-mesh-edit = Deshacer la última edición
-help-hint-mesh-editing-redo-the-last-mesh-edit = Rehacer la última edición
+help-hint-mesh-editing-delete-selected-faces = Borrar caras
+help-hint-mesh-editing-undo-the-last-mesh-edit = Deshacer
+help-hint-mesh-editing-redo-the-last-mesh-edit = Rehacer
 help-hint-sculpt-choose-add-remove = Elegir añadir/quitar
 help-hint-sculpt-choose-smooth = Elegir suavizar
 help-hint-sculpt-sculpt-under-the-brush = Esculpir bajo el pincel
@@ -447,22 +453,28 @@ meshedit-session-done-hint = Aplicar las ediciones y cerrar el editor
 
 ## Align Scans window.
 
-align-tab-auto = Alinear
-align-tab-manual = Ajustar posición
-align-constraint-free = Mover/rotar en todas direcciones
+align-tab-auto = Auto
+align-tab-manual = Manual
+align-constraint-free = Libre
 align-constraint-free-hint = Arrastra el escaneo en cualquier dirección
-align-constraint-z = Mover en dirección z
+align-constraint-z = Vertical
 align-constraint-z-hint = Arrastrar solo en vertical
-align-constraint-xy = Mover en plano xy
+align-constraint-xy = Plano
 align-constraint-xy-hint = Arrastrar solo en horizontal
 align-manual-drag-hint = Arrastra un escaneo para moverlo · Ctrl+arrastrar lo gira sobre su centro siguiendo el cursor; en el borde lo hace rodar
 align-undo = Deshacer
 align-undo-hint = Un paso atrás
 align-redo = Rehacer
 align-redo-hint = Un paso adelante
-align-prompt-moving = Clic en un punto de la malla que debe moverse
-align-prompt-other = Clic en la misma posición de la otra malla
-align-prompt-alternate = Clic alternando puntos en las mismas posiciones de ambas mallas
+align-prompt-moving = Clic en escaneo móvil
+align-prompt-other = Mismo punto, otro escaneo
+align-prompt-alternate = Marca puntos correspondientes
+align-prompt-hint = Clic alternando puntos en las mismas posiciones de ambas mallas
+align-prompt-drag = Arrastra un escaneo
+align-prompt-more = Un par más
+align-orient-any = Libre
+align-orient-facing = Opuestas
+align-orient-same = Iguales
 align-prompt-placed = { $count ->
     [one] { $count } flecha colocada
    *[other] { $count } flechas colocadas
@@ -471,19 +483,17 @@ align-back = Atrás
 align-back-hint = Deshacer una flecha — clic derecho hace lo mismo
 align-clear = Limpiar
 align-clear-hint = Soltar todas las flechas y elegir dos escaneos — quedan donde están
-align-fit-perform = Realizar alineación
+align-fit-perform = Alinear
 align-fit-perform-hint = Mover la malla a las flechas — mínimo dos flechas
 align-fit-refine = Ajuste fino
 align-fit-refine-hint = Ajusta la pose aproximada actual sobre las superficies cercanas que coinciden. Coloca primero los puntos de forma aproximada, o salta ese paso si los escaneos ya están cerca. Revisa el resultado antes de aceptarlo
 align-max-influence = Influencia máx.
 align-max-influence-hint = Solo se mide en el mapa de desviación la superficie dentro de esta distancia del escaneo fijo. Un valor alto puede empeorar el resultado
-align-orientation-title = La orientación debe coincidir
 align-orientation-match = La orientación debe coincidir
 align-orientation-inverted = La orientación debe coincidir invertida
 align-orientation-ignored = Se ignora la orientación
 align-orientation-either-hint = Acepta ambos sentidos. El cálculo suele tardar más
-align-orientation-facing-hint = Cómo se enfrentan ambas superficies
-align-exclude = Ajuste: excluir partes marcadas
+align-exclude = Excluir
 align-exclude-hint = Pintar la superficie que el ajuste debe ignorar
 align-commit-cancel = Cancelar
 align-commit-cancel-hint-moved = Devolver todo y cerrar — Ctrl+Z trae la alineación
@@ -517,86 +527,117 @@ align-brush-moving = Móvil
 align-brush-fixed = Fija
 align-brush-both = Ambos
 align-brush-both-hint = Pinta y aplica en ambos escaneos — la superficie bajo el cursor recibe el trazo
-align-brush-size = Tamaño del pincel
-align-brush-inverse = Pincel inverso
+align-brush-size = Tamaño
+align-brush-inverse = Borrar
 align-brush-inverse-hint = Arrastrar borra en vez de marcar. Shift lo invierte
-align-brush-auto-radius = Radio automático
+align-brush-auto-radius = Radio auto
 align-brush-auto-radius-hint = Radio del área conservada en cada extremo de flecha
 align-brush-size-status = Pincel { $size } mm
 align-status-no-summary = No hay superficie comparable
 
-align-mask-fit-everywhere = Ajustar en todas partes
+align-mask-fit-everywhere = Todo
 align-mask-fit-everywhere-hint = Limpiar todas las marcas
-align-mask-fit-everywhere-report = Marcas limpias — ajuste en todo el escaneo
+align-mask-fit-everywhere-report =
+    Marcas limpias
+    ajuste en todo el escaneo
 align-mask-fit-everywhere-report-one = { $name }: marcas borradas
-align-mask-fit-nowhere = No ajustar en ningún lado
+align-mask-fit-nowhere = Nada
 align-mask-fit-nowhere-hint = Marcar toda la malla — el ajuste no tendrá efecto
-align-mask-fit-nowhere-report = Malla entera marcada — el ajuste no tendrá efecto
+align-mask-fit-nowhere-report =
+    Malla entera marcada
+    el ajuste no tendrá efecto
 align-mask-fit-nowhere-report-one = { $name }: escaneo completo excluido del ajuste
-align-mask-invert = Invertir marcas
+align-mask-invert = Invertir
 align-mask-invert-hint = Marcar lo sin marcar y viceversa
 align-mask-invert-report = Marcas invertidas
 align-mask-invert-report-one = { $name }: marcas invertidas
-align-mask-automatic = Marca automática
+align-mask-automatic = Auto
 align-mask-automatic-hint = Ajustar solo un área pequeña en cada extremo
 align-mask-automatic-report = Ajuste solo en extremos de flecha
 align-mask-automatic-report-one = { $name }: ajuste solo alrededor de las puntas de flecha
-align-mask-automatic-empty = Coincidencia en todas partes: la región cubrió todo el escaneo, así que no se excluyó nada
+align-mask-automatic-empty =
+    Coincidencia en todas partes
+    la región cubrió todo el escaneo, así que no se excluyó nada
 
 align-status-half-dropped = Flecha a medias descartada
 align-status-turned = Par girado
 align-status-cleared = Par limpiado
-align-status-click-moving = Clic en un punto del escaneo que debe moverse
-align-status-click-alternate = Clic alternando puntos en las mismas posiciones
 align-status-two-scans = Dos escaneos a la vista — clic en un punto de cada uno
-align-status-no-surface = Una nube de puntos no tiene superficie que emparejar
-align-status-now-other = Ahora clic en el punto homólogo del otro escaneo
+align-status-no-surface =
+    Sin superficie ahí
+    Una nube de puntos no tiene superficie que emparejar
 align-status-moved = Punto movido
-align-status-wrong-scan = Ese escaneo no es del par — pulsa Limpiar y reintenta
+align-status-wrong-scan =
+    Tercer escaneo
+    Ese escaneo no es del par — pulsa Limpiar y reintenta
 align-status-one-scan = Uno de los escaneos
-align-status-place-first = Coloca primero un punto en cada escaneo
-align-status-scaled = Ese escaneo trae colocación escalada, no alineable
-align-status-pose-refused = El ajuste terminó, pero su escaneo ya no está
-align-status-worker-unavailable = El proceso de alineación se detuvo — reinicia la herramienta
+align-status-place-first =
+    Primero marca ambos
+    Coloca primero un punto en cada escaneo
+align-status-scaled =
+    Escaneo escalado
+    Ese escaneo trae colocación escalada, no alineable
+align-status-pose-refused =
+    Escaneo no disponible
+    El ajuste terminó, pero su escaneo ya no está
+align-status-worker-unavailable =
+    Alineación detenida
+    El proceso de alineación se detuvo — reinicia la herramienta
 align-fit-busy = Ya hay un ajuste en curso — la ventana se desbloquea cuando termine
-align-status-measure-dropped = Medición descartada — el pincel posee los colores
-align-status-measure-unavailable = Medición no aplicada — el escaneo cambió; ejecuta Ajuste fino de nuevo
-align-status-map-elsewhere = Mapa de calor retirado: aquí la pose puede cambiar — ejecuta de nuevo Ajuste fino para recuperarlo
+align-status-measure-dropped =
+    Medición descartada
+    el pincel posee los colores
+align-status-measure-unavailable =
+    Medición no aplicada
+    el escaneo cambió; ejecuta Ajuste fino de nuevo
+align-status-map-elsewhere =
+    Mapa de calor retirado
+    Mapa de calor retirado: aquí la pose puede cambiar — ejecuta de nuevo Ajuste fino para recuperarlo
 
 ## Align result status lines.
 
 align-status-measured = Mapa de calor actualizado
 align-status-aligned-points = Alineado por puntos
-align-status-aligned = Alineado por puntos — ejecuta Ajuste fino para asentar las superficies.
+align-status-aligned =
+    Alineado por puntos
+    ejecuta Ajuste fino para asentar las superficies.
 align-status-refined = Ajuste fino listo
-align-status-remeasure = { $reason } — ejecuta Ajuste fino para medir de nuevo
+align-status-remeasure =
+    { $reason }
+    ejecuta Ajuste fino para medir de nuevo
 align-status-settings-changed = Ajustes de coincidencia cambiados
 align-status-visibility-changed = Cambió la visibilidad de un escaneo seleccionado
 align-drag-moving = Moviendo { $name } a mano
-align-drag-unrecorded = Movido a mano, pero este paso no quedó en el historial — Ctrl+Z no lo deshará
-align-drag-moved = { $name }: movimiento de { $moved } mm a mano (Ctrl+Z deshace)
+align-drag-unrecorded =
+    Fuera del historial
+    Movido a mano, pero este paso no quedó en el historial — Ctrl+Z no lo deshará
+align-drag-moved =
+    { $name }: movimiento de { $moved } mm a mano
+    (Ctrl+Z deshace)
 align-status-moved-hand = Movido a mano
-align-pair-placed = Par { $n } colocado
-align-roles-swapped = { $moving } se mueve ahora; { $fixed } no se mueve
 align-status-scan-changed = El escaneo cambió
-align-status-hidden = Capa oculta: { $name }. Muéstrala para alinear contra ella
-align-arrow-removed = { $n ->
-    [one] Flecha eliminada — queda { $n } par
-   *[other] Flechas eliminadas — quedan { $n } pares
-}
+align-status-hidden =
+    Capa oculta
+    { $name }. Muéstrala para alinear contra ella
 align-status-markings-changed = Marcas cambiadas
-align-status-place-arrow-first = Coloca al menos una flecha antes de marcar
+align-status-place-arrow-first =
+    Coloca una flecha
+    Coloca al menos una flecha antes de marcar
 
 ## Unsaved-work guards and error dialog buttons.
 
 guard-replace-title = Edición en curso
-guard-replace-headline-session = Hay una sesión activa en { $layer }.
-guard-replace-headline-one = 1 capa con cambios sin guardar.
-guard-replace-headline-many = { $count } capas con cambios sin guardar.
-guard-replace-detail = Abrir una escena cierra la sesión y descarta lo no guardado.
+guard-replace-headline-session = Sin guardar: { $layer }
+guard-replace-headline-one = 1 capa sin guardar
+guard-replace-headline-many = { $count } capas sin guardar
+guard-replace-detail =
+    Los cambios se perderán.
+    Abrir una escena cierra la sesión y descarta lo no guardado.
 guard-replace-destructive = Descartar y abrir
-guard-remove-headline = { $layer } tiene cambios sin guardar.
-guard-remove-detail = Eliminar la capa descarta lo no guardado.
+guard-remove-headline = Sin guardar: { $layer }
+guard-remove-detail =
+    Sus cambios se perderán.
+    Eliminar la capa descarta lo no guardado.
 guard-remove-destructive = Descartar y eliminar
 guard-save = Guardar…
 guard-cancel = Cancelar
@@ -750,7 +791,7 @@ measure-cleared = Mediciones limpiadas
 cut-lines = Líneas
 section-panel-title = Sección
 cut-mesh = Malla
-cut-dist = Dist
+cut-dist = Distancia
 cut-dist-hint = Distancia: clic en dos puntos
 cut-thick = Grosor
 cut-thick-hint = Grosor: clic en un punto del contorno
@@ -772,17 +813,17 @@ bridge-kerf = Corte
 bridge-disc-size = Tamaño del disco
 bridge-cancel = Cancelar
 bridge-apply = Dividir puente
-bridge-err-miss = El disco no toca el puente. Mételo en el conector.
-bridge-err-tangent = El disco solo roza. Atraviesa el conector.
-bridge-err-small = Diámetro { $have } mm; aquí hacen falta { $need } mm.
-bridge-err-limit = Este corte pide disco de { $need } mm, sobre el límite de { $max } mm.
-bridge-err-no-result = Intento con superficie preservada, sin resultado útil. Malla original intacta.
-bridge-err-invalid-cut = Intento fallido, el corte no valida. Malla original intacta.
-bridge-err-invalid-side = Intento fallido, { $side } no valida. Malla original intacta.
-bridge-err-gap = Intento fallido, el hueco no se conserva. Malla original intacta.
-bridge-err-empty = La capa no tiene malla de triángulos que dividir.
-bridge-err-invalid = Ajustes de disco inválidos. Reinicia y reintenta.
-bridge-err-unusable = Sin resultado útil. Malla original intacta.
+bridge-err-miss = Disco fuera. Muévalo al conector.
+bridge-err-tangent = El disco solo toca. Atraviéselo.
+bridge-err-small = Disco { $have } mm, necesita { $need }.
+bridge-err-limit = Necesita { $need } mm, límite { $max }.
+bridge-err-no-result = Sin resultado. Malla conservada.
+bridge-err-invalid-cut = Corte no válido. Malla conservada.
+bridge-err-invalid-side = { $side } no válido. Malla conservada.
+bridge-err-gap = Separación perdida. Malla conservada.
+bridge-err-empty = Capa sin triángulos.
+bridge-err-invalid = Disco no válido. Reinicie herramienta.
+bridge-err-unusable = Resultado inservible. Malla conservada.
 
 align-session-canceled = Alineación cancelada — todo vuelve atrás (Ctrl+Z la trae)
 align-session-closed = Alineación cerrada
@@ -798,10 +839,10 @@ scene-positions-reset = Posiciones restablecidas (Ctrl+Z deshace)
 ## Settings panel, bridge split, render error, tint.
 
 settings-header = Ajustes
-settings-section-files = Archivos y exportación
+settings-section-more = Más
 settings-remember-export = Recordar carpeta de exportación
 settings-remember-export-hint = Misma carpeta tras reiniciar OccluView
-settings-section-scene = Vista y navegación
+settings-section-scene = Navegación
 settings-frame-on-open = Encuadrar al abrir
 settings-frame-on-open-hint = Volver a la vista inicial cuando un archivo reemplaza la escena
 settings-double-click = Doble clic reencuadra
@@ -817,20 +858,17 @@ settings-background = Fondo
 settings-bg-gray = Gris
 settings-bg-white = Blanco
 settings-bg-dark = Oscuro
-settings-ghost = Fantasma del lado cortado
+settings-ghost = Lado cortado translúcido
 settings-ghost-hint = En corte, mostrar el lado quitado como fantasma
-settings-measurements = Mediciones
-settings-section-appearance = Apariencia
+settings-measurements = Unidades
 settings-theme = Tema
 settings-theme-light = Claro
 settings-theme-dark = Oscuro
 settings-scale = Escala de interfaz
 settings-scale-hint = Escala todo; 1,0 mantiene el sistema
-settings-section-mesh = Edición de mallas
 settings-remember-brush = Recordar pincel
 settings-remember-brush-hint = Conservar tamaño y fuerza entre sesiones
-settings-section-updates = Actualizaciones
-settings-check-auto = Comprobar al iniciar
+settings-check-auto = Buscar actualizaciones al iniciar
 settings-check-now = Comprobar
 settings-check-disabled-hint = El entorno desactiva las comprobaciones
 settings-check-busy-hint = Ya hay una comprobación en curso
@@ -841,9 +879,9 @@ settings-update-skipped = Versión omitida
 settings-update-failed = No se pudo comprobar
 settings-save-error = No se pudieron guardar los ajustes. Reintentando…
 settings-save-error-hint = El archivo de ajustes no está disponible
-settings-shortcuts = Atajos de teclado
+settings-shortcuts = Atajos
 settings-shortcuts-hint = Referencia de teclado y ratón (F1)
-settings-about = Acerca de OccluView
+settings-about = Acerca de
 
 bridge-busy = Termina o cancela la división primero
 bridge-active = División ya activa
@@ -901,24 +939,54 @@ gpu-failed-summary = El driver reportó un problema al dibujar. La vista puede e
 align-job-align = Alineando…
 align-job-refine = Refinando…
 align-job-measure = Midiendo…
-align-markings-dropped = Marcas soltadas — la superficie cambió tras pintar
+align-markings-dropped =
+    Marcas soltadas
+    la superficie cambió tras pintar
 
 ## Worker-built align failures.
 
-align-fail-no-surface-fixed = El escaneo fijo no tiene superficie útil
-align-fail-no-surface-moving = El escaneo móvil no tiene superficie útil
-align-fail-recolor = Medición descartada antes de colorear
-align-fail-unobservable = La superficie no permite un mapa de calor fiable
-align-fail-unvalidated = El mejor ajuste no se ejecutó: los escaneos son demasiado grandes o la comprobación tardó demasiado
-align-fail-incomplete = El ajuste no terminó. Vuelve a ejecutarlo.
-align-reject-toofew = Coloca más flechas o acerca los escaneos
-align-reject-toomany = Usa como máximo 128 pares de flechas
-align-reject-unpaired = Completa ambos lados de cada flecha
-align-reject-degenerate-plain = Distribuye los puntos por la superficie
-align-reject-unit = Los escaneos usan unidades distintas
-align-reject-apart = Revisa las flechas y acerca los escaneos
-align-reject-inconsistent = Las flechas no concuerdan: revisa que cada flecha una el mismo punto en ambos escaneos
-align-reject-nonfinite = El punto o la superficie seleccionados no son válidos
+align-fail-no-surface-fixed =
+    Fija: sin superficie
+    El escaneo fijo no tiene superficie útil
+align-fail-no-surface-moving =
+    Móvil: sin superficie
+    El escaneo móvil no tiene superficie útil
+align-fail-recolor =
+    Mapa descartado
+    Medición descartada antes de colorear
+align-fail-unobservable =
+    Mapa poco fiable
+    La superficie no permite un mapa de calor fiable
+align-fail-unvalidated =
+    Escaneos demasiado grandes
+    El mejor ajuste no se ejecutó: los escaneos son demasiado grandes o la comprobación tardó demasiado
+align-fail-incomplete =
+    Ajuste incompleto
+    El ajuste no terminó. Vuelve a ejecutarlo.
+align-reject-toofew =
+    Faltan flechas
+    Coloca más flechas o acerca los escaneos
+align-reject-toomany =
+    Demasiadas flechas
+    Usa como máximo 128 pares de flechas
+align-reject-unpaired =
+    Completa cada flecha
+    Completa ambos lados de cada flecha
+align-reject-degenerate-plain =
+    Separa más los puntos
+    Distribuye los puntos por la superficie
+align-reject-unit =
+    Unidades distintas
+    Los escaneos usan unidades distintas
+align-reject-apart =
+    Escaneos demasiado separados
+    Revisa las flechas y acerca los escaneos
+align-reject-inconsistent =
+    Las flechas discrepan
+    Las flechas no concuerdan: revisa que cada flecha una el mismo punto en ambos escaneos
+align-reject-nonfinite =
+    Punto no válido
+    El punto o la superficie seleccionados no son válidos
 align-status-stepped = Pasos por el historial
 align-status-moving-hand = Moviendo a mano
 
@@ -1013,19 +1081,20 @@ workspace-two-views = Dos vistas
 workspace-fullscreen = Mostrar solo esta escena
 workspace-divider = Ancho de las escenas
 workspace-drop-title = Elegir una escena
-workspace-drop-description = ¿Dónde se deben añadir estos archivos?
 workspace-cancel = Cancelar
 workspace-close = Cerrar escena
 workspace-close-title = Cambios sin guardar
-workspace-close-question = ¿Guardar los cambios de { $scenes } antes de cerrar?
-workspace-close-detail = Espera a que terminen las ediciones pendientes antes de guardar. Si descartas los cambios, se cerrará sin guardar.
+workspace-close-question = ¿Guardar los cambios de { $scenes }?
+workspace-close-detail =
+    Lo no guardado se perderá.
+    Espera a que terminen las ediciones pendientes antes de guardar. Si descartas los cambios, se cerrará sin guardar.
 workspace-discard-close = Descartar y cerrar
 workspace-two-scene-limit = Este espacio de trabajo admite dos escenas.
 layers-row-drag-hint = Haz clic para activar la capa; arrástrala a otra escena para moverla
 workspace-layer-move-new-scene = Mover la capa a una escena nueva
 workspace-layer-move-scene = Mover la capa a { $scene }
 
-help-workspace-switch = Cambiar la escena activa
+help-workspace-switch = Cambiar escena
 help-workspace-drag = Mover una capa a otra escena o crear una escena en el borde izquierdo o derecho
 help-workspace-divider = Ajustar el ancho de las escenas; Inicio restaura anchos iguales
 
@@ -1039,9 +1108,16 @@ workspace-close-dialog = Primero cierra el diálogo abierto.
 workspace-import-cancelled = Las importaciones pendientes se cancelaron al cerrar su escena.
 
 ## Align fit outcome messages.
-align-fit-outdated = Los escaneos cambiaron durante la comparación — repítela
-align-fit-unsure = El ajuste es incierto — revísalo en el mapa de calor
-align-input-nonfinite = Valor numérico inválido: { $field } en la posición { $index }.
+align-fit-outdated =
+    Escaneos modificados
+    Los escaneos cambiaron durante la comparación
+    repítela
+align-fit-unsure =
+    El ajuste es incierto
+    revísalo en el mapa de calor
+align-input-nonfinite =
+    Entrada no válida
+    Valor numérico inválido: { $field } en la posición { $index }.
 
 layer-units-unverified = Unidades sin confirmar
 layer-units-use-mm = Confirmar milímetros (mantener escala)

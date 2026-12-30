@@ -45,7 +45,7 @@ impl SceneContext<'_> {
         let live = self.ruler_line_angle(ctx);
         let id = egui::Id::new((STRIP_ID, self.scene_key));
         let locale = &self.ui.locale;
-        let title = locale.tr(message_id!("measure-line-angle"));
+        let title = locale.tr(message_id!("toolbar-ruler-label"));
         let hint = locale.tr(message_id!("measure-line-angle-hint"));
         let shift_note = locale.tr(message_id!("measure-line-angle-shift"));
         let close_label = locale.tr(message_id!("help-close"));
@@ -82,18 +82,16 @@ impl SceneContext<'_> {
                             let segments: Vec<Segment<'_>> = RulerLineAngle::OPTIONS
                                 .iter()
                                 .enumerate()
-                                .map(|(index, option)| Segment {
-                                    icon: Some(match option {
-                                        RulerLineAngle::Free => AppIcon::AngleFree,
-                                        RulerLineAngle::Perpendicular => AppIcon::AngleRight,
-                                    }),
-                                    label: &labels[index],
-                                    tooltip: Some(&hint),
-                                    enabled: true,
-                                    active: live == *option,
+                                .map(|(index, option)| {
+                                    Segment::new(&labels[index], live == *option)
+                                        .with_icon(match option {
+                                            RulerLineAngle::Free => AppIcon::AngleFree,
+                                            RulerLineAngle::Perpendicular => AppIcon::AngleRight,
+                                        })
+                                        .with_tooltip(&hint)
                                 })
                                 .collect();
-                            if let Some(index) = theme::segmented(ui, &segments) {
+                            if let Some(index) = theme::picture_choice(ui, &segments) {
                                 chosen = RulerLineAngle::OPTIONS.get(index).copied();
                             }
                         });

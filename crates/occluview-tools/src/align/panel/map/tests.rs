@@ -39,16 +39,14 @@ fn heatmap_frame(
             ..Default::default()
         },
         |ui| {
-            let _ = show(
-                ui,
-                settings,
-                HeatmapGates {
-                    fit_ready: ready,
-                    enabled: false,
-                    worker_failed,
-                },
-                &crate::i18n::LocaleManager::for_tests(),
-            );
+            let gates = HeatmapGates {
+                fit_ready: ready,
+                enabled: false,
+                worker_failed,
+            };
+            let locale = crate::i18n::LocaleManager::for_tests();
+            let _ = toggle(ui, 120.0, settings, gates, &locale);
+            let _ = range(ui, settings, gates, &locale);
         },
     );
     output.textures_delta.clear();

@@ -12,12 +12,12 @@ settings-language-catalog-fallback = { $tag } ist nicht verfügbar; Englisch wir
 settings-language-save-error = Spracheinstellung konnte nicht gespeichert werden. Neuer Versuch…
 
 about-title = Über OccluView
-about-tagline = Betrachter, Ausrichtung und Netzbearbeitung für Dentalscans
+about-tagline = Betrachter für Dentalscans
 about-version = Version { $version }
 
 update-window-title = OccluView aktualisieren
 update-available-title = Update verfügbar
-update-available-body = Version { $version } ist zur Installation bereit.
+update-available-body = Version { $version } verfügbar
 update-current-version = Installiert ist { $version }.
 update-download = Update herunterladen
 update-open-release = Release-Seite öffnen
@@ -25,11 +25,17 @@ update-later = Später
 update-skip = Diese Version überspringen
 update-skip-tooltip = Diese Version nicht mehr anbieten; das nächste Release wird angeboten
 update-downloading = OccluView { $version } wird heruntergeladen
-update-ready-title = OccluView { $version } ist bereit zur Installation
-update-ready-hint-windows = Installer verifiziert. OccluView schließt, während Windows das Update anwendet.
-update-ready-hint-other = Paket verifiziert. Der System-Installer öffnet sich — Update dort bestätigen.
+update-ready-title = OccluView { $version } bereit
+update-ready-hint-windows =
+    OccluView schließt zum Aktualisieren.
+    Installer verifiziert. OccluView schließt, während Windows das Update anwendet.
+update-ready-hint-other =
+    Das Installationsprogramm öffnet sich.
+    Paket verifiziert. Der System-Installer öffnet sich — Update dort bestätigen.
 update-install-close = Installieren und schließen
-update-save-first = Änderungen speichern und das aktive Werkzeug vor der Installation beenden.
+update-save-first =
+    Zuerst Änderungen speichern.
+    Änderungen speichern und das aktive Werkzeug vor der Installation beenden.
 update-failed-title = Update fehlgeschlagen
 update-dismiss = Schließen
 
@@ -38,7 +44,7 @@ error-add-title = Datei kann nicht hinzugefügt werden
 
 ## Help surface. Mouse buttons keep LMB/RMB/MMB. Key names use this catalog's spelling.
 
-help-title = Tastatur- und Maussteuerung
+help-title = Tastenkürzel
 help-close = Schließen
 help-gesture-rmb-drag = RMB ziehen
 help-gesture-mmb-drag = MMB ziehen
@@ -52,7 +58,7 @@ help-gesture-delete = Entf
 
 help-basic-tools = Bearbeiten / Ausrichten / Schnittansicht
 help-basic-sculpt = Hinzufügen/Entfernen / Glätten
-help-basic-close-scene = Szene über ihren Reiter oder Titel schließen
+help-basic-close-scene = Szene schließen
 workspace-middle-close-hint = Mittelklick schließt die Szene
 help-section-navigation = Navigation
 help-section-tools = Werkzeuge
@@ -71,14 +77,14 @@ help-hintline-align = LMB Punkt · Strg/⌘+Ziehen drehen · Shift+Ziehen lösch
 help-hintline-cut = LMB setzen/verschieben · Strg+Rad im Schnitt skaliert · F spiegelt · Esc schließt
 help-hintline-measure = LMB messen · RMB löscht · Rad Zoom · Esc schließt
 
-help-hint-navigation-orbit-the-camera = Kamera drehen
-help-hint-navigation-pan-the-camera = Kamera schwenken
-help-hint-navigation-pan-the-camera-2 = Kamera schwenken
-help-hint-navigation-zoom-toward-the-pointer = Zum Zeiger zoomen
-help-hint-navigation-recenter-on-the-surface = Auf Oberfläche zentrieren
+help-hint-navigation-orbit-the-camera = Drehen
+help-hint-navigation-pan-the-camera = Verschieben
+help-hint-navigation-pan-the-camera-2 = Verschieben
+help-hint-navigation-zoom-toward-the-pointer = Zoomen
+help-hint-navigation-recenter-on-the-surface = Zentrieren
 help-hint-navigation-recenter-on-the-surface-when-enabled = Auf Oberfläche zentrieren, wenn aktiviert
 help-hint-navigation-open-the-layer-or-scene-menu-when-stationary = Ebenen- oder Szenenmenü durch Klicken ohne Ziehen öffnen
-help-hint-tools-open-a-file = Datei öffnen
+help-hint-tools-open-a-file = Öffnen
 help-hint-tools-open-cut-view = Schnittansicht öffnen
 help-hint-tools-arm-the-ruler = Lineal aktivieren
 help-hint-tools-arm-thickness = Dicke aktivieren
@@ -91,9 +97,9 @@ help-hint-mesh-editing-draw-a-freehand-selection-outline = Freihand-Auswahlkontu
 help-hint-mesh-editing-close-and-apply-a-lasso-outline = Lasso schließen und anwenden
 help-hint-mesh-editing-cancel-the-active-lasso-outline = Aktives Lasso abbrechen
 help-hint-mesh-editing-select-all-visible-faces = Alle sichtbaren Flächen auswählen
-help-hint-mesh-editing-delete-selected-faces = Ausgewählte Flächen löschen
-help-hint-mesh-editing-undo-the-last-mesh-edit = Letzte Netzbearbeitung rückgängig
-help-hint-mesh-editing-redo-the-last-mesh-edit = Letzte Netzbearbeitung wiederholen
+help-hint-mesh-editing-delete-selected-faces = Flächen löschen
+help-hint-mesh-editing-undo-the-last-mesh-edit = Rückgängig
+help-hint-mesh-editing-redo-the-last-mesh-edit = Wiederholen
 help-hint-sculpt-choose-add-remove = Hinzufügen/Entfernen wählen
 help-hint-sculpt-choose-smooth = Glätten wählen
 help-hint-sculpt-sculpt-under-the-brush = Unter dem Pinsel sculpten
@@ -447,22 +453,28 @@ meshedit-session-done-hint = Änderungen übernehmen und Editor schließen
 
 ## Align Scans window.
 
-align-tab-auto = Ausrichten
-align-tab-manual = Position anpassen
-align-constraint-free = In alle Richtungen bewegen/drehen
+align-tab-auto = Auto
+align-tab-manual = Manuell
+align-constraint-free = Frei
 align-constraint-free-hint = Scan in beliebige Richtung ziehen
-align-constraint-z = In z-Richtung bewegen
+align-constraint-z = Vertikal
 align-constraint-z-hint = Nur entlang der Vertikalen ziehen
-align-constraint-xy = In xy-Ebene bewegen
+align-constraint-xy = Ebene
 align-constraint-xy-hint = Nur in der horizontalen Ebene ziehen
 align-manual-drag-hint = Scan ziehen, um ihn zu bewegen · Strg+Ziehen dreht ihn um seine Mitte, dem Cursor nach; am Rand rollt er
 align-undo = Zurück
 align-undo-hint = Einen Schritt zurück
 align-redo = Wiederholen
 align-redo-hint = Einen Schritt vor
-align-prompt-moving = Punkt auf dem zu bewegenden Netz anklicken
-align-prompt-other = Dieselbe Position auf dem anderen Netz anklicken
-align-prompt-alternate = Abwechselnd Punkte an gleichen Positionen beider Netze anklicken
+align-prompt-moving = Bewegten Scan anklicken
+align-prompt-other = Gleiche Stelle, anderer Scan
+align-prompt-alternate = Passende Punkte anklicken
+align-prompt-hint = Abwechselnd Punkte an gleichen Positionen beider Netze anklicken
+align-prompt-drag = Scan ziehen
+align-prompt-more = Noch ein Paar
+align-orient-any = Egal
+align-orient-facing = Gegen
+align-orient-same = Gleich
 align-prompt-placed = { $count ->
     [one] { $count } Pfeil gesetzt
    *[other] { $count } Pfeile gesetzt
@@ -471,19 +483,17 @@ align-back = Zurück
 align-back-hint = Pfeil rückgängig — Rechtsklick in der Ansicht tut dasselbe
 align-clear = Leeren
 align-clear-hint = Alle Pfeile verwerfen und zwei Scans neu wählen — Scans bleiben wo sie sind
-align-fit-perform = Ausrichtung durchführen
+align-fit-perform = Ausrichten
 align-fit-perform-hint = Netz auf die Pfeile bewegen — braucht mindestens zwei Pfeile
-align-fit-refine = Best-Fit-Matching
+align-fit-refine = Best-Fit
 align-fit-refine-hint = Die aktuelle grobe Position an nahen passenden Flächen verfeinern. Zuerst die Scans grob mit Punkten platzieren oder diesen Schritt überspringen, wenn sie schon nahe beieinander liegen. Ergebnis vor dem Bestätigen prüfen.
 align-max-influence = Max. Einfluss
 align-max-influence-hint = Nur Oberfläche innerhalb dieser Distanz zur festen Fläche wird auf der Abweichungskarte gemessen. Ein großer Wert kann das Ergebnis verschlechtern.
-align-orientation-title = Flächenorientierung muss übereinstimmen
 align-orientation-match = Flächenorientierung muss übereinstimmen
 align-orientation-inverted = Flächenorientierung muss invertiert übereinstimmen
 align-orientation-ignored = Flächenorientierung wird ignoriert
 align-orientation-either-hint = Akzeptiert beide Richtungen. Berechnung dauert oft deutlich länger
-align-orientation-facing-hint = Wie die beiden Oberflächen zueinander stehen
-align-exclude = Matching: Gewählte Teile ausschließen
+align-exclude = Ausschließen
 align-exclude-hint = Oberfläche malen, die das Matching ignorieren muss
 align-commit-cancel = Abbrechen
 align-commit-cancel-hint-moved = Alle Scans zurücksetzen und schließen — Strg+Z holt die Ausrichtung zurück
@@ -517,86 +527,117 @@ align-brush-moving = Beweglich
 align-brush-fixed = Fest
 align-brush-both = Beide
 align-brush-both-hint = Beide Scans bemalen und bearbeiten — der Scan unter dem Cursor nimmt den Strich an
-align-brush-size = Pinselgröße
-align-brush-inverse = Pinsel invertieren
+align-brush-size = Größe
+align-brush-inverse = Löschen
 align-brush-inverse-hint = Einfaches Ziehen löscht statt zu markieren. Shift kehrt wieder um
-align-brush-auto-radius = Automatischer Radius
+align-brush-auto-radius = Auto-Radius
 align-brush-auto-radius-hint = Radius des Netzbereichs an jedem Pfeilende
 align-brush-size-status = Pinsel { $size } mm
 align-status-no-summary = Keine vergleichbare Oberfläche
 
-align-mask-fit-everywhere = Überall fitten
+align-mask-fit-everywhere = Überall
 align-mask-fit-everywhere-hint = Alle Markierungen löschen
-align-mask-fit-everywhere-report = Markierungen gelöscht — Matching auf dem ganzen Scan
+align-mask-fit-everywhere-report =
+    Markierungen gelöscht
+    Matching auf dem ganzen Scan
 align-mask-fit-everywhere-report-one = { $name }: Markierungen gelöscht
-align-mask-fit-nowhere = Nirgends fitten
+align-mask-fit-nowhere = Nirgends
 align-mask-fit-nowhere-hint = Ganzes Netz markieren — Matching ohne Wirkung
-align-mask-fit-nowhere-report = Ganzes Netz markiert — Matching ohne Wirkung
+align-mask-fit-nowhere-report =
+    Ganzes Netz markiert
+    Matching ohne Wirkung
 align-mask-fit-nowhere-report-one = { $name }: ganzer Scan vom Matching ausgenommen
-align-mask-invert = Markierungen invertieren
+align-mask-invert = Umkehren
 align-mask-invert-hint = Unmarkierte Bereiche markieren und umgekehrt
 align-mask-invert-report = Markierungen invertiert
 align-mask-invert-report-one = { $name }: Markierungen umgekehrt
-align-mask-automatic = Automatisch markieren
+align-mask-automatic = Auto
 align-mask-automatic-hint = Nur kleine Bereiche an den Pfeilenden matchen
 align-mask-automatic-report = Matching nur an den Pfeilenden
 align-mask-automatic-report-one = { $name }: Matching nur um die Pfeilenden
-align-mask-automatic-empty = Überall Matching: der Bereich bedeckte den ganzen Scan, es wurde nichts ausgeschlossen
+align-mask-automatic-empty =
+    Überall Matching
+    der Bereich bedeckte den ganzen Scan, es wurde nichts ausgeschlossen
 
 align-status-half-dropped = Halb gesetzter Pfeil verworfen
 align-status-turned = Paar umgedreht
 align-status-cleared = Paar geleert
-align-status-click-moving = Punkt auf dem zu bewegenden Scan anklicken
-align-status-click-alternate = Abwechselnd Punkte an gleichen Positionen beider Scans anklicken
 align-status-two-scans = Zwei Scans in Ansicht — je einen Punkt zum Paaren anklicken
-align-status-no-surface = Punktwolke hat keine Oberfläche zum Paaren
-align-status-now-other = Jetzt passende Stelle auf dem anderen Scan anklicken
+align-status-no-surface =
+    Dort keine Fläche
+    Punktwolke hat keine Oberfläche zum Paaren
 align-status-moved = Punkt verschoben
-align-status-wrong-scan = Dieser Scan gehört nicht zum Paar — Leeren und von vorn
+align-status-wrong-scan =
+    Dritter Scan
+    Dieser Scan gehört nicht zum Paar — Leeren und von vorn
 align-status-one-scan = Einer der Scans
-align-status-place-first = Erst je einen Punkt pro Scan setzen
-align-status-scaled = Dieser Scan trägt eine skalierte Platzierung, nicht ausrichtbar
-align-status-pose-refused = Anpassung fertig, aber der Scan dafür ist nicht mehr verfügbar
-align-status-worker-unavailable = Ausrichtungs-Worker angehalten — Ausrichtung neu starten
+align-status-place-first =
+    Erst beide Scans anklicken
+    Erst je einen Punkt pro Scan setzen
+align-status-scaled =
+    Skalierter Scan
+    Dieser Scan trägt eine skalierte Platzierung, nicht ausrichtbar
+align-status-pose-refused =
+    Scan nicht verfügbar
+    Anpassung fertig, aber der Scan dafür ist nicht mehr verfügbar
+align-status-worker-unavailable =
+    Ausrichtung gestoppt
+    Ausrichtungs-Worker angehalten — Ausrichtung neu starten
 align-fit-busy = Eine Anpassung läuft bereits — das Fenster wird frei, sobald sie fertig ist
-align-status-measure-dropped = Messung verworfen — Pinsel besitzt die Farben
-align-status-measure-unavailable = Messung nicht angewendet — Scan geändert; Best-Fit-Matching erneut ausführen
-align-status-map-elsewhere = Heatmap entfernt: hier kann sich die Lage ändern — Best-Fit-Matching erneut ausführen, um sie zurückzuholen
+align-status-measure-dropped =
+    Messung verworfen
+    Pinsel besitzt die Farben
+align-status-measure-unavailable =
+    Messung nicht angewendet
+    Scan geändert; Best-Fit-Matching erneut ausführen
+align-status-map-elsewhere =
+    Heatmap entfernt
+    Heatmap entfernt: hier kann sich die Lage ändern — Best-Fit-Matching erneut ausführen, um sie zurückzuholen
 
 ## Align result status lines.
 
 align-status-measured = Heatmap aktualisiert
 align-status-aligned-points = Nach Punkten ausgerichtet
-align-status-aligned = Nach Punkten ausgerichtet — zuerst „Best-Fit-Matching“ ausführen.
+align-status-aligned =
+    Nach Punkten ausgerichtet
+    zuerst „Best-Fit-Matching“ ausführen.
 align-status-refined = Best-Fit-Matching bereit
-align-status-remeasure = { $reason } — Best-Fit-Matching erneut laufen lassen
+align-status-remeasure =
+    { $reason }
+    Best-Fit-Matching erneut laufen lassen
 align-status-settings-changed = Matching-Einstellungen geändert
 align-status-visibility-changed = Sichtbarkeit eines ausgewählten Scans geändert
 align-drag-moving = { $name } wird von Hand bewegt
-align-drag-unrecorded = Von Hand bewegt, aber dieser Schritt landete nicht in der Historie — Strg+Z macht ihn nicht rückgängig
-align-drag-moved = { $name } wurde { $moved } mm von Hand bewegt (Strg+Z macht rückgängig)
+align-drag-unrecorded =
+    Nicht im Verlauf
+    Von Hand bewegt, aber dieser Schritt landete nicht in der Historie — Strg+Z macht ihn nicht rückgängig
+align-drag-moved =
+    { $name } wurde { $moved } mm von Hand bewegt
+    (Strg+Z macht rückgängig)
 align-status-moved-hand = Von Hand bewegt
-align-pair-placed = Paar { $n } gesetzt
-align-roles-swapped = { $moving } bewegt sich jetzt, { $fixed } bleibt
 align-status-scan-changed = Der Scan hat sich geändert
-align-status-hidden = { $name } ist ausgeblendet — einblenden, um danach auszurichten
-align-arrow-removed = { $n ->
-    [one] Pfeil entfernt — { $n } Paar übrig
-   *[other] Pfeil entfernt — { $n } Paare übrig
-}
+align-status-hidden =
+    { $name } ist ausgeblendet
+    einblenden, um danach auszurichten
 align-status-markings-changed = Markierungen geändert
-align-status-place-arrow-first = Erst mindestens einen Pfeil setzen, dann automatisch markieren
+align-status-place-arrow-first =
+    Erst Pfeil setzen
+    Erst mindestens einen Pfeil setzen, dann automatisch markieren
 
 ## Unsaved-work guards and error dialog buttons.
 
 guard-replace-title = Bearbeitung läuft
-guard-replace-headline-session = Auf { $layer } läuft eine Bearbeitungssitzung.
-guard-replace-headline-one = 1 bearbeitete Ebene mit ungespeicherten Änderungen.
-guard-replace-headline-many = { $count } bearbeitete Ebenen mit ungespeicherten Änderungen.
-guard-replace-detail = Szenenöffnung schließt die Sitzung und verwirft ungespeicherte Änderungen.
+guard-replace-headline-session = Nicht gespeichert: { $layer }
+guard-replace-headline-one = 1 Ebene nicht gespeichert
+guard-replace-headline-many = { $count } Ebenen nicht gespeichert
+guard-replace-detail =
+    Ungespeicherte Änderungen gehen verloren.
+    Szenenöffnung schließt die Sitzung und verwirft ungespeicherte Änderungen.
 guard-replace-destructive = Verwerfen und öffnen
-guard-remove-headline = { $layer } hat ungespeicherte Änderungen.
-guard-remove-detail = Beim Entfernen der Ebene werden ungespeicherte Änderungen verworfen.
+guard-remove-headline = Nicht gespeichert: { $layer }
+guard-remove-detail =
+    Die Änderungen gehen verloren.
+    Beim Entfernen der Ebene werden ungespeicherte Änderungen verworfen.
 guard-remove-destructive = Verwerfen und entfernen
 guard-save = Speichern…
 guard-cancel = Abbrechen
@@ -749,7 +790,7 @@ measure-cleared = Messungen gelöscht
 cut-lines = Linien
 section-panel-title = Schnitt
 cut-mesh = Netz
-cut-dist = Dist
+cut-dist = Abstand
 cut-dist-hint = Abstand: zwei Punkte anklicken
 cut-thick = Dicke
 cut-thick-hint = Wandstärke: einen Konturpunkt anklicken
@@ -771,17 +812,17 @@ bridge-kerf = Schnittfuge
 bridge-disc-size = Scheibengröße
 bridge-cancel = Abbrechen
 bridge-apply = Brücke trennen
-bridge-err-miss = Scheibe verfehlt die Brücke. In den Konnektor schieben.
-bridge-err-tangent = Scheibe berührt nur die Oberfläche. Durch den Konnektor schieben.
-bridge-err-small = Scheibendurchmesser { $have } mm; mindestens { $need } mm nötig.
-bridge-err-limit = Dieser Schnitt braucht eine { $need }-mm-Scheibe, über dem { $max }-mm-Limit.
-bridge-err-no-result = Trennung mit erhaltener Quellfläche versucht, kein brauchbares Ergebnis. Originalnetz behalten.
-bridge-err-invalid-cut = Trennung versucht, aber Schnitt nicht validierbar. Originalnetz behalten.
-bridge-err-invalid-side = Trennung versucht, aber { $side } nicht validierbar. Originalnetz behalten.
-bridge-err-gap = Trennung versucht, aber Spalt nicht erhalten. Originalnetz behalten.
-bridge-err-empty = Gewählte Ebene hat kein Dreiecksnetz zum Trennen.
-bridge-err-invalid = Scheibeneinstellungen ungültig. Werkzeug zurücksetzen und erneut versuchen.
-bridge-err-unusable = Trennung ohne brauchbares Ergebnis. Originalnetz behalten.
+bridge-err-miss = Scheibe daneben. In Konnektor schieben.
+bridge-err-tangent = Scheibe berührt nur. Weiter schieben.
+bridge-err-small = Scheibe { $have } mm, nötig { $need }.
+bridge-err-limit = Braucht { $need } mm, Limit { $max }.
+bridge-err-no-result = Kein Ergebnis. Netz behalten.
+bridge-err-invalid-cut = Schnitt ungeprüft. Netz behalten.
+bridge-err-invalid-side = { $side } ungültig. Netz behalten.
+bridge-err-gap = Spalt nicht erhalten. Netz behalten.
+bridge-err-empty = Ebene ohne Dreiecke.
+bridge-err-invalid = Scheibe ungültig. Werkzeug zurücksetzen.
+bridge-err-unusable = Ergebnis unbrauchbar. Netz behalten.
 
 align-session-canceled = Ausrichtung abgebrochen — alle Scans zurück (Strg+Z holt sie zurück)
 align-session-closed = Ausrichtung geschlossen
@@ -797,13 +838,13 @@ scene-positions-reset = Ebenenpositionen zurückgesetzt (Strg+Z macht rückgäng
 ## Settings panel, bridge split, render error, tint.
 
 settings-header = Einstellungen
-settings-section-files = Dateien & Export
+settings-section-more = Mehr
 settings-remember-export = Exportordner merken
 settings-remember-export-hint = Gleichen Ordner nach Neustart verwenden
-settings-section-scene = Ansicht & Navigation
-settings-frame-on-open = Szene beim Öffnen einpassen
+settings-section-scene = Navigation
+settings-frame-on-open = Beim Öffnen einpassen
 settings-frame-on-open-hint = Kamera auf Heimansicht zurücksetzen, wenn eine neue Datei die Szene ersetzt
-settings-double-click = Doppelklick zentriert Ansicht
+settings-double-click = Doppelklick zentriert
 settings-double-click-hint = Doppelklick zentriert die Kamera auf den gewählten Punkt
 settings-orbit = Orbitgeschwindigkeit
 settings-orbit-hint = Wie schnell die Ansicht bei gedrückter rechter Maustaste kreist
@@ -816,20 +857,17 @@ settings-background = Hintergrund
 settings-bg-gray = Grau
 settings-bg-white = Weiß
 settings-bg-dark = Dunkel
-settings-ghost = Abgetrennte Seite als Geist
+settings-ghost = Schnittseite als Geist
 settings-ghost-hint = In der Schnittansicht die entfernte Seite transparent zeigen
-settings-measurements = Messungen
-settings-section-appearance = Darstellung
+settings-measurements = Einheiten
 settings-theme = Design
 settings-theme-light = Hell
 settings-theme-dark = Dunkel
 settings-scale = UI-Skalierung
 settings-scale-hint = Skaliert alle Elemente; 1,0 behält Systemstandard
-settings-section-mesh = Netzbearbeitung
 settings-remember-brush = Sculpt-Pinsel merken
 settings-remember-brush-hint = Größen- und Stärkeregler zwischen Sitzungen behalten
-settings-section-updates = Updates
-settings-check-auto = Beim Start automatisch prüfen
+settings-check-auto = Beim Start nach Updates
 settings-check-now = Jetzt prüfen
 settings-check-disabled-hint = Updateprüfungen sind per Umgebung deaktiviert
 settings-check-busy-hint = Eine Updateprüfung läuft bereits
@@ -840,9 +878,9 @@ settings-update-skipped = Version übersprungen
 settings-update-failed = Konnte nicht prüfen
 settings-save-error = Einstellungen konnten nicht gespeichert werden. Neuer Versuch…
 settings-save-error-hint = Einstellungsdatei derzeit nicht verfügbar
-settings-shortcuts = Tastenkürzel
+settings-shortcuts = Tasten
 settings-shortcuts-hint = Tastatur- und Mausreferenz (F1)
-settings-about = Über OccluView
+settings-about = Über
 
 bridge-busy = Brückentrennung erst beenden oder abbrechen
 bridge-active = Brückentrennung bereits aktiv
@@ -899,24 +937,54 @@ gpu-failed-summary = Der Grafiktreiber meldet ein Problem beim Zeichnen. Die Ans
 align-job-align = Richte aus…
 align-job-refine = Verfeinere…
 align-job-measure = Messe…
-align-markings-dropped = Markierungen verworfen — Scanoberfläche hat sich seitdem geändert
+align-markings-dropped =
+    Markierungen verworfen
+    Scanoberfläche hat sich seitdem geändert
 
 ## Worker-built align failures.
 
-align-fail-no-surface-fixed = Fixer Scan ohne brauchbare Oberfläche
-align-fail-no-surface-moving = Bewegter Scan ohne brauchbare Oberfläche
-align-fail-recolor = Messung vor dem Einfärben verworfen
-align-fail-unobservable = Die Oberfläche reicht für eine verlässliche Abweichungskarte nicht aus
-align-fail-unvalidated = Bester Fit wurde nicht ausgeführt — die Scans sind zu groß oder die Prüfung hat zu lange gedauert
-align-fail-incomplete = Bester Fit wurde nicht abgeschlossen. Bitte erneut ausführen.
-align-reject-toofew = Weitere Pfeilpaare setzen oder Scans näher platzieren
-align-reject-toomany = Höchstens 128 Pfeilpaare für die Ausrichtung verwenden
-align-reject-unpaired = Beide Seiten jedes Pfeilpaares vervollständigen
-align-reject-degenerate-plain = Matching-Punkte über die Fläche verteilen
-align-reject-unit = Scans verwenden unterschiedliche Einheiten
-align-reject-apart = Pfeilpaare prüfen und Scans näher platzieren
-align-reject-inconsistent = Die Pfeile widersprechen sich — prüfen, ob jeder Pfeil denselben Punkt auf beiden Scans verbindet
-align-reject-nonfinite = Ausgewählter Punkt oder Oberfläche ist ungültig
+align-fail-no-surface-fixed =
+    Fest: keine Fläche
+    Fixer Scan ohne brauchbare Oberfläche
+align-fail-no-surface-moving =
+    Bewegt: keine Fläche
+    Bewegter Scan ohne brauchbare Oberfläche
+align-fail-recolor =
+    Heatmap verworfen
+    Messung vor dem Einfärben verworfen
+align-fail-unobservable =
+    Heatmap unzuverlässig
+    Die Oberfläche reicht für eine verlässliche Abweichungskarte nicht aus
+align-fail-unvalidated =
+    Scans zu groß
+    Bester Fit wurde nicht ausgeführt — die Scans sind zu groß oder die Prüfung hat zu lange gedauert
+align-fail-incomplete =
+    Best-Fit unvollständig
+    Bester Fit wurde nicht abgeschlossen. Bitte erneut ausführen.
+align-reject-toofew =
+    Mehr Pfeile nötig
+    Weitere Pfeilpaare setzen oder Scans näher platzieren
+align-reject-toomany =
+    Zu viele Pfeile
+    Höchstens 128 Pfeilpaare für die Ausrichtung verwenden
+align-reject-unpaired =
+    Jeden Pfeil abschließen
+    Beide Seiten jedes Pfeilpaares vervollständigen
+align-reject-degenerate-plain =
+    Punkte weiter verteilen
+    Matching-Punkte über die Fläche verteilen
+align-reject-unit =
+    Verschiedene Einheiten
+    Scans verwenden unterschiedliche Einheiten
+align-reject-apart =
+    Scans zu weit auseinander
+    Pfeilpaare prüfen und Scans näher platzieren
+align-reject-inconsistent =
+    Pfeile widersprechen sich
+    Die Pfeile widersprechen sich — prüfen, ob jeder Pfeil denselben Punkt auf beiden Scans verbindet
+align-reject-nonfinite =
+    Ungültiger Punkt
+    Ausgewählter Punkt oder Oberfläche ist ungültig
 align-status-stepped = Durch Historie gegangen
 align-status-moving-hand = Von Hand bewegt
 
@@ -1012,19 +1080,20 @@ workspace-two-views = Zwei Ansichten
 workspace-fullscreen = Nur diese Szene anzeigen
 workspace-divider = Szenenbreite
 workspace-drop-title = Szene auswählen
-workspace-drop-description = Wo sollen diese Dateien hinzugefügt werden?
 workspace-cancel = Abbrechen
 workspace-close = Szene schließen
 workspace-close-title = Ungespeicherte Änderungen
-workspace-close-question = Änderungen in { $scenes } vor dem Schließen speichern?
-workspace-close-detail = Warten, bis laufende Änderungen abgeschlossen sind, bevor gespeichert wird. Beim Verwerfen wird ohne Speichern geschlossen.
+workspace-close-question = Änderungen in { $scenes } speichern?
+workspace-close-detail =
+    Ungespeicherte Änderungen gehen verloren.
+    Warten, bis laufende Änderungen abgeschlossen sind, bevor gespeichert wird. Beim Verwerfen wird ohne Speichern geschlossen.
 workspace-discard-close = Verwerfen und schließen
 workspace-two-scene-limit = Dieser Arbeitsbereich unterstützt zwei Szenen.
 layers-row-drag-hint = Klicken, um die Ebene zu fokussieren; ziehen, um sie in eine andere Szene zu verschieben
 workspace-layer-move-new-scene = Ebene in eine neue Szene verschieben
 workspace-layer-move-scene = Ebene nach { $scene } verschieben
 
-help-workspace-switch = Aktive Szene wechseln
+help-workspace-switch = Szene wechseln
 help-workspace-drag = Ebene in eine andere Szene verschieben oder am linken oder rechten Rand eine Szene erstellen
 help-workspace-divider = Szenenbreite ändern; Pos1 stellt gleiche Breiten wieder her
 
@@ -1038,9 +1107,16 @@ workspace-close-dialog = Zuerst den geöffneten Dialog schließen.
 workspace-import-cancelled = Ausstehende Importe wurden beim Schließen ihrer Szene abgebrochen.
 
 ## Align fit outcome messages.
-align-fit-outdated = Die Scans haben sich während des Matchings geändert — bitte erneut starten
-align-fit-unsure = Das Matching ist unsicher — auf der Heatmap prüfen
-align-input-nonfinite = Ungültige Zahl: { $field } an Position { $index }.
+align-fit-outdated =
+    Scans geändert
+    Die Scans haben sich während des Matchings geändert
+    bitte erneut starten
+align-fit-unsure =
+    Das Matching ist unsicher
+    auf der Heatmap prüfen
+align-input-nonfinite =
+    Ungültige Eingabe
+    Ungültige Zahl: { $field } an Position { $index }.
 
 layer-units-unverified = Einheiten nicht bestätigt
 layer-units-use-mm = Millimeter bestätigen (Maßstab beibehalten)

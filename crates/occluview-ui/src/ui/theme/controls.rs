@@ -8,7 +8,7 @@ use crate::i18n::{LocaleManager, MessageId};
 use crate::ui::accessibility;
 use crate::ui::icons::{AppIcon, paint};
 
-use super::{ThemeTokens, metrics, paint_focus_ring};
+use super::{ThemeTokens, metrics, paint_disclosure_icon, paint_focus_ring};
 
 /// A slider column or menu row never narrows below this, in points.
 const MIN_CONTROL_WIDTH_PX: f32 = 48.0;
@@ -260,6 +260,30 @@ pub fn primary_action_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> e
     window_button(ui, None, label, ButtonKind::Primary, enabled)
 }
 
+/// Primary icon-and-word button, 26 high.
+pub fn primary_icon_button(
+    ui: &mut egui::Ui,
+    icon: AppIcon,
+    label: &str,
+    enabled: bool,
+) -> egui::Response {
+    window_button(ui, Some(icon), label, ButtonKind::Primary, enabled)
+}
+
+/// The first line of `message` as a label; a message with more to say keeps all
+/// of it in the tooltip. `style` sets the look of the visible line.
+pub fn short_label(
+    ui: &mut egui::Ui,
+    message: &str,
+    style: impl FnOnce(egui::RichText) -> egui::RichText,
+) {
+    let line = message.lines().next().unwrap_or_default();
+    let label = ui.label(style(egui::RichText::new(line)));
+    if line.len() < message.len() {
+        label.on_hover_text(message);
+    }
+}
+
 /// One option in a segmented choice row.
 #[derive(Clone, Copy)]
 pub struct Segment<'a> {
@@ -330,7 +354,7 @@ pub fn segmented_measure(ui: &egui::Ui, segments: &[Segment<'_>]) -> f32 {
         .map(|segment| {
             text_width(ui, segment.label)
                 + icon_block(segment.icon)
-                + metrics::SEGMENT_PAD_X_PX * 2.0
+                + metrics::FITTED_PAD_X_PX * 2.0
         })
         .fold(0.0_f32, f32::max);
     let count = segments.len() as f32;
@@ -546,6 +570,189 @@ pub fn segmented(ui: &mut egui::Ui, segments: &[Segment<'_>]) -> Option<usize> {
 /// Alias used by settings rows.
 pub fn segmented_row(ui: &mut egui::Ui, segments: &[Segment<'_>]) -> Option<usize> {
     segmented(ui, segments)
+}
+
+/// Paint a quiet selectable surface: the selected state is a tint and an accent
+/// outline, so a setting never competes with the window's one filled action.
+fn paint_soft_surface(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    response: &egui::Response,
+    segment: &Segment<'_>,
+) -> egui::Color32 {
+    let tokens = ThemeTokens::from_ui(ui);
+    let painter = ui.painter();
+    let fill = if segment.active {
+        Some(QUIET_SELECTED_OPACITY)
+    } else if segment.enabled && response.hovered() {
+        Some(QUIET_HOVER_OPACITY)
+    } else {
+        None
+    };
+    if let Some(opacity) = fill {
+        painter.rect_filled(
+            rect,
+            CONTROL_RADIUS,
+            tokens.accent().gamma_multiply(opacity),
+        );
+    }
+    let outline = if segment.active && segment.enabled {
+        egui::Stroke::new(metrics::FOCUS_STROKE_PX, tokens.accent())
+    } else {
+        egui::Stroke::new(1.0_f32, tokens.hairline())
+    };
+    painter.rect_stroke(rect, CONTROL_RADIUS, outline, egui::StrokeKind::Inside);
+    if segment.enabled {
+        tokens.text()
+    } else {
+        tokens.text_muted()
+    }
+}
+
+fn soft_cell(
+    ui: &mut egui::Ui,
+    size: egui::Vec2,
+    segment: &Segment<'_>,
+) -> (egui::Rect, egui::Response) {
+    let sense = if segment.enabled {
+        egui::Sense::click()
+    } else {
+        egui::Sense::hover()
+    };
+    ui.add_enabled_ui(segment.enabled, |ui| ui.allocate_exact_size(size, sense))
+        .inner
+}
+
+fn finish_soft_cell(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    response: egui::Response,
+    segment: &Segment<'_>,
+) -> egui::Response {
+    let accent = ThemeTokens::from_ui(ui).accent();
+    paint_focus_ring(ui.painter(), &response, rect, CONTROL_RADIUS, accent);
+    accessibility::button(
+        &response,
+        segment.label,
+        segment.enabled,
+        Some(segment.active),
+    );
+    keep_focused_visible(ui, &response);
+    match segment.tooltip {
+        Some(tooltip) if segment.enabled => response.on_hover_text(tooltip),
+        Some(tooltip) => response.on_disabled_hover_text(tooltip),
+        None => response,
+    }
+}
+
+/// A full-width row that opens a rare setting and shows its value while closed.
+pub fn disclosure(ui: &mut egui::Ui, label: &str, value: &str, open: bool) -> egui::Response {
+    let tokens = ThemeTokens::from_ui(ui);
+    let width = ui.available_width().max(1.0);
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(width, metrics::WINDOW_CONTROL_HEIGHT_PX),
+        egui::Sense::click(),
+    );
+    let ink = if response.hovered() {
+        tokens.text()
+    } else {
+        tokens.text_weak()
+    };
+    let triangle = ui.interact(
+        egui::Rect::from_center_size(
+            egui::pos2(rect.left() + metrics::SPACE_S, rect.center().y),
+            egui::Vec2::splat(metrics::SPACE_M),
+        ),
+        response.id.with("triangle"),
+        egui::Sense::hover(),
+    );
+    paint_disclosure_icon(ui, if open { 1.0 } else { 0.0 }, &triangle);
+    let painter = ui.painter();
+    let font = egui::FontId::proportional(metrics::WINDOW_SECONDARY_PX);
+    painter.text(
+        egui::pos2(rect.left() + metrics::SPACE_XL, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        label,
+        font.clone(),
+        ink,
+    );
+    if !open {
+        painter.text(
+            egui::pos2(rect.right(), rect.center().y),
+            egui::Align2::RIGHT_CENTER,
+            value,
+            font,
+            ink,
+        );
+    }
+    paint_focus_ring(
+        painter,
+        &response,
+        rect,
+        metrics::RADIUS_CONTROL_PX,
+        tokens.accent(),
+    );
+    accessibility::button(&response, label, true, Some(open));
+    response
+}
+
+/// An on/off control with its icon beside one word, `width` wide.
+pub fn toggle_cell(ui: &mut egui::Ui, width: f32, segment: &Segment<'_>) -> egui::Response {
+    let size = egui::vec2(width.max(1.0), metrics::SEGMENT_HEIGHT_PX);
+    let (rect, response) = soft_cell(ui, size, segment);
+    let ink = paint_soft_surface(ui, rect, &response, segment);
+    paint_segment_content(ui.painter(), rect, segment, ink);
+    finish_soft_cell(ui, rect, response, segment)
+}
+
+/// One row of equal choices, each a picture over one word.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "A choice row has only a handful of cells, exactly representable in f32."
+)]
+pub fn picture_choice(ui: &mut egui::Ui, segments: &[Segment<'_>]) -> Option<usize> {
+    if segments.is_empty() {
+        return None;
+    }
+    let gap = metrics::WINDOW_ROW_GAP_PX;
+    let available = ui.available_width().max(1.0);
+    let count = segments.len() as f32;
+    let width = ((available - gap * (count - 1.0)) / count).max(1.0);
+    let height = metrics::PICTURE_CELL_HEIGHT_PX;
+    let mut clicked = None;
+    ui.allocate_ui_with_layout(
+        egui::vec2(available, height),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            for (index, segment) in segments.iter().enumerate() {
+                let (rect, response) = soft_cell(ui, egui::vec2(width, height), segment);
+                let ink = paint_soft_surface(ui, rect, &response, segment);
+                if let Some(icon) = segment.icon {
+                    let icon_rect = egui::Rect::from_center_size(
+                        egui::pos2(
+                            rect.center().x,
+                            rect.top() + metrics::SPACE_XS + metrics::PICTURE_ICON_PX * 0.5,
+                        ),
+                        egui::Vec2::splat(metrics::PICTURE_ICON_PX),
+                    );
+                    paint(ui.painter(), icon_rect, icon, ink);
+                }
+                ui.painter().text(
+                    egui::pos2(rect.center().x, rect.bottom() - metrics::SPACE_XS),
+                    egui::Align2::CENTER_BOTTOM,
+                    segment.label,
+                    egui::FontId::proportional(metrics::WINDOW_SECONDARY_PX),
+                    ink,
+                );
+                let response = finish_soft_cell(ui, rect, response, segment);
+                if response.clicked() && segment.enabled {
+                    clicked = Some(index);
+                }
+            }
+        },
+    );
+    clicked
 }
 
 /// Slider track geometry, 24 high with a 3 px rail and 12 px handle.

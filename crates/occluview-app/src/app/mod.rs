@@ -67,6 +67,9 @@ mod viewport;
 #[path = "tests/wheel_routing.rs"]
 mod wheel_routing_tests;
 
+#[cfg(test)]
+mod window_frames;
+
 mod workspace_commands;
 
 #[cfg(test)]

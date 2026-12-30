@@ -257,33 +257,43 @@ fn text_center_containing(
     output: &egui::FullOutput,
     required_fragments: &[&str],
 ) -> anyhow::Result<egui::Pos2> {
-    output
+    let texts: Vec<_> = output
         .shapes
         .iter()
-        .find_map(|clipped| match &clipped.shape {
-            egui::epaint::Shape::Text(text)
-                if required_fragments
-                    .iter()
-                    .all(|fragment| text.galley.text().contains(fragment)) =>
-            {
-                Some(text.visual_bounding_rect().center())
+        .filter_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Text(text) => {
+                Some((text.galley.text(), text.visual_bounding_rect().center()))
             }
             _ => None,
         })
-        .ok_or_else(|| {
-            let rendered_text = output
-                .shapes
-                .iter()
-                .filter_map(|clipped| match &clipped.shape {
-                    egui::epaint::Shape::Text(text) => Some(text.galley.text()),
-                    _ => None,
+        .collect();
+    // A folded group's header paints its name and its value as two texts on
+    // one line, so a fragment may sit beside the first one instead of in it.
+    texts
+        .iter()
+        .filter(|(text, _)| {
+            required_fragments
+                .first()
+                .is_some_and(|first| text.contains(first))
+        })
+        .find(|(_, center)| {
+            required_fragments.iter().all(|fragment| {
+                texts.iter().any(|(other, other_center)| {
+                    other.contains(fragment) && (other_center.y - center.y).abs() < SAME_LINE_PX
                 })
-                .collect::<Vec<_>>();
+            })
+        })
+        .map(|(_, center)| *center)
+        .ok_or_else(|| {
+            let rendered_text = texts.iter().map(|(text, _)| *text).collect::<Vec<_>>();
             anyhow::anyhow!(
                 "the production Settings popup should render fragments {required_fragments:?}; rendered text: {rendered_text:?}"
             )
         })
 }
+
+/// Vertical distance within which two texts read as one line, in points.
+const SAME_LINE_PX: f32 = 4.0;
 
 fn popup_rect(ctx: &egui::Context, id: egui::Id) -> anyhow::Result<egui::Rect> {
     ctx.memory(|memory| memory.area_rect(id))

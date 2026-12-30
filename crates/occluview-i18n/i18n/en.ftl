@@ -12,12 +12,12 @@ settings-language-catalog-fallback = { $tag } is not available; using English.
 settings-language-save-error = Language preference could not be saved. Retrying…
 
 about-title = About OccluView
-about-tagline = Dental scan viewer, alignment and mesh editing
+about-tagline = Dental scan viewer
 about-version = Version { $version }
 
 update-window-title = OccluView update
 update-available-title = Update available
-update-available-body = Version { $version } is ready to install.
+update-available-body = Version { $version } available
 update-current-version = You are on { $version }.
 update-download = Download update
 update-open-release = Open release page
@@ -25,11 +25,17 @@ update-later = Later
 update-skip = Skip this version
 update-skip-tooltip = Do not offer this version again; the next release will be offered
 update-downloading = Downloading OccluView { $version }
-update-ready-title = OccluView { $version } is ready to install
-update-ready-hint-windows = The installer was verified. OccluView will close while Windows applies the update.
-update-ready-hint-other = The package was verified. Your system package installer will open — confirm the update there.
+update-ready-title = OccluView { $version } ready
+update-ready-hint-windows =
+    OccluView closes to update.
+    The installer was verified. OccluView will close while Windows applies the update.
+update-ready-hint-other =
+    Your installer will open.
+    The package was verified. Your system package installer will open — confirm the update there.
 update-install-close = Install and close
-update-save-first = Save your edits and finish the active tool before installing.
+update-save-first =
+    Save your edits first.
+    Save your edits and finish the active tool before installing.
 update-failed-title = Update failed
 update-dismiss = Dismiss
 
@@ -39,7 +45,7 @@ error-add-title = Cannot add file
 ## Help surface: section titles, control actions, contextual lines, dialog chrome.
 ## Gesture names here are the reference; translations may localize key and button names.
 
-help-title = Keyboard and mouse controls
+help-title = Shortcuts
 help-close = Close
 help-gesture-rmb-drag = RMB drag
 help-gesture-mmb-drag = MMB drag
@@ -53,7 +59,7 @@ help-gesture-delete = Delete
 
 help-basic-tools = Edit / Align / Cut View
 help-basic-sculpt = Add/Remove / Smooth
-help-basic-close-scene = Close the scene by its tab or title
+help-basic-close-scene = Close scene
 workspace-middle-close-hint = Middle-click to close scene
 help-section-navigation = Navigation
 help-section-tools = Tools
@@ -72,14 +78,14 @@ help-hintline-align = LMB place · Ctrl/Command+drag rotate · Shift+drag erase 
 help-hintline-cut = LMB plant or move · Ctrl+wheel in Section resizes · F flips · Esc closes
 help-hintline-measure = LMB measure · RMB clears · Wheel zooms · Esc closes
 
-help-hint-navigation-orbit-the-camera = Orbit the camera
-help-hint-navigation-pan-the-camera = Pan the camera
-help-hint-navigation-pan-the-camera-2 = Pan the camera
-help-hint-navigation-zoom-toward-the-pointer = Zoom toward the pointer
-help-hint-navigation-recenter-on-the-surface = Recenter on the surface
+help-hint-navigation-orbit-the-camera = Orbit
+help-hint-navigation-pan-the-camera = Pan
+help-hint-navigation-pan-the-camera-2 = Pan
+help-hint-navigation-zoom-toward-the-pointer = Zoom
+help-hint-navigation-recenter-on-the-surface = Recenter
 help-hint-navigation-recenter-on-the-surface-when-enabled = Recenter on the surface when enabled
 help-hint-navigation-open-the-layer-or-scene-menu-when-stationary = Open the layer or scene menu when stationary
-help-hint-tools-open-a-file = Open a file
+help-hint-tools-open-a-file = Open
 help-hint-tools-open-cut-view = Open Cut View
 help-hint-tools-arm-the-ruler = Arm the Ruler
 help-hint-tools-arm-thickness = Arm Thickness
@@ -92,9 +98,9 @@ help-hint-mesh-editing-draw-a-freehand-selection-outline = Draw a freehand selec
 help-hint-mesh-editing-close-and-apply-a-lasso-outline = Close and apply a lasso outline
 help-hint-mesh-editing-cancel-the-active-lasso-outline = Cancel the active lasso outline
 help-hint-mesh-editing-select-all-visible-faces = Select all visible faces
-help-hint-mesh-editing-delete-selected-faces = Delete selected faces
-help-hint-mesh-editing-undo-the-last-mesh-edit = Undo the last mesh edit
-help-hint-mesh-editing-redo-the-last-mesh-edit = Redo the last mesh edit
+help-hint-mesh-editing-delete-selected-faces = Delete faces
+help-hint-mesh-editing-undo-the-last-mesh-edit = Undo
+help-hint-mesh-editing-redo-the-last-mesh-edit = Redo
 help-hint-sculpt-choose-add-remove = Choose Add/Remove
 help-hint-sculpt-choose-smooth = Choose Smooth
 help-hint-sculpt-sculpt-under-the-brush = Sculpt under the brush
@@ -450,22 +456,28 @@ meshedit-session-done-hint = Apply the edits and close the editor
 
 ## Align Scans window.
 
-align-tab-auto = Align scans
-align-tab-manual = Adjust pose
-align-constraint-free = Move/rotate in all directions
+align-tab-auto = Auto
+align-tab-manual = Manual
+align-constraint-free = Free
 align-constraint-free-hint = Drag the scan in any direction
-align-constraint-z = Move in z-direction
+align-constraint-z = Vertical
 align-constraint-z-hint = Drag only along the vertical axis
-align-constraint-xy = Move in xy-plane
+align-constraint-xy = Plane
 align-constraint-xy-hint = Drag only across the horizontal plane
 align-manual-drag-hint = Drag a scan to move it · Ctrl+drag turns it about its centre, following the cursor; at the edge it rolls
 align-undo = Undo
 align-undo-hint = Go back one step
 align-redo = Redo
 align-redo-hint = Go forward one step
-align-prompt-moving = Click a point on the mesh that should move
-align-prompt-other = Click the same position on the other mesh
-align-prompt-alternate = Click alternating points at the same positions on the two meshes
+align-prompt-moving = Click the moving scan
+align-prompt-other = Same spot, other scan
+align-prompt-alternate = Click matching points
+align-prompt-hint = Click alternating points at the same positions on the two meshes
+align-prompt-drag = Drag a scan
+align-prompt-more = One more pair
+align-orient-any = Any
+align-orient-facing = Opposite
+align-orient-same = Same
 align-prompt-placed = { $count ->
     [one] { $count } arrow placed
    *[other] { $count } arrows placed
@@ -474,19 +486,17 @@ align-back = Back
 align-back-hint = Undo an arrow — a right-click in the view does the same
 align-clear = Clear
 align-clear-hint = Drop every arrow and pick two scans again — the scans stay where they are
-align-fit-perform = Perform alignment
+align-fit-perform = Align
 align-fit-perform-hint = Move the mesh onto the arrows — needs at least two arrows
-align-fit-refine = Best fit matching
+align-fit-refine = Best fit
 align-fit-refine-hint = Refine the current rough pose on nearby matching surfaces. Place roughly with points first, or skip that step if the scans are already close. Check the result before accepting it
 align-max-influence = Max influence
 align-max-influence-hint = Only moving surface within this distance of the fixed scan is measured on the deviation map. A large value can worsen the result
-align-orientation-title = Surface orientation must match
 align-orientation-match = Surface orientation must match
 align-orientation-inverted = Surface orientation must match when inverted
 align-orientation-ignored = Surface orientation is ignored
 align-orientation-either-hint = Accepts either facing. The calculation often takes significantly longer
-align-orientation-facing-hint = How the two surfaces are taken to face each other
-align-exclude = Matching: Exclude selected parts
+align-exclude = Exclude
 align-exclude-hint = Paint the surface best-fit matching must ignore
 align-commit-cancel = Cancel
 align-commit-cancel-hint-moved = Put every scan back where it was and close — Ctrl+Z brings the alignment back
@@ -520,86 +530,117 @@ align-brush-moving = Moving
 align-brush-fixed = Fixed
 align-brush-both = Both
 align-brush-both-hint = Paint and command both scans — the surface under the cursor takes the stroke
-align-brush-size = Brush size
-align-brush-inverse = Brush inverse
+align-brush-size = Size
+align-brush-inverse = Erase
 align-brush-inverse-hint = A plain drag clears instead of marks. Shift inverts it again
-align-brush-auto-radius = Automatic radius
+align-brush-auto-radius = Auto radius
 align-brush-auto-radius-hint = The radius of the mesh area kept at each arrow end
 align-brush-size-status = Brush { $size } mm
 align-status-no-summary = No comparable surface
 
-align-mask-fit-everywhere = Fit everywhere
+align-mask-fit-everywhere = Everywhere
 align-mask-fit-everywhere-hint = Clear all existing markings
-align-mask-fit-everywhere-report = Markings cleared — matching on the whole scan
+align-mask-fit-everywhere-report =
+    Markings cleared
+    matching on the whole scan
 align-mask-fit-everywhere-report-one = { $name }: markings cleared
-align-mask-fit-nowhere = Fit nowhere
+align-mask-fit-nowhere = Nowhere
 align-mask-fit-nowhere-hint = Mark the complete mesh — best-fit matching will have no effect
-align-mask-fit-nowhere-report = Whole mesh marked — best-fit matching will have no effect
+align-mask-fit-nowhere-report =
+    Whole mesh marked
+    best-fit matching will have no effect
 align-mask-fit-nowhere-report-one = { $name }: whole scan marked out of the match
-align-mask-invert = Invert markings
+align-mask-invert = Invert
 align-mask-invert-hint = Mark unmarked areas and vice versa
 align-mask-invert-report = Markings inverted
 align-mask-invert-report-one = { $name }: markings inverted
-align-mask-automatic = Mark automatic
+align-mask-automatic = Auto
 align-mask-automatic-hint = Match only on a small area around each arrow end
 align-mask-automatic-report = Matching only around the arrow ends
 align-mask-automatic-report-one = { $name }: matching only around the arrow ends
-align-mask-automatic-empty = Matching everywhere: the region covered the whole scan, so nothing was excluded
+align-mask-automatic-empty =
+    Matching everywhere
+    the region covered the whole scan, so nothing was excluded
 
 align-status-half-dropped = Half-placed arrow dropped
 align-status-turned = Pair turned around
 align-status-cleared = Pair cleared
-align-status-click-moving = Click a point on the scan that should move
-align-status-click-alternate = Click alternating points at the same positions on the two meshes
 align-status-two-scans = Two scans in view — click a point on each to pair them
-align-status-no-surface = A point cloud has no surface to pair
-align-status-now-other = Now click the matching spot on the other scan
+align-status-no-surface =
+    No surface there
+    A point cloud has no surface to pair
 align-status-moved = Point moved
-align-status-wrong-scan = That scan is not in this pair — press Clear to start over
+align-status-wrong-scan =
+    Third scan
+    That scan is not in this pair — press Clear to start over
 align-status-one-scan = One of the scans
-align-status-place-first = Place a point on each scan first
-align-status-scaled = That scan carries a scaled placement, which cannot be aligned
-align-status-pose-refused = The fit finished, but the scan it was for is no longer available
-align-status-worker-unavailable = Alignment worker stopped — restart the alignment tool
+align-status-place-first =
+    Click both scans first
+    Place a point on each scan first
+align-status-scaled =
+    Scaled scan: cannot align
+    That scan carries a scaled placement, which cannot be aligned
+align-status-pose-refused =
+    Scan is gone
+    The fit finished, but the scan it was for is no longer available
+align-status-worker-unavailable =
+    Alignment stopped
+    Alignment worker stopped — restart the alignment tool
 align-fit-busy = A fit is already running — the window unlocks when it lands
-align-status-measure-dropped = Measurement dropped — the marking brush owns the colours
-align-status-measure-unavailable = Measurement not applied — the scan changed; run Best fit matching again
-align-status-map-elsewhere = Heatmap removed: the pose can change here — run Best fit matching again to bring it back
+align-status-measure-dropped =
+    Measurement dropped
+    the marking brush owns the colours
+align-status-measure-unavailable =
+    Measurement not applied
+    the scan changed; run Best fit matching again
+align-status-map-elsewhere =
+    Heatmap removed
+    Heatmap removed: the pose can change here — run Best fit matching again to bring it back
 
 ## Align result status lines.
 
 align-status-measured = Heatmap updated
 align-status-aligned-points = Aligned on points
-align-status-aligned = Aligned on points — run Best fit matching to seat the surfaces.
+align-status-aligned =
+    Aligned on points
+    run Best fit matching to seat the surfaces.
 align-status-refined = Best fit ready
-align-status-remeasure = { $reason } — run Best fit matching to measure again
+align-status-remeasure =
+    { $reason }
+    run Best fit matching to measure again
 align-status-settings-changed = Matching settings changed
 align-status-visibility-changed = Selected scan visibility changed
 align-drag-moving = Moving { $name } by hand
-align-drag-unrecorded = Moved by hand, but this step could not be added to the history — Ctrl+Z will not undo it
-align-drag-moved = { $name } moved { $moved } mm by hand (Ctrl+Z undoes)
+align-drag-unrecorded =
+    Not in undo history
+    Moved by hand, but this step could not be added to the history — Ctrl+Z will not undo it
+align-drag-moved =
+    { $name } moved { $moved } mm by hand
+    (Ctrl+Z undoes)
 align-status-moved-hand = Moved by hand
-align-pair-placed = Pair { $n } placed
-align-roles-swapped = { $moving } moves now, { $fixed } stays put
 align-status-scan-changed = The scan changed
-align-status-hidden = { $name } is hidden — show it to align against it
-align-arrow-removed = { $n ->
-    [one] Arrow removed — { $n } pair left
-   *[other] Arrow removed — { $n } pairs left
-}
+align-status-hidden =
+    { $name } is hidden
+    show it to align against it
 align-status-markings-changed = Markings changed
-align-status-place-arrow-first = Place at least one arrow before marking automatically
+align-status-place-arrow-first =
+    Place an arrow first
+    Place at least one arrow before marking automatically
 
 ## Unsaved-work guards and error dialog buttons.
 
 guard-replace-title = Edit in progress
-guard-replace-headline-session = An edit session is active on { $layer }.
-guard-replace-headline-one = 1 edited layer has unsaved changes.
-guard-replace-headline-many = { $count } edited layers have unsaved changes.
-guard-replace-detail = Opening a scene closes the session and discards edits not saved to disk.
+guard-replace-headline-session = Unsaved edit: { $layer }
+guard-replace-headline-one = 1 layer not saved
+guard-replace-headline-many = { $count } layers not saved
+guard-replace-detail =
+    Unsaved edits will be lost.
+    Opening a scene closes the session and discards edits not saved to disk.
 guard-replace-destructive = Discard and open
-guard-remove-headline = { $layer } has unsaved changes.
-guard-remove-detail = Removing the layer discards its edits not saved to disk.
+guard-remove-headline = Unsaved edit: { $layer }
+guard-remove-detail =
+    Its edits will be lost.
+    Removing the layer discards its edits not saved to disk.
 guard-remove-destructive = Discard and remove
 guard-save = Save…
 guard-cancel = Cancel
@@ -752,9 +793,9 @@ measure-cleared = Measurements cleared
 cut-lines = Lines
 section-panel-title = Section
 cut-mesh = Mesh
-cut-dist = Dist
+cut-dist = Distance
 cut-dist-hint = Distance: click two points
-cut-thick = Thick
+cut-thick = Thickness
 cut-thick-hint = Wall thickness: click one point on the contour
 cut-close-section = Close section
 cut-snap = Snap
@@ -774,17 +815,17 @@ bridge-kerf = Kerf
 bridge-disc-size = Disc size
 bridge-cancel = Cancel
 bridge-apply = Split bridge
-bridge-err-miss = Disc misses the bridge. Move it into a connector.
-bridge-err-tangent = Disc only touches the surface. Move it through the connector.
-bridge-err-small = Disc diameter is { $have } mm; at least { $need } mm is needed here.
-bridge-err-limit = This cut needs a { $need } mm disc, above the { $max } mm safety limit.
-bridge-err-no-result = The split was attempted with the source surface preserved, but no usable result was produced. The original mesh was kept.
-bridge-err-invalid-cut = The split was attempted, but the resulting cut could not be validated. The original mesh was kept.
-bridge-err-invalid-side = The split was attempted, but { $side } could not be validated. The original mesh was kept.
-bridge-err-gap = The split was attempted, but the requested gap could not be preserved. The original mesh was kept.
-bridge-err-empty = The selected layer has no triangle mesh to split.
-bridge-err-invalid = Disc settings are invalid. Reset the tool and try again.
-bridge-err-unusable = The split could not produce a usable result. The original mesh was kept.
+bridge-err-miss = Disc misses. Move into connector.
+bridge-err-tangent = Disc only touches. Push through.
+bridge-err-small = Disc { $have } mm, needs { $need }.
+bridge-err-limit = Needs { $need } mm, limit { $max }.
+bridge-err-no-result = No result. Original kept.
+bridge-err-invalid-cut = Cut failed check. Original kept.
+bridge-err-invalid-side = { $side } failed check. Original kept.
+bridge-err-gap = Gap lost. Original kept.
+bridge-err-empty = Layer has no triangles.
+bridge-err-invalid = Bad disc settings. Reset tool.
+bridge-err-unusable = Unusable result. Original kept.
 
 align-session-canceled = Alignment cancelled — every scan is back where it was (Ctrl+Z brings it back)
 align-session-closed = Alignment closed
@@ -800,13 +841,13 @@ scene-positions-reset = Layer positions reset (Ctrl+Z undoes)
 ## Settings panel, bridge split, render error, tint.
 
 settings-header = Settings
-settings-section-files = Files & export
+settings-section-more = More
 settings-remember-export = Remember export folder
 settings-remember-export-hint = Use the same folder after restarting OccluView
-settings-section-scene = View & navigation
-settings-frame-on-open = Frame a scene when it opens
+settings-section-scene = Navigation
+settings-frame-on-open = Fit view on open
 settings-frame-on-open-hint = Reset the camera to the home view when a new file replaces the scene, instead of keeping the current one
-settings-double-click = Double-click refocuses view
+settings-double-click = Double-click to focus
 settings-double-click-hint = A double primary click re-centers the camera on the picked point
 settings-orbit = Orbit speed
 settings-orbit-hint = How fast the view orbits while the right mouse button drags
@@ -819,20 +860,17 @@ settings-background = Background
 settings-bg-gray = Gray
 settings-bg-white = White
 settings-bg-dark = Dark
-settings-ghost = Ghost the cut-away side
+settings-ghost = Ghost cut side
 settings-ghost-hint = During a cut view, show the removed side as a translucent ghost
-settings-measurements = Measurements
-settings-section-appearance = Appearance
+settings-measurements = Units
 settings-theme = Theme
 settings-theme-light = Light
 settings-theme-dark = Dark
 settings-scale = UI scale
 settings-scale-hint = Scales every element; 1.0 keeps the platform default
-settings-section-mesh = Mesh Editing
 settings-remember-brush = Remember sculpt brush
 settings-remember-brush-hint = Keep the size and intensity sliders between sessions instead of resetting them
-settings-section-updates = Updates
-settings-check-auto = Check automatically at startup
+settings-check-auto = Check updates on startup
 settings-check-now = Check now
 settings-check-disabled-hint = Update checks are disabled by the environment
 settings-check-busy-hint = An update check is already running
@@ -843,9 +881,9 @@ settings-update-skipped = Version skipped
 settings-update-failed = Couldn't check
 settings-save-error = Preferences could not be saved. Retrying…
 settings-save-error-hint = The settings file is currently unavailable
-settings-shortcuts = Keyboard shortcuts
+settings-shortcuts = Shortcuts
 settings-shortcuts-hint = Keyboard and mouse reference (F1)
-settings-about = About OccluView
+settings-about = About
 
 bridge-busy = Finish or cancel Bridge split first
 bridge-active = Bridge split is already active
@@ -902,24 +940,54 @@ gpu-failed-summary = The graphics driver reported a problem while drawing. The v
 align-job-align = Aligning…
 align-job-refine = Refining…
 align-job-measure = Measuring…
-align-markings-dropped = Markings dropped — the scan's surface changed since they were painted
+align-markings-dropped =
+    Markings dropped
+    the scan's surface changed since they were painted
 
 ## Align failures and status lines; no message in this block takes a placeholder.
 
-align-fail-no-surface-fixed = The fixed scan has no usable surface
-align-fail-no-surface-moving = The moving scan has no usable surface
-align-fail-recolor = The measurement was dropped before it could be coloured
-align-fail-unobservable = The surface is not observable enough for a reliable heatmap
-align-fail-unvalidated = Best fit did not run — the scans are too large or took too long to check
-align-fail-incomplete = Best fit did not finish. Run it again.
-align-reject-toofew = Place more matching arrows or move the scans closer
-align-reject-toomany = Use at most 128 matching arrow pairs
-align-reject-unpaired = Complete both sides of each matching arrow
-align-reject-degenerate-plain = Spread the matching points across the surface
-align-reject-unit = The scans use different units
-align-reject-apart = Check the matching arrows and move the scans closer
-align-reject-inconsistent = The matching arrows disagree — check that each arrow joins the same point on both scans
-align-reject-nonfinite = The selected point or surface is invalid
+align-fail-no-surface-fixed =
+    Fixed: no surface
+    The fixed scan has no usable surface
+align-fail-no-surface-moving =
+    Moving: no surface
+    The moving scan has no usable surface
+align-fail-recolor =
+    Heatmap dropped
+    The measurement was dropped before it could be coloured
+align-fail-unobservable =
+    Heatmap unreliable
+    The surface is not observable enough for a reliable heatmap
+align-fail-unvalidated =
+    Scans too large
+    Best fit did not run — the scans are too large or took too long to check
+align-fail-incomplete =
+    Best fit unfinished
+    Best fit did not finish. Run it again.
+align-reject-toofew =
+    Need more arrows
+    Place more matching arrows or move the scans closer
+align-reject-toomany =
+    Too many arrows
+    Use at most 128 matching arrow pairs
+align-reject-unpaired =
+    Finish each arrow
+    Complete both sides of each matching arrow
+align-reject-degenerate-plain =
+    Spread the points out
+    Spread the matching points across the surface
+align-reject-unit =
+    Different units
+    The scans use different units
+align-reject-apart =
+    Scans too far apart
+    Check the matching arrows and move the scans closer
+align-reject-inconsistent =
+    Arrows disagree
+    The matching arrows disagree — check that each arrow joins the same point on both scans
+align-reject-nonfinite =
+    Invalid point
+    The selected point or surface is invalid
 align-status-stepped = Stepped through history
 align-status-moving-hand = Moving by hand
 
@@ -1015,19 +1083,20 @@ workspace-two-views = Two views
 workspace-fullscreen = Show this scene only
 workspace-divider = Scene widths
 workspace-drop-title = Choose a scene
-workspace-drop-description = Where should these files be added?
 workspace-cancel = Cancel
 workspace-close = Close scene
 workspace-close-title = Unsaved changes
-workspace-close-question = Save changes in { $scenes } before closing?
-workspace-close-detail = Wait for pending edits to finish before saving. Discard closes without saving.
+workspace-close-question = Save changes in { $scenes }?
+workspace-close-detail =
+    Unsaved changes will be lost.
+    Wait for pending edits to finish before saving. Discard closes without saving.
 workspace-discard-close = Discard and close
 workspace-two-scene-limit = This workspace supports two scenes.
 layers-row-drag-hint = Click to focus; drag to move to another scene
 workspace-layer-move-new-scene = Move layer to a new scene
 workspace-layer-move-scene = Move layer to { $scene }
 
-help-workspace-switch = Switch the active scene
+help-workspace-switch = Switch scene
 help-workspace-drag = Move a layer to another scene or create a scene at the left or right edge
 help-workspace-divider = Adjust scene widths; Home restores equal widths
 
@@ -1041,9 +1110,16 @@ workspace-close-dialog = Close the open dialog first.
 workspace-import-cancelled = Pending imports were cancelled when their scene closed.
 
 ## Align fit outcome messages.
-align-fit-outdated = The scans changed while matching ran — run it again
-align-fit-unsure = The match is uncertain — check it on the heatmap
-align-input-nonfinite = Invalid numeric input: { $field } at scalar { $index }.
+align-fit-outdated =
+    Scans changed
+    The scans changed while matching ran
+    run it again
+align-fit-unsure =
+    The match is uncertain
+    check it on the heatmap
+align-input-nonfinite =
+    Invalid input
+    Invalid numeric input: { $field } at scalar { $index }.
 
 layer-units-unverified = Units not confirmed
 layer-units-use-mm = Confirm millimeters (keep scale)
