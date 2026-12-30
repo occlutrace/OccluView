@@ -41,6 +41,9 @@ pub(super) struct WorkerState {
     pub(super) geometry_dirty: AtomicBool,
     pub(super) completion_wake: Condvar,
     pub(super) stopping: AtomicBool,
+    /// Set by the worker's first failure and never cleared: `take_error` empties `error` from
+    /// another thread, and the worker must stop all the same.
+    pub(super) failed: AtomicBool,
     pub(super) error: Arc<Mutex<Option<SculptFailure>>>,
 }
 
@@ -290,14 +293,16 @@ impl WorkerState {
     }
 
     pub(super) fn set_error(&self, failure: SculptFailure) {
+        self.failed.store(true, Ordering::Release);
         record_failure(&self.error, failure);
     }
 
     pub(super) fn has_error(&self) -> bool {
-        match self.error.lock() {
-            Ok(error) => error.is_some(),
-            Err(poisoned) => poisoned.into_inner().is_some(),
-        }
+        self.failed.load(Ordering::Acquire)
+            || match self.error.lock() {
+                Ok(error) => error.is_some(),
+                Err(poisoned) => poisoned.into_inner().is_some(),
+            }
     }
 
     /// Re-queue an unapplied update; a busy lock marks the next drain as a full sync.
