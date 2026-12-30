@@ -386,7 +386,7 @@ impl SceneContext<'_> {
     }
 
     /// Clear every exclusion mark; a mark overlay is dropped with them.
-    pub(super) fn clear_align_mask(&mut self) {
+    pub(in crate::app) fn clear_align_mask(&mut self) {
         self.tools.align.markings.clear();
         if self.tools.align.overlay == AlignOverlay::Marks {
             self.clear_align_overlay();

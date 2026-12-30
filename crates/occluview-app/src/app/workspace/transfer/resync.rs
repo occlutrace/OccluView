@@ -43,7 +43,8 @@ impl OccluViewApp {
                 if align_role_is_moved {
                     let reason = scene.ui.locale.tr(message_id!("align-status-scan-changed"));
                     scene.forget_align_fit(&reason);
-                    scene.tools.align.markings.clear();
+                    // Paint on the scan that stays would show zones that are gone.
+                    scene.clear_align_mask();
                     scene.tools.align.brush.reset_target();
                 }
                 if scene
