@@ -372,6 +372,15 @@ impl SceneMesh {
         self
     }
 
+    /// Take the tint, opacity and display toggles of `other`; the overlay stays with the mesh.
+    #[must_use]
+    pub fn with_look_of(mut self, other: &Self) -> Self {
+        self.tint = other.tint;
+        self.opacity = other.opacity;
+        self.display = other.display.clone();
+        self
+    }
+
     /// Return a copy with new geometry, keeping the layer id; the overlay is dropped.
     #[inline]
     #[must_use]

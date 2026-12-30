@@ -204,6 +204,10 @@ fn controller_restores_scene_snapshot_when_layer_set_is_unchanged() {
     );
 
     let mut mutated = scene.clone();
+    let edited =
+        two_triangle_mesh(None).expect("required test setup or expected result was missing");
+    let live = mutated.meshes()[0].with_mesh(edited);
+    mutated.meshes_mut()[0] = live;
     mutated.meshes_mut()[0].visible = false;
 
     let step = controller.undo_last_scene_edit(&mutated, layer_id);
@@ -215,7 +219,14 @@ fn controller_restores_scene_snapshot_when_layer_set_is_unchanged() {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(restored.meshes().len(), 2);
-    assert!(restored.meshes()[0].visible);
+    assert_eq!(
+        restored.meshes()[0].mesh.indices(),
+        scene.meshes()[0].mesh.indices()
+    );
+    assert!(
+        !restored.meshes()[0].visible,
+        "a layer hidden after the edit stays hidden"
+    );
     assert_eq!(restored.meshes()[0].id(), layer_id);
 }
 

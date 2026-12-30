@@ -207,6 +207,7 @@ verification in Explorer.
   folder and could open another file of the same name.
 - The contact map shows penetration of any depth. Places more than 0.6 mm deep were left unpainted
   and the greatest depth read too small. Gaps are still shown up to 0.6 mm.
+- Undo and Redo of a mesh edit keep the visibility, color and opacity set after the edit.
 
 ### Removed
 
