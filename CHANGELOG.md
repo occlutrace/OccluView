@@ -212,6 +212,8 @@ verification in Explorer.
   millimeters or meters. It used to join points up to 1000 times too far apart.
 - An OFF that states its edge count opens, a binary PLY with an extra element of plain values opens
   as the ASCII one does, and a GLB with 16-bit vertex colors opens.
+- Close Holes and Sculpt keep texture seams: faces beside a seam no longer show a smear of the
+  texture between two charts.
 
 ### Removed
 

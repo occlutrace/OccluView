@@ -413,3 +413,86 @@ fn splitting_stops_at_the_group_growth_budget() {
         policy.max_added_groups_per_stroke
     );
 }
+
+#[test]
+fn a_split_on_an_attribute_seam_adds_a_vertex_per_side_and_keeps_exact_history() {
+    // Two 2 x 4 cell charts share the column x = 0; vertices 0..15 are the left one.
+    let mut verts = Vec::new();
+    let mut tris = Vec::new();
+    for left in [-2.0_f32, 0.0] {
+        let first = (verts.len() / 3) as u32;
+        for y in 0..5 {
+            for x in 0..3 {
+                verts.extend_from_slice(&[left + x as f32, y as f32 - 2.0, 0.0]);
+            }
+        }
+        for y in 0..4 {
+            for x in 0..2 {
+                let a = first + y * 3 + x;
+                tris.extend_from_slice(&[a, a + 1, a + 4, a, a + 4, a + 3]);
+            }
+        }
+    }
+    let mut session = SculptSession::new(verts.clone(), tris.clone()).expect("valid mesh fixture");
+    session.keep_attribute_seams(|left, right| (left < 15) == (right < 15));
+    session.start_stroke();
+    // One cycle spends its operations on the longer diagonals.
+    for _ in 0..8 {
+        session.dab_topo_ops = 0;
+        select_all(&mut session);
+        session.isotropic_cycle(
+            &centered_dab(2.4, BrushMode::Smooth, 0.0),
+            &RemeshPolicy::standard(),
+            0.4,
+        );
+        assert_rows(&session);
+    }
+
+    let mut in_left_chart: Vec<bool> = (0..30).map(|vertex| vertex < 15).collect();
+    for &(child, a, b) in session.dab_added_parents() {
+        assert_eq!(child as usize, in_left_chart.len());
+        assert_eq!(in_left_chart[a as usize], in_left_chart[b as usize]);
+        in_left_chart.push(in_left_chart[a as usize]);
+    }
+    for face in session.tris.as_chunks::<3>().0 {
+        let sides = face.map(|corner| in_left_chart[corner as usize]);
+        assert!(sides[0] == sides[1] && sides[1] == sides[2], "{face:?}");
+    }
+    let first_added = session.topology.base_group_count();
+    let twins: Vec<u32> = (first_added..session.topology.group_count() as u32)
+        .filter(|&group| session.topology.members(group).len() == 2)
+        .collect();
+    assert!(!twins.is_empty(), "the cycle must split the seam");
+    for &group in &twins {
+        let [left, right] = session.topology.members(group) else {
+            panic!("a seam point has one vertex per side");
+        };
+        assert_eq!(session.v(*left), session.v(*right));
+        let normal = |vertex: u32| {
+            let offset = vertex as usize * 3;
+            &session.brush_normals[offset..offset + 3]
+        };
+        assert_eq!(normal(*left), normal(*right));
+    }
+
+    let after = (session.verts.clone(), session.tris.clone());
+    let normals = session.brush_normals.clone();
+    let record = session.end_stroke();
+    let decoded = TopoJournal::decode(&record.journal.encode_u32(), &record.journal.encode_f32())
+        .expect("the journal decodes");
+    session
+        .restore_topo(&record.indices, &record.before, false, &decoded)
+        .unwrap();
+    assert_eq!((&session.verts, &session.tris), (&verts, &tris));
+    assert_eq!(session.topology.group_count() as u32, first_added);
+    assert_rows(&session);
+    session
+        .restore_topo(&record.indices, &record.after, true, &decoded)
+        .unwrap();
+    assert_eq!((&session.verts, &session.tris), (&after.0, &after.1));
+    assert_eq!(session.brush_normals, normals);
+    for &group in &twins {
+        assert_eq!(session.topology.members(group).len(), 2);
+    }
+    assert_rows(&session);
+}
