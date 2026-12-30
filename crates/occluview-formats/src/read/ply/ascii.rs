@@ -3,13 +3,14 @@
 #![expect(
     clippy::cast_sign_loss,
     clippy::cast_possible_truncation,
-    reason = "colors clamp to 0..=255 before narrowing and list counts are range-checked"
+    reason = "list counts and indices are range-checked before narrowing"
 )]
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 use super::Faces;
+use super::color::BYTE_WHITE;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
 use super::plan::FieldPlan;
 use crate::error::FormatError;
@@ -92,9 +93,14 @@ fn read_vertices<'a, I>(
     data_len: usize,
 ) -> Result<(), FormatError>
 where
-    I: Iterator<Item = &'a str>,
+    I: Iterator<Item = &'a str> + Clone,
 {
-    let plan = FieldPlan::checked_vertex_plan(element, "PLY (ascii)")?;
+    let mut plan = FieldPlan::checked_vertex_plan(element, "PLY (ascii)")?;
+    if super::plan::has_sixteen_bit_color(&plan)
+        && color_exceeds_byte(tokens.clone(), &plan, element.count, data_len)?
+    {
+        super::plan::use_full_sixteen_bits(&mut plan);
+    }
     let has_uvs = super::plan::has_texture_coordinates(&plan);
     if has_uvs {
         builder.mark_texture_coordinates();
@@ -131,6 +137,32 @@ where
         builder.push_vertex(v);
     }
     Ok(())
+}
+
+/// Whether any 16-bit color of the vertex rows is above 255.
+fn color_exceeds_byte<'a>(
+    mut tokens: impl Iterator<Item = &'a str>,
+    plan: &[(FieldPlan, ScalarType)],
+    rows: usize,
+    data_len: usize,
+) -> Result<bool, FormatError> {
+    for _ in 0..rows {
+        for (route, ty) in plan {
+            if let FieldPlan::List(count_ty) = route {
+                for _ in 0..read_count_token(&mut tokens, *count_ty, data_len)? {
+                    tokens.next().ok_or_else(|| truncated(data_len))?;
+                }
+                continue;
+            }
+            let tok = tokens.next().ok_or_else(|| truncated(data_len))?;
+            if super::plan::is_sixteen_bit_color(*route, *ty)
+                && tok.parse::<i64>().is_ok_and(|value| value > BYTE_WHITE)
+            {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 struct VertexFields {
@@ -394,10 +426,8 @@ fn apply_scalar(
                 offset: 0,
                 reason: "bad integer".to_string(),
             })?;
-            if let FieldPlan::Color(i) = route {
-                if i < 4 {
-                    fields.color[i] = v.clamp(0, 255) as u8;
-                }
+            if let FieldPlan::Color { channel, white } = route {
+                fields.color[channel] = super::color::from_integer(v, white);
             } else {
                 // An integer property must parse as an integer; the token is then parsed as f32.
                 let value = tok.parse::<f32>().map_err(|_| FormatError::Malformed {
@@ -417,6 +447,9 @@ fn apply_float(value: f32, route: FieldPlan, fields: &mut VertexFields) {
         FieldPlan::Position(i) if i < 3 => fields.position[i] = value,
         FieldPlan::Normal(i) if i < 3 => fields.normal[i] = value,
         FieldPlan::Uv(i) if i < 2 => fields.uv[i] = value,
+        FieldPlan::Color { channel, .. } => {
+            fields.color[channel] = super::color::from_float(value);
+        }
         _ => {}
     }
 }

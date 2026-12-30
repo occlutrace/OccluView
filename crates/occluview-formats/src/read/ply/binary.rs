@@ -3,13 +3,14 @@
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
-    reason = "scalars narrow to f32, colors clamp to 0..=255, and list counts and indices are range-checked"
+    reason = "scalars narrow to f32, and list counts and indices are range-checked"
 )]
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 use super::Faces;
+use super::color::BYTE_WHITE;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
 use super::plan::FieldPlan;
 use crate::error::FormatError;
@@ -34,6 +35,7 @@ enum Endian {
     Big,
 }
 
+#[derive(Clone)]
 struct Cursor<'a> {
     bytes: &'a [u8],
     pos: usize,
@@ -236,7 +238,12 @@ fn read_vertices(
     builder: &mut MeshBuilder,
     flip_v: bool,
 ) -> Result<(), FormatError> {
-    let plan = FieldPlan::checked_vertex_plan(element, "PLY (binary)")?;
+    let mut plan = FieldPlan::checked_vertex_plan(element, "PLY (binary)")?;
+    if super::plan::has_sixteen_bit_color(&plan)
+        && color_exceeds_byte(cursor.clone(), &plan, element.count)?
+    {
+        super::plan::use_full_sixteen_bits(&mut plan);
+    }
     let has_uvs = super::plan::has_texture_coordinates(&plan);
     if has_uvs {
         builder.mark_texture_coordinates();
@@ -275,6 +282,31 @@ fn read_vertices(
     Ok(())
 }
 
+/// Whether any 16-bit color of the vertex rows is above 255.
+fn color_exceeds_byte(
+    mut cursor: Cursor<'_>,
+    plan: &[(FieldPlan, ScalarType)],
+    rows: usize,
+) -> Result<bool, FormatError> {
+    for _ in 0..rows {
+        for (route, ty) in plan {
+            if let FieldPlan::List(count_ty) = route {
+                for _ in 0..read_u32_field(&mut cursor, *count_ty)? {
+                    let _ = cursor.read_scalar(*ty)?;
+                }
+                continue;
+            }
+            let value = cursor.read_scalar(*ty)?;
+            if super::plan::is_sixteen_bit_color(*route, *ty)
+                && matches!(value, ScalarValue::Int(value) if value > BYTE_WHITE)
+            {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 struct VertexFields {
     position: [f32; 3],
     normal: [f32; 3],
@@ -302,8 +334,11 @@ fn route_value(v: ScalarValue, route: FieldPlan, fields: &mut VertexFields) {
         (_, FieldPlan::Position(i)) if i < 3 => fields.position[i] = numeric,
         (_, FieldPlan::Normal(i)) if i < 3 => fields.normal[i] = numeric,
         (_, FieldPlan::Uv(i)) if i < 2 => fields.uv[i] = numeric,
-        (ScalarValue::Int(n), FieldPlan::Color(i)) if i < 4 => {
-            fields.color[i] = n.clamp(0, 255) as u8;
+        (ScalarValue::Int(n), FieldPlan::Color { channel, white }) => {
+            fields.color[channel] = super::color::from_integer(n, white);
+        }
+        (ScalarValue::Float(f), FieldPlan::Color { channel, .. }) => {
+            fields.color[channel] = super::color::from_float(f);
         }
         _ => {}
     }

@@ -52,6 +52,25 @@ end_header
 }
 
 #[test]
+fn sixteen_bit_colors_match_the_full_reader() {
+    let header = "ply\nformat ascii 1.0\nelement vertex 2\n\
+        property float x\nproperty float y\nproperty float z\n\
+        property ushort red\nproperty ushort green\nproperty ushort blue\nend_header\n";
+    for (rows, expected) in [
+        ("0 0 0 0 255 0\n1 0 0 65535 32896 257\n", [255, 128, 1, 255]),
+        ("0 0 0 0 255 0\n1 0 0 255 128 7\n", [255, 128, 7, 255]),
+    ] {
+        let text = format!("{header}{rows}");
+        let fast = fast_ply_thumbnail_mesh(text.as_bytes()).expect("fast PLY");
+        let full = occluview_formats::ply::read(text.as_bytes()).expect("full PLY");
+        assert_eq!(fast.vertices()[1].color, expected);
+        for (fast, full) in fast.vertices().iter().zip(full.vertices()) {
+            assert_eq!(fast.color, full.color);
+        }
+    }
+}
+
+#[test]
 fn ply_ascii_fast_path_refuses_rows_with_wrong_field_counts() {
     for (properties, vertex_row) in [
         (

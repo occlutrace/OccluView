@@ -145,19 +145,57 @@ end_header
     assert_eq!(mesh.vertices()[0].color, [255, 255, 255, 255]);
 }
 
+fn point_colors(ty: &str, rows: &str) -> Vec<[u8; 4]> {
+    let count = rows.lines().count();
+    let ply = format!(
+        "ply\nformat ascii 1.0\nelement vertex {count}\n\
+         property float x\nproperty float y\nproperty float z\n\
+         property {ty} red\nproperty {ty} green\nproperty {ty} blue\nend_header\n{rows}"
+    );
+    let mesh = read(&parse_ascii_fixture(&ply)).expect("valid");
+    mesh.vertices().iter().map(|vertex| vertex.color).collect()
+}
+
+#[test]
+fn float_colors_span_zero_to_one() {
+    for ty in ["float", "double"] {
+        assert_eq!(
+            point_colors(ty, "0 0 0 1 0.5 0.0\n0 0 1 1.5 -1 0.2\n"),
+            [[255, 128, 0, 255], [255, 0, 51, 255]],
+            "{ty}"
+        );
+    }
+}
+
+#[test]
+fn sixteen_bit_colors_span_their_type() {
+    // The first row alone would pass for 8-bit values.
+    assert_eq!(
+        point_colors("ushort", "0 0 0 0 255 0\n0 0 1 65535 32896 257\n"),
+        [[0, 1, 0, 255], [255, 128, 1, 255]]
+    );
+    assert_eq!(
+        point_colors("short", "0 0 0 32767 16448 -5\n"),
+        [[255, 128, 0, 255]]
+    );
+}
+
+#[test]
+fn eight_bit_values_in_wider_integers_are_kept() {
+    for ty in ["ushort", "short", "int", "uint"] {
+        assert_eq!(
+            point_colors(ty, "0 0 0 255 128 7\n"),
+            [[255, 128, 7, 255]],
+            "{ty}"
+        );
+    }
+}
+
 #[test]
 fn a_face_list_named_vertex_index_is_read() {
     let ply = COLORED_TRIANGLE.replace("vertex_indices", "vertex_index");
     let mesh = read(&parse_ascii_fixture(&ply)).expect("valid");
     assert_eq!(mesh.indices(), [0, 1, 2]);
-}
-
-#[test]
-fn a_float_declared_color_is_ignored() {
-    let ply = "ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nproperty float red\nproperty float green\nproperty float blue\nend_header\n0 0 0 1.0 0.0 0.0\n";
-    let mesh = read(&parse_ascii_fixture(ply)).expect("valid");
-    assert!(!mesh.has_vertex_colors());
-    assert_eq!(mesh.vertices()[0].color, [255, 255, 255, 255]);
 }
 
 #[test]
@@ -202,8 +240,20 @@ fn color_clamps_out_of_range() {
         color: [7; 4],
         ..VertexFields::default()
     };
-    apply_scalar("300", ScalarType::Uchar, FieldPlan::Color(0), &mut fields).unwrap();
-    apply_scalar("-128", ScalarType::Char, FieldPlan::Color(1), &mut fields).unwrap();
+    apply_scalar(
+        "300",
+        ScalarType::Uchar,
+        FieldPlan::byte_color(0),
+        &mut fields,
+    )
+    .unwrap();
+    apply_scalar(
+        "-128",
+        ScalarType::Char,
+        FieldPlan::byte_color(1),
+        &mut fields,
+    )
+    .unwrap();
     assert_eq!(fields.color[0], 255);
     assert_eq!(fields.color[1], 0);
 }

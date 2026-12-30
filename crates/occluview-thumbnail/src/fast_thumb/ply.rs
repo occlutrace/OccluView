@@ -2,6 +2,7 @@
 
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_formats::FormatError;
+use occluview_formats::ply::color;
 use occluview_formats::ply::header::{self, Format as PlyFormat, Property, ScalarType};
 
 use super::cluster::{FAST_POINT_CLOUD_TARGET, sample_stride};
@@ -30,8 +31,15 @@ pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
             reason: "PLY declares elements beyond vertex; defer to the full reader".to_string(),
         });
     }
-    let layout = PlyVertexLayout::from_properties(&vertex_element.properties)?;
+    let mut layout = PlyVertexLayout::from_properties(&vertex_element.properties)?;
     let stride = sample_stride(vertex_element.count, FAST_POINT_CLOUD_TARGET);
+    layout.full_sixteen_bits = match parsed.format {
+        PlyFormat::Ascii => ascii_color_exceeds_byte(&parsed, &layout),
+        PlyFormat::BinaryLittleEndian => {
+            binary_color_exceeds_byte(&parsed, &layout, Endian::Little)
+        }
+        PlyFormat::BinaryBigEndian => binary_color_exceeds_byte(&parsed, &layout, Endian::Big),
+    };
     let mut builder = MeshBuilder::new()
         .with_name("PLY")
         .as_point_cloud()
@@ -59,6 +67,8 @@ struct PlyVertexLayout {
     blue: Option<PlyScalarField>,
     alpha: Option<PlyScalarField>,
     normal: [Option<PlyScalarField>; 3],
+    /// Some 16-bit color of the file is above 255, so these colors use their whole type.
+    full_sixteen_bits: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -134,12 +144,67 @@ impl PlyVertexLayout {
             blue,
             alpha,
             normal,
+            full_sixteen_bits: false,
         })
     }
 
-    fn has_color(&self) -> bool {
-        self.red.is_some() || self.green.is_some() || self.blue.is_some() || self.alpha.is_some()
+    fn color_fields(&self) -> [Option<PlyScalarField>; 4] {
+        [self.red, self.green, self.blue, self.alpha]
     }
+
+    fn has_color(&self) -> bool {
+        self.color_fields().iter().any(Option::is_some)
+    }
+
+    fn sixteen_bit_colors(&self) -> Vec<PlyScalarField> {
+        let mut fields: Vec<_> = self.color_fields().into_iter().flatten().collect();
+        fields.retain(|field| color::sixteen_bit_white(field.ty).is_some());
+        fields
+    }
+
+    /// Integer value of full intensity in a color field of type `ty`.
+    fn white(&self, ty: ScalarType) -> i64 {
+        color::sixteen_bit_white(ty)
+            .filter(|_| self.full_sixteen_bits)
+            .unwrap_or(color::BYTE_WHITE)
+    }
+}
+
+/// Whether any 16-bit color is above 255. Every row counts, since the sampled ones may all be dark.
+fn ascii_color_exceeds_byte(parsed: &header::ParsedHeader<'_>, layout: &PlyVertexLayout) -> bool {
+    let fields = layout.sixteen_bit_colors();
+    let Ok(text) = std::str::from_utf8(parsed.data) else {
+        return false;
+    };
+    !fields.is_empty()
+        && text.lines().take(parsed.elements[0].count).any(|line| {
+            let tokens: Vec<&str> = line.split_ascii_whitespace().collect();
+            fields.iter().any(|field| {
+                tokens
+                    .get(field.property_index)
+                    .and_then(|token| token.parse::<i64>().ok())
+                    .is_some_and(|value| value > color::BYTE_WHITE)
+            })
+        })
+}
+
+fn binary_color_exceeds_byte(
+    parsed: &header::ParsedHeader<'_>,
+    layout: &PlyVertexLayout,
+    endian: Endian,
+) -> bool {
+    let fields = layout.sixteen_bit_colors();
+    !fields.is_empty()
+        && parsed
+            .data
+            .chunks_exact(layout.row_size)
+            .take(parsed.elements[0].count)
+            .any(|row| {
+                fields.iter().any(|field| {
+                    read_scalar_f32(row, *field, endian)
+                        .is_ok_and(|value| value > color::BYTE_WHITE as f32)
+                })
+            })
 }
 
 fn fast_ply_ascii_vertices(
@@ -223,19 +288,20 @@ fn parse_ply_ascii_color(
     layout: &PlyVertexLayout,
 ) -> Result<[u8; 4], FormatError> {
     let mut color = [255, 255, 255, 255];
-    for (channel, field) in [layout.red, layout.green, layout.blue, layout.alpha]
-        .into_iter()
-        .enumerate()
-    {
+    for (channel, field) in layout.color_fields().into_iter().enumerate() {
         if let Some(field) = field {
             color[channel] =
-                parse_color_field(tokens.get(field.property_index).copied(), field.ty)?;
+                parse_color_field(tokens.get(field.property_index).copied(), field.ty, layout)?;
         }
     }
     Ok(color)
 }
 
-fn parse_color_field(token: Option<&str>, ty: ScalarType) -> Result<u8, FormatError> {
+fn parse_color_field(
+    token: Option<&str>,
+    ty: ScalarType,
+    layout: &PlyVertexLayout,
+) -> Result<u8, FormatError> {
     let Some(token) = token else {
         return Err(FormatError::Malformed {
             format: "PLY",
@@ -248,12 +314,12 @@ fn parse_color_field(token: Option<&str>, ty: ScalarType) -> Result<u8, FormatEr
             .parse::<f32>()
             .ok()
             .filter(|value| value.is_finite())
-            .map(|value| (value.clamp(0.0, 1.0) * 255.0).round() as u8)
+            .map(color::from_float)
     } else {
         token
             .parse::<i64>()
             .ok()
-            .map(|value| value.clamp(0, 255) as u8)
+            .map(|value| color::from_integer(value, layout.white(ty)))
     };
     channel.ok_or_else(|| FormatError::Malformed {
         format: "PLY",
@@ -303,12 +369,9 @@ fn fast_ply_binary_vertices(
         ));
         if layout.has_color() {
             let mut color = [255, 255, 255, 255];
-            for (channel, field) in [layout.red, layout.green, layout.blue, layout.alpha]
-                .into_iter()
-                .enumerate()
-            {
+            for (channel, field) in layout.color_fields().into_iter().enumerate() {
                 if let Some(field) = field {
-                    color[channel] = read_scalar_u8(row, field, endian)?;
+                    color[channel] = read_scalar_u8(row, field, endian, layout.white(field.ty))?;
                 }
             }
             vertex = vertex.with_color(color);
@@ -365,7 +428,12 @@ fn read_scalar_f32(row: &[u8], field: PlyScalarField, endian: Endian) -> Result<
     })
 }
 
-fn read_scalar_u8(row: &[u8], field: PlyScalarField, endian: Endian) -> Result<u8, FormatError> {
+fn read_scalar_u8(
+    row: &[u8],
+    field: PlyScalarField,
+    endian: Endian,
+    white: i64,
+) -> Result<u8, FormatError> {
     let value = read_scalar_f32(row, field, endian)?;
     if !value.is_finite() {
         return Err(FormatError::Malformed {
@@ -376,9 +444,9 @@ fn read_scalar_u8(row: &[u8], field: PlyScalarField, endian: Endian) -> Result<u
     }
     Ok(
         if matches!(field.ty, ScalarType::Float | ScalarType::Double) {
-            (value.clamp(0.0, 1.0) * 255.0).round() as u8
+            color::from_float(value)
         } else {
-            value.round().clamp(0.0, 255.0) as u8
+            color::from_integer(value as i64, white)
         },
     )
 }
