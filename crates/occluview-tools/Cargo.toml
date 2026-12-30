@@ -54,7 +54,7 @@ tracing-subscriber  = { workspace = true }
 
 # Linux window raise for the file handoff; see activation.rs.
 [target.'cfg(target_os = "linux")'.dependencies]
-x11rb             = "0.13.2"
+x11rb             = "0.14.0"
 wayland-client    = { workspace = true }
 wayland-protocols = { workspace = true }
 
@@ -67,7 +67,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = ["
 # Windows: single-instance pipe, Explorer type names in the registry,
 # jump-list publishing through shell COM.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62.2", features = [
+windows = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Security_Authorization",
