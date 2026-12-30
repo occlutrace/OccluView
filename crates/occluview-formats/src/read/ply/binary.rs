@@ -359,7 +359,7 @@ fn read_faces(
     for _ in 0..element.count {
         corners.clear();
         coords.clear();
-        let mut face_offset = cursor.pos;
+        let face_offset = cursor.pos;
         for (i, prop) in element.properties.iter().enumerate() {
             match prop {
                 Property::Scalar { ty, .. } => {
@@ -374,7 +374,6 @@ fn read_faces(
                         for _ in 0..poly_n {
                             corners.push(read_u32_field(cursor, *elem_ty)?);
                         }
-                        face_offset = cursor.pos;
                     } else if Some(i) == texcoord_prop_idx {
                         for _ in 0..poly_n {
                             coords.push(match cursor.read_scalar(*elem_ty)? {
@@ -398,17 +397,21 @@ fn read_faces(
 }
 
 fn read_u32_field(cursor: &mut Cursor<'_>, ty: ScalarType) -> Result<u32, FormatError> {
-    let value = cursor.read_scalar(ty)?;
-    match value {
-        ScalarValue::Int(n) => u32::try_from(n).ok(),
-        ScalarValue::Float(f)
-            if f >= 0.0 && f64::from(f) <= f64::from(u32::MAX) && f.fract() == 0.0 =>
-        {
-            Some(f as u32)
+    let whole = |value: f64| {
+        (value >= 0.0 && value <= f64::from(u32::MAX) && value.fract() == 0.0)
+            .then_some(value as u32)
+    };
+    // A double is not narrowed to f32 here: that would round an index past 2^24.
+    let value = if matches!(ty, ScalarType::Double) {
+        let bytes = cursor.take_array::<8>()?;
+        whole(cursor.endian.read_f64(bytes))
+    } else {
+        match cursor.read_scalar(ty)? {
+            ScalarValue::Int(n) => u32::try_from(n).ok(),
+            ScalarValue::Float(f) => whole(f64::from(f)),
         }
-        ScalarValue::Float(_) => None,
-    }
-    .ok_or_else(|| FormatError::Malformed {
+    };
+    value.ok_or_else(|| FormatError::Malformed {
         format: "PLY (binary)",
         offset: cursor.pos,
         reason: "list count or index must be a non-negative u32 integer".to_string(),

@@ -301,12 +301,18 @@ where
     if !matches!(ty, ScalarType::Float | ScalarType::Double) {
         return parse_index(tok);
     }
-    let value: f32 = tok.parse().map_err(|_| FormatError::Malformed {
+    // A double holds every u32 exactly; a float is rounded as the file declares it.
+    let value = if matches!(ty, ScalarType::Double) {
+        tok.parse::<f64>().ok()
+    } else {
+        tok.parse::<f32>().ok().map(f64::from)
+    }
+    .ok_or_else(|| FormatError::Malformed {
         format: "PLY (ascii)",
         offset: 0,
         reason: format!("bad {what}"),
     })?;
-    if value >= 0.0 && f64::from(value) <= f64::from(u32::MAX) && value.fract() == 0.0 {
+    if value >= 0.0 && value <= f64::from(u32::MAX) && value.fract() == 0.0 {
         Ok(value as u32)
     } else {
         Err(FormatError::Malformed {
@@ -338,17 +344,28 @@ where
             reason: "cannot skip unknown list element".to_string(),
         });
     }
-    let tokens_to_skip = element
+    if element.properties.is_empty() {
+        return Ok(());
+    }
+    if element
         .count
         .checked_mul(element.properties.len())
-        .ok_or_else(|| FormatError::Malformed {
+        .is_none()
+    {
+        return Err(FormatError::Malformed {
             format: "PLY (ascii)",
             offset: 0,
             reason: "unknown scalar element declares too many values".to_string(),
-        })?;
-    for _ in 0..tokens_to_skip {
-        if tokens.next().is_none() {
-            return Err(truncated(data_len));
+        });
+    }
+    let mut ignored = VertexFields::default();
+    for _ in 0..element.count {
+        for property in &element.properties {
+            let Property::Scalar { ty, .. } = property else {
+                continue;
+            };
+            let tok = tokens.next().ok_or_else(|| truncated(data_len))?;
+            apply_scalar(tok, *ty, FieldPlan::Skip, &mut ignored)?;
         }
     }
     Ok(())

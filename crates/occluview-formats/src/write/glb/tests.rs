@@ -152,3 +152,54 @@ fn embedded_png_and_complete_glb_are_byte_deterministic() {
     assert!(first_png.starts_with(b"\x89PNG\r\n\x1a\n"));
     assert_eq!(first, second);
 }
+
+#[test]
+fn audit_formats_061_1_glb_normal_accessor_holds_unit_length_normals() {
+    let mut mesh = Mesh::new_preserving_sculpt_normals(
+        Some("scaled normals".to_string()),
+        vec![
+            Vertex::at(Vec3::new(0.0, 0.0, 0.0)).with_normal(Vec3::new(0.0, 0.0, 2.0)),
+            Vertex::at(Vec3::new(1.0, 0.0, 0.0)).with_normal(Vec3::new(0.0, 2.0, 0.0)),
+            Vertex::at(Vec3::new(0.0, 1.0, 0.0)).with_normal(Vec3::new(2.0, 0.0, 0.0)),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("valid triangle shape");
+    mesh.set_texture(MeshTexture::white_1x1());
+
+    let Ok(glb) = write_textured_glb(&mesh) else {
+        // Refusing normals the writer will not normalize is also spec-conformant.
+        return;
+    };
+    let (document, bin) = parse_glb(&glb);
+    let normal_accessor = document["meshes"][0]["primitives"][0]["attributes"]["NORMAL"]
+        .as_u64()
+        .expect("NORMAL attribute") as usize;
+    let view_index = document["accessors"][normal_accessor]["bufferView"]
+        .as_u64()
+        .expect("NORMAL buffer view") as usize;
+    let view = &document["bufferViews"][view_index];
+    let offset = view["byteOffset"].as_u64().unwrap_or(0) as usize;
+    let length = view["byteLength"].as_u64().expect("NORMAL byte length") as usize;
+    let bytes = &bin[offset..offset + length];
+    let normals: Vec<[f32; 3]> = bytes
+        .as_chunks::<4>()
+        .0
+        .chunks_exact(3)
+        .map(|components| {
+            [
+                f32::from_le_bytes(components[0]),
+                f32::from_le_bytes(components[1]),
+                f32::from_le_bytes(components[2]),
+            ]
+        })
+        .collect();
+    assert_eq!(normals.len(), 3);
+    for normal in normals {
+        let length = Vec3::from_array(normal).length();
+        assert!(
+            (length - 1.0).abs() < 1e-5,
+            "glTF 2.0 requires unit normals, got {normal:?} of length {length}"
+        );
+    }
+}

@@ -7,7 +7,11 @@ use occluview_core::MeshBuilder;
 use crate::error::FormatError;
 
 /// Triangulates `points` into `out`, keeping the face outline and winding.
-pub(crate) fn triangulate(
+///
+/// # Errors
+/// [`FormatError::Malformed`], naming `format` and `offset`, when the face has no
+/// triangulation.
+pub fn triangulate(
     points: &[Vec3],
     out: &mut Vec<[usize; 3]>,
     format: &'static str,

@@ -192,3 +192,38 @@ fn ascii_stl_solid_section_table_is_covered_by_the_estimate() {
          ({table} bytes)"
     );
 }
+
+#[test]
+fn audit_formats_059_1_facet_estimate_covers_solid_section_table() {
+    const SECTIONS: usize = 1_000;
+    let mut text = "solid\n".repeat(SECTIONS);
+    text.push_str(SINGLE_FACET);
+    let bytes = text.as_bytes();
+    assert!(looks_like_ascii(bytes));
+    let mesh = crate::stl::read(bytes).expect("empty solids and one facet read");
+    assert_eq!(mesh.triangle_count(), 1);
+
+    let estimate = crate::stl::estimate_peak_bytes(bytes).expect("ASCII STL estimate");
+    let table = u64::try_from(SECTIONS + 1).expect("section count fits")
+        * u64::try_from(size_of::<&str>()).expect("slice size fits");
+    let held_bytes = u64::try_from(bytes.len()).expect("length fits");
+    assert!(
+        estimate >= held_bytes + table,
+        "estimate {estimate} does not cover the held file plus {} solid sections ({table} bytes)",
+        SECTIONS + 1
+    );
+}
+
+#[test]
+fn audit_formats_059_4_solid_name_with_a_keyword_reads() {
+    for name in ["facet", "endsolid"] {
+        let text = format!(
+            "solid {name}\n  facet normal 0 0 1\n    outer loop\n\
+             vertex 0 0 0\n      vertex 1 0 0\n      vertex 0 1 0\n\
+             endloop\n  endfacet\nendsolid {name}\n"
+        );
+        let mesh = crate::stl::read(text.as_bytes())
+            .unwrap_or_else(|error| panic!("solid name {name:?}: {error}"));
+        assert_eq!(mesh.triangle_count(), 1, "solid name {name:?}");
+    }
+}

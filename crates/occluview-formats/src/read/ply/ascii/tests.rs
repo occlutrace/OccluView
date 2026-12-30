@@ -414,3 +414,38 @@ fn ascii_fractional_float_face_indices_are_rejected() {
         Err(FormatError::Malformed { .. })
     ));
 }
+
+#[test]
+fn audit_formats_058_1_double_list_index_is_exact_in_ascii() {
+    let mut tokens = ["16777217.0"].into_iter();
+    let index = read_integral_token(&mut tokens, ScalarType::Double, 11, "list index")
+        .expect("an integral double index");
+    assert_eq!(index, 16_777_217);
+}
+
+#[test]
+fn audit_formats_058_2_skipped_scalar_values_are_validated() {
+    let unknown_element = "ply\nformat ascii 1.0\n\
+        element vertex 1\nproperty float x\nproperty float y\nproperty float z\n\
+        element edge 1\nproperty float weight\nend_header\n\
+        0 0 0\nnot-a-number\n";
+    assert!(
+        matches!(
+            read(&parse_ascii_fixture(unknown_element)),
+            Err(FormatError::Malformed { .. })
+        ),
+        "an unknown element's float value must be numeric"
+    );
+
+    let scalar_face = "ply\nformat ascii 1.0\n\
+        element vertex 3\nproperty float x\nproperty float y\nproperty float z\n\
+        element face 1\nproperty uchar confidence\nend_header\n\
+        0 0 0\n1 0 0\n0 1 0\nnan\n";
+    assert!(
+        matches!(
+            read(&parse_ascii_fixture(scalar_face)),
+            Err(FormatError::Malformed { .. })
+        ),
+        "a scalar-only face row must still be numeric"
+    );
+}

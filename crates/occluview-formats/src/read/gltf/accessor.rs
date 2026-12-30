@@ -38,6 +38,28 @@ pub(super) fn read_f32_vec3(
     Ok(out)
 }
 
+/// Where element 0 of an accessor lies in the BIN chunk and how far apart elements are.
+pub(super) fn element_layout(
+    doc: &schema::Document,
+    acc_idx: usize,
+    bytes_per_elem: usize,
+) -> (usize, usize) {
+    let Ok(acc) = accessor(doc, acc_idx) else {
+        return (0, bytes_per_elem);
+    };
+    let view = acc
+        .buffer_view
+        .and_then(|index| doc.buffer_views.get(index));
+    let start = view
+        .and_then(|view| view.byte_offset)
+        .unwrap_or(0)
+        .saturating_add(acc.byte_offset.unwrap_or(0));
+    let stride = view
+        .and_then(|view| view.byte_stride)
+        .unwrap_or(bytes_per_elem);
+    (start, stride)
+}
+
 /// `TEXCOORD_0` as `Vec<[f32; 2]>`: FLOAT VEC2, or normalized UBYTE/USHORT VEC2.
 pub(super) fn read_texcoord(
     doc: &schema::Document,
