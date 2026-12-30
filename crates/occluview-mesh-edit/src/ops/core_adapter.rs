@@ -1,6 +1,7 @@
 //! Adapters between core meshes and mesh edit buffers.
 
 use occluview_core::{CoreError, Mesh, MeshKind, MeshTexture, Vertex};
+use rayon::prelude::*;
 
 use crate::{
     EditVertex, FaceSelection, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshEditReport,
@@ -31,16 +32,11 @@ pub struct CoreMeshRepairResult {
 enum RebuildPolicy {
     Edit,
     PreserveTexture,
-    Sculpt,
 }
 
 impl RebuildPolicy {
     fn keeps_texture_without_uvs(self) -> bool {
         matches!(self, Self::PreserveTexture)
-    }
-
-    fn preserves_sculpt_normals(self) -> bool {
-        matches!(self, Self::Sculpt)
     }
 }
 
@@ -110,16 +106,29 @@ pub fn mesh_from_sculpt_session_like<S: SculptSessionBuffers + ?Sized>(
     source: &Mesh,
     session: &S,
 ) -> Result<Mesh, CoreError> {
-    rebuild_mesh_from_edit_buffers(
-        source,
-        MeshEditBuffers {
-            vertices: session.sculpt_vertices().to_vec(),
-            indices: session.sculpt_indices().to_vec(),
-            topology: MeshTopology::TriangleMesh,
-        },
-        source.name().map(str::to_owned),
-        RebuildPolicy::Sculpt,
-    )
+    // Straight from the session's arrays: a dense scan would otherwise be copied twice.
+    let vertices: Vec<Vertex> = session
+        .sculpt_vertices()
+        .par_iter()
+        .map(Vertex::from)
+        .collect();
+    let indices: Vec<u32> = session.sculpt_indices().par_iter().copied().collect();
+    mesh_from_sculpt_rows_like(source, vertices, indices)
+}
+
+/// [`mesh_from_sculpt_session_like`] for a caller that already holds the session's rows as
+/// core vertices.
+///
+/// # Errors
+/// Returns `CoreError` when the indices do not form a valid triangle mesh.
+pub fn mesh_from_sculpt_rows_like(
+    source: &Mesh,
+    vertices: Vec<Vertex>,
+    indices: Vec<u32>,
+) -> Result<Mesh, CoreError> {
+    let mesh =
+        Mesh::new_preserving_sculpt_normals(source.name().map(str::to_owned), vertices, indices)?;
+    Ok(carry_source_attributes(source, mesh, false))
 }
 
 fn mesh_from_edit_buffers_with_name(
@@ -144,9 +153,7 @@ fn rebuild_mesh_from_edit_buffers(
     name: Option<String>,
     policy: RebuildPolicy,
 ) -> Result<Mesh, CoreError> {
-    let texture = source_texture(source);
-
-    let mut mesh = match buffers.topology {
+    let mesh = match buffers.topology {
         MeshTopology::PointCloud => {
             if !buffers.indices.is_empty() {
                 return Err(CoreError::Geometry(
@@ -158,22 +165,26 @@ fn rebuild_mesh_from_edit_buffers(
         }
         MeshTopology::TriangleMesh => {
             let vertices = buffers.vertices.iter().map(Vertex::from).collect();
-            if policy.preserves_sculpt_normals() {
-                Mesh::new_preserving_sculpt_normals(name, vertices, buffers.indices)?
-            } else {
-                Mesh::new_like(source, name, vertices, buffers.indices)?
-            }
+            Mesh::new_like(source, name, vertices, buffers.indices)?
         }
     };
 
+    Ok(carry_source_attributes(
+        source,
+        mesh,
+        policy.keeps_texture_without_uvs(),
+    ))
+}
+
+fn carry_source_attributes(source: &Mesh, mut mesh: Mesh, keeps_texture_without_uvs: bool) -> Mesh {
     mesh.inherit_unit(source);
     mesh.inherit_uv_channel(source);
-    if let Some(texture) = texture.filter(|_| policy.keeps_texture_without_uvs() || mesh.has_uvs())
+    if let Some(texture) =
+        source_texture(source).filter(|_| keeps_texture_without_uvs || mesh.has_uvs())
     {
         mesh.set_texture(texture);
     }
-
-    Ok(mesh)
+    mesh
 }
 
 /// Delete selected faces from a core mesh.

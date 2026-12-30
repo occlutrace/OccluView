@@ -35,6 +35,8 @@ pub struct SculptSession {
     pub topology_dirty_stroke: bool,
     /// Pre-stroke mesh captured by the first dab; the undo baseline at Finish.
     pub stroke_start_mesh: Option<Arc<Mesh>>,
+    /// Vertex buffer of the next commit, prepared ahead of it.
+    pub standby: super::StandbyVertices,
 }
 
 /// Why a dab could not be applied.
@@ -126,6 +128,15 @@ impl SculptSession {
                 ..DabOutcome::default()
             };
         }
+        self.standby
+            .note(outcome.touched_vertices.iter().copied().chain(
+                outcome.topology_delta.iter().flat_map(|delta| {
+                    delta
+                        .updated_vertices
+                        .iter()
+                        .map(|update| update.vertex as usize)
+                }),
+            ));
         self.dirty_stroke = true;
         self.topology_dirty_stroke |= topology_changed;
         DabOutcome {
@@ -136,24 +147,23 @@ impl SculptSession {
         }
     }
 
-    /// The layer mesh as a cold undo baseline; bounds and picking tree start cold.
+    /// The undo baseline. Between strokes the shadow holds exactly the committed layer mesh,
+    /// so that mesh is the baseline and the first dab copies nothing.
     fn snapshot_mesh(&self) -> Result<Arc<Mesh>, DabFailure> {
         let shadow = self.shadow.read().map_err(|_| DabFailure::ShadowPoisoned)?;
         let shadow_count = shadow.len();
         let live_count = self.session.vertices().len();
-        if shadow_count != live_count {
+        if shadow_count != live_count || self.base_mesh.vertices().len() != shadow_count {
             return Err(DabFailure::ShadowShapeMismatch {
                 shadow_count,
                 live_count,
             });
         }
-        self.base_mesh
-            .with_sculpted_vertices_uncached(shadow.clone())
-            .map(Arc::new)
-            .ok_or(DabFailure::ShadowShapeMismatch {
-                shadow_count,
-                live_count,
-            })
+        debug_assert!(
+            shadow.as_slice() == self.base_mesh.vertices(),
+            "the shadow moved outside a stroke"
+        );
+        Ok(Arc::clone(&self.base_mesh))
     }
 
     /// Copy moved positions and normals into the shadow, appending remeshed rows from the mirror.

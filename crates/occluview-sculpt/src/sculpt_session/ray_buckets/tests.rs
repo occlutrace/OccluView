@@ -172,3 +172,29 @@ fn history_reconcile_moves_live_slots_between_regular_and_spilled() {
     assert_eq!(grid.spilled_triangles, vec![1]);
     assert_eq!(grid.bucket_references, 4);
 }
+
+/// A large mesh must keep its faces in cells: a spilled face is tested by every ray cast.
+#[test]
+fn large_mesh_indexes_every_face_instead_of_spilling() {
+    let verts = small_triangle();
+    // Four cells per face: twice the floor budget in references.
+    let count = MIN_BUCKET_REFERENCES / 2;
+    let tris = repeated_face_indices(count);
+    let grid = TriBuckets::build(&verts, &tris, 2.0);
+
+    assert!(grid.spilled_triangles.is_empty());
+    assert_eq!(grid.bucket_references, 4 * count);
+}
+
+#[test]
+fn growth_past_the_built_size_raises_the_budget() {
+    let verts = small_triangle();
+    let count = MIN_BUCKET_REFERENCES / 2;
+    let tris = repeated_face_indices(count);
+    let mut grid = TriBuckets::build(&verts, &tris[..3], 2.0);
+
+    grid.insert_triangles(&verts, &tris, 1, count as u32);
+
+    assert!(grid.spilled_triangles.is_empty());
+    assert_eq!(grid.bucket_references, 4 * count);
+}

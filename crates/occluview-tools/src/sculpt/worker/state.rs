@@ -4,12 +4,12 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock, TryLockError};
 
-use occluview_core::{Mesh, Vertex};
+use occluview_core::{LivePickTree, Mesh, Vertex};
 use occluview_render::SculptTopologyDelta;
 
 use super::{
-    MAX_DYNAMIC_PICK_TRIANGLES, MAX_PENDING_COMPLETIONS, MAX_PENDING_TOUCHED_VERTICES,
-    SculptCompletion, SculptFailure, SculptOutputError, SculptUpdate, record_failure,
+    MAX_PENDING_COMPLETIONS, MAX_PENDING_TOUCHED_VERTICES, SculptCompletion, SculptFailure,
+    SculptOutputError, SculptUpdate, record_failure,
 };
 
 /// Number of vertex indices in one triangle.
@@ -18,6 +18,8 @@ const TRIANGLE_VERTICES: usize = 3;
 pub(super) struct SculptPickState {
     pub(super) mesh: Arc<Mesh>,
     pub(super) shadow: Arc<RwLock<Vec<Vertex>>>,
+    /// Follows `shadow` and `indices`; `None` only for a mesh without triangles.
+    pub(super) tree: Option<LivePickTree>,
     pub(super) dirty_triangles: Vec<usize>,
     pub(super) indices: Vec<u32>,
 }
@@ -98,6 +100,14 @@ impl WorkerState {
     pub(super) fn reset_pick_geometry(&self, mesh: Arc<Mesh>, indices: Vec<u32>) {
         match self.pick.write() {
             Ok(mut pick) => {
+                let pick = &mut *pick;
+                let installed = pick
+                    .tree
+                    .as_mut()
+                    .is_some_and(|tree| tree.install(&mesh, &indices, &mut pick.dirty_triangles));
+                if !installed {
+                    pick.tree = LivePickTree::new(&mesh);
+                }
                 pick.mesh = mesh;
                 pick.indices = indices;
                 pick.dirty_triangles.clear();
@@ -148,16 +158,13 @@ impl WorkerState {
             self.set_error(SculptFailure::ShadowShapeMismatch);
             return;
         }
-        if pick
-            .indices
+        // Only the incoming rows need a check: every stored index was checked when it was
+        // stored and the shadow only grows, so a scan of the whole list would be wasted work.
+        if delta
+            .face_updates
             .iter()
-            .take(delta.live_index_count)
+            .flat_map(|update| update.indices.iter())
             .any(|&index| index as usize >= shadow_len)
-            || delta
-                .face_updates
-                .iter()
-                .flat_map(|update| update.indices.iter())
-                .any(|&index| index as usize >= shadow_len)
             || (delta.live_index_count > pick.indices.len() && shadow_len == 0)
         {
             self.set_error(SculptFailure::InvalidVertexIndex);
@@ -176,7 +183,7 @@ impl WorkerState {
                 .iter()
                 .map(|update| update.triangle as usize),
         );
-        if let Err(failure) = Self::refit_dirty_pick_mesh(&mut pick) {
+        if let Err(failure) = Self::refit_pick_tree(&mut pick) {
             self.set_error(failure);
             return;
         }
@@ -204,12 +211,7 @@ impl WorkerState {
         };
         let shadow_len = shadow.len();
         drop(shadow);
-        if shadow_len < pick.mesh.vertices().len()
-            || pick
-                .indices
-                .iter()
-                .any(|&index| index as usize >= shadow_len)
-        {
+        if shadow_len < pick.mesh.vertices().len() {
             self.set_error(SculptFailure::ShadowShapeMismatch);
             return;
         }
@@ -233,29 +235,21 @@ impl WorkerState {
             self.mark_content_changed();
         }
         pick.dirty_triangles.extend(dirty_triangles);
-        if let Err(failure) = Self::refit_dirty_pick_mesh(&mut pick) {
+        if let Err(failure) = Self::refit_pick_tree(&mut pick) {
             self.set_error(failure);
         }
     }
 
-    fn refit_dirty_pick_mesh(pick: &mut SculptPickState) -> Result<(), SculptFailure> {
-        pick.dirty_triangles.sort_unstable();
-        pick.dirty_triangles.dedup();
-        if pick.dirty_triangles.len() <= MAX_DYNAMIC_PICK_TRIANGLES {
-            return Ok(());
-        }
+    /// Bring the pick tree up to date with the changed triangles; what stays listed afterwards
+    /// is appended geometry the tree tests one by one.
+    fn refit_pick_tree(pick: &mut SculptPickState) -> Result<(), SculptFailure> {
         let shadow = pick
             .shadow
             .read()
-            .map_err(|_| SculptFailure::ShadowPoisoned)?
-            .clone();
-        let mesh = pick
-            .mesh
-            .with_sculpted_geometry(shadow, pick.indices.clone())
-            .ok_or(SculptFailure::ShadowShapeMismatch)?;
-        mesh.warm_bvh();
-        pick.mesh = Arc::new(mesh);
-        pick.dirty_triangles.clear();
+            .map_err(|_| SculptFailure::ShadowPoisoned)?;
+        if let Some(tree) = pick.tree.as_mut() {
+            tree.absorb(&shadow, &pick.indices, &mut pick.dirty_triangles);
+        }
         Ok(())
     }
 

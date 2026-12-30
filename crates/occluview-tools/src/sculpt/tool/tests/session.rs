@@ -114,10 +114,10 @@ fn invalid_shadow_mapping_fails_before_partial_publish() {
     assert_eq!(*shadow.read().expect("shadow read"), original);
 }
 
-/// The undo baseline is snapshotted cold, so the first dab builds no undo-only caches.
+/// The committed layer mesh is the undo baseline, so the first dab copies and builds nothing.
 #[test]
-fn the_stroke_baseline_is_snapshotted_cold() {
-    let mesh = quad_mesh(Some("cold-baseline")).expect("test mesh");
+fn the_stroke_baseline_is_the_committed_mesh() {
+    let mesh = quad_mesh(Some("shared-baseline")).expect("test mesh");
     mesh.warm_bvh();
     let original = mesh.vertices().to_vec();
     let topology_id = mesh.topology_id();
@@ -148,12 +148,8 @@ fn the_stroke_baseline_is_snapshotted_cold() {
     );
     assert_eq!(baseline.topology_id(), topology_id);
     assert!(
-        !baseline.bvh_is_ready(),
-        "the baseline must not refit a picking tree on the operator's first dab"
-    );
-    assert!(
-        !baseline.bbox_is_cached(),
-        "nor rebuild the bounding box for a mesh that is most likely dropped"
+        Arc::ptr_eq(baseline, &session.base_mesh),
+        "the baseline shares the committed mesh instead of copying a dense scan"
     );
 }
 
@@ -224,6 +220,7 @@ fn session_over(mesh: &Mesh) -> (SculptSession, Arc<RwLock<Vec<Vertex>>>) {
         dirty_stroke: false,
         topology_dirty_stroke: false,
         stroke_start_mesh: None,
+        standby: Default::default(),
     };
     (session, shadow)
 }

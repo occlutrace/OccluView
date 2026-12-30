@@ -18,6 +18,7 @@ robust-csg = ["dep:manifold-csg"]
 workspace = true
 
 [dependencies]
+rayon = { workspace = true }
 earcutr = { workspace = true }
 glam = { workspace = true }
 occluview-core = { workspace = true }

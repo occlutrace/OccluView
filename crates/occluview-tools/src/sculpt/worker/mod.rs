@@ -52,6 +52,7 @@ const MAX_PENDING_COMPLETIONS: usize = 2;
 
 const MAX_PENDING_TOUCHED_VERTICES: usize = 250_000;
 
+#[cfg(test)]
 const MAX_DYNAMIC_PICK_TRIANGLES: usize = 100_000;
 
 /// Why a live-surface read produced no answer; `Ok(None)` means no usable hit.
@@ -375,11 +376,16 @@ impl SculptWorker {
             .shadow
             .try_read()
             .map_err(SculptSurfaceQueryError::from)?;
-        let Some((triangle, point)) = pick.mesh.pick_ray_local_with_vertices(
-            occluview_core::LiveRayPick::new(&shadow, &pick.dirty_triangles, origin, direction)
-                .with_indices(&pick.indices),
-            keep,
-        ) else {
+        let Some((triangle, point)) = pick.tree.as_ref().and_then(|tree| {
+            tree.pick(
+                &shadow,
+                &pick.indices,
+                &pick.dirty_triangles,
+                origin,
+                direction,
+                keep,
+            )
+        }) else {
             return Ok(None);
         };
         let Some(corners) = pick.indices.get(
@@ -483,6 +489,7 @@ fn build_worker_state(
         pick: Arc::new(RwLock::new(SculptPickState {
             mesh: Arc::clone(&session.base_mesh),
             shadow: Arc::clone(&session.shadow),
+            tree: occluview_core::LivePickTree::new(&session.base_mesh),
             dirty_triangles: Vec::new(),
             indices,
         })),

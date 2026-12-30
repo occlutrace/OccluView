@@ -49,8 +49,8 @@ pub use ops::core_adapter::{
     CoreMeshEditResult, CoreMeshRepairResult, SculptSessionBuffers, component_at_triangle_in_mesh,
     crop_mesh_to_selected_faces, delete_selected_faces_in_mesh, fill_holes_in_mesh,
     fill_selected_holes_in_mesh, invert_mesh_orientation, mesh_edit_buffers_from_mesh,
-    mesh_from_edit_buffers_like, mesh_from_sculpt_session_like, repair_mesh_in_mesh,
-    selected_connected_components_in_mesh,
+    mesh_from_edit_buffers_like, mesh_from_sculpt_rows_like, mesh_from_sculpt_session_like,
+    repair_mesh_in_mesh, selected_connected_components_in_mesh,
 };
 
 pub use ops::delete_crop::{crop_to_selected_faces, delete_selected_faces};

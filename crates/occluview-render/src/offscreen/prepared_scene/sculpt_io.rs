@@ -2,7 +2,7 @@
 
 use std::mem::size_of;
 
-use occluview_core::{MeshKind, Vertex};
+use occluview_core::{Mesh, MeshKind, Vertex};
 
 use super::PreparedSceneEntry;
 use crate::gpu::{SculptBufferUpdateStats, SculptGeometry, SculptTopologyDelta};
@@ -23,6 +23,25 @@ impl PreparedScene {
         self.entries
             .iter_mut()
             .find(|entry| entry.topology == *topology)
+    }
+
+    /// Retag the entry that sculpting patched in place as holding `mesh`, so that committing a
+    /// stroke does not upload the whole scan again. `false` when the buffers do not have the
+    /// shape of `mesh`; the next [`Self::update`] then asks for a rebuild.
+    pub fn adopt_sculpted_mesh(&mut self, topology: &PreparedSceneTopology, mesh: &Mesh) -> bool {
+        let Some(entry) = self.entry_mut(topology) else {
+            return false;
+        };
+        let matches = entry.kind == MeshKind::TriangleMesh
+            && mesh.kind() == MeshKind::TriangleMesh
+            && entry.contact.is_none()
+            && entry.texture.is_some() == mesh.texture().is_some()
+            && entry.mesh.vertex_count as usize == mesh.vertices().len()
+            && entry.mesh.live_index_count as usize == mesh.indices().len();
+        if matches {
+            entry.topology = PreparedSceneTopology::from_mesh(mesh);
+        }
+        matches
     }
 
     /// Overwrite the first `topology` match's vertices; `false` on no match or a count mismatch.

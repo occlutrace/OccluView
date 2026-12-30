@@ -4,6 +4,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
+use rayon::prelude::*;
+
+use crate::sculpt::kernel::vertex_from_edit_vertex;
 use crate::sculpt::tool::{DabFailure, DabOutcome, SculptSession};
 
 use super::queue::SculptCommandQueue;
@@ -41,6 +44,7 @@ pub(super) fn run_worker_with(
     mut on_geometry_update: impl FnMut(),
 ) {
     let mut dose_clock = DabDispatchClock::default();
+    session.standby.arm(&session.base_mesh);
     while let Some(command) = next_command(&queue) {
         if state.stopping.load(Ordering::Acquire) {
             queue.mark_idle();
@@ -105,15 +109,37 @@ fn finish_stroke(
         return finish_geometry_and_stop(state, queue);
     };
     let mesh = if topology_dirty {
-        occluview_mesh_edit::mesh_from_sculpt_session_like(&session.base_mesh, &session.session)
-            .map(Arc::new)
-            .map_err(|error| SculptFailure::TopologyRebuild {
-                detail: error.to_string(),
-            })
+        let live = session.session.vertices();
+        let row = |id: usize| vertex_from_edit_vertex(live[id]);
+        let vertices = session.standby.take(&session.base_mesh, live.len(), row);
+        debug_assert!(
+            vertices
+                .iter()
+                .enumerate()
+                .all(|(id, &vertex)| vertex == row(id)),
+            "a remeshing stroke changed a vertex it did not report"
+        );
+        occluview_mesh_edit::mesh_from_sculpt_rows_like(
+            &session.base_mesh,
+            vertices,
+            session.session.indices().par_iter().copied().collect(),
+        )
+        .map(Arc::new)
+        .map_err(|error| SculptFailure::TopologyRebuild {
+            detail: error.to_string(),
+        })
     } else {
+        let vertices = session
+            .standby
+            .take(&session.base_mesh, shadow.len(), |id| shadow[id]);
+        debug_assert!(
+            vertices == *shadow,
+            "a stroke changed a vertex it did not report"
+        );
         session
             .base_mesh
-            .with_sculpted_vertices(shadow.clone())
+            // The live picking tree becomes this mesh's tree below, so none is refit here.
+            .with_sculpted_vertices_uncached(vertices)
             .map(Arc::new)
             .ok_or(SculptFailure::VertexCountChanged)
     };
@@ -124,11 +150,17 @@ fn finish_stroke(
             return finish_geometry_and_stop(state, queue);
         }
     };
-    mesh.warm_bvh();
     session.base_mesh = Arc::clone(&mesh);
     session.topology = occluview_render::PreparedSceneTopology::from_mesh(&mesh);
     session.topology_id = mesh.topology_id();
-    state.reset_pick_geometry(Arc::clone(&mesh), session.session.indices().to_vec());
+    // The live tree becomes the mesh's own, so nothing is built from scratch here.
+    state.reset_pick_geometry(
+        Arc::clone(&mesh),
+        session.session.indices().par_iter().copied().collect(),
+    );
+    mesh.warm_bvh();
+    // Read here so that the frame thread does not.
+    let _ = mesh.bbox();
     if state.has_error() {
         return finish_geometry_and_stop(state, queue);
     }
@@ -142,6 +174,12 @@ fn finish_stroke(
         queue.mark_idle();
         return false;
     }
+    session.standby.arm(&session.base_mesh);
+    // The cut disc asks for the frame on the frame thread; have it ready.
+    let committed = Arc::clone(&session.base_mesh);
+    rayon::spawn(move || {
+        let _ = committed.principal_frame_cached();
+    });
     true
 }
 

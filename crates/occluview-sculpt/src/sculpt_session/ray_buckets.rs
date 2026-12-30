@@ -6,8 +6,16 @@ type GridCell = (i32, i32, i32);
 
 pub(super) type CellSpan = (GridCell, GridCell);
 
-/// Maximum triangle-to-cell references in the ray index; excess spans spill.
-const MAX_BUCKET_REFERENCES: usize = 1 << 20;
+/// Triangle-to-cell references any ray index may hold, and the most one triangle may take.
+const MIN_BUCKET_REFERENCES: usize = 1 << 20;
+
+/// References budgeted per triangle of a large mesh. Every ray tests the whole spill list, so a
+/// budget that does not grow with the mesh makes each cast linear in the file size.
+const BUCKET_REFERENCES_PER_TRIANGLE: usize = 4;
+
+fn bucket_reference_budget(triangles: usize) -> usize {
+    MIN_BUCKET_REFERENCES.max(triangles.saturating_mul(BUCKET_REFERENCES_PER_TRIANGLE))
+}
 
 fn cells_in_span(span: CellSpan) -> impl Iterator<Item = GridCell> {
     let (first, last) = span;
@@ -58,6 +66,8 @@ pub(super) struct TriBuckets {
     /// Ascending live triangle ids not represented in `cell_triangles`.
     pub(super) spilled_triangles: Vec<u32>,
     bucket_references: usize,
+    /// Set from the largest triangle count indexed so far; see [`bucket_reference_budget`].
+    reference_budget: usize,
 }
 
 impl TriBuckets {
@@ -81,6 +91,7 @@ impl TriBuckets {
             triangle_cells: Vec::with_capacity(tris.len() / 3),
             spilled_triangles: Vec::new(),
             bucket_references: 0,
+            reference_budget: bucket_reference_budget(tris.len() / 3),
         };
         let mut spilled = Vec::new();
         for (ti, _) in tris.as_chunks::<3>().0.iter().enumerate() {
@@ -92,6 +103,10 @@ impl TriBuckets {
         grid.spilled_triangles = spilled;
         grid.refresh_occupied_bounds();
         grid
+    }
+
+    fn budget(&self) -> usize {
+        self.reference_budget.max(MIN_BUCKET_REFERENCES)
     }
 
     pub(super) fn reserve_growth(&mut self, triangles: usize) {
@@ -173,7 +188,7 @@ impl TriBuckets {
             }
         }
         self.bucket_references += references;
-        debug_assert!(self.bucket_references <= MAX_BUCKET_REFERENCES);
+        debug_assert!(self.bucket_references <= self.budget());
     }
 
     fn remove_triangles_from_cells(
@@ -248,7 +263,9 @@ impl TriBuckets {
             spilled.push(triangle);
             return None;
         };
-        if references > MAX_BUCKET_REFERENCES.saturating_sub(self.bucket_references) {
+        if references > MIN_BUCKET_REFERENCES
+            || references > self.budget().saturating_sub(self.bucket_references)
+        {
             spilled.push(triangle);
             return None;
         }
@@ -317,6 +334,7 @@ impl TriBuckets {
         live_tris: u32,
     ) {
         let count = (tris.len() / 3).min(live_tris as usize);
+        self.reference_budget = self.reference_budget.max(bucket_reference_budget(count));
         let mut spilled = Vec::new();
         for index in first_new as usize..count {
             let triangle = index as u32;

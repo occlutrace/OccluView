@@ -1,6 +1,8 @@
 //! Uniform-grid spatial index over surface-group positions for brush-radius queries.
 
 use glam::DVec3;
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
 
 use crate::hash::FxHashMap;
 
@@ -66,15 +68,24 @@ impl GroupGrid {
         } else {
             1.0
         };
+        let keys: Vec<CellKey> = positions
+            .map(|position| cell_key(position, origin, cell_size))
+            .collect();
+        // Sorted rather than hashed in one by one: a dense scan rebuilds this on the first dab
+        // of a new radius. Every bucket still lists its groups in ascending order.
+        let mut order: Vec<(CellKey, u32)> = keys.iter().copied().zip(0u32..).collect();
+        #[cfg(feature = "parallel")]
+        order.par_sort_unstable();
+        #[cfg(not(feature = "parallel"))]
+        order.sort_unstable();
         let mut cells: FxHashMap<CellKey, Vec<u32>> = FxHashMap::default();
-        let mut slots = Vec::new();
-        let mut keys = Vec::new();
-        for (index, position) in positions.enumerate() {
-            let key = cell_key(position, origin, cell_size);
-            keys.push(key);
-            let bucket = cells.entry(key).or_default();
-            slots.push(bucket.len());
-            bucket.push(index as u32);
+        let mut slots = vec![0; keys.len()];
+        for run in order.chunk_by(|left, right| left.0 == right.0) {
+            let bucket: Vec<u32> = run.iter().map(|&(_, group)| group).collect();
+            for (slot, &group) in bucket.iter().enumerate() {
+                slots[group as usize] = slot;
+            }
+            cells.insert(run[0].0, bucket);
         }
         GroupGrid {
             cell_size,

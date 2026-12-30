@@ -2703,6 +2703,7 @@ dependencies = [
  "occluview-core",
  "occluview-geometry",
  "proptest",
+ "rayon",
  "thiserror 2.0.21",
 ]
 

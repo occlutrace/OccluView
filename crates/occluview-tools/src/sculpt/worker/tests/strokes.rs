@@ -363,3 +363,62 @@ fn a_no_op_finish_does_not_strand_the_uncommitted_flag() {
         "a no-op stroke must not prevent the completed stroke's commit from clearing the flag"
     );
 }
+
+/// A tree built from scratch over the same mesh is the ground truth for the committed one.
+fn assert_picks_like_a_fresh_tree(mesh: &Mesh) {
+    let fresh = mesh
+        .with_sculpted_vertices_uncached(mesh.vertices().to_vec())
+        .expect("same vertex count");
+    fresh.warm_bvh();
+    let pick = |mesh: &Mesh, origin: Vec3| {
+        mesh.pick_ray_local_with_vertices(
+            occluview_core::LiveRayPick::new(mesh.vertices(), &[], origin, Vec3::NEG_Z),
+            |_| true,
+        )
+        .map(|(_, point)| point.to_array().map(f32::to_bits))
+    };
+    let bbox = mesh.bbox();
+    let mut hits = 0;
+    for column in 0..=40 {
+        for row in 0..=40 {
+            let at = Vec3::new(column as f32, row as f32, 0.0) / 40.0;
+            let origin = bbox.min + (bbox.max - bbox.min) * at;
+            let origin = origin.with_z(bbox.max.z + 1.0);
+            let expected = pick(&fresh, origin);
+            assert_eq!(pick(mesh, origin), expected, "ray from {origin}");
+            hits += usize::from(expected.is_some());
+        }
+    }
+    assert!(hits > 0, "the rays have to hit the mesh");
+}
+
+#[test]
+fn committed_meshes_keep_an_exact_tree_and_serve_as_the_next_baseline() {
+    for keep_edges in [false, true] {
+        let mesh = coarse_ridge_mesh().expect("ridge mesh");
+        let mut session = session_for(&mesh);
+        if keep_edges {
+            session.session.keep_edges();
+        }
+        let worker = SculptWorker::spawn(session);
+        let mut previous: Option<Arc<Mesh>> = None;
+        for _ in 0..3 {
+            assert!(worker.try_apply(ridge_stroke(), BrushMode::Add));
+            assert!(worker.finish_stroke());
+            let completion = wait_for_completion(&worker);
+            if let Some(previous) = &previous {
+                assert!(
+                    Arc::ptr_eq(&completion.before, previous),
+                    "undo shares the committed mesh"
+                );
+            }
+            assert_eq!(
+                worker.shadow().read().expect("shadow").as_slice(),
+                completion.mesh.vertices(),
+                "the committed mesh is what was shown"
+            );
+            assert_picks_like_a_fresh_tree(&completion.mesh);
+            previous = Some(completion.mesh);
+        }
+    }
+}

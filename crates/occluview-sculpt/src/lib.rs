@@ -35,6 +35,7 @@ mod fairing;
 mod flatten;
 mod hash;
 mod knot;
+pub mod perf;
 mod remesh_policy;
 mod respace;
 pub mod sculpt_session;

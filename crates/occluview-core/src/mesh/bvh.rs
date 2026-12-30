@@ -58,6 +58,16 @@ pub(super) struct TriangleBvh {
     order: Vec<u32>,
 }
 
+/// Upward links of a tree, so that a moved triangle updates only the boxes above it.
+#[derive(Debug)]
+pub(super) struct BvhLinks {
+    parents: Vec<u32>,
+    /// Leaf of each triangle, indexed by its ordinal minus the tree's first ordinal.
+    leaf_of: Vec<u32>,
+    /// Scratch flags, all clear between calls.
+    marked: Vec<bool>,
+}
+
 impl TriangleBvh {
     pub(super) fn estimated_memory_bytes(&self) -> u64 {
         let node_bytes = self.nodes.capacity().saturating_mul(size_of::<Node>());
@@ -107,35 +117,156 @@ impl TriangleBvh {
     /// corner index.
     pub(super) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
         for node_index in (0..self.nodes.len()).rev() {
-            let node = self.nodes[node_index];
-            let (min, max) = if node.is_leaf {
+            self.refit_node(node_index, vertices, indices);
+        }
+    }
+
+    /// Children must be current: they sit after their parent in `nodes`.
+    fn refit_node(&mut self, node_index: usize, vertices: &[Vertex], indices: &[u32]) {
+        let node = self.nodes[node_index];
+        let (min, max) = if node.is_leaf {
+            let start = node.left_or_start as usize;
+            let end = start + node.right_or_count as usize;
+            let mut bounds: Option<(Vec3, Vec3)> = None;
+            for &triangle in &self.order[start..end] {
+                let base = triangle as usize * 3;
+                let Some(corners) = indices.get(base..base + 3) else {
+                    continue;
+                };
+                let a = vertex_position(vertices, corners[0]);
+                let b = vertex_position(vertices, corners[1]);
+                let c = vertex_position(vertices, corners[2]);
+                let triangle_min = a.min(b).min(c);
+                let triangle_max = a.max(b).max(c);
+                bounds = Some(match bounds {
+                    Some((min, max)) => (min.min(triangle_min), max.max(triangle_max)),
+                    None => (triangle_min, triangle_max),
+                });
+            }
+            bounds.unwrap_or((Vec3::ZERO, Vec3::ZERO))
+        } else {
+            let left = self.nodes[node.left_or_start as usize];
+            let right = self.nodes[node.right_or_count as usize];
+            (left.min.min(right.min), left.max.max(right.max))
+        };
+        self.nodes[node_index].min = min;
+        self.nodes[node_index].max = max;
+    }
+
+    /// Build over the triangles of `indices` from ordinal `first` on; hits keep the ordinals of
+    /// the whole list. Panics on an out-of-range index.
+    pub(super) fn build_tail(vertices: &[Vertex], indices: &[u32], first: usize) -> Self {
+        let mut tail = Self::build(vertices, &indices[first * 3..]);
+        for triangle in &mut tail.order {
+            *triangle += first as u32;
+        }
+        tail
+    }
+
+    pub(super) fn triangle_count(&self) -> usize {
+        self.order.len()
+    }
+
+    /// Links for a tree whose lowest triangle ordinal is `first`.
+    pub(super) fn links(&self, first: usize) -> BvhLinks {
+        let mut parents = vec![0u32; self.nodes.len()];
+        let mut leaf_of = vec![0u32; self.order.len()];
+        for (node_index, node) in self.nodes.iter().enumerate() {
+            if node.is_leaf {
                 let start = node.left_or_start as usize;
                 let end = start + node.right_or_count as usize;
-                let mut bounds: Option<(Vec3, Vec3)> = None;
                 for &triangle in &self.order[start..end] {
-                    let base = triangle as usize * 3;
-                    let Some(corners) = indices.get(base..base + 3) else {
-                        continue;
-                    };
-                    let a = vertex_position(vertices, corners[0]);
-                    let b = vertex_position(vertices, corners[1]);
-                    let c = vertex_position(vertices, corners[2]);
-                    let triangle_min = a.min(b).min(c);
-                    let triangle_max = a.max(b).max(c);
-                    bounds = Some(match bounds {
-                        Some((min, max)) => (min.min(triangle_min), max.max(triangle_max)),
-                        None => (triangle_min, triangle_max),
-                    });
+                    leaf_of[triangle as usize - first] = node_index as u32;
                 }
-                bounds.unwrap_or((Vec3::ZERO, Vec3::ZERO))
             } else {
-                let left = self.nodes[node.left_or_start as usize];
-                let right = self.nodes[node.right_or_count as usize];
-                (left.min.min(right.min), left.max.max(right.max))
-            };
-            self.nodes[node_index].min = min;
-            self.nodes[node_index].max = max;
+                parents[node.left_or_start as usize] = node_index as u32;
+                parents[node.right_or_count as usize] = node_index as u32;
+            }
         }
+        BvhLinks {
+            parents,
+            leaf_of,
+            marked: vec![false; self.nodes.len()],
+        }
+    }
+
+    /// Update the boxes above `triangles`; ordinals outside this tree are ignored. Cost follows
+    /// the number of triangles given, not the size of the tree.
+    pub(super) fn refit_triangles(
+        &mut self,
+        links: &mut BvhLinks,
+        vertices: &[Vertex],
+        indices: &[u32],
+        first: usize,
+        triangles: &[usize],
+    ) {
+        let mut stale: Vec<u32> = Vec::new();
+        for &triangle in triangles {
+            let Some(&leaf) = triangle
+                .checked_sub(first)
+                .and_then(|slot| links.leaf_of.get(slot))
+            else {
+                continue;
+            };
+            let mut node = leaf;
+            while !links.marked[node as usize] {
+                links.marked[node as usize] = true;
+                stale.push(node);
+                if node == 0 {
+                    break;
+                }
+                node = links.parents[node as usize];
+            }
+        }
+        stale.sort_unstable_by(|a, b| b.cmp(a));
+        for node in stale {
+            self.refit_node(node as usize, vertices, indices);
+            links.marked[node as usize] = false;
+        }
+    }
+
+    /// One tree over both triangle sets, under a new root.
+    pub(super) fn joined(&self, other: Option<&Self>) -> Self {
+        let Some(other) = other.filter(|other| !other.nodes.is_empty()) else {
+            return self.clone();
+        };
+        if self.nodes.is_empty() {
+            return other.clone();
+        }
+        let first_root = 1u32;
+        let second_root = first_root + self.nodes.len() as u32;
+        let order_shift = self.order.len() as u32;
+        let (a, b) = (self.nodes[0], other.nodes[0]);
+        let mut nodes = Vec::with_capacity(1 + self.nodes.len() + other.nodes.len());
+        nodes.push(Node {
+            min: a.min.min(b.min),
+            max: a.max.max(b.max),
+            left_or_start: first_root,
+            right_or_count: second_root,
+            is_leaf: false,
+        });
+        nodes.extend(self.nodes.iter().map(|&node| {
+            let mut node = node;
+            if !node.is_leaf {
+                node.left_or_start += first_root;
+                node.right_or_count += first_root;
+            }
+            node
+        }));
+        nodes.extend(other.nodes.iter().map(|&node| {
+            let mut node = node;
+            if node.is_leaf {
+                node.left_or_start += order_shift;
+            } else {
+                node.left_or_start += second_root;
+                node.right_or_count += second_root;
+            }
+            node
+        }));
+        let mut order = Vec::with_capacity(self.order.len() + other.order.len());
+        order.extend_from_slice(&self.order);
+        order.extend_from_slice(&other.order);
+        Self { nodes, order }
     }
 
     pub(super) fn pick<K>(&self, ray: PickRay<'_>, keep: K) -> Option<BvhHit>

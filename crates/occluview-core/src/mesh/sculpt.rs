@@ -2,12 +2,9 @@
 
 use std::sync::{Arc, OnceLock};
 
-use glam::Vec3;
+use rayon::prelude::*;
 
-use crate::bbox::Aabb;
-
-use super::principal_axis;
-use super::{Mesh, Vertex, next_mesh_geometry_id};
+use super::{Mesh, Vertex, bbox_of_vertices, next_mesh_geometry_id, principal_frame_of_vertices};
 
 impl Mesh {
     /// Rebuild from new geometry with authored normals kept and fresh ids; keeps the name,
@@ -37,11 +34,8 @@ impl Mesh {
         if vertices.len() != self.vertices.len() {
             return None;
         }
-        let cached_bbox = Arc::new(OnceLock::from(Aabb::enclose_points(
-            vertices.iter().map(|v| Vec3::from_array(v.position)),
-        )));
-        let cached_principal_frame =
-            principal_axis::principal_frame(vertices.iter().map(|v| Vec3::from_array(v.position)));
+        let cached_bbox = Arc::new(OnceLock::from(bbox_of_vertices(&vertices)));
+        let cached_principal_frame = principal_frame_of_vertices(&vertices);
         let bvh = Arc::new(OnceLock::new());
         if let Some(previous) = self.bvh.get() {
             let mut refit = previous.clone();
@@ -52,7 +46,7 @@ impl Mesh {
         Some(Self {
             name: self.name.clone(),
             vertices,
-            indices: self.indices.clone(),
+            indices: self.indices.par_iter().copied().collect(),
             has_vertex_colors: self.has_vertex_colors,
             has_uvs: self.has_uvs,
             uvs_declared: self.uvs_declared,
@@ -60,7 +54,7 @@ impl Mesh {
             mm_per_unit: self.mm_per_unit,
             texture: self.texture.clone(),
             cached_bbox,
-            cached_principal_frame,
+            cached_principal_frame: Arc::new(OnceLock::from(cached_principal_frame)),
             topology_id: self.topology_id,
             geometry_id: next_mesh_geometry_id(),
             sample_unit: self.sample_unit,
@@ -78,7 +72,7 @@ impl Mesh {
         Some(Self {
             name: self.name.clone(),
             vertices,
-            indices: self.indices.clone(),
+            indices: self.indices.par_iter().copied().collect(),
             has_vertex_colors: self.has_vertex_colors,
             has_uvs: self.has_uvs,
             uvs_declared: self.uvs_declared,
@@ -86,7 +80,12 @@ impl Mesh {
             mm_per_unit: self.mm_per_unit,
             texture: self.texture.clone(),
             cached_bbox: Arc::new(OnceLock::new()),
-            cached_principal_frame: self.cached_principal_frame,
+            // The frame of the mesh before the stroke, when that mesh has one.
+            cached_principal_frame: Arc::new(
+                self.cached_principal_frame
+                    .get()
+                    .map_or_else(OnceLock::new, |frame| OnceLock::from(*frame)),
+            ),
             topology_id: self.topology_id,
             geometry_id: next_mesh_geometry_id(),
             sample_unit: self.sample_unit,

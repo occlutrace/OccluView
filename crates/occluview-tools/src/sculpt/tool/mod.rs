@@ -24,10 +24,12 @@ mod catalog;
 mod scale;
 
 mod session;
+mod standby;
 
 pub use catalog::{SculptTip, SculptToolKind};
 pub use scale::{mean_uniform_scale, uniform_scale_factor};
 pub use session::{DabFailure, DabOutcome, SculptSession};
+pub use standby::StandbyVertices;
 
 /// Interval between held sculpt dabs in seconds.
 pub const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
@@ -265,6 +267,7 @@ impl SculptTool {
                         dirty_stroke: false,
                         topology_dirty_stroke: false,
                         stroke_start_mesh: None,
+                        standby: StandbyVertices::default(),
                     }
                 });
                 if !worker_cancel.load(Ordering::Relaxed) {

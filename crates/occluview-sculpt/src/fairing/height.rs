@@ -2,8 +2,10 @@
 
 use glam::DVec3;
 
+use super::MAX_SOLVE_STEPS;
 use super::MIN_VERTEX_AREA_MM2;
 use super::intrinsic::IntrinsicOperator;
+use super::job::FairingJob;
 use super::system::{FairingScratch, FairingSurface, fair_selection};
 
 /// Reused between local brush solves.
@@ -114,6 +116,8 @@ pub fn smooth_height_field<'a>(
     scratch.filtered_heights.clone_from(&scratch.heights);
     scratch.combined.resize(positions.len(), 0.0);
     scratch.combined.fill(0.0);
+    // Only the heights differ between the five solves, so one job serves them all.
+    let mut job: Option<FairingJob> = None;
     for coefficient in [0.0, 0.0, 10.0, -15.0, 6.0] {
         {
             let surface = HeightSurface {
@@ -121,14 +125,22 @@ pub fn smooth_height_field<'a>(
                 heights: &scratch.filtered_heights,
                 shares: &scratch.shares,
             };
-            scratch.solver.clear_warm_start();
-            fair_selection(
-                &surface,
-                &scratch.selection,
-                time.sqrt(),
-                &mut scratch.solver,
-                &mut scratch.targets,
-            );
+            if let Some(job) = &mut job {
+                job.restart(&surface);
+            } else {
+                scratch.solver.clear_warm_start();
+                job = FairingJob::new(
+                    &surface,
+                    &scratch.selection,
+                    time.sqrt(),
+                    &mut scratch.solver,
+                );
+            }
+            scratch.targets.clear();
+            if let Some(job) = &mut job {
+                job.advance(MAX_SOLVE_STEPS);
+                job.targets(&mut scratch.targets);
+            }
         }
         for &(vertex, target) in &scratch.targets {
             scratch.filtered_heights[vertex as usize] = target.x;
@@ -141,6 +153,9 @@ pub fn smooth_height_field<'a>(
             scratch.combined[slot] +=
                 coefficient * (scratch.filtered_heights[slot] - scratch.heights[slot]);
         }
+    }
+    if let Some(job) = job {
+        job.recycle(&mut scratch.solver);
     }
     membrane_step_if_unresolved(&operator, selection, time, scratch);
     collect_height_deltas(scratch, selection);

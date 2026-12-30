@@ -77,11 +77,9 @@ impl Mesh {
 
         let summary = VertexSummary::of(&vertices);
         // Over the corners, not the vertices: the same sum as over the unwelded soup.
-        let cached_principal_frame = principal_axis::principal_frame(
-            corners
-                .iter()
-                .map(|&index| Vec3::from_array(vertices[index as usize].position)),
-        );
+        let cached_principal_frame = principal_axis::principal_frame_of(&corners, |&index| {
+            Vec3::from_array(vertices[index as usize].position)
+        });
         Ok(Self {
             name,
             vertices,
@@ -93,7 +91,7 @@ impl Mesh {
             mm_per_unit: 1.0,
             texture: None,
             cached_bbox: summary.bbox,
-            cached_principal_frame,
+            cached_principal_frame: Arc::new(OnceLock::from(cached_principal_frame)),
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
             sample_unit: SampleUnit::Corner,

@@ -160,3 +160,34 @@ fn sparse_fairing_is_bit_identical_across_worker_counts_and_selection_order() {
         assert_eq!(first, second);
     }
 }
+
+#[cfg(feature = "parallel")]
+#[test]
+fn a_restarted_job_solves_like_a_new_one() {
+    let mut surface = grid_surface(20);
+    let selection: Vec<(u32, f64)> = (0..400u32)
+        .map(|vertex| (vertex, if vertex % 7 == 0 { 0.0 } else { 1.0 }))
+        .collect();
+    let mut scratch = FairingScratch::default();
+    let mut job = FairingJob::new(&surface, &selection, 2.0, &mut scratch).expect("job");
+    job.advance(MAX_SOLVE_STEPS);
+
+    for (vertex, position) in surface.positions.iter_mut().enumerate() {
+        position.z += (vertex as f64 * 0.7).sin() * 0.05;
+    }
+    job.restart(&surface);
+    job.advance(MAX_SOLVE_STEPS);
+    let mut restarted = Vec::new();
+    job.targets(&mut restarted);
+
+    let mut fresh = Vec::new();
+    fair_selection(
+        &surface,
+        &selection,
+        2.0,
+        &mut FairingScratch::default(),
+        &mut fresh,
+    );
+    assert!(!fresh.is_empty());
+    assert_eq!(restarted, fresh);
+}

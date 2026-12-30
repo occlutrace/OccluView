@@ -365,6 +365,7 @@ impl SceneContext<'_> {
         };
         let layer_id = worker.layer_id;
         let topology_id = worker.topology_id;
+        let previous_topology = worker.topology;
         let world_to_local = worker.world_to_local;
         let committed_topology = PreparedSceneTopology::from_mesh(&sculpted);
         let committed_topology_id = sculpted.topology_id();
@@ -390,7 +391,8 @@ impl SceneContext<'_> {
             return false;
         };
         drop(scene);
-        if self.apply_sculpt_mesh_to_scene(layer_id, sculpted, ctx) {
+        if self.apply_sculpt_mesh_to_scene(layer_id, Arc::clone(&sculpted), ctx) {
+            self.adopt_sculpted_buffers(&previous_topology, &sculpted);
             // Advance only the topology fence: this commit succeeded for the same layer.
             self.retarget_pending_sculpt_presses(
                 layer_id,
@@ -413,6 +415,19 @@ impl SceneContext<'_> {
         } else {
             self.abandon_sculpt_commit(token);
             false
+        }
+    }
+
+    /// The stroke already wrote its geometry into the prepared buffers; keep them. A pane
+    /// that cannot take them over is rebuilt by the usual scene sync.
+    fn adopt_sculpted_buffers(&mut self, previous: &PreparedSceneTopology, sculpted: &Mesh) {
+        if let Some(live_viewport) = self.render.live_viewport.as_ref()
+            && let Ok(mut viewport) = live_viewport.try_lock()
+        {
+            viewport.adopt_sculpted_mesh(previous, sculpted);
+        }
+        if let Some(prepared) = self.render.prepared_scene.as_mut() {
+            prepared.adopt_sculpted_mesh(previous, sculpted);
         }
     }
 

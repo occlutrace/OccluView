@@ -4,6 +4,7 @@
 
 mod builder;
 mod bvh;
+mod live_pick;
 mod memory;
 mod normals;
 mod pick;
@@ -20,6 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
+use rayon::prelude::*;
 
 use crate::bbox::Aabb;
 use crate::error::CoreError;
@@ -27,6 +29,7 @@ use crate::error::CoreError;
 use bvh::TriangleBvh;
 
 pub use builder::MeshBuilder;
+pub use live_pick::LivePickTree;
 pub use principal_axis::PrincipalFrame;
 pub use texture::MeshTexture;
 pub use vertex::Vertex;
@@ -118,7 +121,7 @@ pub struct Mesh {
     mm_per_unit: f32,
     texture: Option<MeshTexture>,
     cached_bbox: Arc<OnceLock<Aabb>>,
-    cached_principal_frame: Option<PrincipalFrame>,
+    cached_principal_frame: Arc<OnceLock<Option<PrincipalFrame>>>,
     topology_id: u64,
     geometry_id: u64,
     sample_unit: SampleUnit,
@@ -141,7 +144,7 @@ impl Mesh {
             mm_per_unit: 1.0,
             texture: None,
             cached_bbox: Arc::new(OnceLock::from(Aabb::EMPTY)),
-            cached_principal_frame: None,
+            cached_principal_frame: Arc::new(OnceLock::from(None)),
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
             sample_unit: SampleUnit::Vertex,
@@ -153,8 +156,7 @@ impl Mesh {
     #[must_use]
     pub fn point_cloud(name: Option<String>, vertices: Vec<Vertex>) -> Self {
         let summary = VertexSummary::of(&vertices);
-        let cached_principal_frame =
-            principal_axis::principal_frame(vertices.iter().map(|v| Vec3::from_array(v.position)));
+        let cached_principal_frame = principal_frame_of_vertices(&vertices);
         Self {
             name,
             vertices,
@@ -166,7 +168,7 @@ impl Mesh {
             mm_per_unit: 1.0,
             texture: None,
             cached_bbox: summary.bbox,
-            cached_principal_frame,
+            cached_principal_frame: Arc::new(OnceLock::from(cached_principal_frame)),
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
             sample_unit: SampleUnit::Vertex,
@@ -255,8 +257,13 @@ impl Mesh {
             normals::repair_vertex_normals(&mut vertices, &indices, mm_per_unit);
         }
         let summary = VertexSummary::of(&vertices);
-        let cached_principal_frame =
-            principal_axis::principal_frame(vertices.iter().map(|v| Vec3::from_array(v.position)));
+        // A sculpt commit waits for this constructor, and its frame is rarely asked for.
+        let cached_principal_frame = Arc::new(match normal_policy {
+            MeshNormalPolicy::RepairForEditing => {
+                OnceLock::from(principal_frame_of_vertices(&vertices))
+            }
+            MeshNormalPolicy::PreserveAuthored => OnceLock::new(),
+        });
         Ok(Self {
             name,
             vertices,
@@ -303,7 +310,7 @@ impl Mesh {
             mm_per_unit: 1.0,
             texture: None,
             cached_bbox: summary.bbox,
-            cached_principal_frame: None,
+            cached_principal_frame: Arc::new(OnceLock::from(None)),
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
             sample_unit: SampleUnit::Vertex,
@@ -319,9 +326,9 @@ impl Mesh {
         }
         let vertex_count = u32::try_from(vertices.len()).unwrap_or(u32::MAX);
         if let Some((i, bad)) = indices
-            .iter()
+            .par_iter()
             .enumerate()
-            .find(|&(_, &v)| v >= vertex_count)
+            .find_first(|&(_, &v)| v >= vertex_count)
         {
             return Err(CoreError::IndexOutOfRange {
                 at_index: i,
@@ -372,10 +379,12 @@ impl Mesh {
             mm_per_unit: 1.0,
             texture: self.texture.clone(),
             cached_bbox,
-            cached_principal_frame: self.cached_principal_frame.map(|frame| PrincipalFrame {
-                centroid: frame.centroid * factor,
-                axes: frame.axes,
-            }),
+            cached_principal_frame: Arc::new(OnceLock::from(self.principal_frame_cached().map(
+                |frame| PrincipalFrame {
+                    centroid: frame.centroid * factor,
+                    axes: frame.axes,
+                },
+            ))),
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
             sample_unit: SampleUnit::Vertex,
@@ -494,7 +503,7 @@ impl Mesh {
     /// Enclosing box computed from vertices without reading or filling the cache.
     #[must_use]
     pub fn bbox_uncached(&self) -> Aabb {
-        Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
+        bbox_of_vertices(&self.vertices)
     }
 
     /// Enclosing box of the vertex positions; constructors fill the cache, cold sculpt snapshots
@@ -526,11 +535,14 @@ impl Mesh {
         self.sample_unit == SampleUnit::Corner
     }
 
-    /// Cached centroid and principal axes; `None` for degenerate input or preview.
+    /// Cached centroid and principal axes; `None` for degenerate input or preview. A mesh built
+    /// with its authored normals computes them on the first call.
     #[inline]
     #[must_use]
     pub fn principal_frame_cached(&self) -> Option<PrincipalFrame> {
-        self.cached_principal_frame
+        *self
+            .cached_principal_frame
+            .get_or_init(|| principal_frame_of_vertices(&self.vertices))
     }
 }
 
@@ -542,14 +554,37 @@ struct VertexSummary {
 
 impl VertexSummary {
     fn of(vertices: &[Vertex]) -> Self {
+        // One pass: a dense scan's rows do not fit the caches, so each pass reads memory again.
+        let (has_vertex_colors, has_uvs, bbox) = vertices
+            .par_chunks(1 << 16)
+            .map(|block| {
+                (
+                    block.iter().any(|v| v.color != [255, 255, 255, 255]),
+                    block.iter().any(|v| v.uv != [0.0, 0.0]),
+                    Aabb::enclose_points(block.iter().map(|v| Vec3::from_array(v.position))),
+                )
+            })
+            .reduce(
+                || (false, false, Aabb::EMPTY),
+                |a, b| (a.0 || b.0, a.1 || b.1, Aabb::enclose_box(a.2, b.2)),
+            );
         Self {
-            has_vertex_colors: vertices.iter().any(|v| v.color != [255, 255, 255, 255]),
-            has_uvs: vertices.iter().any(|v| v.uv != [0.0, 0.0]),
-            bbox: Arc::new(OnceLock::from(Aabb::enclose_points(
-                vertices.iter().map(|v| Vec3::from_array(v.position)),
-            ))),
+            has_vertex_colors,
+            has_uvs,
+            bbox: Arc::new(OnceLock::from(bbox)),
         }
     }
+}
+
+fn bbox_of_vertices(vertices: &[Vertex]) -> Aabb {
+    vertices
+        .par_chunks(1 << 16)
+        .map(|block| Aabb::enclose_points(block.iter().map(|v| Vec3::from_array(v.position))))
+        .reduce(|| Aabb::EMPTY, Aabb::enclose_box)
+}
+
+fn principal_frame_of_vertices(vertices: &[Vertex]) -> Option<PrincipalFrame> {
+    principal_axis::principal_frame_of(vertices, |v| Vec3::from_array(v.position))
 }
 
 fn next_mesh_topology_id() -> u64 {

@@ -289,3 +289,18 @@ fn sculpted_geometry_keeps_the_source_unit() {
         "one coordinate unit of the copy is still 1000 mm, so it is not in millimeters"
     );
 }
+
+#[test]
+fn a_frame_computed_on_first_call_equals_the_eager_one() {
+    let corners: Vec<Vertex> = [Vec3::ZERO, Vec3::X * 3.0, Vec3::Y * 2.0, Vec3::Z]
+        .map(Vertex::at)
+        .to_vec();
+    let indices = vec![0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2];
+    let eager = Mesh::new(None, corners.clone(), indices.clone()).expect("mesh");
+    let lazy = Mesh::new_preserving_sculpt_normals(None, corners, indices).expect("mesh");
+
+    let frame = eager.principal_frame_cached().expect("frame");
+    let computed = lazy.principal_frame_cached().expect("frame");
+    assert_eq!(computed.centroid, frame.centroid);
+    assert_eq!(computed.axes, frame.axes);
+}

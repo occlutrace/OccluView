@@ -180,6 +180,17 @@ impl LiveViewport {
             .write_entry_sculpt_delta(&self.renderer, topology, delta)
     }
 
+    /// See [`PreparedScene::adopt_sculpted_mesh`].
+    pub(super) fn adopt_sculpted_mesh(
+        &mut self,
+        topology: &PreparedSceneTopology,
+        mesh: &occluview_core::Mesh,
+    ) -> bool {
+        self.prepared_scene
+            .as_mut()
+            .is_some_and(|scene| scene.adopt_sculpted_mesh(topology, mesh))
+    }
+
     pub(super) fn write_scene_sculpt_geometry(
         &mut self,
         topology: &PreparedSceneTopology,

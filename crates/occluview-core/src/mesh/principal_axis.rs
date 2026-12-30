@@ -1,6 +1,7 @@
 //! Principal axes of a point cloud: centroid and eigenvectors by descending variance.
 
 use glam::{DVec3, Vec3};
+use rayon::prelude::*;
 
 /// Right-handed orthonormal axes by descending variance, with their centroid.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -11,19 +12,38 @@ pub struct PrincipalFrame {
     pub axes: [Vec3; 3],
 }
 
+/// Points summed as one block; fixed, so that the sums and the frame do not depend on how many
+/// threads took part.
+const FRAME_BLOCK: usize = 1 << 16;
+
+#[cfg(test)]
+fn principal_frame(points: impl Iterator<Item = Vec3>) -> Option<PrincipalFrame> {
+    principal_frame_of(&points.collect::<Vec<_>>(), |&point| point)
+}
+
+/// Frame of the finite positions among `items`; `None` below three or for a degenerate spread.
 #[must_use]
-pub(super) fn principal_frame(
-    points: impl Iterator<Item = Vec3> + Clone,
+pub(super) fn principal_frame_of<T: Sync>(
+    items: &[T],
+    position: impl Fn(&T) -> Vec3 + Sync,
 ) -> Option<PrincipalFrame> {
-    let mut count: u64 = 0;
-    let mut centroid = DVec3::ZERO;
-    for p in points.clone() {
-        if !p.is_finite() {
-            continue;
-        }
-        centroid += p.as_dvec3();
-        count += 1;
-    }
+    let sums: Vec<(DVec3, u64)> = items
+        .par_chunks(FRAME_BLOCK)
+        .map(|block| {
+            let mut sum = DVec3::ZERO;
+            let mut count = 0u64;
+            for p in block.iter().map(&position).filter(|p| p.is_finite()) {
+                sum += p.as_dvec3();
+                count += 1;
+            }
+            (sum, count)
+        })
+        .collect();
+    let (centroid, count) = sums
+        .into_iter()
+        .fold((DVec3::ZERO, 0u64), |(sum, count), (s, c)| {
+            (sum + s, count + c)
+        });
     if count < 3 {
         return None;
     }
@@ -34,23 +54,29 @@ pub(super) fn principal_frame(
     let centroid = centroid / count as f64;
     let centroid_f32 = centroid.as_vec3();
 
+    let scatters: Vec<[[f64; 3]; 3]> = items
+        .par_chunks(FRAME_BLOCK)
+        .map(|block| {
+            let mut scatter = [[0.0_f64; 3]; 3];
+            for p in block.iter().map(&position).filter(|p| p.is_finite()) {
+                let d = p.as_dvec3() - centroid;
+                scatter[0][0] += d.x * d.x;
+                scatter[0][1] += d.x * d.y;
+                scatter[0][2] += d.x * d.z;
+                scatter[1][1] += d.y * d.y;
+                scatter[1][2] += d.y * d.z;
+                scatter[2][2] += d.z * d.z;
+            }
+            scatter
+        })
+        .collect();
     let mut scatter = [[0.0_f64; 3]; 3];
-    let mut finite_count: u64 = 0;
-    for p in points {
-        if !p.is_finite() {
-            continue;
+    for block in scatters {
+        for (row, block_row) in scatter.iter_mut().zip(block) {
+            for (entry, value) in row.iter_mut().zip(block_row) {
+                *entry += value;
+            }
         }
-        let d = p.as_dvec3() - centroid;
-        scatter[0][0] += d.x * d.x;
-        scatter[0][1] += d.x * d.y;
-        scatter[0][2] += d.x * d.z;
-        scatter[1][1] += d.y * d.y;
-        scatter[1][2] += d.y * d.z;
-        scatter[2][2] += d.z * d.z;
-        finite_count += 1;
-    }
-    if finite_count < 3 {
-        return None;
     }
     scatter[1][0] = scatter[0][1];
     scatter[2][0] = scatter[0][2];

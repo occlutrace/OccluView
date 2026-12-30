@@ -25,6 +25,7 @@ pub(super) struct FairingJob {
     pub(super) target: f64,
     settled: f64,
     steps: usize,
+    time: f64,
     feature_size_mm: f64,
 }
 
@@ -84,19 +85,7 @@ impl FairingJob {
                 }
             }
         }
-        let mut ap = Vec::with_capacity(x.len());
-        operator.multiply(&diagonal, &x, &mut ap);
-        let r: Vec<DVec3> = b.iter().zip(&ap).map(|(b, a)| b - (*a)).collect();
-        let settled = r
-            .iter()
-            .zip(&diagonal)
-            .fold(0.0f64, |m, (r, d)| m.max(r.length() / d.max(1e-30)));
-        let mut z = Vec::with_capacity(r.len());
-        preconditioner.apply(&r, &mut z);
-        let rz = dot(&r, &z);
-        let target = dot(&r, &r) * SOLVE_TOLERANCE * SOLVE_TOLERANCE;
-        let p = z.clone();
-        Some(Self {
+        let mut job = Self {
             system,
             operator,
             preconditioner,
@@ -104,16 +93,57 @@ impl FairingJob {
             rhs: b,
             diagonal,
             x,
-            r,
-            z,
-            p,
-            ap,
-            rz,
-            target,
-            settled,
+            r: Vec::new(),
+            z: Vec::new(),
+            p: Vec::new(),
+            ap: Vec::new(),
+            rz: 0.0,
+            target: 0.0,
+            settled: 0.0,
             steps: 0,
+            time,
             feature_size_mm,
-        })
+        };
+        job.begin();
+        Some(job)
+    }
+
+    /// Solve again from the positions `surface` has now, without a warm start. Its
+    /// neighbours, weights and areas must be those the job was built from: the row order and
+    /// the factorization are kept, which gives the same result as a new job.
+    pub(super) fn restart<S: FairingSurface + ?Sized>(&mut self, surface: &S) {
+        for (position, &(vertex, _)) in self.system.position.iter_mut().zip(&self.selection) {
+            *position = surface.position(vertex);
+        }
+        self.rhs = self.system.right_hand_side(self.time).0;
+        self.x.clear();
+        self.x.extend(
+            self.system
+                .position
+                .iter()
+                .zip(&self.system.free)
+                .filter_map(|(&p, &free)| free.then_some(p)),
+        );
+        self.begin();
+    }
+
+    /// The residual and search direction of the first iteration, from `x` and `rhs`.
+    fn begin(&mut self) {
+        self.operator
+            .multiply(&self.diagonal, &self.x, &mut self.ap);
+        self.r.clear();
+        self.r
+            .extend(self.rhs.iter().zip(&self.ap).map(|(b, a)| b - (*a)));
+        self.settled = self
+            .r
+            .iter()
+            .zip(&self.diagonal)
+            .fold(0.0f64, |m, (r, d)| m.max(r.length() / d.max(1e-30)));
+        self.preconditioner.apply(&self.r, &mut self.z);
+        self.rz = dot(&self.r, &self.z);
+        self.target = dot(&self.r, &self.r) * SOLVE_TOLERANCE * SOLVE_TOLERANCE;
+        self.p.clone_from(&self.z);
+        self.steps = 0;
     }
 
     /// Advance the solve by at most `steps` iterations; stops at convergence,

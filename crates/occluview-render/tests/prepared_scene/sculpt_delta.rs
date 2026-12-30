@@ -247,3 +247,37 @@ fn a_delta_after_a_non_wireframe_geometry_write_skips_wireframe_bytes() {
         .expect("the delta must apply to the rebuilt entry");
     assert_eq!(stats.bytes_written, 12);
 }
+
+/// Committing a stroke mints a new topology id for geometry the buffers already hold.
+#[test]
+fn a_committed_stroke_keeps_its_buffers_and_refuses_another_shape() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let mut prepared = offscreen.prepare_scene(&[studio_source(&mesh)]);
+    let topology = PreparedSceneTopology::from_mesh(&mesh);
+    let committed = mesh
+        .with_sculpted_geometry(mesh.vertices().to_vec(), mesh.indices().to_vec())
+        .expect("same shape");
+    let update = PreparedSceneUpdate {
+        topology: PreparedSceneTopology::from_mesh(&committed),
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
+        visible: true,
+        wireframe: false,
+        contact: None,
+    };
+    assert!(!prepared.update(offscreen.renderer(), &[update.clone()]));
+
+    let mut longer = mesh.indices().to_vec();
+    longer.extend_from_slice(&mesh.indices()[..3]);
+    let other = mesh
+        .with_sculpted_geometry(mesh.vertices().to_vec(), longer)
+        .expect("valid mesh");
+    assert!(!prepared.adopt_sculpted_mesh(&topology, &other));
+
+    assert!(prepared.adopt_sculpted_mesh(&topology, &committed));
+    assert!(
+        prepared.update(offscreen.renderer(), &[update]),
+        "the adopted entry needs no upload"
+    );
+}
