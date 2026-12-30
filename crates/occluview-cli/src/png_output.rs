@@ -147,10 +147,31 @@ fn path_is_occupied(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok()
 }
 
+/// Longest file name component the common filesystems take, in bytes.
+const MAX_NAME_BYTES: usize = 255;
+
+/// Room for the longest suffix, `-thumb-999.png`.
+const MAX_SUFFIX_BYTES: usize = 14;
+
+/// `stem` cut so that the thumbnail name stays one legal component.
+fn fit_stem(stem: OsString) -> OsString {
+    let limit = MAX_NAME_BYTES - MAX_SUFFIX_BYTES;
+    if stem.len() <= limit {
+        return stem;
+    }
+    let text = stem.to_string_lossy();
+    let mut end = limit.min(text.len());
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    OsString::from(&text[..end])
+}
+
 pub(crate) fn implicit_path(file: &Path) -> Result<PathBuf> {
     let stem = file
         .file_stem()
         .map_or_else(|| OsString::from("thumbnail"), OsStr::to_os_string);
+    let stem = fit_stem(stem);
     let mut candidate = file.to_path_buf();
     let mut name = stem.clone();
     name.push("-thumb.png");
