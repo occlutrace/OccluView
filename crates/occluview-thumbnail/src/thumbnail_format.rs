@@ -52,7 +52,9 @@ fn is_obj_record(line: &str) -> bool {
     matches!(
         line.split_ascii_whitespace().next(),
         Some(
-            "v" | "vn"
+            "v" | "p"
+                | "l"
+                | "vn"
                 | "vt"
                 | "f"
                 | "o"

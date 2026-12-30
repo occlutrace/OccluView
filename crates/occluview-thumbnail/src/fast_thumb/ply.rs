@@ -57,6 +57,8 @@ struct PlyVertexLayout {
     red: Option<PlyScalarField>,
     green: Option<PlyScalarField>,
     blue: Option<PlyScalarField>,
+    alpha: Option<PlyScalarField>,
+    normal: [Option<PlyScalarField>; 3],
 }
 
 #[derive(Clone, Copy)]
@@ -75,6 +77,8 @@ impl PlyVertexLayout {
         let mut red = None;
         let mut green = None;
         let mut blue = None;
+        let mut alpha = None;
+        let mut normal = [None; 3];
         for (property_index, property) in properties.iter().enumerate() {
             let Property::Scalar { name, ty } = property else {
                 return Err(FormatError::Deferred {
@@ -94,6 +98,10 @@ impl PlyVertexLayout {
                 "red" | "r" => red = Some(field),
                 "green" | "g" => green = Some(field),
                 "blue" | "b" => blue = Some(field),
+                "alpha" | "a" => alpha = Some(field),
+                "nx" => normal[0] = Some(field),
+                "ny" => normal[1] = Some(field),
+                "nz" => normal[2] = Some(field),
                 _ => {}
             }
             row_size = row_size
@@ -124,11 +132,13 @@ impl PlyVertexLayout {
             red,
             green,
             blue,
+            alpha,
+            normal,
         })
     }
 
     fn has_color(&self) -> bool {
-        self.red.is_some() || self.green.is_some() || self.blue.is_some()
+        self.red.is_some() || self.green.is_some() || self.blue.is_some() || self.alpha.is_some()
     }
 }
 
@@ -175,6 +185,12 @@ fn fast_ply_ascii_vertices(
             let color = parse_ply_ascii_color(tokens.as_slice(), layout)?;
             vertex = vertex.with_color(color);
         }
+        for (axis, field) in layout.normal.into_iter().enumerate() {
+            if let Some(field) = field {
+                vertex.normal[axis] =
+                    parse_ascii_scalar(tokens.get(field.property_index).copied())?;
+            }
+        }
         push_finite_point(builder, vertex);
     }
     if lines.any(|line| line.split_ascii_whitespace().next().is_some()) {
@@ -207,7 +223,7 @@ fn parse_ply_ascii_color(
     layout: &PlyVertexLayout,
 ) -> Result<[u8; 4], FormatError> {
     let mut color = [255, 255, 255, 255];
-    for (channel, field) in [layout.red, layout.green, layout.blue]
+    for (channel, field) in [layout.red, layout.green, layout.blue, layout.alpha]
         .into_iter()
         .enumerate()
     {
@@ -287,7 +303,7 @@ fn fast_ply_binary_vertices(
         ));
         if layout.has_color() {
             let mut color = [255, 255, 255, 255];
-            for (channel, field) in [layout.red, layout.green, layout.blue]
+            for (channel, field) in [layout.red, layout.green, layout.blue, layout.alpha]
                 .into_iter()
                 .enumerate()
             {
@@ -296,6 +312,11 @@ fn fast_ply_binary_vertices(
                 }
             }
             vertex = vertex.with_color(color);
+        }
+        for (axis, field) in layout.normal.into_iter().enumerate() {
+            if let Some(field) = field {
+                vertex.normal[axis] = read_scalar_f32(row, field, endian)?;
+            }
         }
         push_finite_point(builder, vertex);
     }

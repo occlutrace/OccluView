@@ -187,3 +187,21 @@ fn unknown_input_is_rejected() {
         Err(FormatError::Unsupported)
     ));
 }
+
+#[test]
+fn audit_thumbnail_109_1_obj_point_and_line_records_are_detected() {
+    for record in ["p 0 0 0\n", "l 1 2\n"] {
+        let mut obj = String::from(record);
+        obj.push_str("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        let bytes = obj.as_bytes();
+
+        assert!(
+            looks_like_obj_text(bytes),
+            "the first OBJ record {record:?} must be recognised"
+        );
+        assert!(
+            matches!(infer_thumbnail_format(None, bytes), Ok(FormatKind::Obj)),
+            "an extensionless OBJ starting with {record:?} must infer OBJ"
+        );
+    }
+}
