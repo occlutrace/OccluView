@@ -3,6 +3,7 @@
 
 use eframe::egui;
 use occluview_align::Confidence;
+use occluview_core::SceneMeshId;
 
 use super::super::SceneContext;
 use crate::align::brush::AlignBrush;
@@ -32,7 +33,13 @@ fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
 
 fn align_fit_state(scene: &SceneContext<'_>) -> FitState {
     if !heatmap_is_authorized(scene.tools.align.tab, scene.alignment_measurement_ready()) {
-        return FitState::NotReady;
+        let on_points = scene.tools.align.tab == AlignTab::Automatically
+            && scene.tools.align.seated_pairs == Some(scene.tools.align.tool.pairs().len());
+        return if on_points {
+            FitState::Seated
+        } else {
+            FitState::NotReady
+        };
     }
     if scene
         .tools
@@ -247,11 +254,26 @@ impl SceneContext<'_> {
 
     /// The two layer names the role row shows; `None` until both roles resolve in the scene.
     pub(super) fn align_roles(&self) -> Option<AlignRoles> {
+        let moving = self.tools.align.tool.moving_layer()?;
+        let fixed = self.tools.align.tool.fixed_layer()?;
         Some(AlignRoles {
-            moving: self.layer_display_name(self.tools.align.tool.moving_layer()?)?,
-            fixed: self.layer_display_name(self.tools.align.tool.fixed_layer()?)?,
+            moving: self.layer_display_name(moving)?,
+            fixed: self.layer_display_name(fixed)?,
             implied: self.tools.align.tool.roles_are_implied(),
+            moving_tint: self.layer_swatch(moving)?,
+            fixed_tint: self.layer_swatch(fixed)?,
         })
+    }
+
+    /// The color the Layers overlay shows for `layer`.
+    fn layer_swatch(&self, layer: SceneMeshId) -> Option<egui::Color32> {
+        self.document
+            .scene
+            .as_ref()?
+            .meshes()
+            .iter()
+            .find(|entry| entry.id() == layer)
+            .map(|entry| crate::layers_overlay::color32_from_tint(entry.tint))
     }
 
     fn swap_align_roles(&mut self) {
@@ -259,19 +281,7 @@ impl SceneContext<'_> {
             return;
         }
         self.adopt_swapped_roles(self.ui.locale.tr(message_id!("align-status-turned")));
-        let named = self.align_roles().map_or_else(
-            || self.ui.locale.tr(message_id!("align-status-turned")),
-            |roles| {
-                self.ui.locale.tr_with(
-                    message_id!("align-roles-swapped"),
-                    &[
-                        ("moving", roles.moving.as_str()),
-                        ("fixed", roles.fixed.as_str()),
-                    ],
-                )
-            },
-        );
-        self.tools.align.status = Some(named);
+        self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-turned")));
     }
 
     /// Apply a moving-to-fixed swap: markings and brush follow the surface, and the
@@ -287,7 +297,7 @@ impl SceneContext<'_> {
         self.clear_align_mask();
         self.tools.align.brush.reset_target();
         self.forget_align_fit(&self.ui.locale.tr(message_id!("align-status-cleared")));
-        self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-click-moving")));
+        self.tools.align.status = None;
     }
 }
 

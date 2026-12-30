@@ -17,10 +17,43 @@ use crate::ui::icons::AppIcon;
 use crate::ui::theme::{self, ButtonKind, Segment, metrics};
 
 /// Width of the Align panel window in points.
-const WINDOW_WIDTH: f32 = 320.0;
+const WINDOW_WIDTH: f32 = 288.0;
 
 /// Animation time for panel state changes, in seconds.
 const PANEL_ANIMATION_S: f32 = 0.05;
+
+/// Diameter of one pair marker in the progress row, in points.
+const PAIR_DOT_PX: f32 = 16.0;
+
+/// Pair markers shown before the row collapses to a count.
+const PAIR_DOTS_MAX: usize = 6;
+
+/// Pairs a point fit needs; fewer are drawn as empty markers.
+const PAIR_DOTS_MIN: usize = 2;
+
+/// The one action the window draws filled: what the operator does next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NextStep {
+    /// Keep clicking points; no button is filled.
+    Points,
+    /// Run the point fit.
+    Align,
+    /// Run Best fit.
+    Refine,
+    /// Keep the result.
+    Done,
+}
+
+impl NextStep {
+    fn automatic(fit: FitState, tool: &AlignTool) -> Self {
+        match fit {
+            FitState::Ready | FitState::Unsure => Self::Done,
+            FitState::Seated => Self::Refine,
+            FitState::NotReady if tool.can_align() => Self::Align,
+            FitState::NotReady => Self::Points,
+        }
+    }
+}
 
 /// The tab open in the Align window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -73,6 +106,8 @@ pub enum AlignPanelAction {
 pub enum FitState {
     /// No authorized fit result exists yet.
     NotReady,
+    /// The scans sit on the clicked points; Best fit has not run.
+    Seated,
     /// The landed fit is authorized and leaves no doubt.
     Ready,
     /// The landed fit is authorized but leaves doubt.
@@ -82,7 +117,7 @@ pub enum FitState {
 impl FitState {
     /// Whether a landed fit authorizes the map.
     pub fn ready(self) -> bool {
-        !matches!(self, Self::NotReady)
+        matches!(self, Self::Ready | Self::Unsure)
     }
 }
 
@@ -224,8 +259,13 @@ fn body(
     }
     *view.drop_pending = *view.tab != AlignTab::Automatically && view.tool.pending().is_some();
 
+    let next = match *view.tab {
+        AlignTab::Automatically => NextStep::automatic(view.fit, view.tool),
+        AlignTab::Manually if view.history.moved => NextStep::Done,
+        AlignTab::Manually => NextStep::Points,
+    };
     let mut action = match *view.tab {
-        AlignTab::Automatically => automatic_tab(ui, &mut view, enabled, locale),
+        AlignTab::Automatically => automatic_tab(ui, &mut view, next, enabled, locale),
         AlignTab::Manually => manual_tab(ui, view.constraint, view.history, enabled, locale),
     };
     status(ui, view.status);
@@ -253,6 +293,7 @@ fn tab_strip(ui: &mut egui::Ui, tab: &mut AlignTab, locale: &crate::i18n::Locale
 fn automatic_tab(
     ui: &mut egui::Ui,
     view: &mut AlignPanelView<'_>,
+    next: NextStep,
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
@@ -261,34 +302,34 @@ fn automatic_tab(
     } else {
         None
     };
+    prompt(ui, view.tool, locale);
+    action = action.or(points_row(ui, view.tool, enabled, locale));
     action = action.or(fit_buttons(
         ui,
         view.tool,
+        next,
         enabled,
         view.worker.busy,
         locale,
     ));
     if view.fit == FitState::Unsure {
-        ui.label(
-            egui::RichText::new(locale.tr(crate::i18n::message_id!("align-fit-unsure")))
-                .size(metrics::WINDOW_SECONDARY_PX)
-                .color(theme::ThemeTokens::from_ui(ui).warning()),
-        );
+        unsure(ui, locale);
     }
-    prompt(ui, view.tool, locale);
-    action = action.or(back(ui, view.tool, enabled, locale));
-    settings::matching(ui, view.settings, enabled, locale);
-    settings::exclude(ui, view.excluding, enabled, locale);
-    action.or(map::show(
-        ui,
-        view.settings,
-        map::HeatmapGates {
-            fit_ready: view.fit.ready(),
-            enabled,
-            worker_failed: view.worker.worker_failed,
-        },
-        locale,
-    ))
+    ui.add_space(metrics::SPACE_2XS);
+    settings::orientation(ui, view.settings, enabled, locale);
+    let gates = map::HeatmapGates {
+        fit_ready: view.fit.ready(),
+        enabled,
+        worker_failed: view.worker.worker_failed,
+    };
+    let half = half_width(ui);
+    ui.horizontal(|ui| {
+        settings::exclude(ui, half, view.excluding, enabled, locale);
+        action = action.or(map::toggle(ui, half, view.settings, gates, locale));
+    });
+    action = action.or(map::range(ui, view.settings, gates, locale));
+    settings::influence(ui, view.settings, enabled, locale);
+    action
 }
 
 fn manual_tab(
@@ -298,6 +339,12 @@ fn manual_tab(
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
+    instruction(
+        ui,
+        crate::i18n::message_id!("align-prompt-drag"),
+        crate::i18n::message_id!("align-manual-drag-hint"),
+        locale,
+    );
     let values = [
         DragConstraint::Free,
         DragConstraint::ZOnly,
@@ -322,67 +369,100 @@ fn manual_tab(
             active: *constraint == *value,
         })
         .collect();
-    if let Some(index) = theme::segmented(ui, &segments)
+    if let Some(index) = theme::picture_choice(ui, &segments)
         && let Some(value) = values.get(index)
     {
         *constraint = *value;
     }
 
     let mut action = None;
-    let available = ui.available_width().max(1.0);
-    ui.allocate_ui_with_layout(
-        egui::vec2(available, metrics::WINDOW_CONTROL_HEIGHT_PX),
-        egui::Layout::left_to_right(egui::Align::Center),
-        |ui| {
-            let undo = locale.tr(crate::i18n::message_id!("align-undo"));
-            if theme::quiet_icon_button(ui, AppIcon::Undo, &undo, enabled && history.can_undo)
-                .on_hover_text(locale.tr(crate::i18n::message_id!("align-undo-hint")))
-                .clicked()
-            {
-                action = Some(AlignPanelAction::Undo);
-            }
-            let redo = locale.tr(crate::i18n::message_id!("align-redo"));
-            if theme::quiet_icon_button(ui, AppIcon::Redo, &redo, enabled && history.can_redo)
-                .on_hover_text(locale.tr(crate::i18n::message_id!("align-redo-hint")))
-                .clicked()
-            {
-                action = Some(AlignPanelAction::Redo);
-            }
-        },
-    );
+    let half = half_width(ui);
+    ui.horizontal(|ui| {
+        let undo = locale.tr(crate::i18n::message_id!("align-undo"));
+        if theme::window_button_sized(
+            ui,
+            half,
+            Some(AppIcon::Undo),
+            &undo,
+            ButtonKind::Quiet,
+            enabled && history.can_undo,
+        )
+        .on_hover_text(locale.tr(crate::i18n::message_id!("align-undo-hint")))
+        .clicked()
+        {
+            action = Some(AlignPanelAction::Undo);
+        }
+        let redo = locale.tr(crate::i18n::message_id!("align-redo"));
+        if theme::window_button_sized(
+            ui,
+            half,
+            Some(AppIcon::Redo),
+            &redo,
+            ButtonKind::Quiet,
+            enabled && history.can_redo,
+        )
+        .on_hover_text(locale.tr(crate::i18n::message_id!("align-redo-hint")))
+        .clicked()
+        {
+            action = Some(AlignPanelAction::Redo);
+        }
+    });
     action
 }
 
+/// Width of one of two equal cells on a row.
+fn half_width(ui: &egui::Ui) -> f32 {
+    ((ui.available_width() - metrics::WINDOW_ROW_GAP_PX) * 0.5).max(1.0)
+}
+
+/// What to click now, while the point fit still lacks points. The pair markers
+/// and the filled button take over once it has them.
 fn prompt(ui: &mut egui::Ui, tool: &AlignTool, locale: &crate::i18n::LocaleManager) {
-    let placed = tool.pairs().len();
-    let text = if tool.moving_layer().is_none() {
-        locale.tr(crate::i18n::message_id!("align-prompt-moving"))
-    } else if tool.pending().is_some() {
-        locale.tr(crate::i18n::message_id!("align-prompt-other"))
-    } else if placed == 0 {
-        locale.tr(crate::i18n::message_id!("align-prompt-alternate"))
+    let pending = tool.pending().is_some();
+    let key = if tool.moving_layer().is_none() {
+        crate::i18n::message_id!("align-prompt-moving")
+    } else if pending {
+        crate::i18n::message_id!("align-prompt-other")
     } else {
-        locale.tr_plural(
-            crate::i18n::message_id!("align-prompt-placed"),
-            &[],
-            &[("count", placed)],
-        )
+        match tool.pairs().len() {
+            0 => crate::i18n::message_id!("align-prompt-alternate"),
+            1 => crate::i18n::message_id!("align-prompt-more"),
+            _ => return,
+        }
     };
-    ui.label(
-        egui::RichText::new(text)
-            .size(metrics::WINDOW_TEXT_PX)
-            .color(theme::ThemeTokens::from_ui(ui).text()),
+    instruction(
+        ui,
+        key,
+        crate::i18n::message_id!("align-prompt-hint"),
+        locale,
     );
 }
 
-fn back(
+/// One short instruction line with the whole explanation on hover.
+fn instruction(
+    ui: &mut egui::Ui,
+    line: crate::i18n::MessageId,
+    hint: crate::i18n::MessageId,
+    locale: &crate::i18n::LocaleManager,
+) {
+    ui.label(
+        egui::RichText::new(locale.tr(line))
+            .size(metrics::WINDOW_TEXT_PX)
+            .strong()
+            .color(theme::ThemeTokens::from_ui(ui).text()),
+    )
+    .on_hover_text(locale.tr(hint));
+}
+
+/// Back and Clear, with one numbered marker per pair at the right.
+fn points_row(
     ui: &mut egui::Ui,
     tool: &AlignTool,
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
     let placed = tool.pending().is_some() || !tool.pairs().is_empty();
-    let paired = tool.moving_layer().is_some();
+    let chosen = tool.moving_layer().is_some();
     let mut action = None;
     let available = ui.available_width().max(1.0);
     ui.allocate_ui_with_layout(
@@ -397,20 +477,82 @@ fn back(
                 action = Some(AlignPanelAction::Back);
             }
             let clear = locale.tr(crate::i18n::message_id!("align-clear"));
-            if theme::quiet_button(ui, &clear, enabled && paired)
+            if theme::quiet_icon_button(ui, AppIcon::Close, &clear, enabled && chosen)
                 .on_hover_text(locale.tr(crate::i18n::message_id!("align-clear-hint")))
                 .clicked()
             {
                 action = Some(AlignPanelAction::Clear);
             }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                pair_dots(ui, tool, locale);
+            });
         },
     );
     action
 }
 
+/// Draw the pair markers right to left: filled for a pair, outlined in the
+/// accent for a half-placed one, faint for one the point fit still needs.
+fn pair_dots(ui: &mut egui::Ui, tool: &AlignTool, locale: &crate::i18n::LocaleManager) {
+    let tokens = theme::ThemeTokens::from_ui(ui);
+    let pairs = tool.pairs().len();
+    let started = pairs + usize::from(tool.pending().is_some());
+    let total = started.max(PAIR_DOTS_MIN);
+    let hint = locale.tr_plural(
+        crate::i18n::message_id!("align-prompt-placed"),
+        &[],
+        &[("count", pairs)],
+    );
+    ui.spacing_mut().item_spacing.x = metrics::SPACE_XS;
+    let shown = if total > PAIR_DOTS_MAX { 1 } else { total };
+    for slot in (0..shown).rev() {
+        let number = if total > PAIR_DOTS_MAX {
+            started
+        } else {
+            slot + 1
+        };
+        let (rect, response) =
+            ui.allocate_exact_size(egui::Vec2::splat(PAIR_DOT_PX), egui::Sense::hover());
+        let filled = number <= pairs;
+        let pending = !filled && number <= started;
+        let painter = ui.painter();
+        let radius = PAIR_DOT_PX * 0.5 - 0.5;
+        if filled {
+            painter.circle_filled(rect.center(), radius, tokens.accent());
+        } else {
+            let ring = if pending {
+                egui::Stroke::new(metrics::FOCUS_STROKE_PX, tokens.accent())
+            } else {
+                egui::Stroke::new(1.0_f32, tokens.panel_stroke())
+            };
+            painter.circle_stroke(rect.center(), radius, ring);
+        }
+        let ink = if filled {
+            tokens.on_accent()
+        } else if pending {
+            tokens.text()
+        } else {
+            tokens.text_muted()
+        };
+        painter.text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            number.to_string(),
+            egui::FontId::proportional(metrics::FONT_CAPTION_PX),
+            ink,
+        );
+        response.on_hover_text(hint.as_str());
+    }
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the pair, the next step and why a button is refused"
+)]
 fn fit_buttons(
     ui: &mut egui::Ui,
     tool: &AlignTool,
+    next: NextStep,
     enabled: bool,
     busy: bool,
     locale: &crate::i18n::LocaleManager,
@@ -423,67 +565,83 @@ fn fit_buttons(
         None
     };
     let mut action = None;
-    let width = ui.available_width();
+    let width = half_width(ui);
     let align_enabled = tool.can_align() && enabled;
-    let mut align = fit_button(
-        ui,
-        FitButtonSpec {
-            width,
-            icon: AppIcon::AlignFit,
-            label: &format!(
-                "1. {}",
-                locale.tr(crate::i18n::message_id!("align-fit-perform"))
-            ),
-            enabled: align_enabled,
-        },
-    );
-    if align_enabled {
-        align = align.on_hover_text(locale.tr(crate::i18n::message_id!("align-fit-perform-hint")));
-    } else if let Some(reason) = &refused {
-        align = align.on_disabled_hover_text(reason);
-    } else {
-        align = align
-            .on_disabled_hover_text(locale.tr(crate::i18n::message_id!("align-fit-perform-hint")));
-    }
-    if align.clicked() {
-        action = Some(AlignPanelAction::Align);
-    }
     let refine_enabled = tool.can_measure() && enabled;
-    let mut refine = fit_button(
-        ui,
-        FitButtonSpec {
-            width,
-            icon: AppIcon::AlignRefine,
-            label: &format!(
-                "2. {}",
-                locale.tr(crate::i18n::message_id!("align-fit-refine"))
-            ),
-            enabled: refine_enabled,
-        },
-    );
-    if refine_enabled {
-        refine = refine.on_hover_text(locale.tr(crate::i18n::message_id!("align-fit-refine-hint")));
-    } else if let Some(reason) = &refused {
-        refine = refine.on_disabled_hover_text(reason);
-    } else {
-        refine = refine
-            .on_disabled_hover_text(locale.tr(crate::i18n::message_id!("align-status-two-scans")));
-    }
-    if refine.clicked() {
-        action = Some(AlignPanelAction::Refine);
-    }
+    ui.horizontal(|ui| {
+        let mut align = fit_button(
+            ui,
+            FitButtonSpec {
+                width,
+                icon: AppIcon::AlignFit,
+                label: &locale.tr(crate::i18n::message_id!("align-fit-perform")),
+                enabled: align_enabled,
+                primary: next == NextStep::Align,
+            },
+        );
+        if align_enabled {
+            align =
+                align.on_hover_text(locale.tr(crate::i18n::message_id!("align-fit-perform-hint")));
+        } else if let Some(reason) = &refused {
+            align = align.on_disabled_hover_text(reason);
+        } else {
+            align = align.on_disabled_hover_text(
+                locale.tr(crate::i18n::message_id!("align-fit-perform-hint")),
+            );
+        }
+        if align.clicked() {
+            action = Some(AlignPanelAction::Align);
+        }
+        let mut refine = fit_button(
+            ui,
+            FitButtonSpec {
+                width,
+                icon: AppIcon::AlignRefine,
+                label: &locale.tr(crate::i18n::message_id!("align-fit-refine")),
+                enabled: refine_enabled,
+                primary: next == NextStep::Refine,
+            },
+        );
+        if refine_enabled {
+            refine =
+                refine.on_hover_text(locale.tr(crate::i18n::message_id!("align-fit-refine-hint")));
+        } else if let Some(reason) = &refused {
+            refine = refine.on_disabled_hover_text(reason);
+        } else {
+            refine = refine.on_disabled_hover_text(
+                locale.tr(crate::i18n::message_id!("align-status-two-scans")),
+            );
+        }
+        if refine.clicked() {
+            action = Some(AlignPanelAction::Refine);
+        }
+    });
     action
 }
 
+/// The landed fit leaves doubt: say where to look.
+fn unsure(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) {
+    let warning = theme::ThemeTokens::from_ui(ui).warning();
+    ui.horizontal(|ui| {
+        let (rect, _) = ui.allocate_exact_size(
+            egui::Vec2::splat(metrics::WINDOW_ICON_PX),
+            egui::Sense::hover(),
+        );
+        crate::ui::icons::paint(ui.painter(), rect, AppIcon::Warn, warning);
+        let unsure = locale.tr(crate::i18n::message_id!("align-fit-unsure"));
+        theme::short_label(ui, &unsure, |text| {
+            text.size(metrics::WINDOW_SECONDARY_PX).color(warning)
+        });
+    });
+}
+
 fn status(ui: &mut egui::Ui, status: Option<&str>) {
-    let Some(status) = status else {
-        return;
-    };
-    ui.label(
-        egui::RichText::new(status)
-            .size(metrics::WINDOW_SECONDARY_PX)
-            .color(theme::ThemeTokens::from_ui(ui).text_weak()),
-    );
+    if let Some(status) = status {
+        let ink = theme::ThemeTokens::from_ui(ui).text_weak();
+        theme::short_label(ui, status, |text| {
+            text.size(metrics::WINDOW_SECONDARY_PX).color(ink)
+        });
+    }
 }
 
 fn commit(
@@ -494,22 +652,22 @@ fn commit(
     let mut action = None;
     let cancel_hint_moved = locale.tr(crate::i18n::message_id!("align-commit-cancel-hint-moved"));
     let cancel_hint_clean = locale.tr(crate::i18n::message_id!("align-commit-cancel-hint-clean"));
+    ui.add_space(metrics::SPACE_2XS);
     let available = ui.available_width().max(1.0);
     ui.allocate_ui_with_layout(
         egui::vec2(available, metrics::WINDOW_CONTROL_HEIGHT_PX),
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
             let done = locale.tr(crate::i18n::message_id!("align-commit-done"));
-            let done_width = theme::button_width(ui, None, &done);
-            if tall_button(ui, done_width, &done, true)
+            // Done keeps the filled look it has in Edit Mesh.
+            if theme::primary_icon_button(ui, AppIcon::Check, &done, true)
                 .on_hover_text(locale.tr(crate::i18n::message_id!("align-commit-done-hint")))
                 .clicked()
             {
                 action = Some(AlignPanelAction::Done);
             }
             let cancel = locale.tr(crate::i18n::message_id!("align-commit-cancel"));
-            let cancel_width = theme::button_width(ui, None, &cancel);
-            if tall_button(ui, cancel_width, &cancel, false)
+            if theme::quiet_icon_button(ui, AppIcon::Close, &cancel, true)
                 .on_hover_text(if moved {
                     cancel_hint_moved.as_str()
                 } else {
@@ -529,6 +687,7 @@ struct FitButtonSpec<'a> {
     icon: AppIcon,
     label: &'a str,
     enabled: bool,
+    primary: bool,
 }
 
 fn fit_button(ui: &mut egui::Ui, spec: FitButtonSpec<'_>) -> egui::Response {
@@ -537,23 +696,14 @@ fn fit_button(ui: &mut egui::Ui, spec: FitButtonSpec<'_>) -> egui::Response {
         icon,
         label,
         enabled,
+        primary,
     } = spec;
-    theme::window_button_sized(ui, width, Some(icon), label, ButtonKind::Quiet, enabled)
-}
-
-fn tall_button(ui: &mut egui::Ui, width: f32, label: &str, primary: bool) -> egui::Response {
-    theme::window_button_sized(
-        ui,
-        width,
-        None,
-        label,
-        if primary {
-            ButtonKind::Primary
-        } else {
-            ButtonKind::Quiet
-        },
-        true,
-    )
+    let kind = if primary && enabled {
+        ButtonKind::Primary
+    } else {
+        ButtonKind::Quiet
+    };
+    theme::window_button_sized(ui, width, Some(icon), label, kind, enabled)
 }
 
 #[cfg(test)]

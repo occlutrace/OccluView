@@ -11,9 +11,10 @@ mod controls;
 mod floating;
 pub use controls::{
     ButtonKind, CheckboxRowResponse, CheckboxRowSpec, EditableSliderRow, MENU_HOVER_FILL_OPACITY,
-    Segment, SliderChange, SliderRow, SliderTrack, button_width, checkbox_row, editable_slider_row,
-    menu_frame, menu_gap, menu_item, primary_action_button, quiet_button, quiet_icon_button,
-    section, segment_cell, segmented, segmented_measure, segmented_row, slider_row, slider_track,
+    Segment, SliderChange, SliderRow, SliderTrack, button_width, checkbox_row, disclosure,
+    editable_slider_row, menu_frame, menu_gap, menu_item, picture_choice, primary_action_button,
+    primary_icon_button, quiet_button, quiet_icon_button, section, segment_cell, segmented,
+    segmented_measure, segmented_row, short_label, slider_row, slider_track, toggle_cell,
     window_button, window_button_sized,
 };
 pub use floating::{FloatingWindow, TitleBar, close_cross, style_window_body, title_bar};
@@ -46,6 +47,10 @@ pub mod metrics {
     pub const WINDOW_CONTROL_HEIGHT_PX: f32 = 26.0;
     /// Height of a segmented choice row, in points.
     pub const SEGMENT_HEIGHT_PX: f32 = 26.0;
+    /// Height of a picture-over-word choice cell, in points.
+    pub const PICTURE_CELL_HEIGHT_PX: f32 = 48.0;
+    /// Size of the picture in a choice cell, in points.
+    pub const PICTURE_ICON_PX: f32 = 24.0;
     /// Height of a slider row, in points.
     pub const SLIDER_ROW_HEIGHT_PX: f32 = 24.0;
     /// Thickness of a slider track, in points.
@@ -58,6 +63,8 @@ pub mod metrics {
     pub const WINDOW_ICON_GAP_PX: f32 = 3.0;
     /// Horizontal padding inside a segment cell, in points.
     pub const SEGMENT_PAD_X_PX: f32 = 1.5;
+    /// Side room a control sized by its own word keeps between word and border.
+    pub const FITTED_PAD_X_PX: f32 = 8.0;
     /// Horizontal padding inside a quiet button or segment cell, in points.
     pub const WINDOW_CONTROL_PAD_X_PX: f32 = 4.0;
     /// Height of a menu row, in points.
@@ -197,7 +204,7 @@ pub mod metrics {
     /// Width of the visibility toggle in a layer row, in points.
     pub const LAYER_ROW_EYE_WIDTH_PX: f32 = 18.0;
     /// Width of the opacity slider in a layer row, in points.
-    pub const LAYER_ROW_SLIDER_WIDTH_PX: f32 = 96.0;
+    pub const LAYER_ROW_SLIDER_WIDTH_PX: f32 = 72.0;
     /// Width of the tint control in a layer row, in points.
     pub const LAYER_ROW_TINT_WIDTH_PX: f32 = 18.0;
     /// Width of the remove button in a layer row, in points.

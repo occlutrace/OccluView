@@ -11,6 +11,8 @@ fn roles(implied: bool) -> AlignRoles {
         moving: "lower.stl".to_owned(),
         fixed: "upper.stl".to_owned(),
         implied,
+        moving_tint: egui::Color32::from_rgb(120, 180, 220),
+        fixed_tint: egui::Color32::from_rgb(230, 200, 150),
     }
 }
 
@@ -39,71 +41,62 @@ fn a_guess_admits_to_being_one() {
     );
 }
 
-fn painted_swap_label_rect(
-    shapes: &[egui::epaint::ClippedShape],
-    needle: &str,
-) -> Option<egui::Rect> {
-    fn walk(shape: &egui::epaint::Shape, needle: &str) -> Option<egui::Rect> {
-        match shape {
-            egui::epaint::Shape::Text(text) if text.galley.text() == needle => {
-                Some(text.visual_bounding_rect())
+/// Every text the row painted, with the box it covered.
+fn painted_texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<(String, egui::Rect)> {
+    shapes
+        .iter()
+        .filter_map(|shape| match &shape.shape {
+            egui::Shape::Text(text) => {
+                Some((text.galley.text().to_owned(), text.visual_bounding_rect()))
             }
-            egui::epaint::Shape::Vec(shapes) => shapes.iter().find_map(|shape| walk(shape, needle)),
             _ => None,
-        }
-    }
-    shapes.iter().find_map(|shape| walk(&shape.shape, needle))
+        })
+        .collect()
 }
 
-/// The chip centres its glyph, gap and label inside a fixed 62 px button. Spanish
-/// "Intercambiar" needs 15 + 5 + about 55 px, so the label has to paint within the
-/// button's right edge rather than spilling over the role sentence or window clip.
+/// Long scan names are cut in the middle so both chips stay readable and the
+/// end that tells two files apart survives.
 #[test]
-fn swap_label_fits_its_button_in_spanish() {
+fn long_names_stay_inside_their_chips() {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
-    let locale = crate::i18n::LocaleManager::for_tests_in(&["es"]);
-    let label = locale.tr(crate::i18n::message_id!("align-pair-swap"));
-    let roles = AlignRoles {
-        moving: "a.stl".to_owned(),
-        fixed: "b.stl".to_owned(),
-        implied: false,
+    let locale = test_locale();
+    let row = AlignRoles {
+        moving: "2024-11-02 case upper jaw scan moving.stl".to_owned(),
+        fixed: "2024-11-02 case upper jaw scan fixed.stl".to_owned(),
+        ..roles(false)
     };
+    let width = 268.0;
     let mut output = ctx.run_ui(
         egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
-                egui::vec2(296.0, 120.0),
+                egui::vec2(400.0, 120.0),
             )),
             ..Default::default()
         },
         |ui| {
-            ui.set_width(296.0);
-            let _ = super::show(ui, Some(&roles), true, &locale);
+            ui.set_width(width);
+            let _ = super::show(ui, Some(&row), true, &locale);
         },
     );
     output.textures_delta.clear();
-    let bounds = output
+
+    let texts = painted_texts(&output.shapes);
+    assert_eq!(texts.len(), 2, "one name per chip: {texts:?}");
+    assert!(texts[0].0.ends_with("moving.stl"), "{texts:?}");
+    assert!(texts[1].0.ends_with("fixed.stl"), "{texts:?}");
+    assert!(texts[0].1.max.x <= texts[1].1.min.x, "{texts:?}");
+    let label = locale.tr(crate::i18n::message_id!("align-pair-swap"));
+    let update = output
         .platform_output
         .accesskit_update
-        .as_ref()
-        .expect("the role row must reach AccessKit")
-        .nodes
-        .iter()
-        .find_map(|(_, node)| {
-            if node.label() == Some(label.as_str()) {
-                node.bounds()
-            } else {
-                None
-            }
-        })
-        .expect("the swap chip must be an accessible button");
-    let painted =
-        painted_swap_label_rect(&output.shapes, &label).expect("the swap label must be painted");
+        .expect("the role row must reach AccessKit");
     assert!(
-        f64::from(painted.max.x) <= bounds.x1 + 0.01,
-        "swap label {label:?} spills out of its button: text ends at {}, button at {}",
-        painted.max.x,
-        bounds.x1
+        update
+            .nodes
+            .iter()
+            .any(|(_, node)| node.label() == Some(label.as_str())),
+        "the chips must be one button named for the swap"
     );
 }

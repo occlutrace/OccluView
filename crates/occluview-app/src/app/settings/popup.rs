@@ -13,7 +13,7 @@ use crate::settings::{
     UI_SCALE_MAX, UI_SCALE_MIN, UnitDisplay, ViewportBackground,
 };
 use crate::ui::icons::AppIcon;
-use crate::ui::theme::{self, TitleBar};
+use crate::ui::theme::{self, ButtonKind, TitleBar};
 use crate::ui::toolbar_toggle::{ToolbarToggle, toolbar_toggle};
 
 use rows::{
@@ -169,11 +169,19 @@ pub(in crate::app::settings) fn settings_popup(
                 .show(ui, |ui| {
                     theme::style_window_body(ui, theme);
                     ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
+                    // A floating bar widens over the rows on hover; this one
+                    // takes its own room instead.
+                    ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
                     egui::ScrollArea::vertical()
                         .animated(false)
                         .max_height(scroll_budget.max(SETTINGS_SCROLL_MIN_HEIGHT))
+                        // Without this the popup keeps its closed height when a
+                        // folded group opens, and the group hides below the edge.
+                        .min_scrolled_height(scroll_budget.max(SETTINGS_SCROLL_MIN_HEIGHT))
                         .show(ui, |ui| {
-                            ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
+                            // Narrower by the scrollbar once there is one, so
+                            // it never cuts the right edge of a row.
+                            ui.set_width(ui.available_width().min(SETTINGS_POPUP_INNER_WIDTH));
                             appearance_section(
                                 ui,
                                 settings,
@@ -181,9 +189,8 @@ pub(in crate::app::settings) fn settings_popup(
                                 language_save_error,
                                 &mut action,
                             );
-                            files_section(ui, settings, locale, &mut action);
-                            scene_section(ui, settings, locale, &mut action);
-                            mesh_section(ui, settings, locale, &mut action);
+                            navigation_group(ui, settings, locale, &mut action);
+                            more_group(ui, settings, locale, &mut action);
                             updates_section(ui, settings, locale, update_status, &mut action);
                         });
                     if save_error.is_some() {
@@ -220,6 +227,7 @@ fn keep_focused_visible(ui: &egui::Ui, response: &egui::Response) {
     }
 }
 
+/// The settings looked at often: how the window and the model look.
 fn appearance_section(
     ui: &mut egui::Ui,
     settings: &Settings,
@@ -228,7 +236,6 @@ fn appearance_section(
     action: &mut Option<SettingsAction>,
 ) {
     let theme = theme::ThemeTokens::from_ui(ui);
-    section_label(ui, &locale.tr(message_id!("settings-section-appearance")));
     segmented_row(
         ui,
         locale,
@@ -243,54 +250,6 @@ fn appearance_section(
         action,
         SettingsAction::SetTheme,
     );
-    slider_row_deferred_commit(
-        ui,
-        locale,
-        SliderRow {
-            label: &locale.tr(message_id!("settings-scale")),
-            value: settings.ui_scale,
-            range: UI_SCALE_MIN..=UI_SCALE_MAX,
-            suffix: "×",
-            tooltip: &locale.tr(message_id!("settings-scale-hint")),
-        },
-        action,
-    );
-    language::language_section(ui, locale, action);
-    if language_save_error.is_some() {
-        ui.label(
-            egui::RichText::new(locale.tr(message_id!("settings-language-save-error")))
-                .size(theme::metrics::WINDOW_SECONDARY_PX)
-                .color(theme.danger()),
-        );
-    }
-}
-
-fn files_section(
-    ui: &mut egui::Ui,
-    settings: &Settings,
-    locale: &LocaleManager,
-    action: &mut Option<SettingsAction>,
-) {
-    section_rule(ui);
-    section_label(ui, &locale.tr(message_id!("settings-section-files")));
-    if let Some(remember) = checkbox_row(
-        ui,
-        &locale.tr(message_id!("settings-remember-export")),
-        Some(locale.tr(message_id!("settings-remember-export-hint"))),
-        settings.remember_export_dir,
-    ) {
-        *action = Some(SettingsAction::SetRememberExportDir(remember));
-    }
-}
-
-fn scene_section(
-    ui: &mut egui::Ui,
-    settings: &Settings,
-    locale: &LocaleManager,
-    action: &mut Option<SettingsAction>,
-) {
-    section_rule(ui);
-    section_label(ui, &locale.tr(message_id!("settings-section-scene")));
     segmented_row(
         ui,
         locale,
@@ -305,14 +264,18 @@ fn scene_section(
         action,
         SettingsAction::SetViewportBackground,
     );
-    if let Some(ghost) = checkbox_row(
+    slider_row_deferred_commit(
         ui,
-        &locale.tr(message_id!("settings-ghost")),
-        Some(locale.tr(message_id!("settings-ghost-hint"))),
-        settings.show_cut_ghost,
-    ) {
-        *action = Some(SettingsAction::SetShowCutGhost(ghost));
-    }
+        locale,
+        SliderRow {
+            label: &locale.tr(message_id!("settings-scale")),
+            value: settings.ui_scale,
+            range: UI_SCALE_MIN..=UI_SCALE_MAX,
+            suffix: "×",
+            tooltip: &locale.tr(message_id!("settings-scale-hint")),
+        },
+        action,
+    );
     segmented_row(
         ui,
         locale,
@@ -325,29 +288,35 @@ fn scene_section(
         action,
         SettingsAction::SetUnitDisplay,
     );
-    segmented_row(
+    if let Some(ghost) = checkbox_row(
         ui,
-        locale,
-        SegmentedRow {
-            label: &locale.tr(message_id!("measure-line-angle")),
-            current: settings.ruler_line_angle,
-            options: &RulerLineAngle::OPTIONS,
-            label_of: |option: RulerLineAngle, locale: &LocaleManager| {
-                locale.tr(ruler_line_angle_key(option))
-            },
-        },
-        action,
-        SettingsAction::SetRulerLineAngle,
-    );
-    scene_camera_rows(ui, settings, locale, action);
+        &locale.tr(message_id!("settings-ghost")),
+        Some(locale.tr(message_id!("settings-ghost-hint"))),
+        settings.show_cut_ghost,
+    ) {
+        *action = Some(SettingsAction::SetShowCutGhost(ghost));
+    }
+    language::language_section(ui, locale, action);
+    if language_save_error.is_some() {
+        ui.label(
+            egui::RichText::new(locale.tr(message_id!("settings-language-save-error")))
+                .size(theme::metrics::WINDOW_SECONDARY_PX)
+                .color(theme.danger()),
+        );
+    }
 }
 
-fn scene_camera_rows(
+/// Camera behaviour, folded away.
+fn navigation_group(
     ui: &mut egui::Ui,
     settings: &Settings,
     locale: &LocaleManager,
     action: &mut Option<SettingsAction>,
 ) {
+    let label = locale.tr(message_id!("settings-section-scene"));
+    if !folded(ui, "navigation", &label, "") {
+        return;
+    }
     if let Some(frame_on_open) = checkbox_row(
         ui,
         &locale.tr(message_id!("settings-frame-on-open")),
@@ -407,14 +376,39 @@ fn scene_camera_rows(
     );
 }
 
-fn mesh_section(
+/// The settings changed once, folded away.
+fn more_group(
     ui: &mut egui::Ui,
     settings: &Settings,
     locale: &LocaleManager,
     action: &mut Option<SettingsAction>,
 ) {
-    section_rule(ui);
-    section_label(ui, &locale.tr(message_id!("settings-section-mesh")));
+    let label = locale.tr(message_id!("settings-section-more"));
+    if !folded(ui, "more", &label, "") {
+        return;
+    }
+    segmented_row(
+        ui,
+        locale,
+        SegmentedRow {
+            label: &locale.tr(message_id!("measure-line-angle")),
+            current: settings.ruler_line_angle,
+            options: &RulerLineAngle::OPTIONS,
+            label_of: |option: RulerLineAngle, locale: &LocaleManager| {
+                locale.tr(ruler_line_angle_key(option))
+            },
+        },
+        action,
+        SettingsAction::SetRulerLineAngle,
+    );
+    if let Some(remember) = checkbox_row(
+        ui,
+        &locale.tr(message_id!("settings-remember-export")),
+        Some(locale.tr(message_id!("settings-remember-export-hint"))),
+        settings.remember_export_dir,
+    ) {
+        *action = Some(SettingsAction::SetRememberExportDir(remember));
+    }
     if let Some(remember_brush) = checkbox_row(
         ui,
         &locale.tr(message_id!("settings-remember-brush")),
@@ -425,6 +419,25 @@ fn mesh_section(
     }
 }
 
+/// A row that opens and closes its group; returns whether the group shows.
+fn folded(ui: &mut egui::Ui, key: &str, label: &str, value: &str) -> bool {
+    let id = egui::Id::new((SETTINGS_PANEL_ID, key));
+    let mut open = ui.data(|data| data.get_temp::<bool>(id)).unwrap_or(false);
+    let header = theme::disclosure(ui, label, value, open);
+    keep_focused_visible(ui, &header);
+    if header.clicked() {
+        open = !open;
+        ui.data_mut(|data| data.insert_temp(id, open));
+    }
+    open
+}
+
+/// Closes a group opened by [`folded`].
+fn fold(ui: &egui::Ui, key: &str) {
+    let id = egui::Id::new((SETTINGS_PANEL_ID, key));
+    ui.data_mut(|data| data.insert_temp(id, false));
+}
+
 fn updates_section(
     ui: &mut egui::Ui,
     settings: &Settings,
@@ -432,8 +445,7 @@ fn updates_section(
     update_status: &UpdateCheckStatus,
     action: &mut Option<SettingsAction>,
 ) {
-    section_rule(ui);
-    section_label(ui, &locale.tr(message_id!("settings-section-updates")));
+    ui.separator();
     if let Some(check_on_start) = checkbox_row(
         ui,
         &locale.tr(message_id!("settings-check-auto")),
@@ -451,29 +463,36 @@ fn footer_actions(ui: &mut egui::Ui, locale: &LocaleManager, action: &mut Option
         egui::vec2(available, FOOTER_BUTTON_HEIGHT),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            if theme::quiet_button(ui, &locale.tr(message_id!("settings-shortcuts")), true)
+            let gap = theme::metrics::WINDOW_ROW_GAP_PX;
+            ui.spacing_mut().item_spacing.x = gap;
+            let width = (available - gap) * 0.5;
+            let shortcuts = theme::window_button_sized(
+                ui,
+                width,
+                Some(AppIcon::Keyboard),
+                &locale.tr(message_id!("settings-shortcuts")),
+                ButtonKind::Quiet,
+                true,
+            );
+            if shortcuts
                 .on_hover_text(locale.tr(message_id!("settings-shortcuts-hint")))
                 .clicked()
             {
                 *action = Some(SettingsAction::OpenShortcuts);
             }
-            if theme::quiet_button(ui, &locale.tr(message_id!("settings-about")), true).clicked() {
+            let about = theme::window_button_sized(
+                ui,
+                width,
+                Some(AppIcon::Info),
+                &locale.tr(message_id!("settings-about")),
+                ButtonKind::Quiet,
+                true,
+            );
+            if about.clicked() {
                 *action = Some(SettingsAction::OpenAbout);
             }
         },
     );
-}
-
-fn section_label(ui: &mut egui::Ui, label: &str) {
-    ui.label(
-        egui::RichText::new(label)
-            .size(theme::metrics::WINDOW_SECONDARY_PX)
-            .color(theme::ThemeTokens::from_ui(ui).text_weak()),
-    );
-}
-
-fn section_rule(ui: &mut egui::Ui) {
-    ui.add_space(theme::metrics::WINDOW_GROUP_GAP_PX * 0.5);
 }
 
 fn background_key(option: ViewportBackground) -> MessageId {

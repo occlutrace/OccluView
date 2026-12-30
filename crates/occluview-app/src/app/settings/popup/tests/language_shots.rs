@@ -1,6 +1,5 @@
 //! Wireframe snapshots of the language selector in every embedded locale.
 
-use super::super::language::language_header;
 use super::super::*;
 
 /// Width of the wireframe shot screen in points.
@@ -117,7 +116,7 @@ fn language_selector_wireframes_for_visual_review() -> anyhow::Result<()> {
         let (_, trigger) = settings_frame(&ctx, &manager, Vec::new())?;
         let _ = click(&ctx, &manager, trigger.center())?;
         let (visible, _) = settings_frame(&ctx, &manager, Vec::new())?;
-        let header = language_header(&manager);
+        let header = manager.tr(message_id!("settings-language-label"));
         let header_center = text_center(&visible, &header)?;
         crate::dev::wireframes::save_shot_with_texts(
             &format!("settings-language-closed-{tag}"),
@@ -132,7 +131,14 @@ fn language_selector_wireframes_for_visual_review() -> anyhow::Result<()> {
         let (open, _) = settings_frame(&ctx, &manager, Vec::new())?;
         assert!(
             text_center(&open, crate::i18n::endonym(tag)).is_ok(),
-            "the {tag} language list should render"
+            "the {tag} language list should render; rendered: {:?}",
+            open.shapes
+                .iter()
+                .filter_map(|clipped| match &clipped.shape {
+                    egui::epaint::Shape::Text(text) => Some(text.galley.text()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
         );
         crate::dev::wireframes::save_shot_with_texts(
             &format!("settings-language-open-{tag}"),

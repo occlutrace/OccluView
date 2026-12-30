@@ -723,16 +723,15 @@ fn draw_ready(ui: &mut egui::Ui, locale: &LocaleManager, notice: ReadyNotice<'_>
     } else {
         locale.tr(message_id!("update-ready-hint-other"))
     };
-    ui.label(
-        egui::RichText::new(handoff_hint)
-            .color(theme::ThemeTokens::from_ui(ui).text_weak())
-            .size(theme::metrics::WINDOW_SECONDARY_PX),
-    );
+    let weak = theme::ThemeTokens::from_ui(ui).text_weak();
+    theme::short_label(ui, &handoff_hint, |text| {
+        text.color(weak).size(theme::metrics::WINDOW_SECONDARY_PX)
+    });
     if !can_install {
-        ui.label(
-            egui::RichText::new(locale.tr(message_id!("update-save-first")))
-                .color(theme::ThemeTokens::from_ui(ui).warning()),
-        );
+        let warning = theme::ThemeTokens::from_ui(ui).warning();
+        theme::short_label(ui, &locale.tr(message_id!("update-save-first")), |text| {
+            text.color(warning)
+        });
     }
     let available = ui.available_width().max(1.0);
     ui.allocate_ui_with_layout(

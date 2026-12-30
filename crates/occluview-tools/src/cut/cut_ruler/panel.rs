@@ -14,8 +14,6 @@ use crate::{
     ui::theme::{self, Segment, ThemeTokens, TitleBar},
 };
 
-/// A ruler button never narrows below this, in points.
-const MIN_BUTTON_WIDTH_PX: f32 = 48.0;
 /// Maximum section image edge in points.
 const MAX_IMAGE_SIDE_PX: f32 = 300.0;
 
@@ -41,12 +39,8 @@ const PANEL_ROW_GAP_PX: f32 = theme::metrics::WINDOW_ROW_GAP_PX;
 const PANEL_GROUP_GAP_PX: f32 = theme::metrics::WINDOW_GROUP_GAP_PX;
 
 /// Vertical offset of the image below the panel top, in points.
-const PANEL_IMAGE_TOP_PX: f32 = PANEL_TITLE_HEIGHT_PX
-    + PANEL_PADDING_PX
-    + PANEL_ROW_HEIGHT_PX
-    + PANEL_ROW_GAP_PX
-    + PANEL_ROW_HEIGHT_PX
-    + PANEL_GROUP_GAP_PX;
+const PANEL_IMAGE_TOP_PX: f32 =
+    PANEL_TITLE_HEIGHT_PX + PANEL_PADDING_PX + PANEL_ROW_HEIGHT_PX + PANEL_GROUP_GAP_PX;
 
 /// Chrome around the square image, in points.
 const PANEL_CHROME_HEIGHT_PX: f32 =
@@ -349,59 +343,29 @@ fn show_panel_chrome(
                     consumed = true;
                 }
                 let content_width = (panel_rect.width() - PANEL_PADDING_PX * 2.0).max(1.0);
-                let row_top = panel_rect.top() + PANEL_TITLE_HEIGHT_PX + PANEL_PADDING_PX;
-                let row1 = egui::Rect::from_min_size(
-                    egui::pos2(panel_rect.left() + PANEL_PADDING_PX, row_top),
-                    egui::vec2(content_width, PANEL_ROW_HEIGHT_PX),
-                );
-                let mode_choice = [
-                    Segment {
-                        icon: Some(AppIcon::SurfaceMode),
-                        label: &lines,
-                        tooltip: None,
-                        enabled: true,
-                        active: matches!(out.mode, SectionDisplay::Lines),
-                    },
-                    Segment {
-                        icon: Some(AppIcon::Wireframe),
-                        label: &mesh,
-                        tooltip: None,
-                        enabled: true,
-                        active: matches!(out.mode, SectionDisplay::Mesh),
-                    },
-                ];
-                if let Some(index) = segmented_at(ui, row1, &mode_choice) {
-                    out.mode = if index == 0 {
-                        SectionDisplay::Lines
-                    } else {
-                        SectionDisplay::Mesh
-                    };
-                    consumed = true;
-                }
-                let row2 = egui::Rect::from_min_size(
+                // What is measured sits above the image; how it is drawn sits below.
+                let measure_row = egui::Rect::from_min_size(
                     egui::pos2(
                         panel_rect.left() + PANEL_PADDING_PX,
-                        row1.bottom() + PANEL_ROW_GAP_PX,
+                        panel_rect.top() + PANEL_TITLE_HEIGHT_PX + PANEL_PADDING_PX,
                     ),
                     egui::vec2(content_width, PANEL_ROW_HEIGHT_PX),
                 );
                 let measure_choice = [
-                    Segment {
-                        icon: Some(AppIcon::Ruler),
-                        label: &dist,
-                        tooltip: Some(&dist_hint),
-                        enabled: true,
-                        active: matches!(out.measure_mode, SliceMeasureMode::Distance),
-                    },
-                    Segment {
-                        icon: Some(AppIcon::Thickness),
-                        label: &thick,
-                        tooltip: Some(&thick_hint),
-                        enabled: true,
-                        active: matches!(out.measure_mode, SliceMeasureMode::Thickness),
-                    },
+                    Segment::new(
+                        &dist,
+                        matches!(out.measure_mode, SliceMeasureMode::Distance),
+                    )
+                    .with_icon(AppIcon::Ruler)
+                    .with_tooltip(&dist_hint),
+                    Segment::new(
+                        &thick,
+                        matches!(out.measure_mode, SliceMeasureMode::Thickness),
+                    )
+                    .with_icon(AppIcon::Thickness)
+                    .with_tooltip(&thick_hint),
                 ];
-                if let Some(index) = segmented_at(ui, row2, &measure_choice) {
+                if let Some(index) = segmented_at(ui, measure_row, &measure_choice) {
                     out.measure_mode = if index == 0 {
                         SliceMeasureMode::Distance
                     } else {
@@ -409,17 +373,26 @@ fn show_panel_chrome(
                     };
                     consumed = true;
                 }
-                let snap_rect = egui::Rect::from_min_size(
-                    egui::pos2(
-                        panel_rect.left() + PANEL_PADDING_PX,
-                        image_rect.bottom() + PANEL_ROW_GAP_PX,
-                    ),
+                let view_row = egui::Rect::from_min_size(
+                    egui::pos2(measure_row.left(), image_rect.bottom() + PANEL_ROW_GAP_PX),
                     egui::vec2(content_width, PANEL_ROW_HEIGHT_PX),
                 );
-                if snap_toggle(ui, snap_rect, &snap, &snap_hint, out.magnet) {
-                    out.magnet = !out.magnet;
-                    consumed = true;
+                let view_choice = [
+                    Segment::new(&lines, matches!(out.mode, SectionDisplay::Lines))
+                        .with_icon(AppIcon::SurfaceMode),
+                    Segment::new(&mesh, matches!(out.mode, SectionDisplay::Mesh))
+                        .with_icon(AppIcon::Wireframe),
+                    Segment::new(&snap, out.magnet)
+                        .with_icon(AppIcon::Snap)
+                        .with_tooltip(&snap_hint),
+                ];
+                match view_toggles(ui, view_row, &view_choice) {
+                    Some(0) => out.mode = SectionDisplay::Lines,
+                    Some(1) => out.mode = SectionDisplay::Mesh,
+                    Some(_) => out.magnet = !out.magnet,
+                    None => return,
                 }
+                consumed = true;
             });
         },
     );
@@ -440,28 +413,30 @@ fn segmented_at(ui: &mut egui::Ui, rect: egui::Rect, segments: &[Segment<'_>]) -
     .inner
 }
 
-fn snap_toggle(ui: &mut egui::Ui, rect: egui::Rect, label: &str, hint: &str, active: bool) -> bool {
+/// The view cells: the two drawing modes together, the magnet set apart.
+/// Returns the clicked cell.
+fn view_toggles(ui: &mut egui::Ui, rect: egui::Rect, segments: &[Segment<'_>; 3]) -> Option<usize> {
     ui.scope_builder(
         egui::UiBuilder::new()
             .max_rect(rect)
-            .layout(egui::Layout::top_down(egui::Align::Min)),
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
         |ui| {
-            ui.set_width(rect.width());
-            ui.set_height(rect.height());
-            let width =
-                theme::button_width(ui, None, label).clamp(MIN_BUTTON_WIDTH_PX, rect.width());
-            theme::segment_cell(
-                ui,
-                egui::vec2(width, PANEL_ROW_HEIGHT_PX),
-                &Segment {
-                    icon: None,
-                    label,
-                    tooltip: Some(hint),
-                    enabled: true,
-                    active,
-                },
-            )
-            .clicked()
+            let width = (rect.width() - PANEL_ROW_GAP_PX - PANEL_GROUP_GAP_PX) / 3.0;
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let mut clicked = None;
+            for (index, segment) in segments.iter().enumerate() {
+                if index > 0 {
+                    ui.add_space(if index == 2 {
+                        PANEL_GROUP_GAP_PX
+                    } else {
+                        PANEL_ROW_GAP_PX
+                    });
+                }
+                if theme::toggle_cell(ui, width, segment).clicked() {
+                    clicked = Some(index);
+                }
+            }
+            clicked
         },
     )
     .inner

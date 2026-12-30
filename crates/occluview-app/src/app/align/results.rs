@@ -135,6 +135,7 @@ impl SceneContext<'_> {
                         .tr(message_id!("align-status-aligned-points")),
                 );
                 self.tools.align.rejected = rejected;
+                self.tools.align.seated_pairs = Some(self.tools.align.tool.pairs().len());
                 self.tools.align.status =
                     Some(self.ui.locale.tr(message_id!("align-status-aligned")));
             }
@@ -323,6 +324,7 @@ impl SceneContext<'_> {
         self.finish_align_drag();
         self.abandon_align_jobs();
         self.tools.align.fitted = None;
+        self.tools.align.seated_pairs = None;
         self.tools.align.settings.show_deviation = false;
         let had_derived_overlay = self.tools.align.overlay != AlignOverlay::Nothing
             || self.align_overlay_is_up()
@@ -361,6 +363,7 @@ impl SceneContext<'_> {
     /// Clear rejected pairs and drop the landed fit and map for `reason`.
     pub(in crate::app) fn forget_align_fit(&mut self, reason: &str) {
         self.tools.align.rejected.clear();
+        self.tools.align.seated_pairs = None;
         self.invalidate_deviation_map(reason);
     }
 }

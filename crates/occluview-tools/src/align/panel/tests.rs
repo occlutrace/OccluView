@@ -23,8 +23,9 @@ fn unavailable_alignment_controls_expose_disabled_responses_for_tooltips() {
                 super::FitButtonSpec {
                     width: 200.0,
                     icon: crate::ui::icons::AppIcon::AlignFit,
-                    label: "Perform alignment",
+                    label: "Align",
                     enabled,
+                    primary: true,
                 },
             );
             assert_eq!(chip.enabled(), enabled, "history and brush controls");
@@ -215,10 +216,7 @@ fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
     let moving = scene.meshes()[0].id();
     let fixed = scene.meshes()[1].id();
     let locale = crate::i18n::LocaleManager::for_tests();
-    let target = format!(
-        "1. {}",
-        locale.tr(crate::i18n::message_id!("align-fit-perform"))
-    );
+    let target = locale.tr(crate::i18n::message_id!("align-fit-perform"));
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     let mut observed_disabled = None;
@@ -232,7 +230,8 @@ fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
             ..Default::default()
         };
         let mut output = ctx.run_ui(raw, |ui| {
-            let _ = super::fit_buttons(ui, tool, !busy && !failed, busy, &locale);
+            let next = super::NextStep::Align;
+            let _ = super::fit_buttons(ui, tool, next, !busy && !failed, busy, &locale);
         });
         output.textures_delta.clear();
         if let Some(update) = output.platform_output.accesskit_update
@@ -300,6 +299,7 @@ fn fit_frame(ctx: &egui::Context, tool: &AlignTool, events: Vec<egui::Event>) ->
             let _ = super::fit_buttons(
                 ui,
                 tool,
+                super::NextStep::Points,
                 true,
                 false,
                 &crate::i18n::LocaleManager::for_tests(),
@@ -339,7 +339,7 @@ fn a_single_complete_pair_explains_that_two_pairs_are_required() {
         .shapes
         .iter()
         .find_map(|shape| match &shape.shape {
-            egui::Shape::Text(text) if text.galley.text() == "1. Perform alignment" => {
+            egui::Shape::Text(text) if text.galley.text() == "Align" => {
                 Some(text.pos + text.galley.rect.center().to_vec2())
             }
             _ => None,
@@ -387,7 +387,16 @@ fn a_focused_primary_align_button_shows_a_ring() {
             ..Default::default()
         },
         |ui| {
-            super::tall_button(ui, 120.0, "Done", true);
+            super::fit_button(
+                ui,
+                super::FitButtonSpec {
+                    width: 120.0,
+                    icon: crate::ui::icons::AppIcon::Check,
+                    label: "Done",
+                    enabled: true,
+                    primary: true,
+                },
+            );
         },
     );
     output.textures_delta.clear();
@@ -397,7 +406,7 @@ fn a_focused_primary_align_button_shows_a_ring() {
 }
 
 #[test]
-fn the_focused_orientation_header_keeps_its_triangle_visible() {
+fn the_focused_influence_header_keeps_its_triangle_visible() {
     let ctx = egui::Context::default();
     ctx.set_visuals(crate::ui::theme::viewer_visuals(
         crate::settings::ThemePreference::Light,
@@ -406,15 +415,14 @@ fn the_focused_orientation_header_keeps_its_triangle_visible() {
     let mut settings = AlignSettings::default();
     let mut reached_header = false;
 
-    // Tab walks the slider and its value before it reaches the header.
-    for _ in 0..4 {
+    for _ in 0..3 {
         let mut output = ctx.run_ui(
             egui::RawInput {
                 focused: true,
                 events: vec![tab_key()],
                 ..Default::default()
             },
-            |ui| super::settings::matching(ui, &mut settings, true, &locale),
+            |ui| super::settings::influence(ui, &mut settings, true, &locale),
         );
         output.textures_delta.clear();
 
@@ -430,4 +438,40 @@ fn the_focused_orientation_header_keeps_its_triangle_visible() {
     }
 
     assert!(reached_header, "Tab never showed focus on the header");
+}
+
+#[test]
+fn the_filled_button_follows_the_next_step() {
+    let mut scene = Scene::new();
+    for _ in 0..2 {
+        scene.add(SceneMesh::new(
+            simple_triangle_mesh(None).expect("triangle mesh"),
+        ));
+    }
+    let mut tool = AlignTool::default();
+    tool.arm();
+    let next = |fit, tool: &AlignTool| super::NextStep::automatic(fit, tool);
+    assert_eq!(
+        next(super::FitState::NotReady, &tool),
+        super::NextStep::Points
+    );
+    for local in [Vec3::ZERO, Vec3::X] {
+        for entry in scene.meshes() {
+            tool.click(AlignPoint {
+                layer: entry.id(),
+                local,
+                normal: Vec3::Z,
+            });
+        }
+    }
+    assert_eq!(
+        next(super::FitState::NotReady, &tool),
+        super::NextStep::Align
+    );
+    assert_eq!(
+        next(super::FitState::Seated, &tool),
+        super::NextStep::Refine
+    );
+    assert_eq!(next(super::FitState::Ready, &tool), super::NextStep::Done);
+    assert_eq!(next(super::FitState::Unsure, &tool), super::NextStep::Done);
 }

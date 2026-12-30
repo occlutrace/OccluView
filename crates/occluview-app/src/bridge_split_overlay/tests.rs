@@ -27,7 +27,7 @@ fn disc_miss_explains_how_to_correct_the_placement() {
             &BridgeSplitToolError::Kernel(occluview_mesh_edit::BridgeSplitError::NoIntersection),
             &english(),
         ),
-        "Disc misses the bridge. Move it into a connector."
+        "Disc misses. Move into connector."
     );
 }
 
@@ -41,7 +41,7 @@ fn topology_failures_do_not_expose_repair_instructions() {
     );
     assert!(!label.to_ascii_lowercase().contains("repair"));
     assert!(!label.to_ascii_lowercase().contains("degenerate"));
-    assert!(label.contains("original mesh was kept"));
+    assert!(label.contains("Original kept"));
 }
 
 #[test]

@@ -1,5 +1,5 @@
 //! The Brush tool window for excluding parts from matching, opened from the
-//! "Exclude selected parts" checkbox.
+//! Exclude switch.
 
 use eframe::egui;
 
@@ -7,7 +7,7 @@ use crate::align::brush::{AlignBrush, BrushTarget, MAX_RADIUS_MM, MIN_RADIUS_MM}
 use crate::align::markings::{AlignSide, MaskCommand};
 use crate::align::panel::roles::AlignRoles;
 use crate::ui::icons::AppIcon;
-use crate::ui::theme::{self, ButtonKind, CheckboxRowSpec, Segment, SliderRow};
+use crate::ui::theme::{self, ButtonKind, Segment, SliderRow};
 
 /// Radius step of the brush sliders, in millimeters.
 const RADIUS_STEP_MM: f64 = 0.01;
@@ -99,11 +99,10 @@ fn body(
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<BrushPanelAction> {
-    let mut action = None;
     if let Some(roles) = roles {
         mesh_selection(ui, brush, roles, enabled, locale);
     }
-    action = action.or(mask_commands(ui, enabled, locale));
+    let action = mask_commands(ui, enabled, locale);
     brush_size(ui, brush, enabled, locale);
     auto_radius(ui, brush, enabled, locale);
     action
@@ -116,30 +115,22 @@ fn mesh_selection(
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) {
-    ui.label(
-        egui::RichText::new(locale.tr(crate::i18n::message_id!("align-brush-mesh-selection")))
-            .size(theme::metrics::WINDOW_SECONDARY_PX)
-            .color(theme::ThemeTokens::from_ui(ui).text_weak()),
-    );
-    let both_hint = locale.tr(crate::i18n::message_id!("align-brush-both-hint"));
-    let labels: Vec<String> = BrushTarget::ALL
+    let hints: Vec<String> = BrushTarget::ALL
         .iter()
         .map(|target| match target {
-            BrushTarget::Both => locale.tr(crate::i18n::message_id!("align-brush-both")),
-            BrushTarget::Moving => {
-                format!(
-                    "{} · {}",
-                    locale.tr(crate::i18n::message_id!("align-brush-moving")),
-                    roles.side_name(AlignSide::Moving)
-                )
-            }
-            BrushTarget::Fixed => {
-                format!(
-                    "{} · {}",
-                    locale.tr(crate::i18n::message_id!("align-brush-fixed")),
-                    roles.side_name(AlignSide::Fixed)
-                )
-            }
+            BrushTarget::Both => locale.tr(crate::i18n::message_id!("align-brush-both-hint")),
+            BrushTarget::Moving => roles.side_name(AlignSide::Moving),
+            BrushTarget::Fixed => roles.side_name(AlignSide::Fixed),
+        })
+        .collect();
+    let labels: Vec<String> = BrushTarget::ALL
+        .iter()
+        .map(|target| {
+            locale.tr(match target {
+                BrushTarget::Both => crate::i18n::message_id!("align-brush-both"),
+                BrushTarget::Moving => crate::i18n::message_id!("align-brush-moving"),
+                BrushTarget::Fixed => crate::i18n::message_id!("align-brush-fixed"),
+            })
         })
         .collect();
     let segments: Vec<Segment<'_>> = BrushTarget::ALL
@@ -148,46 +139,62 @@ fn mesh_selection(
         .map(|(index, target)| Segment {
             icon: None,
             label: &labels[index],
-            tooltip: (*target == BrushTarget::Both).then_some(both_hint.as_str()),
+            tooltip: Some(&hints[index]),
             enabled,
             active: brush.target() == *target,
         })
         .collect();
-    if let Some(index) = theme::segmented(ui, &segments)
-        && let Some(target) = BrushTarget::ALL.get(index)
-    {
-        brush.set_target(*target);
-    }
+    theme::section(
+        ui,
+        locale,
+        crate::i18n::message_id!("align-brush-mesh-selection"),
+        |ui| {
+            // Both on its own row, the two scans side by side under it, at any
+            // language width.
+            let (both, scans) = segments.split_at(1);
+            let picked = theme::segmented(ui, both);
+            ui.add_space(theme::metrics::WINDOW_ROW_GAP_PX - ui.spacing().item_spacing.y);
+            let picked = picked.or(theme::segmented(ui, scans).map(|index| index + 1));
+            if let Some(target) = picked.and_then(|index| BrushTarget::ALL.get(index)) {
+                brush.set_target(*target);
+            }
+        },
+    );
 }
 
+/// The four whole-mesh commands as a two by two grid.
 fn mask_commands(
     ui: &mut egui::Ui,
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<BrushPanelAction> {
     let mut action = None;
-    for command in MaskCommand::ALL {
-        // Exhaustive match so a new command fails to build instead of drawing nothing.
-        let icon = match command {
-            MaskCommand::FitEverywhere => AppIcon::SelectNone,
-            MaskCommand::FitNowhere => AppIcon::SelectAll,
-            MaskCommand::InvertMarkings => AppIcon::SelectInvert,
-            MaskCommand::MarkAutomatic => AppIcon::AlignFit,
-        };
-        let label = locale.tr(command.label_key());
-        let available = ui.available_width().max(1.0);
-        let button = theme::window_button_sized(
-            ui,
-            available,
-            Some(icon),
-            &label,
-            ButtonKind::Quiet,
-            enabled,
-        )
-        .on_hover_text(locale.tr(command.hint_key()));
-        if button.clicked() {
-            action = Some(BrushPanelAction::Mask(command));
-        }
+    let width = ((ui.available_width() - theme::metrics::WINDOW_ROW_GAP_PX) * 0.5).max(1.0);
+    for row in MaskCommand::ALL.chunks(2) {
+        ui.horizontal(|ui| {
+            for &command in row {
+                // Exhaustive match so a new command fails to build instead of drawing nothing.
+                let icon = match command {
+                    MaskCommand::FitEverywhere => AppIcon::SelectNone,
+                    MaskCommand::FitNowhere => AppIcon::SelectAll,
+                    MaskCommand::InvertMarkings => AppIcon::SelectInvert,
+                    MaskCommand::MarkAutomatic => AppIcon::AlignFit,
+                };
+                let label = locale.tr(command.label_key());
+                let button = theme::window_button_sized(
+                    ui,
+                    width,
+                    Some(icon),
+                    &label,
+                    ButtonKind::Quiet,
+                    enabled,
+                )
+                .on_hover_text(locale.tr(command.hint_key()));
+                if button.clicked() {
+                    action = Some(BrushPanelAction::Mask(command));
+                }
+            }
+        });
     }
     action
 }
@@ -202,9 +209,8 @@ fn brush_size(
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) {
-    let mut radius = brush.radius_mm();
     let mm_suffix = format!(" {}", locale.tr(crate::i18n::message_id!("unit-mm-suffix")));
-    let mut value = f64::from(radius);
+    let mut value = f64::from(brush.radius_mm());
     let label = locale.tr(crate::i18n::message_id!("align-brush-size"));
     let value_text = format!(
         "{}{}",
@@ -224,23 +230,21 @@ fn brush_size(
         },
     );
     if change.changed {
-        radius = value as f32;
-        brush.set_radius_mm(radius);
+        brush.set_radius_mm(value as f32);
     }
-    let mut inverse = brush.is_inverse();
+    let inverse = brush.is_inverse();
+    let inverse_label = locale.tr(crate::i18n::message_id!("align-brush-inverse"));
     let inverse_hint = locale.tr(crate::i18n::message_id!("align-brush-inverse-hint"));
-    let inverse_row = theme::checkbox_row(
-        ui,
-        CheckboxRowSpec {
-            label: &locale.tr(crate::i18n::message_id!("align-brush-inverse")),
-            checked: &mut inverse,
-            enabled,
-            tooltip: Some(&inverse_hint),
-            disabled_tooltip: None,
-        },
-    );
-    if inverse_row.changed {
-        brush.set_inverse(inverse);
+    let segment = Segment {
+        icon: Some(AppIcon::MaskBrush),
+        label: &inverse_label,
+        tooltip: Some(&inverse_hint),
+        enabled,
+        active: inverse,
+    };
+    let width = ui.available_width();
+    if theme::toggle_cell(ui, width, &segment).clicked() && enabled {
+        brush.set_inverse(!inverse);
     }
 }
 

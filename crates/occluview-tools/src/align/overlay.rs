@@ -284,19 +284,17 @@ fn legend_color_at(step: usize, steps: usize, ramp: &RampSettings) -> [u8; RGBA_
     ramp_color(value, ramp)
 }
 
-/// Paint the deviation legend bar, its end labels, and the no-data key.
+/// Paint the deviation legend bar, the caller's range row, and the no-data key.
 pub(in crate::align) fn paint_legend(
     ui: &mut egui::Ui,
     settings: AlignSettings,
     locale: &LocaleManager,
+    range_row: impl FnOnce(&mut egui::Ui),
 ) {
-    /// Width of the deviation legend bar in points.
-    const WIDTH: f32 = 200.0;
-
     const STEPS: usize = LEGEND_STEPS;
 
     let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(WIDTH, theme::metrics::SPACE_L),
+        egui::vec2(ui.available_width().max(1.0), theme::metrics::SPACE_M),
         egui::Sense::hover(),
     );
     let painter = ui.painter();
@@ -328,30 +326,31 @@ pub(in crate::align) fn paint_legend(
         );
     }
 
-    ui.horizontal(|ui| {
-        let label = |ui: &mut egui::Ui, text: String| {
-            ui.label(
-                egui::RichText::new(text)
-                    .size(theme::metrics::FONT_MICRO_PX)
-                    .color(theme::ThemeTokens::from_ui(ui).text_muted()),
+    // A magnitude range names its ends in the fields below the bar; a signed
+    // one runs both ways around zero and has to say so.
+    if ramp.mode == RampMode::Signed {
+        ui.horizontal(|ui| {
+            let label = |ui: &mut egui::Ui, text: String| {
+                ui.label(
+                    egui::RichText::new(text)
+                        .size(theme::metrics::FONT_MICRO_PX)
+                        .color(theme::ThemeTokens::from_ui(ui).text_muted()),
+                );
+            };
+            let mm_suffix = format!(" {}", locale.tr(crate::i18n::message_id!("unit-mm-suffix")));
+            let (low, high) = legend_bounds_with_suffix(
+                ramp.mode,
+                ramp.scale_mm,
+                locale.number_format(),
+                &mm_suffix,
             );
-        };
-        let number_format = locale.number_format();
-        let mm_suffix = format!(" {}", locale.tr(crate::i18n::message_id!("unit-mm-suffix")));
-        let (mut low, high) =
-            legend_bounds_with_suffix(ramp.mode, ramp.scale_mm, number_format, &mm_suffix);
-        // The painted bar starts at the lower display bound, not at zero.
-        if ramp.mode == RampMode::Magnitude {
-            low = format!(
-                "≤ {}{mm_suffix}",
-                number_format.decimal(ramp.min_mm, LEGEND_DECIMALS)
-            );
-        }
-        label(ui, low);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            label(ui, high);
+            label(ui, low);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                label(ui, high);
+            });
         });
-    });
+    }
+    range_row(ui);
     no_data_key(ui, locale);
 }
 

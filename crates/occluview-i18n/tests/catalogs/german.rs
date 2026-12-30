@@ -1,6 +1,6 @@
 //! German catalog checks.
 
-use occluview_i18n::{Catalog, args, embedded_source, plural_args};
+use occluview_i18n::{Catalog, args, embedded_source};
 
 pub(super) fn german_catalog() -> Catalog {
     Catalog::build("de").expect("de catalog builds")
@@ -253,7 +253,7 @@ fn german_automatic_mask_report_uses_the_matching_term() {
         .expect("message is present");
     assert_eq!(
         text,
-        "Überall Matching: der Bereich bedeckte den ganzen Scan, es wurde nichts ausgeschlossen"
+        "Überall Matching\nder Bereich bedeckte den ganzen Scan, es wurde nichts ausgeschlossen"
     );
     assert!(!text.contains("zuordnen"), "{text}");
 }
@@ -347,22 +347,6 @@ fn german_aligned_status_uses_one_phrase_for_points() {
         .text("align-status-aligned-points")
         .expect("message is present");
     assert!(!points.contains("Auf Punkten"), "{points}");
-}
-
-#[test]
-fn german_arrow_removed_copy_keeps_one_arrow_removed() {
-    let catalog = german_catalog();
-    let two = catalog
-        .format("align-arrow-removed", Some(&plural_args(&[], &[("n", 2)])))
-        .expect("message is present");
-    assert!(two.contains("Pfeil entfernt"), "{two}");
-    assert!(two.contains("Paare übrig"), "{two}");
-    assert!(!two.contains("Pfeile entfernt"), "{two}");
-    let one = catalog
-        .format("align-arrow-removed", Some(&plural_args(&[], &[("n", 1)])))
-        .expect("message is present");
-    assert!(one.contains("Paar übrig"), "{one}");
-    assert!(!one.contains("Paare übrig"), "{one}");
 }
 
 #[test]

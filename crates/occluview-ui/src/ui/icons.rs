@@ -19,7 +19,7 @@ macro_rules! app_icons {
 
         /// Every icon, in declaration order.
         #[cfg(test)]
-        const ALL: [AppIcon; 60] = [$(AppIcon::$variant),*];
+        const ALL: [AppIcon; 66] = [$(AppIcon::$variant),*];
     };
 }
 
@@ -144,6 +144,18 @@ app_icons!(
     MoveVertical,
     /// Constrain movement to a plane.
     MovePlane,
+    /// Match surfaces that face the same way.
+    OrientSame,
+    /// Match surfaces that face each other.
+    OrientFacing,
+    /// Match surfaces facing either way.
+    OrientAny,
+    /// Snap clicked points to a contour.
+    Snap,
+    /// Keyboard and mouse reference.
+    Keyboard,
+    /// About the application.
+    Info,
 );
 
 impl AppIcon {
@@ -162,6 +174,8 @@ impl AppIcon {
             Self::Check => lucide!("check"),
             Self::ChevronDown => lucide!("chevron-down"),
             Self::Warn => lucide!("triangle-alert"),
+            Self::Keyboard => lucide!("keyboard"),
+            Self::Info => lucide!("info"),
             Self::Error => lucide!("circle-alert"),
             Self::Github => lucide!("github"),
             Self::Globe => lucide!("globe"),
@@ -208,12 +222,15 @@ impl AppIcon {
             Self::SurfaceMode => lucide!("layers"),
             Self::ThroughMode => lucide!("layers-3"),
             Self::AlignFit => lucide!("spline"),
-            Self::AlignRefine => lucide!("magnet"),
+            Self::AlignRefine | Self::Snap => lucide!("magnet"),
             Self::Heatmap => lucide!("thermometer"),
             Self::MaskBrush => lucide!("brush"),
             Self::MoveLayer => lucide!("move"),
             Self::MoveVertical => lucide!("move-vertical"),
             Self::MovePlane => lucide!("move-3d"),
+            Self::OrientSame => lucide!("align-same"),
+            Self::OrientFacing => lucide!("align-facing"),
+            Self::OrientAny => lucide!("align-any"),
         }
     }
 }

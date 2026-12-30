@@ -160,10 +160,8 @@ impl SceneContext<'_> {
             });
         self.align_worker_mut();
         self.apply_implied_pair();
-        self.tools.align.status = Some(match self.tools.align.tool.moving_layer() {
-            Some(_) => self.ui.locale.tr(message_id!("align-status-two-scans")),
-            None => self.ui.locale.tr(message_id!("align-status-click-moving")),
-        });
+        // The window's prompt already says what to click.
+        self.tools.align.status = None;
         ctx.request_repaint();
     }
 
@@ -180,6 +178,7 @@ impl SceneContext<'_> {
         self.clear_align_overlay();
         self.clear_align_mask();
         self.tools.align.fitted = None;
+        self.tools.align.seated_pairs = None;
         self.tools.align.geometry.clear();
         self.tools.align.tool.disarm();
         self.abandon_align_jobs();
@@ -271,18 +270,20 @@ impl SceneContext<'_> {
         if self.tools.align.tool.take_role_swap() {
             self.adopt_swapped_roles(self.ui.locale.tr(message_id!("align-status-turned")));
         }
-        self.tools.align.status = Some(match outcome {
+        // The prompt and the pair markers report a placed point on their own.
+        self.tools.align.status = match outcome {
             ClickOutcome::Ignored => return true,
-            ClickOutcome::StartedPair => self.ui.locale.tr(message_id!("align-status-now-other")),
-            ClickOutcome::CompletedPair(index) => self.ui.locale.tr_with(
-                message_id!("align-pair-placed"),
-                &[("n", &(index + 1).to_string())],
-            ),
-            ClickOutcome::MovedPending => self.ui.locale.tr(message_id!("align-status-moved")),
-            ClickOutcome::RefusedThirdLayer => {
-                self.ui.locale.tr(message_id!("align-status-wrong-scan"))
+            ClickOutcome::StartedPair | ClickOutcome::CompletedPair(_) => None,
+            ClickOutcome::MovedPending => {
+                Some(self.ui.locale.tr(message_id!("align-status-moved")))
             }
-        });
+            ClickOutcome::RefusedThirdLayer => {
+                Some(self.ui.locale.tr(message_id!("align-status-wrong-scan")))
+            }
+        };
+        if outcome != ClickOutcome::RefusedThirdLayer {
+            self.tools.align.seated_pairs = None;
+        }
         ctx.request_repaint();
         true
     }
@@ -321,17 +322,8 @@ impl SceneContext<'_> {
         }
         self.abandon_align_jobs();
         self.tools.align.rejected.clear();
-        self.tools.align.status = Some(match self.tools.align.tool.pairs().len() {
-            0 if self.tools.align.tool.pending().is_none() => self
-                .ui
-                .locale
-                .tr(message_id!("align-status-click-alternate")),
-            remaining => self.ui.locale.tr_plural(
-                message_id!("align-arrow-removed"),
-                &[],
-                &[("n", remaining)],
-            ),
-        });
+        self.tools.align.seated_pairs = None;
+        self.tools.align.status = None;
         true
     }
 

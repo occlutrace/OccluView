@@ -49,12 +49,11 @@ pub(super) fn show_guard_dialog(
             close_label: &cancel,
         },
         |ui| {
-            ui.label(
-                egui::RichText::new(spec.headline)
-                    .strong()
+            theme::short_label(ui, spec.headline, |text| {
+                text.strong()
                     .size(theme::metrics::WINDOW_TEXT_PX)
-                    .color(theme::ThemeTokens::from_context(ctx).text()),
-            );
+                    .color(theme::ThemeTokens::from_context(ctx).text())
+            });
             if let Some(note) = spec.note {
                 ui.label(
                     egui::RichText::new(note)
@@ -62,24 +61,24 @@ pub(super) fn show_guard_dialog(
                         .color(theme::ThemeTokens::from_context(ctx).text()),
                 );
             }
-            ui.label(
-                egui::RichText::new(spec.detail)
-                    .color(theme::ThemeTokens::from_context(ctx).text_weak())
-                    .size(theme::metrics::WINDOW_SECONDARY_PX),
-            );
+            theme::short_label(ui, spec.detail, |text| {
+                text.color(theme::ThemeTokens::from_context(ctx).text_weak())
+                    .size(theme::metrics::WINDOW_SECONDARY_PX)
+            });
             let available = ui.available_width().max(1.0);
             ui.allocate_ui_with_layout(
                 egui::vec2(available, theme::metrics::WINDOW_CONTROL_HEIGHT_PX),
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
-                    if theme::quiet_button(ui, spec.destructive_label, true).clicked() {
+                    let destructive = spec.destructive_label;
+                    if theme::quiet_icon_button(ui, AppIcon::Delete, destructive, true).clicked() {
                         action = Some(GuardDialogAction::Destructive);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if theme::primary_action_button(ui, &save, true).clicked() {
+                        if theme::primary_icon_button(ui, AppIcon::Export, &save, true).clicked() {
                             action = Some(GuardDialogAction::Save);
                         }
-                        if theme::quiet_button(ui, &cancel, true).clicked() {
+                        if theme::quiet_icon_button(ui, AppIcon::Close, &cancel, true).clicked() {
                             action = Some(GuardDialogAction::Cancel);
                         }
                     });

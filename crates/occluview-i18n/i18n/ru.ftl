@@ -13,12 +13,12 @@ settings-language-catalog-fallback = { $tag } недоступен; исполь
 settings-language-save-error = Не удалось сохранить язык. Повторная попытка…
 
 about-title = Об OccluView
-about-tagline = Просмотр, совмещение и правка стоматологических сканов
+about-tagline = Просмотр стоматологических сканов
 about-version = Версия { $version }
 
 update-window-title = Обновление OccluView
 update-available-title = Доступно обновление
-update-available-body = Версия { $version } готова к установке.
+update-available-body = Доступна версия { $version }
 update-current-version = Установлена версия { $version }.
 update-download = Загрузить обновление
 update-open-release = Открыть страницу релиза
@@ -26,11 +26,17 @@ update-later = Позже
 update-skip = Пропустить эту версию
 update-skip-tooltip = Больше не предлагать эту версию; следующий релиз будет предложен
 update-downloading = Загрузка OccluView { $version }
-update-ready-title = OccluView { $version } готов к установке
-update-ready-hint-windows = Установщик проверен. OccluView закроется, пока Windows применяет обновление.
-update-ready-hint-other = Пакет проверен. Откроется системный установщик — подтвердите обновление там.
+update-ready-title = OccluView { $version } готов
+update-ready-hint-windows =
+    OccluView закроется для обновления.
+    Установщик проверен. OccluView закроется, пока Windows применяет обновление.
+update-ready-hint-other =
+    Откроется системный установщик.
+    Пакет проверен. Откроется системный установщик — подтвердите обновление там.
 update-install-close = Установить и закрыть
-update-save-first = Сохраните изменения и завершите работу инструмента перед установкой.
+update-save-first =
+    Сначала сохраните правки.
+    Сохраните изменения и завершите работу инструмента перед установкой.
 update-failed-title = Обновление не удалось
 update-dismiss = Скрыть
 
@@ -39,7 +45,7 @@ error-add-title = Не удаётся добавить файл
 
 ## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
 
-help-title = Управление с клавиатуры и мыши
+help-title = Клавиши
 help-close = Закрыть
 help-gesture-rmb-drag = ПКМ перетаскивание
 help-gesture-mmb-drag = СКМ перетаскивание
@@ -53,7 +59,7 @@ help-gesture-delete = Del
 
 help-basic-tools = Правка / Сопоставление / Сечение
 help-basic-sculpt = Добавить/Удалить / Сгладить
-help-basic-close-scene = Закрыть сцену по вкладке или заголовку
+help-basic-close-scene = Закрыть сцену
 workspace-middle-close-hint = Средняя кнопка — закрыть сцену
 help-section-navigation = Навигация
 help-section-tools = Инструменты
@@ -72,14 +78,14 @@ help-hintline-align = ЛКМ точка · Ctrl/Command+перетаскиван
 help-hintline-cut = ЛКМ установить/сдвинуть · Ctrl+колесо в сечении меняет размер · F переворот · Esc закрыть
 help-hintline-measure = ЛКМ измерить · ПКМ очистить · колесо масштаб · Esc закрыть
 
-help-hint-navigation-orbit-the-camera = Вращение камеры
-help-hint-navigation-pan-the-camera = Панорама камеры
-help-hint-navigation-pan-the-camera-2 = Панорама камеры
-help-hint-navigation-zoom-toward-the-pointer = Масштаб к указателю
-help-hint-navigation-recenter-on-the-surface = Центрировать на поверхности
+help-hint-navigation-orbit-the-camera = Вращать
+help-hint-navigation-pan-the-camera = Двигать
+help-hint-navigation-pan-the-camera-2 = Двигать
+help-hint-navigation-zoom-toward-the-pointer = Приблизить
+help-hint-navigation-recenter-on-the-surface = Центрировать
 help-hint-navigation-recenter-on-the-surface-when-enabled = Центрировать на поверхности, если включено
 help-hint-navigation-open-the-layer-or-scene-menu-when-stationary = Открыть меню слоя или сцены неподвижным кликом
-help-hint-tools-open-a-file = Открыть файл
+help-hint-tools-open-a-file = Открыть
 help-hint-tools-open-cut-view = Открыть сечение
 help-hint-tools-arm-the-ruler = Включить линейку
 help-hint-tools-arm-thickness = Включить толщину
@@ -92,9 +98,9 @@ help-hint-mesh-editing-draw-a-freehand-selection-outline = Нарисовать 
 help-hint-mesh-editing-close-and-apply-a-lasso-outline = Замкнуть и применить контур лассо
 help-hint-mesh-editing-cancel-the-active-lasso-outline = Отменить активное лассо
 help-hint-mesh-editing-select-all-visible-faces = Выбрать все видимые грани
-help-hint-mesh-editing-delete-selected-faces = Удалить выбранные грани
-help-hint-mesh-editing-undo-the-last-mesh-edit = Отменить последнее изменение сетки
-help-hint-mesh-editing-redo-the-last-mesh-edit = Вернуть последнее изменение сетки
+help-hint-mesh-editing-delete-selected-faces = Удалить грани
+help-hint-mesh-editing-undo-the-last-mesh-edit = Отменить
+help-hint-mesh-editing-redo-the-last-mesh-edit = Повторить
 help-hint-sculpt-choose-add-remove = Выбрать добавление/удаление
 help-hint-sculpt-choose-smooth = Выбрать сглаживание
 help-hint-sculpt-sculpt-under-the-brush = Скульптинг под кистью
@@ -520,22 +526,28 @@ meshedit-session-done-hint = Применить правки и закрыть �
 
 ## Align Scans window.
 
-align-tab-auto = Совмещение
-align-tab-manual = Подвинуть
-align-constraint-free = Движение и поворот во всех направлениях
+align-tab-auto = Авто
+align-tab-manual = Вручную
+align-constraint-free = Свободно
 align-constraint-free-hint = Перетаскивайте скан в любом направлении
-align-constraint-z = Движение по оси z
+align-constraint-z = Вертикаль
 align-constraint-z-hint = Перетаскивайте только вдоль вертикальной оси
-align-constraint-xy = Движение в плоскости xy
+align-constraint-xy = Плоскость
 align-constraint-xy-hint = Перетаскивайте только в горизонтальной плоскости
 align-manual-drag-hint = Перетащите скан, чтобы сдвинуть · Ctrl+перетаскивание поворачивает его вокруг центра вслед за курсором; у края — вращает в плоскости экрана
 align-undo = Назад
 align-undo-hint = На шаг назад
 align-redo = Вперёд
 align-redo-hint = На шаг вперёд
-align-prompt-moving = Кликните точку на сетке, которая должна двигаться
-align-prompt-other = Кликните ту же позицию на другой сетке
-align-prompt-alternate = Кликайте поочерёдно точки в одинаковых позициях на двух сетках
+align-prompt-moving = Кликните подвижный скан
+align-prompt-other = Та же точка, другой скан
+align-prompt-alternate = Ставьте пары точек
+align-prompt-hint = Кликайте поочерёдно точки в одинаковых позициях на двух сетках
+align-prompt-drag = Тяните скан
+align-prompt-more = Ещё одна пара
+align-orient-any = Любые
+align-orient-facing = Встречно
+align-orient-same = Вместе
 align-prompt-placed = { $count ->
     [one] Поставлена { $count } стрелка
     [few] Поставлены { $count } стрелки
@@ -546,19 +558,17 @@ align-back = Назад
 align-back-hint = Отменить стрелку — клик ПКМ в виде делает то же самое
 align-clear = Очистить
 align-clear-hint = Убрать все стрелки и выбрать два скана заново — сканы остаются на месте
-align-fit-perform = Выполнить сопоставление
+align-fit-perform = По точкам
 align-fit-perform-hint = Двигать сетку на стрелки — нужно не меньше двух стрелок
-align-fit-refine = Точное совмещение
+align-fit-refine = Уточнить
 align-fit-refine-hint = Уточнить текущую грубую посадку по близким совпадающим участкам. Сначала совместите по точкам или пропустите этот шаг, если сканы уже рядом. Проверьте результат перед подтверждением
 align-max-influence = Макс. влияние
 align-max-influence-hint = На карте отклонений измеряется только поверхность в пределах этой дистанции до неподвижного скана. Большое значение может ухудшить результат
-align-orientation-title = Ориентация поверхностей должна совпадать
 align-orientation-match = Ориентация поверхностей должна совпадать
 align-orientation-inverted = Ориентация поверхностей должна совпадать при инверсии
 align-orientation-ignored = Ориентация поверхностей игнорируется
 align-orientation-either-hint = Принимает любую направленность. Расчёт часто занимает заметно больше времени
-align-orientation-facing-hint = Как две поверхности обращены друг к другу
-align-exclude = Совмещение: исключить выбранные части
+align-exclude = Исключить
 align-exclude-hint = Закрасить поверхность, которую совмещение должно игнорировать
 align-commit-cancel = Отмена
 align-commit-cancel-hint-moved = Вернуть все сканы на место и закрыть — Ctrl+Z вернёт сопоставление
@@ -570,7 +580,7 @@ align-commit-done-hint = Сохранить сопоставление и зак
 
 align-map-heatmap = Теплокарта
 align-map-heatmap-hint = Окрасить один скан по расстоянию до другого
-align-map-requires-refine = Сначала выполните точное совмещение
+align-map-requires-refine = Сначала нажмите «Уточнить»
 align-map-max = макс
 align-map-min = мин
 align-map-not-measured = не измерено
@@ -592,88 +602,117 @@ align-brush-moving = Подвижный
 align-brush-fixed = Неподвижный
 align-brush-both = Оба
 align-brush-both-hint = Красить и применять на обоих сканах — мазок ложится на поверхность под курсором
-align-brush-size = Размер кисти
-align-brush-inverse = Инверсия кисти
+align-brush-size = Размер
+align-brush-inverse = Стирать
 align-brush-inverse-hint = Простое перетаскивание стирает вместо пометки. Shift инвертирует снова
 align-brush-auto-radius = Авторадиус
 align-brush-auto-radius-hint = Радиус области сетки у каждого конца стрелки
 align-brush-size-status = Кисть { $size } мм
 align-status-no-summary = Нет сопоставимой поверхности
 
-align-mask-fit-everywhere = Совмещать везде
+align-mask-fit-everywhere = Везде
 align-mask-fit-everywhere-hint = Снять все пометки
-align-mask-fit-everywhere-report = Пометки сняты — совмещение по всему скану
+align-mask-fit-everywhere-report =
+    Пометки сняты
+    совмещение по всему скану
 align-mask-fit-everywhere-report-one = { $name }: разметка очищена
-align-mask-fit-nowhere = Нигде не совмещать
+align-mask-fit-nowhere = Нигде
 align-mask-fit-nowhere-hint = Пометить всю сетку — совмещение не даст эффекта
-align-mask-fit-nowhere-report = Вся сетка помечена — совмещение не даст эффекта
+align-mask-fit-nowhere-report =
+    Вся сетка помечена
+    совмещение не даст эффекта
 align-mask-fit-nowhere-report-one = { $name }: весь скан исключён из совмещения
-align-mask-invert = Инвертировать пометки
+align-mask-invert = Обратить
 align-mask-invert-hint = Пометить непомеченные области и наоборот
 align-mask-invert-report = Пометки инвертированы
 align-mask-invert-report-one = { $name }: разметка инвертирована
-align-mask-automatic = Автопометка
+align-mask-automatic = Авто
 align-mask-automatic-hint = Совмещать только по малой области у концов стрелок
 align-mask-automatic-report = Совмещение только у концов стрелок
 align-mask-automatic-report-one = { $name }: совмещение только вокруг концов стрелок
-align-mask-automatic-empty = Совмещение по всей поверхности: область накрыла весь скан, поэтому ничего не исключено
+align-mask-automatic-empty =
+    Совмещение по всей поверхности
+    область накрыла весь скан, поэтому ничего не исключено
 
 align-status-half-dropped = Незавершённая стрелка убрана
 align-status-turned = Пара развёрнута
 align-status-cleared = Пара очищена
-align-status-click-moving = Кликните точку на скане, который должен двигаться
-align-status-click-alternate = Кликайте поочерёдно точки в одинаковых позициях на двух сетках
 align-status-two-scans = Два скана в виде — кликните по точке на каждом для пары
-align-status-no-surface = У облака точек нет поверхности для пары
-align-status-now-other = Теперь кликните соответствующее место на другом скане
+align-status-no-surface =
+    Здесь нет поверхности
+    У облака точек нет поверхности для пары
 align-status-moved = Точка сдвинута
-align-status-wrong-scan = Этот скан не из этой пары — нажмите «Очистить» и начните заново
+align-status-wrong-scan =
+    Третий скан
+    Этот скан не из этой пары — нажмите «Очистить» и начните заново
 align-status-one-scan = Один из сканов
-align-status-place-first = Сначала поставьте по точке на каждом скане
-align-status-scaled = Этот скан несёт масштабированное размещение, его нельзя сопоставить
-align-status-pose-refused = Подгонка завершена, но скан, для которого она была, уже недоступен
-align-status-worker-unavailable = Воркер совмещения остановился — перезапустите инструмент совмещения
+align-status-place-first =
+    Сначала кликните оба
+    Сначала поставьте по точке на каждом скане
+align-status-scaled =
+    Скан с масштабом
+    Этот скан несёт масштабированное размещение, его нельзя сопоставить
+align-status-pose-refused =
+    Скан недоступен
+    Подгонка завершена, но скан, для которого она была, уже недоступен
+align-status-worker-unavailable =
+    Совмещение остановилось
+    Воркер совмещения остановился — перезапустите инструмент совмещения
 align-fit-busy = Совмещение уже идёт — окно разблокируется, когда оно завершится
-align-status-measure-dropped = Измерение сброшено — цветами владеет кисть пометок
-align-status-measure-unavailable = Измерение не применено — скан изменился; снова выполните точное совмещение
-align-status-map-elsewhere = Теплокарта убрана: здесь поза может измениться — выполните точное совмещение ещё раз, чтобы вернуть её
+align-status-measure-dropped =
+    Измерение сброшено
+    цветами владеет кисть пометок
+align-status-measure-unavailable =
+    Измерение не применено
+    скан изменился; снова нажмите «Уточнить»
+align-status-map-elsewhere =
+    Теплокарта убрана
+    Теплокарта убрана: здесь поза может измениться — нажмите «Уточнить» ещё раз, чтобы вернуть её
 
 ## Align result status lines.
 
 align-status-measured = Теплокарта обновлена
 align-status-aligned-points = Совмещено по точкам
-align-status-aligned = Совмещено по точкам — выполните точное совмещение для посадки поверхностей.
+align-status-aligned =
+    Совмещено по точкам
+    нажмите «Уточнить», чтобы посадить поверхности.
 align-status-refined = Точное совмещение готово
-align-status-remeasure = { $reason } — запустите точное совмещение для повторного измерения
+align-status-remeasure =
+    { $reason }
+    нажмите «Уточнить», чтобы измерить заново
 align-status-settings-changed = Настройки сопоставления изменены
 align-status-visibility-changed = Видимость выбранного скана изменена
 align-drag-moving = Перемещение { $name } вручную
-align-drag-unrecorded = Перемещено вручную, но шаг не попал в историю — Ctrl+Z не отменит его
-align-drag-moved = Перемещение вручную: { $name }, сдвиг { $moved } мм (Ctrl+Z отменяет)
+align-drag-unrecorded =
+    Не попало в историю
+    Перемещено вручную, но шаг не попал в историю — Ctrl+Z не отменит его
+align-drag-moved =
+    Перемещение вручную: { $name }, сдвиг { $moved } мм
+    (Ctrl+Z отменяет)
 align-status-moved-hand = Перемещено вручную
-align-pair-placed = Пара { $n } поставлена
-align-roles-swapped = Двигается: { $moving }. Стоит: { $fixed }.
 align-status-scan-changed = Скан изменился
-align-status-hidden = Слой скрыт: { $name } — покажите его, чтобы совмещать по нему
-align-arrow-removed = { $n ->
-    [one] Стрелка убрана — осталась { $n } пара
-    [few] Стрелка убрана — осталось { $n } пары
-    [many] Стрелка убрана — осталось { $n } пар
-   *[other] Стрелка убрана — осталось { $n } пар
-}
+align-status-hidden =
+    Слой скрыт: { $name }
+    покажите его, чтобы совмещать по нему
 align-status-markings-changed = Пометки изменены
-align-status-place-arrow-first = Поставьте хотя бы одну стрелку перед автопометкой
+align-status-place-arrow-first =
+    Сначала поставьте стрелку
+    Поставьте хотя бы одну стрелку перед автопометкой
 
 ## Unsaved-work guards and error dialog buttons.
 
 guard-replace-title = Идёт редактирование
-guard-replace-headline-session = На слое { $layer } активна сессия редактирования.
-guard-replace-headline-one = 1 изменённый слой с несохранёнными изменениями.
-guard-replace-headline-many = Слоёв с несохранёнными изменениями: { $count }.
-guard-replace-detail = Открытие сцены закрывает сессию и отбрасывает несохранённые правки.
+guard-replace-headline-session = Не сохранено: { $layer }
+guard-replace-headline-one = 1 слой не сохранён
+guard-replace-headline-many = Не сохранено слоёв: { $count }
+guard-replace-detail =
+    Правки будут потеряны.
+    Открытие сцены закрывает сессию и отбрасывает несохранённые правки.
 guard-replace-destructive = Отбросить и открыть
-guard-remove-headline = На слое { $layer } есть несохранённые изменения.
-guard-remove-detail = Удаление слоя отбрасывает его несохранённые правки.
+guard-remove-headline = Не сохранено: { $layer }
+guard-remove-detail =
+    Правки слоя пропадут.
+    Удаление слоя отбрасывает его несохранённые правки.
 guard-remove-destructive = Отбросить и удалить
 guard-save = Сохранить…
 guard-cancel = Отмена
@@ -844,9 +883,9 @@ measure-cleared = Измерения очищены
 cut-lines = Линии
 section-panel-title = Сечение
 cut-mesh = Сетка
-cut-dist = Расст
+cut-dist = Расстояние
 cut-dist-hint = Расстояние: клик по двум точкам
-cut-thick = Толщ
+cut-thick = Толщина
 cut-thick-hint = Толщина стенки: клик по точке контура
 cut-close-section = Закрыть сечение
 cut-snap = Привязка
@@ -866,17 +905,17 @@ bridge-kerf = Зазор
 bridge-disc-size = Размер диска
 bridge-cancel = Отмена
 bridge-apply = Разделить мост
-bridge-err-miss = Диск мимо моста. Сдвиньте его в коннектор.
-bridge-err-tangent = Диск лишь касается поверхности. Проведите его сквозь коннектор.
-bridge-err-small = Диаметр диска { $have } мм; здесь нужно минимум { $need } мм.
-bridge-err-limit = Для реза нужен диск { $need } мм, что выше безопасного лимита { $max } мм.
-bridge-err-no-result = Разделение попытались выполнить с сохранением исходной поверхности, но пригодного результата нет. Исходная сетка сохранена.
-bridge-err-invalid-cut = Разделение попытались выполнить, но рез не прошёл проверку. Исходная сетка сохранена.
-bridge-err-invalid-side = Разделение попытались выполнить, но проверка для { $side } не прошла. Исходная сетка сохранена.
-bridge-err-gap = Разделение попытались выполнить, но запрошенный зазор не сохранён. Исходная сетка сохранена.
-bridge-err-empty = У выбранного слоя нет треугольной сетки для разделения.
-bridge-err-invalid = Настройки диска неверны. Сбросьте инструмент и попробуйте снова.
-bridge-err-unusable = Разделение не дало пригодного результата. Исходная сетка сохранена.
+bridge-err-miss = Диск мимо. Сдвиньте в коннектор.
+bridge-err-tangent = Диск лишь касается. Проведите дальше.
+bridge-err-small = Диск { $have } мм, нужно { $need }.
+bridge-err-limit = Нужен диск { $need } мм, выше лимита { $max } мм.
+bridge-err-no-result = Нет результата. Исходная сетка сохранена.
+bridge-err-invalid-cut = Рез не проверен. Сетка сохранена.
+bridge-err-invalid-side = { $side }: проверка не пройдена.
+bridge-err-gap = Зазор потерян. Сетка сохранена.
+bridge-err-empty = В слое нет треугольников.
+bridge-err-invalid = Неверный диск. Сбросьте инструмент.
+bridge-err-unusable = Результат негоден. Сетка сохранена.
 
 align-session-canceled = Сопоставление отменено — все сканы вернулись на место (Ctrl+Z вернёт обратно)
 align-session-closed = Сопоставление закрыто
@@ -892,13 +931,13 @@ scene-positions-reset = Позиции слоёв сброшены (Ctrl+Z от�
 ## Settings panel, bridge split, render error, tint.
 
 settings-header = Настройки
-settings-section-files = Файлы и экспорт
+settings-section-more = Ещё
 settings-remember-export = Запоминать папку экспорта
 settings-remember-export-hint = Использовать ту же папку после перезапуска OccluView
-settings-section-scene = Вид и навигация
-settings-frame-on-open = Вписывать сцену при открытии
+settings-section-scene = Навигация
+settings-frame-on-open = Вписывать при открытии
 settings-frame-on-open-hint = Возвращать камеру к домашнему виду, когда новый файл заменяет сцену
-settings-double-click = Двойной клик перецентрирует вид
+settings-double-click = Двойной клик центрирует
 settings-double-click-hint = Двойной клик возвращает камеру к выбранной точке
 settings-orbit = Скорость вращения
 settings-orbit-hint = Как быстро вид вращается при перетаскивании правой кнопкой
@@ -911,20 +950,17 @@ settings-background = Фон
 settings-bg-gray = Серый
 settings-bg-white = Белый
 settings-bg-dark = Тёмный
-settings-ghost = Призрак отрезанной стороны
+settings-ghost = Срез полупрозрачным
 settings-ghost-hint = В сечении показывать удалённую сторону полупрозрачным призраком
-settings-measurements = Измерения
-settings-section-appearance = Внешний вид
+settings-measurements = Единицы
 settings-theme = Тема
 settings-theme-light = Светлая
 settings-theme-dark = Тёмная
 settings-scale = Масштаб интерфейса
 settings-scale-hint = Масштабирует все элементы; 1,0 оставляет системный масштаб
-settings-section-mesh = Редактирование сетки
 settings-remember-brush = Запоминать кисть скульптинга
 settings-remember-brush-hint = Хранить ползунки размера и силы между сессиями
-settings-section-updates = Обновления
-settings-check-auto = Проверять при запуске
+settings-check-auto = Проверять обновления при запуске
 settings-check-now = Проверить
 settings-check-disabled-hint = Проверка обновлений отключена окружением
 settings-check-busy-hint = Проверка обновления уже идёт
@@ -935,9 +971,9 @@ settings-update-skipped = Версия пропущена
 settings-update-failed = Не удалось проверить
 settings-save-error = Не удалось сохранить настройки. Повторная попытка…
 settings-save-error-hint = Файл настроек сейчас недоступен
-settings-shortcuts = Горячие клавиши
+settings-shortcuts = Клавиши
 settings-shortcuts-hint = Справка по клавиатуре и мыши (F1)
-settings-about = Об OccluView
+settings-about = О программе
 
 bridge-busy = Сначала завершите или отмените разделение моста
 bridge-active = Разделение моста уже активно
@@ -994,24 +1030,54 @@ gpu-failed-summary = Драйвер видеокарты сообщил о пр�
 align-job-align = Сопоставление…
 align-job-refine = Уточнение…
 align-job-measure = Измерение…
-align-markings-dropped = Пометки сброшены — поверхность скана изменилась после закраски
+align-markings-dropped =
+    Пометки сброшены
+    поверхность скана изменилась после закраски
 
 ## Worker-built align failures.
 
-align-fail-no-surface-fixed = У неподвижного скана нет пригодной поверхности
-align-fail-no-surface-moving = У подвижного скана нет пригодной поверхности
-align-fail-recolor = Измерение сброшено до окраски
-align-fail-unobservable = Поверхность недостаточно наблюдаема для надёжной теплокарты
-align-fail-unvalidated = Точное совмещение не запустилось — сканы слишком большие или проверка заняла слишком много времени
-align-fail-incomplete = Точное совмещение не завершилось. Запустите его снова.
-align-reject-toofew = Поставьте больше пар стрелок или приблизьте сканы
-align-reject-toomany = Используйте не более 128 пар стрелок
-align-reject-unpaired = Завершите обе стороны каждой пары стрелок
-align-reject-degenerate-plain = Разнесите точки сопоставления по поверхности
-align-reject-unit = Сканы используют разные единицы измерения
-align-reject-apart = Проверьте пары стрелок и приблизьте сканы
-align-reject-inconsistent = Стрелки не согласуются — проверьте, что каждая соединяет одну и ту же точку на обоих сканах
-align-reject-nonfinite = Выбранная точка или поверхность недействительны
+align-fail-no-surface-fixed =
+    Неподвижный: нет поверхности
+    У неподвижного скана нет пригодной поверхности
+align-fail-no-surface-moving =
+    Подвижный: нет поверхности
+    У подвижного скана нет пригодной поверхности
+align-fail-recolor =
+    Теплокарта отброшена
+    Измерение сброшено до окраски
+align-fail-unobservable =
+    Теплокарта ненадёжна
+    Поверхность недостаточно наблюдаема для надёжной теплокарты
+align-fail-unvalidated =
+    Сканы слишком большие
+    Точное совмещение не запустилось — сканы слишком большие или проверка заняла слишком много времени
+align-fail-incomplete =
+    Уточнение не закончено
+    Точное совмещение не завершилось. Запустите его снова.
+align-reject-toofew =
+    Мало стрелок
+    Поставьте больше пар стрелок или приблизьте сканы
+align-reject-toomany =
+    Слишком много стрелок
+    Используйте не более 128 пар стрелок
+align-reject-unpaired =
+    Завершите каждую стрелку
+    Завершите обе стороны каждой пары стрелок
+align-reject-degenerate-plain =
+    Разнесите точки шире
+    Разнесите точки сопоставления по поверхности
+align-reject-unit =
+    Разные единицы
+    Сканы используют разные единицы измерения
+align-reject-apart =
+    Сканы слишком далеко
+    Проверьте пары стрелок и приблизьте сканы
+align-reject-inconsistent =
+    Стрелки не согласуются
+    Стрелки не согласуются — проверьте, что каждая соединяет одну и ту же точку на обоих сканах
+align-reject-nonfinite =
+    Неверная точка
+    Выбранная точка или поверхность недействительны
 align-status-stepped = Прошлись по истории
 align-status-moving-hand = Двигаем вручную
 
@@ -1107,19 +1173,20 @@ workspace-two-views = Два вида
 workspace-fullscreen = Показать только эту сцену
 workspace-divider = Ширина сцен
 workspace-drop-title = Выберите сцену
-workspace-drop-description = Куда добавить эти файлы?
 workspace-cancel = Отмена
 workspace-close = Закрыть сцену
 workspace-close-title = Несохранённые изменения
-workspace-close-question = Сохранить изменения в { $scenes } перед закрытием?
-workspace-close-detail = Перед сохранением дождитесь завершения текущих правок. При отказе от сохранения изменения будут потеряны.
+workspace-close-question = Сохранить изменения в { $scenes }?
+workspace-close-detail =
+    Без сохранения правки пропадут.
+    Перед сохранением дождитесь завершения текущих правок. При отказе от сохранения изменения будут потеряны.
 workspace-discard-close = Закрыть без сохранения
 workspace-two-scene-limit = В рабочей области можно открыть две сцены.
 layers-row-drag-hint = Нажмите, чтобы сфокусировать слой; перетащите его в другую сцену
 workspace-layer-move-new-scene = Перенести слой в новую сцену
 workspace-layer-move-scene = Перенести слой в { $scene }
 
-help-workspace-switch = Переключить активную сцену
+help-workspace-switch = Сменить сцену
 help-workspace-drag = Перенести слой в другую сцену или создать сцену у левого или правого края
 help-workspace-divider = Изменить ширину сцен; Home возвращает равную ширину
 
@@ -1133,9 +1200,16 @@ workspace-close-dialog = Сначала закройте открытый диа
 workspace-import-cancelled = Ожидающие загрузки отменены: их сцена закрыта.
 
 ## Align fit outcome messages.
-align-fit-outdated = Сканы изменились, пока шло сопоставление — запустите его ещё раз
-align-fit-unsure = Совмещение неуверенное — проверьте его по теплокарте
-align-input-nonfinite = Недопустимое число: { $field }, позиция { $index }.
+align-fit-outdated =
+    Сканы изменились
+    Сканы изменились, пока шло сопоставление
+    запустите его ещё раз
+align-fit-unsure =
+    Совмещение неуверенное
+    проверьте его по теплокарте
+align-input-nonfinite =
+    Неверное значение
+    Недопустимое число: { $field }, позиция { $index }.
 
 layer-units-unverified = Единицы не подтверждены
 layer-units-use-mm = Подтвердить миллиметры (сохранить масштаб)
