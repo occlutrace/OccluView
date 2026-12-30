@@ -242,12 +242,13 @@ fn show_error_details(
         return;
     }
     let mut details = details_text.to_owned();
+    let budget = (ctx.content_rect().height() - ERROR_DETAILS_HEIGHT_RESERVE)
+        .clamp(ERROR_DETAILS_MIN_HEIGHT, ERROR_DETAILS_MAX_HEIGHT);
     egui::ScrollArea::vertical()
         .id_salt("error-details")
-        .max_height(
-            (ctx.content_rect().height() - ERROR_DETAILS_HEIGHT_RESERVE)
-                .clamp(ERROR_DETAILS_MIN_HEIGHT, ERROR_DETAILS_MAX_HEIGHT),
-        )
+        .max_height(budget)
+        // The window remembers its folded height; without this it never grows.
+        .min_scrolled_height(budget)
         .show(ui, |ui| {
             let response = ui.add(
                 egui::TextEdit::multiline(&mut details)
