@@ -5,18 +5,20 @@
     clippy::cast_sign_loss,
     clippy::cast_possible_wrap,
     clippy::cast_precision_loss,
-    reason = "OBJ indices are i64 and color channels parse as i32 or f32"
+    reason = "OBJ indices are i64 and are range-checked before narrowing"
 )]
 
 use glam::Vec3;
 
 use occluview_core::MeshBuilder;
 
+use super::color::ColorChannels;
 use crate::error::FormatError;
 use crate::support::polygon::triangulate;
 
 pub(super) fn vertex_line<'a, I>(
     tokens: &mut I,
+    channels: &mut ColorChannels,
     offset: usize,
     raw: &str,
 ) -> Result<(Vec3, Option<[u8; 4]>), FormatError>
@@ -33,9 +35,9 @@ where
     let cb = tokens.next();
     let color = match (cr, cg, cb) {
         (Some(rk), Some(gk), Some(bk)) => {
-            let r = parse_color_channel(rk, offset, raw)?;
-            let g = parse_color_channel(gk, offset, raw)?;
-            let b = parse_color_channel(bk, offset, raw)?;
+            let r = color_channel(channels, rk, offset)?;
+            let g = color_channel(channels, gk, offset)?;
+            let b = color_channel(channels, bk, offset)?;
             Some([r, g, b, 255])
         }
         _ => None,
@@ -231,16 +233,12 @@ where
     crate::finite_coordinate(value, "OBJ", offset)
 }
 
-fn parse_color_channel(s: &str, offset: usize, _raw: &str) -> Result<u8, FormatError> {
-    // An integer clamps to `0..=255`; a finite float clamps to `0..=1` and rounds to `0..=255`.
-    if let Ok(v) = s.parse::<i32>() {
-        return Ok(v.clamp(0, 255) as u8);
-    }
-    if let Ok(f) = s.parse::<f32>() {
-        let f = crate::finite_coordinate(f, "OBJ", offset)?;
-        return Ok((f.clamp(0.0, 1.0) * 255.0).round() as u8);
-    }
-    Err(FormatError::Malformed {
+fn color_channel(
+    channels: &mut ColorChannels,
+    token: &str,
+    offset: usize,
+) -> Result<u8, FormatError> {
+    channels.read(token).ok_or_else(|| FormatError::Malformed {
         format: "OBJ",
         offset,
         reason: "bad color channel".to_string(),

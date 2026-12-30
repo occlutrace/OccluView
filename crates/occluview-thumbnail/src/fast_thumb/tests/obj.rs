@@ -75,6 +75,26 @@ fn obj_point_cloud_fast_path_skips_non_finite_positions() {
 }
 
 #[test]
+fn integer_colors_match_the_full_reader() {
+    for (rows, expected) in [
+        (
+            "v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\n",
+            [255, 0, 0, 255],
+        ),
+        (
+            "v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 9\n",
+            [1, 0, 0, 255],
+        ),
+    ] {
+        let text = format!("{rows}f 1 2 3\n");
+        let fast = fast_obj_thumbnail_mesh(text.as_bytes()).expect("fast OBJ");
+        let full = occluview_formats::obj::read(text.as_bytes()).expect("full OBJ");
+        assert_eq!(fast.vertices()[0].color, expected);
+        assert_eq!(full.vertices()[0].color, expected);
+    }
+}
+
+#[test]
 fn fast_obj_refuses_non_finite_vertex_color_channels() {
     for channel in ["nan", "inf"] {
         let text = format!("v 0 0 0 {channel} 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");

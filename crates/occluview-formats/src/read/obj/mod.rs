@@ -6,6 +6,9 @@ use occluview_core::{Mesh, MeshBuilder};
 
 use crate::error::FormatError;
 
+use color::ColorChannels;
+
+pub mod color;
 mod parse;
 
 /// Read an OBJ.
@@ -90,14 +93,10 @@ pub(crate) fn read_admitted(
         reason: "file is not valid UTF-8".to_string(),
     })?;
 
-    let mut parser = ObjParser::new(bytes.len());
-
-    let bom_len = text.len() - text.trim_start_matches('\u{feff}').len();
-    let mut cursor = bom_len;
-    for line in text.trim_start_matches('\u{feff}').split_inclusive('\n') {
-        let line_offset = cursor;
-        cursor += line.len();
-        parser.parse_line(line, line_offset)?;
+    let mut parser = parse_text(text, ColorChannels::default())?;
+    if let Some(colors) = parser.color_channels.second_pass() {
+        drop(parser);
+        parser = parse_text(text, colors)?;
     }
 
     shading
@@ -105,10 +104,23 @@ pub(crate) fn read_admitted(
         .map_err(FormatError::Core)
 }
 
+fn parse_text(text: &str, colors: ColorChannels) -> Result<ObjParser<'_>, FormatError> {
+    let mut parser = ObjParser::new(text.len(), colors);
+    let bom_len = text.len() - text.trim_start_matches('\u{feff}').len();
+    let mut cursor = bom_len;
+    for line in text.trim_start_matches('\u{feff}').split_inclusive('\n') {
+        let line_offset = cursor;
+        cursor += line.len();
+        parser.parse_line(line, line_offset)?;
+    }
+    Ok(parser)
+}
+
 struct ObjParser<'a> {
     positions: Vec<Vec3>,
     normals: Vec<Vec3>,
     colors: Vec<[u8; 4]>,
+    color_channels: ColorChannels,
     texcoords: Vec<[f32; 2]>,
     builder: MeshBuilder,
     has_faces: bool,
@@ -132,11 +144,12 @@ impl<'a> FaceMaterial<'a> {
 }
 
 impl<'a> ObjParser<'a> {
-    fn new(input_len: usize) -> Self {
+    fn new(input_len: usize, color_channels: ColorChannels) -> Self {
         Self {
             positions: Vec::new(),
             normals: Vec::new(),
             colors: Vec::new(),
+            color_channels,
             texcoords: Vec::new(),
             builder: MeshBuilder::new().with_name("OBJ").from_input_of(input_len),
             has_faces: false,
@@ -157,7 +170,8 @@ impl<'a> ObjParser<'a> {
 
         match tag {
             "v" => {
-                let (pos, color) = parse::vertex_line(&mut tokens, line_offset, line)?;
+                let (pos, color) =
+                    parse::vertex_line(&mut tokens, &mut self.color_channels, line_offset, line)?;
                 self.positions.push(pos);
                 if let Some(c) = color {
                     self.colors.push(c);

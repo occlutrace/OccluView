@@ -73,17 +73,6 @@ pub fn try_read_fast_thumbnail_mesh_from_file(path: &Path) -> Option<Mesh> {
     try_read_fast_thumbnail_mesh_from_file_with_limit(path, MAX_IMPORT_BYTES)
 }
 
-fn parse_color_channel(token: &str) -> Option<u8> {
-    if let Ok(value) = token.parse::<i32>() {
-        return Some(value.clamp(0, 255) as u8);
-    }
-    let value = token.parse::<f32>().ok()?;
-    if !value.is_finite() {
-        return None;
-    }
-    Some((value.clamp(0.0, 1.0) * 255.0).round() as u8)
-}
-
 fn push_finite_point(builder: &mut MeshBuilder, vertex: Vertex) {
     if vertex.position.iter().all(|value| value.is_finite()) {
         builder.push_vertex(vertex);

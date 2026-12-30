@@ -62,11 +62,11 @@ fn bakes_an_atlas_into_vertex_colour_and_reports_the_colour_it_replaces() {
     let text = str::from_utf8(&bytes).expect("obj text");
     // The white atlas samples to white on every vertex.
     assert!(
-        text.contains("v 0 0 0 255 255 255"),
+        text.contains("v 0 0 0 1.000000 1.000000 1.000000"),
         "the baked colour goes on the vertex:\n{text}"
     );
     assert!(
-        !text.contains("210 180 120"),
+        !text.contains("0.823529"),
         "the replaced colour is not written as well:\n{text}"
     );
     // No image travels, so `vt` would reference nothing.
@@ -95,7 +95,7 @@ fn keeps_vertex_colours_when_there_is_no_atlas() {
         written.warnings
     );
     let text = str::from_utf8(&bytes).expect("obj text");
-    assert!(text.contains("v 0 0 0 210 180 120"));
+    assert!(text.contains("v 0 0 0 0.823529 0.705882 0.470588"));
 }
 
 #[test]
@@ -312,7 +312,7 @@ fn obj_reports_vertex_alpha_it_cannot_write() {
     );
     let text = str::from_utf8(&bytes).expect("obj text");
     assert!(
-        text.contains("v 0 0 0 10 20 30\n"),
+        text.contains("v 0 0 0 0.039216 0.078431 0.117647\n"),
         "only RGB is written:\n{text}"
     );
 }
@@ -337,7 +337,7 @@ fn obj_omits_vertex_colors_when_the_options_exclude_them() {
         "vertices carry positions only:\n{text}"
     );
     assert!(
-        !text.contains("210 180 120"),
+        !text.contains("0.823529"),
         "the excluded colors are not written:\n{text}"
     );
 }
@@ -357,11 +357,11 @@ fn obj_with_the_texture_option_off_keeps_stored_colors_and_coordinates() {
     );
     let text = str::from_utf8(&bytes).expect("obj text");
     assert!(
-        text.contains("v 0 0 0 210 180 120"),
+        text.contains("v 0 0 0 0.823529 0.705882 0.470588"),
         "the stored color is kept:\n{text}"
     );
     assert!(
-        !text.contains("255 255 255"),
+        !text.contains("1.000000"),
         "the atlas is not baked:\n{text}"
     );
     assert!(text.contains("vt 0 1"), "coordinates are written:\n{text}");
@@ -369,4 +369,24 @@ fn obj_with_the_texture_option_off_keeps_stored_colors_and_coordinates() {
         text.contains("f 1/1/1 2/2/2 3/3/3"),
         "faces reference both:\n{text}"
     );
+}
+
+#[test]
+fn every_color_value_survives_a_round_trip() {
+    let vertices = (0..=u8::MAX)
+        .map(|value| Vertex::at(glam::Vec3::Z).with_color([value, 255 - value, value / 2, 255]))
+        .collect();
+    let mesh = Mesh::point_cloud(None, vertices);
+    let mut bytes = Vec::new();
+    crate::write::write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    )
+    .expect("write obj");
+    let restored = crate::obj::read(&bytes).expect("read obj");
+    for (actual, expected) in restored.vertices().iter().zip(mesh.vertices()) {
+        assert_eq!(actual.color, expected.color);
+    }
 }

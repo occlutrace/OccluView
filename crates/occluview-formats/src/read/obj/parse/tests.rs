@@ -93,6 +93,23 @@ fn vertex_colors_via_float_0_to_1() {
 }
 
 #[test]
+fn integer_zeros_and_ones_are_unit_colors() {
+    let m = read_obj("v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0.5 1 0\nf 1 2 3\n");
+    assert_eq!(m.vertices()[0].color, [255, 0, 0, 255]);
+    assert_eq!(m.vertices()[1].color, [0, 255, 0, 255]);
+    assert_eq!(m.vertices()[2].color, [128, 255, 0, 255]);
+}
+
+#[test]
+fn byte_colors_written_by_older_versions_keep_their_values() {
+    // The near-black vertices come first; the byte range shows only on the last one.
+    let m = read_obj("v 0 0 0 1 0 1\nv 1 0 0 0 0 0\nv 0 1 0 210 180 2\nf 1 2 3\n");
+    assert_eq!(m.vertices()[0].color, [1, 0, 1, 255]);
+    assert_eq!(m.vertices()[1].color, [0, 0, 0, 255]);
+    assert_eq!(m.vertices()[2].color, [210, 180, 2, 255]);
+}
+
+#[test]
 fn quad_fan_triangulates() {
     let m = read_obj("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n");
     assert_eq!(m.triangle_count(), 2);
