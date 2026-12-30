@@ -2,7 +2,7 @@
 
 use eframe::egui;
 
-use super::{SettingsAction, keep_focused_visible};
+use super::{ROW_HEIGHT, SettingsAction};
 use crate::desktop::update_notice::{UpdateCheckStatus, update_failure_text};
 use crate::i18n::LocaleManager;
 use crate::i18n::message_id;
@@ -14,44 +14,51 @@ pub(super) fn update_row(
     locale: &LocaleManager,
     action: &mut Option<SettingsAction>,
 ) {
+    let enabled = !matches!(
+        status,
+        UpdateCheckStatus::Disabled | UpdateCheckStatus::Checking
+    );
+    let available = ui.available_width().max(1.0);
+    let mut clicked = false;
     ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), super::ROW_HEIGHT),
+        egui::vec2(available, ROW_HEIGHT),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            let enabled = !matches!(
-                status,
-                UpdateCheckStatus::Disabled | UpdateCheckStatus::Checking
-            );
-            let check = ui
-                .add_enabled(
-                    enabled,
-                    egui::Button::new(locale.tr(message_id!("settings-check-now"))),
-                )
-                .on_disabled_hover_text(match status {
-                    UpdateCheckStatus::Disabled => {
-                        locale.tr(message_id!("settings-check-disabled-hint"))
-                    }
-                    _ => locale.tr(message_id!("settings-check-busy-hint")),
-                });
-            keep_focused_visible(ui, &check);
-            if check.clicked() {
-                *action = Some(SettingsAction::CheckForUpdates);
-            }
-            ui.add_space(metrics::SPACE_XS);
             let (text, color, detail) =
                 update_status_text(status, locale, theme::ThemeTokens::from_ui(ui));
             if !text.is_empty() {
-                let response = ui.label(
-                    egui::RichText::new(text)
-                        .size(metrics::FONT_CAPTION_PX)
-                        .color(color),
+                let response = ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(text)
+                            .size(metrics::WINDOW_SECONDARY_PX)
+                            .color(color),
+                    )
+                    .wrap(),
                 );
                 if let Some(detail) = detail {
                     response.on_hover_text(detail);
                 }
             }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let label = locale.tr(message_id!("settings-check-now"));
+                let button = theme::quiet_button(ui, &label, enabled);
+                let button = if enabled {
+                    button
+                } else {
+                    button.on_disabled_hover_text(match status {
+                        UpdateCheckStatus::Disabled => {
+                            locale.tr(message_id!("settings-check-disabled-hint"))
+                        }
+                        _ => locale.tr(message_id!("settings-check-busy-hint")),
+                    })
+                };
+                clicked = button.clicked();
+            });
         },
     );
+    if clicked {
+        *action = Some(SettingsAction::CheckForUpdates);
+    }
 }
 
 fn update_status_text(

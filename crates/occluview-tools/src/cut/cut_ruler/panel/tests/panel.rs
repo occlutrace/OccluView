@@ -67,7 +67,7 @@ fn run_panel_frame(
             magnet: false,
             texture: None,
             section: None,
-            color_for: |_id: SceneMeshId| theme::ThemeTokens::from_context(ctx).text(),
+            color_for: |_id: SceneMeshId| ThemeTokens::from_context(ctx).text(),
         };
         let cam = flat_cam();
         captured = Some(show_section_panel_with_basis(SectionPanelInput {
@@ -319,7 +319,7 @@ fn focused_close_button_paints_an_accent_focus_ring() {
     );
     output.textures_delta.clear();
 
-    let accent = theme::ThemeTokens::from_context(&ctx).accent();
+    let accent = ThemeTokens::from_context(&ctx).accent();
     assert!(
         output.shapes.iter().any(|clipped| match &clipped.shape {
             egui::Shape::Rect(rect) => {

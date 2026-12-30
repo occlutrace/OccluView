@@ -14,33 +14,24 @@ use crate::cut::section_view::{SectionPanelContent, SectionViewFrame};
 use crate::i18n::LocaleManager;
 use crate::ui::theme::metrics;
 
-/// Click positions tested across the section header row, in points.
-const HEADER_SCAN_STEP_PX: f32 = 8.0;
-/// Number of header positions tried before giving up on the Mesh control.
-const HEADER_SCAN_STEPS: u16 = 16;
-
 fn select_mesh_section(app: &mut OccluViewApp, ctx: &egui::Context, viewport: egui::Rect) {
     let panel = crate::cut::cut_ruler::section_panel_rect(viewport).expect("panel fits");
-    let image = crate::cut::cut_ruler::section_image_rect_for(viewport).expect("panel image fits");
-    let header_top = panel.top() + metrics::SPACE_S;
-    let y = f32::midpoint(header_top, image.top());
+    let row_top = panel.top() + metrics::WINDOW_TITLE_BAND_PX + metrics::WINDOW_PADDING_PX;
+    let y = f32::midpoint(row_top, row_top + metrics::WINDOW_CONTROL_HEIGHT_PX);
     let unit = app.persistence.settings.unit_display;
-    let start = panel.left() + metrics::SPACE_S;
-    for step in 0..HEADER_SCAN_STEPS {
-        let x = start + f32::from(step) * HEADER_SCAN_STEP_PX;
-        if x > panel.right() - 70.0 {
-            break;
-        }
-        click_section_panel(app, ctx, viewport, egui::pos2(x, y), unit);
-        if app.workspace.scenes[0]
-            .tools
-            .bridge_split_section
-            .wants_offscreen_slice()
-        {
-            return;
-        }
+    let gap = metrics::WINDOW_ROW_GAP_PX;
+    let content_width = panel.width() - metrics::WINDOW_PADDING_PX * 2.0;
+    let cell_width = (content_width - gap) * 0.5;
+    let mesh_center =
+        panel.left() + metrics::WINDOW_PADDING_PX + cell_width + gap + cell_width * 0.5;
+    click_section_panel(app, ctx, viewport, egui::pos2(mesh_center, y), unit);
+    if !app.workspace.scenes[0]
+        .tools
+        .bridge_split_section
+        .wants_offscreen_slice()
+    {
+        panic!("the section panel did not switch to Mesh mode");
     }
-    panic!("the section panel did not switch to Mesh mode");
 }
 
 fn click_section_panel(

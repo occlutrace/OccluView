@@ -7,9 +7,8 @@ use crate::i18n::message_id;
 use crate::measure::overlay::ruler_line_angle_key;
 use crate::measure::tool::MeasureMode;
 use crate::settings::RulerLineAngle;
-use crate::ui::chip::{ChipState, chip};
 use crate::ui::icons::AppIcon;
-use crate::ui::theme;
+use crate::ui::theme::{self, Segment, ThemeTokens, TitleBar, metrics};
 
 use super::SceneContext;
 
@@ -18,29 +17,11 @@ const STRIP_ID: &str = "ruler-options-strip";
 /// Gap between the ruler options strip and viewport chrome in points.
 const STRIP_GAP_PX: f32 = 10.0;
 
-/// Initial width of the ruler options strip in points.
-const STRIP_FIRST_WIDTH_PX: f32 = 420.0;
+/// Minimum width of the ruler options strip in points.
+const STRIP_MIN_WIDTH_PX: f32 = 180.0;
 
-/// Horizontal chip padding used by the ruler options strip in points.
-const CHIP_PADDING_PX: f32 = 22.0;
-
-/// Width the glyph adds in a chip, as `ui::chip::chip` draws it.
-const CHIP_GLYPH_PX: f32 = 20.0;
-
-/// Font size of ruler option labels and notes in points.
-const STRIP_LABEL_FONT_SIZE: f32 = 11.5;
-/// Height of the divider in the ruler options strip in points.
-const STRIP_DIVIDER_HEIGHT: f32 = 18.0;
-/// Font size of the Shift keycap in points.
-const KEYCAP_FONT_SIZE: f32 = 10.5;
-/// Horizontal padding of the Shift keycap in points.
-const KEYCAP_PADDING_X: f32 = 10.0;
-/// Corner radius of the Shift keycap in points.
-const KEYCAP_RADIUS: f32 = 3.0;
-/// Fill opacity of the held Shift keycap.
-const KEYCAP_HELD_FILL_OPACITY: f32 = 0.16;
-/// Border opacity of the Shift keycap.
-const KEYCAP_BORDER_OPACITY: f32 = 0.6;
+/// Body padding of the ruler options strip, in points.
+const STRIP_PADDING_PX: i8 = 10;
 
 impl SceneContext<'_> {
     /// The live choice: the setting, or its opposite while Shift is held.
@@ -61,66 +42,66 @@ impl SceneContext<'_> {
         }
         let live = self.ruler_line_angle(ctx);
         let id = egui::Id::new((STRIP_ID, self.scene_key));
-        let width = ctx
-            .memory(|memory| memory.area_rect(id))
-            .map_or(STRIP_FIRST_WIDTH_PX, |rect| rect.width());
-        let origin = self.ruler_options_origin(ctx, viewport_rect, width);
         let locale = &self.ui.locale;
         let title = locale.tr(message_id!("measure-line-angle"));
         let hint = locale.tr(message_id!("measure-line-angle-hint"));
         let shift_note = locale.tr(message_id!("measure-line-angle-shift"));
+        let close_label = locale.tr(message_id!("help-close"));
+        let tooltip = format!("{hint}\n{shift_note}");
+        let labels: Vec<String> = RulerLineAngle::OPTIONS
+            .iter()
+            .map(|option| locale.tr(ruler_line_angle_key(*option)))
+            .collect();
+        let width = ruler_strip_width(ctx, &title, &labels, viewport_rect.width());
+        let origin = self.ruler_options_origin(ctx, viewport_rect, width);
         let mut chosen = None;
+        let mut closed = false;
         egui::Area::new(id)
             .order(egui::Order::Foreground)
             .fixed_pos(origin)
             .constrain_to(viewport_rect)
             .show(ctx, |ui| {
-                theme::overlay_frame(theme::ThemeTokens::from_ui(ui)).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = theme::metrics::SPACE_S;
-                        ui.label(
-                            egui::RichText::new(&title)
-                                .size(theme::metrics::FONT_LABEL_PX)
-                                .color(theme::ThemeTokens::from_context(ctx).text_muted()),
-                        )
-                        .on_hover_text(&hint);
-                        for option in RulerLineAngle::OPTIONS {
-                            let label = locale.tr(ruler_line_angle_key(option));
-                            let icon = match option {
-                                RulerLineAngle::Free => AppIcon::AngleFree,
-                                RulerLineAngle::Perpendicular => AppIcon::AngleRight,
-                            };
-                            let text_width = ui
-                                .painter()
-                                .layout_no_wrap(
-                                    label.clone(),
-                                    egui::FontId::proportional(STRIP_LABEL_FONT_SIZE),
-                                    theme::ThemeTokens::from_context(ctx).text(),
-                                )
-                                .rect
-                                .width();
-                            let response = chip(
-                                ui,
-                                text_width + CHIP_GLYPH_PX + CHIP_PADDING_PX,
-                                Some(icon),
-                                &label,
-                                ChipState::new(true, live == option),
-                            )
-                            .on_hover_text(&hint);
-                            if response.clicked() {
-                                chosen = Some(option);
+                let tokens = ThemeTokens::from_ui(ui);
+                theme::window_frame(tokens).show(ui, |ui| {
+                    ui.set_width(width);
+                    let bar = TitleBar {
+                        title: &title,
+                        icon: None,
+                        close_label: &close_label,
+                        close_enabled: true,
+                        drag: None,
+                        tooltip: Some(&tooltip),
+                    };
+                    closed = theme::title_bar(ui, bar);
+                    egui::Frame::NONE
+                        .inner_margin(egui::Margin::same(STRIP_PADDING_PX))
+                        .show(ui, |ui| {
+                            theme::style_window_body(ui, tokens);
+                            let segments: Vec<Segment<'_>> = RulerLineAngle::OPTIONS
+                                .iter()
+                                .enumerate()
+                                .map(|(index, option)| Segment {
+                                    icon: Some(match option {
+                                        RulerLineAngle::Free => AppIcon::AngleFree,
+                                        RulerLineAngle::Perpendicular => AppIcon::AngleRight,
+                                    }),
+                                    label: &labels[index],
+                                    tooltip: Some(&hint),
+                                    enabled: true,
+                                    active: live == *option,
+                                })
+                                .collect();
+                            if let Some(index) = theme::segmented(ui, &segments) {
+                                chosen = RulerLineAngle::OPTIONS.get(index).copied();
                             }
-                        }
-                        theme::vertical_divider(ui, STRIP_DIVIDER_HEIGHT);
-                        shift_keycap(ui, live != self.persistence.settings.ruler_line_angle);
-                        ui.label(
-                            egui::RichText::new(&shift_note)
-                                .size(STRIP_LABEL_FONT_SIZE)
-                                .color(theme::ThemeTokens::from_context(ctx).text_weak()),
-                        );
-                    });
+                        });
                 });
             });
+        if closed {
+            self.tools.measure.disarm();
+            ctx.request_repaint();
+            return;
+        }
         if let Some(option) = chosen {
             if self.persistence.settings.ruler_line_angle != option {
                 self.persistence.settings.ruler_line_angle = option;
@@ -153,6 +134,53 @@ impl SceneContext<'_> {
     }
 }
 
+fn ruler_strip_width(
+    ctx: &egui::Context,
+    title: &str,
+    labels: &[String],
+    viewport_width: f32,
+) -> f32 {
+    let title_width = ctx.fonts_mut(|fonts| {
+        fonts
+            .layout_no_wrap(
+                title.to_owned(),
+                egui::FontId::proportional(metrics::WINDOW_TEXT_PX),
+                egui::Color32::WHITE,
+            )
+            .size()
+            .x
+    });
+    let label_width = labels
+        .iter()
+        .map(|label| {
+            ctx.fonts_mut(|fonts| {
+                fonts
+                    .layout_no_wrap(
+                        label.clone(),
+                        egui::FontId::proportional(metrics::WINDOW_TEXT_PX),
+                        egui::Color32::WHITE,
+                    )
+                    .size()
+                    .x
+            })
+        })
+        .fold(0.0_f32, f32::max);
+    let cell = label_width
+        + metrics::WINDOW_ICON_PX
+        + metrics::WINDOW_ICON_GAP_PX
+        + metrics::SEGMENT_PAD_X_PX * 2.0;
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "The ruler strip has two options, exactly representable in f32."
+    )]
+    let seg_width = cell * labels.len() as f32
+        + metrics::WINDOW_ROW_GAP_PX * (labels.len().saturating_sub(1) as f32);
+    let title_need = metrics::WINDOW_PADDING_PX + title_width + 4.0 + 25.0;
+    (seg_width.max(title_need) + metrics::WINDOW_PADDING_PX * 2.0)
+        .max(STRIP_MIN_WIDTH_PX)
+        .min((viewport_width - STRIP_GAP_PX * 2.0).max(STRIP_MIN_WIDTH_PX))
+}
+
 /// Center a strip over `viewport_rect`, right of `clear_of`, kept inside.
 fn strip_origin(
     viewport_rect: egui::Rect,
@@ -166,35 +194,6 @@ fn strip_origin(
         .min(viewport_rect.right() - STRIP_GAP_PX - width)
         .max(viewport_rect.left() + STRIP_GAP_PX);
     egui::pos2(left, top)
-}
-
-fn shift_keycap(ui: &mut egui::Ui, held: bool) {
-    let font = egui::FontId::proportional(KEYCAP_FONT_SIZE);
-    let ink = if held {
-        theme::ThemeTokens::from_ui(ui).accent()
-    } else {
-        theme::ThemeTokens::from_ui(ui).text_muted()
-    };
-    let galley = ui.painter().layout_no_wrap("Shift".to_owned(), font, ink);
-    let size = galley.size() + egui::vec2(KEYCAP_PADDING_X, theme::metrics::SPACE_XS);
-    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-    let painter = ui.painter();
-    if held {
-        painter.rect_filled(
-            rect,
-            KEYCAP_RADIUS,
-            theme::ThemeTokens::from_ui(ui)
-                .accent()
-                .gamma_multiply(KEYCAP_HELD_FILL_OPACITY),
-        );
-    }
-    painter.rect_stroke(
-        rect,
-        KEYCAP_RADIUS,
-        egui::Stroke::new(1.0_f32, ink.gamma_multiply(KEYCAP_BORDER_OPACITY)),
-        egui::StrokeKind::Middle,
-    );
-    painter.galley(rect.center() - galley.size() * 0.5, galley, ink);
 }
 
 #[cfg(test)]

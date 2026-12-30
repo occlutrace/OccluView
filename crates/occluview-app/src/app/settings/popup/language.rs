@@ -66,8 +66,8 @@ pub(super) fn language_section(
                             message_id!("settings-language-catalog-fallback"),
                             &[("tag", tag)],
                         ))
-                        .size(metrics::FONT_CAPTION_PX)
-                        .color(theme::ThemeTokens::from_ui(ui).text_muted()),
+                        .size(metrics::WINDOW_SECONDARY_PX)
+                        .color(theme::ThemeTokens::from_ui(ui).text_weak()),
                     );
                 }
             });

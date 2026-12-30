@@ -13,7 +13,7 @@ use crate::settings::{
     UI_SCALE_MAX, UI_SCALE_MIN, UnitDisplay, ViewportBackground,
 };
 use crate::ui::icons::AppIcon;
-use crate::ui::theme;
+use crate::ui::theme::{self, TitleBar};
 use crate::ui::toolbar_toggle::{ToolbarToggle, toolbar_toggle};
 
 use rows::{
@@ -27,34 +27,28 @@ mod rows;
 
 mod update;
 
-const PANEL_MARGIN: i8 = 12;
-
 /// Preferred width of the settings popup in points.
 const SETTINGS_POPUP_WIDTH: f32 = 312.0;
+/// Width inside the popup frame stroke, in points.
+const SETTINGS_POPUP_FRAME_WIDTH: f32 = SETTINGS_POPUP_WIDTH - 2.0;
 /// Width of the settings popup content in points.
-const SETTINGS_POPUP_INNER_WIDTH: f32 = 286.0;
-/// Corner radius of the settings popup frame in points.
-const SETTINGS_POPUP_CORNER_RADIUS: u8 = 6;
+const SETTINGS_POPUP_INNER_WIDTH: f32 =
+    SETTINGS_POPUP_FRAME_WIDTH - theme::metrics::WINDOW_PADDING_PX * 2.0;
 /// Fallback screen height used to size the settings scroll area in points.
 const SETTINGS_SCROLL_FALLBACK_HEIGHT: f32 = 600.0;
 /// Space reserved below the trigger for the settings scroll area in points.
 const SETTINGS_SCROLL_TRIGGER_RESERVE: f32 = 130.0;
 /// Minimum height of the settings scroll area in points.
-const SETTINGS_SCROLL_MIN_HEIGHT: f32 = 200.0;
-/// Font size of settings notes and section labels in points.
-const SETTINGS_NOTE_FONT_SIZE: f32 = 10.5;
-/// Height of the settings popup header row in points.
-const SETTINGS_HEADER_HEIGHT: f32 = 22.0;
-/// Size of the settings popup header icon in points.
-const SETTINGS_HEADER_ICON_SIZE: f32 = 17.0;
-/// Font size of the settings popup header title in points.
-const SETTINGS_HEADER_TITLE_FONT_SIZE: f32 = 14.0;
+const SETTINGS_SCROLL_MIN_HEIGHT: f32 = 120.0;
 
 /// Height of a settings checkbox row in points.
-const ROW_HEIGHT: f32 = 26.0;
+const ROW_HEIGHT: f32 = theme::metrics::WINDOW_CONTROL_HEIGHT_PX;
 
 /// Height of the settings footer buttons in points.
-const FOOTER_BUTTON_HEIGHT: f32 = 26.0;
+const FOOTER_BUTTON_HEIGHT: f32 = theme::metrics::WINDOW_CONTROL_HEIGHT_PX;
+
+/// Body padding of the settings popup, in points.
+const SETTINGS_POPUP_PADDING: i8 = 10;
 
 const SETTINGS_PANEL_ID: &str = "settings-popover-v2";
 
@@ -122,6 +116,10 @@ pub(in crate::app::settings) struct SettingsPopupInput<'a> {
 
 /// Scrollable Settings popup with a fixed width, anchored below `trigger`.
 /// Returns at most one `SettingsAction` per frame.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one window is laid out and painted in reading order"
+)]
 pub(in crate::app::settings) fn settings_popup(
     trigger: &egui::Response,
     input: SettingsPopupInput<'_>,
@@ -134,6 +132,9 @@ pub(in crate::app::settings) fn settings_popup(
         language_save_error,
     } = input;
     let theme = theme::ThemeTokens::from_context(&trigger.ctx);
+    let close_label = locale.tr(message_id!("help-close"));
+    let title = locale.tr(message_id!("settings-header"));
+    let mut close_requested = false;
     let popup = egui::Popup::from_toggle_button_response(trigger)
         .id(settings_popup_id())
         .sense(theme::SURFACE_SENSE)
@@ -143,19 +144,19 @@ pub(in crate::app::settings) fn settings_popup(
         .layout(egui::Layout::top_down_justified(egui::Align::Min))
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .width(SETTINGS_POPUP_WIDTH)
-        .frame(
-            egui::Frame::new()
-                .fill(theme.panel_fill())
-                .stroke(egui::Stroke::new(1.0_f32, theme.panel_stroke()))
-                .corner_radius(SETTINGS_POPUP_CORNER_RADIUS)
-                .shadow(theme::panel_shadow())
-                .inner_margin(egui::Margin::same(PANEL_MARGIN)),
-        )
+        .frame(theme::window_frame(theme))
         .show(|ui| {
             let mut action = None;
-            ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
-            panel_header(ui, locale);
-            ui.add_space(theme::metrics::SPACE_XS);
+            ui.set_width(SETTINGS_POPUP_FRAME_WIDTH);
+            let bar = TitleBar {
+                title: &title,
+                icon: Some(AppIcon::Settings),
+                close_label: &close_label,
+                close_enabled: true,
+                drag: None,
+                tooltip: None,
+            };
+            close_requested = theme::title_bar(ui, bar);
 
             let scroll_budget = ui
                 .ctx()
@@ -163,35 +164,47 @@ pub(in crate::app::settings) fn settings_popup(
                 .map_or(SETTINGS_SCROLL_FALLBACK_HEIGHT, |rect| {
                     rect.height() - trigger.rect.bottom() - SETTINGS_SCROLL_TRIGGER_RESERVE
                 });
-            egui::ScrollArea::vertical()
-                .animated(false)
-                .max_height(scroll_budget.max(SETTINGS_SCROLL_MIN_HEIGHT))
+            egui::Frame::NONE
+                .inner_margin(egui::Margin::same(SETTINGS_POPUP_PADDING))
                 .show(ui, |ui| {
+                    theme::style_window_body(ui, theme);
                     ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
-
-                    appearance_section(ui, settings, locale, language_save_error, &mut action);
-                    files_section(ui, settings, locale, &mut action);
-                    scene_section(ui, settings, locale, &mut action);
-                    mesh_section(ui, settings, locale, &mut action);
-                    updates_section(ui, settings, locale, update_status, &mut action);
-                });
-
-            if save_error.is_some() {
-                ui.label(
-                    egui::RichText::new(locale.tr(message_id!("settings-save-error")))
-                        .size(SETTINGS_NOTE_FONT_SIZE)
-                        .color(theme.danger()),
-                )
-                .on_hover_text(locale.tr(message_id!("settings-save-error-hint")));
-            }
-
-            footer_actions(ui, locale, &mut action);
-            action
+                    egui::ScrollArea::vertical()
+                        .animated(false)
+                        .max_height(scroll_budget.max(SETTINGS_SCROLL_MIN_HEIGHT))
+                        .show(ui, |ui| {
+                            ui.set_width(SETTINGS_POPUP_INNER_WIDTH);
+                            appearance_section(
+                                ui,
+                                settings,
+                                locale,
+                                language_save_error,
+                                &mut action,
+                            );
+                            files_section(ui, settings, locale, &mut action);
+                            scene_section(ui, settings, locale, &mut action);
+                            mesh_section(ui, settings, locale, &mut action);
+                            updates_section(ui, settings, locale, update_status, &mut action);
+                        });
+                    if save_error.is_some() {
+                        ui.label(
+                            egui::RichText::new(locale.tr(message_id!("settings-save-error")))
+                                .size(theme::metrics::WINDOW_SECONDARY_PX)
+                                .color(theme.danger()),
+                        )
+                        .on_hover_text(locale.tr(message_id!("settings-save-error-hint")));
+                    }
+                    footer_actions(ui, locale, &mut action);
+                    action
+                })
+                .inner
         });
 
     if let Some(popup) = popup {
-        let label = locale.tr(message_id!("settings-header"));
-        crate::ui::accessibility::panel(&popup.response, &label);
+        crate::ui::accessibility::panel(&popup.response, &title);
+        if close_requested {
+            egui::Popup::close_id(&trigger.ctx, settings_popup_id());
+        }
         popup.inner
     } else {
         None
@@ -246,7 +259,7 @@ fn appearance_section(
     if language_save_error.is_some() {
         ui.label(
             egui::RichText::new(locale.tr(message_id!("settings-language-save-error")))
-                .size(SETTINGS_NOTE_FONT_SIZE)
+                .size(theme::metrics::WINDOW_SECONDARY_PX)
                 .color(theme.danger()),
         );
     }
@@ -433,56 +446,20 @@ fn updates_section(
 }
 
 fn footer_actions(ui: &mut egui::Ui, locale: &LocaleManager, action: &mut Option<SettingsAction>) {
-    ui.add_space(2.0);
-    ui.separator();
-    ui.add_space(2.0);
-    let button_width = (ui.available_width() - theme::metrics::SPACE_S) * 0.5;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::metrics::SPACE_S;
-        if ui
-            .add_sized(
-                [button_width, FOOTER_BUTTON_HEIGHT],
-                egui::Button::new(locale.tr(message_id!("settings-shortcuts"))),
-            )
-            .on_hover_text(locale.tr(message_id!("settings-shortcuts-hint")))
-            .clicked()
-        {
-            *action = Some(SettingsAction::OpenShortcuts);
-        }
-        if ui
-            .add_sized(
-                [button_width, FOOTER_BUTTON_HEIGHT],
-                egui::Button::new(locale.tr(message_id!("settings-about"))),
-            )
-            .clicked()
-        {
-            *action = Some(SettingsAction::OpenAbout);
-        }
-    });
-}
-
-fn panel_header(ui: &mut egui::Ui, locale: &LocaleManager) {
+    let available = ui.available_width().max(1.0);
     ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), SETTINGS_HEADER_HEIGHT),
+        egui::vec2(available, FOOTER_BUTTON_HEIGHT),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            let (icon_rect, _) = ui.allocate_exact_size(
-                egui::vec2(SETTINGS_HEADER_ICON_SIZE, SETTINGS_HEADER_ICON_SIZE),
-                egui::Sense::hover(),
-            );
-            crate::ui::icons::paint(
-                ui.painter(),
-                icon_rect,
-                AppIcon::Settings,
-                theme::ThemeTokens::from_ui(ui).text(),
-            );
-            ui.add_space(theme::metrics::SPACE_XS);
-            ui.label(
-                egui::RichText::new(locale.tr(message_id!("settings-header")))
-                    .size(SETTINGS_HEADER_TITLE_FONT_SIZE)
-                    .strong()
-                    .color(theme::ThemeTokens::from_ui(ui).text()),
-            );
+            if theme::quiet_button(ui, &locale.tr(message_id!("settings-shortcuts")), true)
+                .on_hover_text(locale.tr(message_id!("settings-shortcuts-hint")))
+                .clicked()
+            {
+                *action = Some(SettingsAction::OpenShortcuts);
+            }
+            if theme::quiet_button(ui, &locale.tr(message_id!("settings-about")), true).clicked() {
+                *action = Some(SettingsAction::OpenAbout);
+            }
         },
     );
 }
@@ -490,16 +467,13 @@ fn panel_header(ui: &mut egui::Ui, locale: &LocaleManager) {
 fn section_label(ui: &mut egui::Ui, label: &str) {
     ui.label(
         egui::RichText::new(label)
-            .size(SETTINGS_NOTE_FONT_SIZE)
-            .strong()
-            .color(theme::ThemeTokens::from_ui(ui).text_muted()),
+            .size(theme::metrics::WINDOW_SECONDARY_PX)
+            .color(theme::ThemeTokens::from_ui(ui).text_weak()),
     );
 }
 
 fn section_rule(ui: &mut egui::Ui) {
-    ui.add_space(1.0);
-    ui.separator();
-    ui.add_space(1.0);
+    ui.add_space(theme::metrics::WINDOW_GROUP_GAP_PX * 0.5);
 }
 
 fn background_key(option: ViewportBackground) -> MessageId {

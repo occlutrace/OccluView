@@ -6,7 +6,7 @@ use eframe::egui;
 
 use crate::i18n::message_id;
 use crate::ui::icons::AppIcon;
-use crate::ui::modal_surface::show_information_modal;
+use crate::ui::modal_surface::{DialogSpec, show_dialog};
 use crate::ui::theme;
 
 use super::SceneContext;
@@ -21,7 +21,7 @@ const THIRD_PARTY_DIALOG_WIDTH: f32 = 560.0;
 /// Height of the third-party notices dialog in points.
 const THIRD_PARTY_DIALOG_HEIGHT: f32 = 420.0;
 /// Font size of the third-party notices rows in points.
-const THIRD_PARTY_ROW_FONT_SIZE: f32 = 11.0;
+const THIRD_PARTY_ROW_FONT_SIZE: f32 = 12.0;
 /// Vertical space reserved for the third-party notices header in points.
 const THIRD_PARTY_HEIGHT_RESERVE: f32 = 180.0;
 /// Minimum height of the third-party notices scroll area in points.
@@ -46,26 +46,20 @@ impl SceneContext<'_> {
         if self.ui.information_dialog != InformationDialog::ThirdPartyNotices {
             return;
         }
-        let mut close = false;
         let close_label = self.ui.locale.tr(message_id!("help-close"));
-        let modal_response = show_information_modal(
+        let title = self.ui.locale.tr(message_id!("about-licenses"));
+        let modal_response = show_dialog(
             ctx,
             egui::Id::new("occluview-third-party-notices-v2"),
             egui::vec2(THIRD_PARTY_DIALOG_WIDTH, THIRD_PARTY_DIALOG_HEIGHT),
-            &close_label,
+            DialogSpec {
+                title: &title,
+                icon: Some(AppIcon::Licenses),
+                close_label: &close_label,
+            },
             |ui| {
-                theme::dialog_header(
-                    ui,
-                    &self.ui.locale.tr(message_id!("about-licenses")),
-                    AppIcon::Licenses,
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button(&close_label).clicked() {
-                        close = true;
-                    }
-                });
                 let lines = notice_lines();
-                // Row height must match the 11 pt rows, or scrolling misaligns.
+                // Row height must match the 12 pt rows, or scrolling misaligns.
                 let row_height = ui.fonts_mut(|fonts| {
                     fonts.row_height(&egui::FontId::monospace(THIRD_PARTY_ROW_FONT_SIZE))
                 });
@@ -90,7 +84,7 @@ impl SceneContext<'_> {
             },
         );
 
-        if close || modal_response.should_close() {
+        if modal_response.should_close() {
             self.ui.information_dialog = InformationDialog::None;
         }
     }

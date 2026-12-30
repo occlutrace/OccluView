@@ -299,10 +299,10 @@ fn assert_viewer_controls_present(controls: &[AccessibleControl], close_brush: &
         "Adjust pose",
         "1. Perform alignment",
         "2. Best fit matching",
-        "max influence",
+        "Max influence",
         close_brush,
-        "brush size",
-        "automatic radius",
+        "Brush size",
+        "Automatic radius",
         "Any angle",
         "90°",
         "UI scale",
@@ -333,8 +333,8 @@ fn assert_viewer_control_roles_and_toggles(controls: &[AccessibleControl]) {
     ] {
         assert_role(controls, name, egui::accesskit::Role::Button);
     }
-    assert_role(controls, "max influence", egui::accesskit::Role::Slider);
-    assert_role(controls, "max influence", egui::accesskit::Role::SpinButton);
+    assert_role(controls, "Max influence", egui::accesskit::Role::Slider);
+    assert_role(controls, "Max influence", egui::accesskit::Role::SpinButton);
     assert_role(controls, "UI scale", egui::accesskit::Role::Slider);
     assert_role(controls, "Orbit speed", egui::accesskit::Role::Slider);
     assert_role(controls, "Zoom speed", egui::accesskit::Role::Slider);

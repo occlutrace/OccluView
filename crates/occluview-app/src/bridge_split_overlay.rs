@@ -18,11 +18,11 @@ const PANEL_WIDTH: f32 = 224.0;
 
 const RIM_SEGMENTS: u16 = 72;
 
-/// Horizontal inset of the panel body, in points.
-const PANEL_BODY_INSET_PX: f32 = 22.0;
-
 /// Hover and press transition time for the panel, in seconds.
 const PANEL_ANIMATION_S: f32 = 0.05;
+
+/// Digits shown in the millimetre value readouts.
+const VALUE_DECIMALS: usize = 2;
 
 /// Step of the kerf slider, in millimeters.
 const KERF_SLIDER_STEP_MM: f64 = 0.01;
@@ -78,6 +78,14 @@ struct RimProjection {
     radius_mm: f32,
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Slider values are stored as f32 millimetres after an f64 range step."
+)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one window is laid out and painted in reading order"
+)]
 pub(crate) fn show_panel(
     ctx: &egui::Context,
     scene_key: SceneKey,
@@ -104,44 +112,59 @@ pub(crate) fn show_panel(
     .resizable(false)
     .collapsible(false)
     .open(&mut open)
+    .close_label(locale.tr(crate::i18n::message_id!("bridge-cancel")))
     .show(ctx, |ui| {
-        ui.set_width(PANEL_WIDTH - PANEL_BODY_INSET_PX);
         theme::window_contents(ui, viewport_rect.height(), |ui| {
             ui.style_mut().animation_time = PANEL_ANIMATION_S;
             panel_status_labels(ui, ctx, &state, locale);
-            ui.add_space(theme::metrics::SPACE_XS);
-            let mut kerf = state.kerf_mm;
-            let response = ui.add_enabled(
-                !matches!(state.mode, BridgeSplitMode::PlantedPending),
-                egui::Slider::new(
-                    &mut kerf,
-                    MIN_BRIDGE_SPLIT_KERF_MM..=MAX_BRIDGE_SPLIT_KERF_MM,
-                )
-                .text(locale.tr(crate::i18n::message_id!("bridge-kerf")).as_str())
-                .suffix(mm_suffix.as_str())
-                .step_by(KERF_SLIDER_STEP_MM),
+            let enabled = !matches!(state.mode, BridgeSplitMode::PlantedPending);
+            let number_format = locale.number_format();
+            let mut kerf = f64::from(state.kerf_mm);
+            let kerf_text = format!(
+                "{}{}",
+                number_format.decimal(kerf, VALUE_DECIMALS),
+                mm_suffix
             );
-            if response.changed() {
-                action = Some(BridgeSplitPanelAction::SetKerfMm(kerf));
+            let kerf_change = theme::slider_row(
+                ui,
+                theme::SliderRow {
+                    label: &locale.tr(crate::i18n::message_id!("bridge-kerf")),
+                    value: &mut kerf,
+                    range: f64::from(MIN_BRIDGE_SPLIT_KERF_MM)
+                        ..=f64::from(MAX_BRIDGE_SPLIT_KERF_MM),
+                    step: KERF_SLIDER_STEP_MM,
+                    value_text: kerf_text,
+                    enabled,
+                    tooltip: None,
+                },
+            );
+            if kerf_change.changed {
+                action = Some(BridgeSplitPanelAction::SetKerfMm(kerf as f32));
             }
             // The panel edits diameter; the session stores radius in millimeters.
-            let mut diameter_mm = state.disc_radius_mm * 2.0;
-            let size_response = ui.add_enabled(
-                !matches!(state.mode, BridgeSplitMode::PlantedPending),
-                egui::Slider::new(
-                    &mut diameter_mm,
-                    (MIN_DISC_RADIUS_MM * 2.0)..=(MAX_DISC_RADIUS_MM * 2.0),
-                )
-                .text(
-                    locale
-                        .tr(crate::i18n::message_id!("bridge-disc-size"))
-                        .as_str(),
-                )
-                .suffix(mm_suffix.as_str())
-                .step_by(DISC_SLIDER_STEP_MM),
+            let mut diameter_mm = f64::from(state.disc_radius_mm * 2.0);
+            let size_text = format!(
+                "{}{}",
+                number_format.decimal(diameter_mm, VALUE_DECIMALS),
+                mm_suffix
             );
-            if size_response.changed() {
-                action = Some(BridgeSplitPanelAction::SetDiscRadiusMm(diameter_mm * 0.5));
+            let size_change = theme::slider_row(
+                ui,
+                theme::SliderRow {
+                    label: &locale.tr(crate::i18n::message_id!("bridge-disc-size")),
+                    value: &mut diameter_mm,
+                    range: f64::from(MIN_DISC_RADIUS_MM * 2.0)
+                        ..=f64::from(MAX_DISC_RADIUS_MM * 2.0),
+                    step: DISC_SLIDER_STEP_MM,
+                    value_text: size_text,
+                    enabled,
+                    tooltip: None,
+                },
+            );
+            if size_change.changed {
+                action = Some(BridgeSplitPanelAction::SetDiscRadiusMm(
+                    (diameter_mm * 0.5) as f32,
+                ));
             }
             if let Some(clicked) = panel_action_buttons(ui, locale, state.can_apply) {
                 action = Some(clicked);
@@ -165,14 +188,14 @@ fn panel_status_labels(
 ) {
     ui.label(
         egui::RichText::new(status_label(state.mode, locale))
-            .weak()
-            .size(theme::metrics::FONT_SMALL_PX),
+            .color(theme::ThemeTokens::from_ui(ui).text_weak())
+            .size(theme::metrics::WINDOW_SECONDARY_PX),
     );
     if let Some(error) = state.failure {
         ui.label(
             egui::RichText::new(error_label(error, locale))
                 .color(theme::ThemeTokens::from_context(ctx).danger())
-                .size(theme::metrics::FONT_SMALL_PX),
+                .size(theme::metrics::WINDOW_SECONDARY_PX),
         );
     }
 }
@@ -183,22 +206,31 @@ fn panel_action_buttons(
     can_apply: bool,
 ) -> Option<BridgeSplitPanelAction> {
     let mut action = None;
-    ui.add_space(theme::metrics::SPACE_M);
-    ui.horizontal(|ui| {
-        if ui
-            .button(locale.tr(crate::i18n::message_id!("bridge-cancel")))
+    let available = ui.available_width().max(1.0);
+    ui.allocate_ui_with_layout(
+        egui::vec2(available, theme::metrics::WINDOW_CONTROL_HEIGHT_PX),
+        egui::Layout::right_to_left(egui::Align::Center),
+        |ui| {
+            if theme::primary_action_button(
+                ui,
+                &locale.tr(crate::i18n::message_id!("bridge-apply")),
+                can_apply,
+            )
             .clicked()
-        {
-            action = Some(BridgeSplitPanelAction::Cancel);
-        }
-        let apply = ui.add_enabled(
-            can_apply,
-            egui::Button::new(locale.tr(crate::i18n::message_id!("bridge-apply"))),
-        );
-        if apply.clicked() {
-            action = Some(BridgeSplitPanelAction::Apply);
-        }
-    });
+            {
+                action = Some(BridgeSplitPanelAction::Apply);
+            }
+            if theme::quiet_button(
+                ui,
+                &locale.tr(crate::i18n::message_id!("bridge-cancel")),
+                true,
+            )
+            .clicked()
+            {
+                action = Some(BridgeSplitPanelAction::Cancel);
+            }
+        },
+    );
     action
 }
 

@@ -24,7 +24,6 @@ use crate::layer_actions::LayerContextRequest;
 use crate::ui::accessibility;
 use crate::ui::theme::{self, ThemeTokens, metrics};
 
-pub(super) use crate::ui::theme::metrics::CONTEXT_MENU_WIDTH_PX;
 pub use crate::ui::theme::metrics::{LAYER_OVERLAY_BOTTOM_RESERVE_PX, LAYER_OVERLAY_TOP_OFFSET_PX};
 pub use color::color32_from_tint;
 use label::layer_hover_text;

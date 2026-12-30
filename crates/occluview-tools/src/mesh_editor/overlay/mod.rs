@@ -28,6 +28,8 @@ mod settings;
 
 /// Hover and press transition time for the editor window, in seconds.
 const WINDOW_ANIMATION_S: f32 = 0.05;
+/// Fixed width of the editor window, in points.
+const WINDOW_WIDTH_PX: f32 = 240.0;
 
 /// The two tabs of the editor window; exactly one is shown at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -129,12 +131,7 @@ pub struct MeshEditorPanelState {
 fn window_width(viewport: egui::Rect) -> f32 {
     let max_width = (viewport.width() - metrics::MESH_EDITOR_WINDOW_VIEWPORT_MARGIN_PX)
         .max(metrics::MESH_EDITOR_WINDOW_MIN_VIEWPORT_WIDTH_PX);
-    (viewport.width() * metrics::MESH_EDITOR_WINDOW_WIDTH_RATIO)
-        .clamp(
-            metrics::MESH_EDITOR_WINDOW_MIN_WIDTH_PX,
-            metrics::MESH_EDITOR_WINDOW_MAX_WIDTH_PX,
-        )
-        .min(max_width)
+    WINDOW_WIDTH_PX.min(max_width)
 }
 
 /// The part of the viewport the window may cover: everything above the status strip.
@@ -168,6 +165,7 @@ pub fn show(
 ) -> Option<MeshEditorAction> {
     let width = window_width(viewport_rect);
     let mut action = None;
+    let mut open = true;
     let shown = window(
         ThemeTokens::from_context(ctx),
         locale.tr(message_id!("meshedit-window-title")),
@@ -176,11 +174,13 @@ pub fn show(
     .id(scoped_id("occluview_mesh_editor_window", scene_key))
     .default_pos(default_pos(viewport_rect))
     .constrain_to(window_bounds(viewport_rect))
+    .open(&mut open)
+    .close_label(locale.tr(message_id!("meshedit-cancel-session")))
+    .close_enabled(!state.status.busy)
+    .title_tooltip(session::status_hint(&state, locale))
     .resizable(false)
     .collapsible(false)
     .show(ctx, |ui| {
-        ui.set_min_width(width - metrics::MESH_EDITOR_BODY_INSET_PX);
-        ui.set_width(width - metrics::MESH_EDITOR_BODY_INSET_PX);
         action = window_contents(ui, viewport_rect.height(), |ui| {
             window_body(ui, scene_key, state, locale)
         });
@@ -188,7 +188,11 @@ pub fn show(
     if let Some(shown) = shown {
         ring_window_title(ctx, &shown.response);
     }
-    action
+    if open {
+        action
+    } else {
+        action.or(Some(MeshEditorAction::Cancel))
+    }
 }
 
 fn window_body(
@@ -197,7 +201,6 @@ fn window_body(
     state: MeshEditorPanelState,
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
-    ui.spacing_mut().item_spacing = egui::vec2(metrics::SPACE_S, metrics::SPACE_2XS);
     // Hover and press transitions are shorter than the egui default.
     ui.style_mut().animation_time = WINDOW_ANIMATION_S;
     // Structural operations wait for a running write; Done and Cancel depend only on `busy`.
@@ -205,7 +208,6 @@ fn window_body(
 
     // The first emitted action wins.
     let mut action = sections::tab_strip(ui, &state, locale);
-    ui.add_space(metrics::SPACE_XS);
     match state.active_tab {
         EditorTab::EditMesh => {
             action = action.or(sections::selection(ui, &state, ops_enabled, locale));

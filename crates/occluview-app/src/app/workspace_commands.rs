@@ -9,7 +9,7 @@ use occluview_core::SceneMeshId;
 
 use crate::i18n::{LocaleManager, message_id};
 use crate::ui::icons::AppIcon;
-use crate::ui::theme::{ThemeTokens, metrics, panel_shadow};
+use crate::ui::theme::{self, metrics};
 use crate::ui::toolbar_toggle::{ToolbarToggle, toolbar_toggle};
 
 use super::guard_dialog::{GuardDialogAction, GuardDialogSpec, show_guard_dialog};
@@ -24,16 +24,6 @@ use super::{OccluViewApp, SceneContext};
 
 /// Poll delay while a close guard waits for live edits to settle.
 const SAVE_RETRY_DELAY: Duration = Duration::from_millis(50);
-
-/// Popup corner radius and inner padding, in egui points.
-const POPUP_CORNER_RADIUS: u8 = 6;
-const POPUP_INNER_MARGIN: i8 = 6;
-/// Width of the scene switcher popup, in points.
-const SCENES_POPUP_WIDTH: f32 = 184.0;
-/// Minimum size of one scene menu item, in points.
-const SCENE_MENU_WIDTH: f32 = 172.0;
-/// Height of one scene menu entry in points.
-const SCENE_MENU_HEIGHT: f32 = 26.0;
 
 /// Why a workspace scene creation command failed.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
@@ -557,35 +547,20 @@ impl SceneContext<'_> {
         let mut close = false;
         egui::Popup::from_toggle_button_response(&trigger)
             .id(scenes_popup_id())
-            .sense(crate::ui::theme::SURFACE_SENSE)
+            .sense(theme::SURFACE_SENSE)
             .align(egui::RectAlign::BOTTOM_START)
             .align_alternatives(&[])
             .gap(metrics::SPACE_XS)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
-            .frame(
-                egui::Frame::new()
-                    .fill(ThemeTokens::from_ui(ui).panel_fill())
-                    .stroke(egui::Stroke::new(
-                        1.0,
-                        ThemeTokens::from_ui(ui).panel_stroke(),
-                    ))
-                    .corner_radius(POPUP_CORNER_RADIUS)
-                    .shadow(panel_shadow())
-                    .inner_margin(egui::Margin::same(POPUP_INNER_MARGIN)),
-            )
+            .frame(theme::menu_frame(theme::ThemeTokens::from_context(
+                &trigger.ctx,
+            )))
             .show(|ui| {
-                ui.set_width(SCENES_POPUP_WIDTH);
-                ui.spacing_mut().item_spacing.y = metrics::SPACE_2XS;
-                if ui
-                    .add_enabled(can_create, scene_menu_item(&new_scene))
-                    .clicked()
-                {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                if theme::menu_item(ui, None, &new_scene, can_create, None).clicked() {
                     create = true;
                 }
-                if ui
-                    .add_enabled(can_close, scene_menu_item(&close_scene))
-                    .clicked()
-                {
+                if theme::menu_item(ui, None, &close_scene, can_close, None).clicked() {
                     close = true;
                 }
             });
@@ -602,10 +577,6 @@ impl SceneContext<'_> {
 
 fn scenes_popup_id() -> egui::Id {
     egui::Id::new("workspace-scenes-popup")
-}
-
-fn scene_menu_item(label: &str) -> egui::Button<'_> {
-    egui::Button::new(label).min_size(egui::vec2(SCENE_MENU_WIDTH, SCENE_MENU_HEIGHT))
 }
 
 fn workspace_command_error_text(error: &WorkspaceCommandError, locale: &LocaleManager) -> String {

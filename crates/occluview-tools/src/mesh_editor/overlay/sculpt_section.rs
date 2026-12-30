@@ -7,22 +7,15 @@ use eframe::egui;
 use crate::i18n::{LocaleManager, message_id};
 use crate::ids::SceneKey;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
-use crate::ui::accessibility::slider;
 use crate::ui::icons::AppIcon;
-use crate::ui::theme::{self, metrics};
+use crate::ui::theme::{self, Segment, SliderRow};
 
-use super::controls::{ToolCell, cell_row, section_heading, tool_cell};
 use super::{MeshEditorAction, MeshEditorPanelState};
 
 /// Scale factor converting a 0..=1 strength into a percentage.
 const PERCENT_SCALE: f32 = 100.0;
 
-/// Stroke width of the keyboard focus ring, in points.
-const FOCUS_STROKE_PX: f32 = 1.25;
-
-/// Sculpt controls and the shared size and strength sliders. The tip cells and
-/// sliders write the live per-scene settings immediately; the tool cells return
-/// an action.
+/// Sculpt controls and the shared size and strength sliders.
 pub(super) fn sculpt(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
@@ -30,38 +23,31 @@ pub(super) fn sculpt(
     enabled: bool,
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
-    let mut action = None;
-    section_heading(ui, locale, message_id!("meshedit-section-sculpt"));
-    cell_row(ui, 2, |ui, width| {
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::SculptAdd,
-                label: &locale.tr(message_id!("meshedit-sculpt-addremove")),
-                tooltip: &locale.tr(message_id!("meshedit-sculpt-addremove-hint")),
+    let action = theme::section(ui, locale, message_id!("meshedit-section-sculpt"), |ui| {
+        let add = locale.tr(message_id!("meshedit-sculpt-addremove"));
+        let add_hint = locale.tr(message_id!("meshedit-sculpt-addremove-hint"));
+        let smooth = locale.tr(message_id!("meshedit-sculpt-smooth"));
+        let smooth_hint = locale.tr(message_id!("meshedit-sculpt-smooth-hint"));
+        let segments = [
+            Segment {
+                icon: Some(AppIcon::SculptAdd),
+                label: &add,
+                tooltip: Some(&add_hint),
                 enabled,
                 active: state.sculpt_armed == Some(SculptToolKind::AddRemove),
             },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::ToggleSculpt(SculptToolKind::AddRemove));
-        }
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::Smooth,
-                label: &locale.tr(message_id!("meshedit-sculpt-smooth")),
-                tooltip: &locale.tr(message_id!("meshedit-sculpt-smooth-hint")),
+            Segment {
+                icon: Some(AppIcon::Smooth),
+                label: &smooth,
+                tooltip: Some(&smooth_hint),
                 enabled,
                 active: state.sculpt_armed == Some(SculptToolKind::Smooth),
             },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::ToggleSculpt(SculptToolKind::Smooth));
+        ];
+        match theme::segmented(ui, &segments) {
+            Some(0) => Some(MeshEditorAction::ToggleSculpt(SculptToolKind::AddRemove)),
+            Some(1) => Some(MeshEditorAction::ToggleSculpt(SculptToolKind::Smooth)),
+            _ => None,
         }
     });
     sculpt_tip_row(ui, scene_key, enabled, locale);
@@ -72,26 +58,37 @@ pub(super) fn sculpt(
 fn sculpt_tip_row(ui: &mut egui::Ui, scene_key: SceneKey, enabled: bool, locale: &LocaleManager) {
     let ctx = ui.ctx().clone();
     let selected = super::sculpt_tip(&ctx, scene_key);
-    section_heading(ui, locale, message_id!("meshedit-section-sculpt-tip"));
-    cell_row(ui, SculptTip::ALL.len(), |ui, width| {
-        for tip in SculptTip::ALL {
-            if tool_cell(
-                ui,
-                ToolCell {
-                    width,
-                    icon: tip_icon(tip),
-                    label: &locale.tr(tip.label_key()),
-                    tooltip: &locale.tr(tip.hint_key()),
+    theme::section(
+        ui,
+        locale,
+        message_id!("meshedit-section-sculpt-tip"),
+        |ui| {
+            let labels: Vec<String> = SculptTip::ALL
+                .iter()
+                .map(|tip| locale.tr(tip.label_key()))
+                .collect();
+            let hints: Vec<String> = SculptTip::ALL
+                .iter()
+                .map(|tip| locale.tr(tip.hint_key()))
+                .collect();
+            let segments: Vec<Segment<'_>> = SculptTip::ALL
+                .iter()
+                .enumerate()
+                .map(|(index, tip)| Segment {
+                    icon: Some(tip_icon(*tip)),
+                    label: &labels[index],
+                    tooltip: Some(&hints[index]),
                     enabled,
-                    active: selected == tip,
-                },
-            )
-            .clicked()
+                    active: selected == *tip,
+                })
+                .collect();
+            if let Some(index) = theme::segmented(ui, &segments)
+                && let Some(tip) = SculptTip::ALL.get(index)
             {
-                super::set_sculpt_tip(&ctx, scene_key, tip);
+                super::set_sculpt_tip(&ctx, scene_key, *tip);
             }
-        }
-    });
+        },
+    );
 }
 
 fn tip_icon(tip: SculptTip) -> AppIcon {
@@ -140,7 +137,6 @@ fn sculpt_settings_row(
         },
     )
     .changed();
-    ui.add_space(metrics::SPACE_2XS);
     let strength_changed = sculpt_slider_row(
         ui,
         enabled,
@@ -160,7 +156,6 @@ fn sculpt_settings_row(
     if strength_changed {
         super::set_sculpt_strength(&ctx, scene_key, kind, strength);
     }
-    ui.add_space(metrics::SPACE_2XS);
 }
 
 struct SculptSliderControl<'a> {
@@ -172,52 +167,34 @@ struct SculptSliderControl<'a> {
     tooltip: &'a str,
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Catalog strength values are stored as f32 after an f64 range step."
+)]
 fn sculpt_slider_row(
     ui: &mut egui::Ui,
     enabled: bool,
     control: SculptSliderControl<'_>,
 ) -> egui::Response {
-    let row_height = ui.spacing().interact_size.y;
-    let slider_width = sculpt_slider_width(ui.available_width());
-    ui.horizontal(|ui| {
-        ui.label(
-            egui::RichText::new(control.label)
-                .size(metrics::FONT_SMALL_PX)
-                .weak(),
-        );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(
-                egui::RichText::new(&control.value_label)
-                    .size(metrics::FONT_SMALL_PX)
-                    .weak(),
-            );
-        });
-    });
-    let response = ui
-        .add_enabled_ui(enabled, |ui| {
-            // `Slider` reads `ui.spacing().slider_width`, which `add_sized` does
-            // not update; the default would hold the rail at 100 px.
-            ui.spacing_mut().slider_width = slider_width;
-            ui.add_sized(
-                [slider_width, row_height],
-                egui::Slider::new(control.value, control.range)
-                    .clamping(egui::SliderClamping::Edits)
-                    .show_value(false)
-                    .step_by(f64::from(control.step))
-                    .trailing_fill(true),
-            )
-        })
-        .inner;
-    if response.has_focus() {
-        ui.painter().rect_stroke(
-            response.rect.shrink(1.0),
-            metrics::RADIUS_CELL_PX,
-            egui::Stroke::new(FOCUS_STROKE_PX, theme::ThemeTokens::from_ui(ui).accent()),
-            egui::StrokeKind::Inside,
-        );
+    let width = sculpt_slider_width(ui.available_width());
+    ui.set_width(width);
+    let mut value = f64::from(*control.value);
+    let outcome = theme::slider_row(
+        ui,
+        SliderRow {
+            label: control.label,
+            value: &mut value,
+            range: f64::from(*control.range.start())..=f64::from(*control.range.end()),
+            step: f64::from(control.step),
+            value_text: control.value_label,
+            enabled,
+            tooltip: Some(control.tooltip),
+        },
+    );
+    if outcome.changed {
+        *control.value = value as f32;
     }
-    slider(&response, control.label, enabled, f64::from(*control.value));
-    response.on_hover_text(control.tooltip)
+    outcome.response
 }
 
 fn sculpt_slider_width(available_width: f32) -> f32 {

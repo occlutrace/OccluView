@@ -22,7 +22,7 @@ const NARROW_CLEAR_OF: f32 = 330.0;
 
 fn viewport() -> egui::Rect {
     egui::Rect::from_min_size(
-        egui::pos2(0.0, theme::metrics::SPACE_3XL),
+        egui::pos2(0.0, metrics::SPACE_3XL),
         egui::vec2(VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
     )
 }
@@ -44,7 +44,7 @@ fn the_strip_moves_clear_of_the_layers_panel_and_stays_in_the_viewport() {
     );
     assert!((origin.x - LAYERS_PANEL_CLEAR_OF).abs() < ORIGIN_TOLERANCE);
     let narrow = egui::Rect::from_min_size(
-        egui::pos2(0.0, theme::metrics::SPACE_3XL),
+        egui::pos2(0.0, metrics::SPACE_3XL),
         egui::vec2(NARROW_VIEWPORT_WIDTH, NARROW_VIEWPORT_HEIGHT),
     );
     let origin = strip_origin(narrow, STRIP_WIDTH, Some(NARROW_CLEAR_OF), STRIP_TOP);

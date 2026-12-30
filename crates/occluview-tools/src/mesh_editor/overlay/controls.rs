@@ -1,10 +1,9 @@
-//! Shared controls for the mesh editor overlay: tool cells, buttons and headings.
+//! Shared controls for the mesh editor overlay: cells, buttons and row widths.
 
 use eframe::egui;
 
-use crate::i18n::{LocaleManager, MessageId};
 use crate::ui::icons::AppIcon;
-use crate::ui::theme::{RingedButton, ThemeTokens, metrics};
+use crate::ui::theme::metrics;
 
 use super::icon_cell::{self, IconCell};
 
@@ -21,7 +20,7 @@ pub(super) struct ToolCell<'a> {
 pub(super) fn tool_cell(ui: &mut egui::Ui, cell: ToolCell<'_>) -> egui::Response {
     icon_cell::icon_button(
         ui,
-        egui::vec2(cell.width, metrics::MESH_EDITOR_CELL_HEIGHT_PX),
+        egui::vec2(cell.width, metrics::WINDOW_CONTROL_HEIGHT_PX),
         IconCell {
             icon: cell.icon,
             label: cell.label,
@@ -30,53 +29,6 @@ pub(super) fn tool_cell(ui: &mut egui::Ui, cell: ToolCell<'_>) -> egui::Response
             active: cell.active,
         },
     )
-}
-
-pub(super) fn text_button(
-    ui: &mut egui::Ui,
-    width: f32,
-    label: &str,
-    enabled: bool,
-    primary: bool,
-) -> egui::Response {
-    let tokens = ThemeTokens::from_ui(ui);
-    let size = egui::vec2(width, metrics::MESH_EDITOR_CELL_HEIGHT_PX);
-    if primary {
-        let button = egui::Button::new(
-            egui::RichText::new(label)
-                .color(tokens.on_accent())
-                .strong(),
-        )
-        .fill(tokens.accent())
-        .corner_radius(metrics::RADIUS_CELL_PX);
-        ui.add_enabled(enabled, RingedButton::on_accent(button).min_size(size))
-    } else {
-        let button = egui::Button::new(label)
-            .corner_radius(metrics::RADIUS_CELL_PX)
-            .min_size(size);
-        ui.add_enabled(enabled, button)
-    }
-}
-
-pub(super) fn section_heading(ui: &mut egui::Ui, locale: &LocaleManager, title_key: MessageId) {
-    ui.add_space(metrics::SPACE_XS);
-    ui.horizontal(|ui| {
-        let label_color = ui.visuals().weak_text_color();
-        ui.label(
-            egui::RichText::new(locale.tr(title_key))
-                .size(metrics::FONT_MICRO_PX)
-                .color(label_color),
-        );
-        let avail = ui.available_width();
-        if avail > metrics::SPACE_S {
-            let hairline = ui.visuals().widgets.noninteractive.bg_stroke;
-            let (line_rect, _) =
-                ui.allocate_exact_size(egui::vec2(avail, 1.0), egui::Sense::hover());
-            ui.painter()
-                .hline(line_rect.x_range(), line_rect.center().y, hairline);
-        }
-    });
-    ui.add_space(metrics::SPACE_2XS);
 }
 
 #[expect(
@@ -99,7 +51,6 @@ pub(super) fn cell_row(
         let width = cell_width(ui.available_width(), count, spacing);
         add_contents(ui, width);
     });
-    ui.add_space(metrics::SPACE_2XS);
 }
 
 #[cfg(test)]

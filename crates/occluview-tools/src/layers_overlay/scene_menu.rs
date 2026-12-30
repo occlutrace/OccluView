@@ -7,7 +7,6 @@ use crate::i18n::{LocaleManager, message_id};
 use crate::ui::icons::AppIcon;
 use crate::ui::theme::{self, metrics};
 
-use super::CONTEXT_MENU_WIDTH_PX;
 use super::menu_row::menu_item;
 
 /// Command chosen from the empty-viewport context menu.
@@ -32,15 +31,14 @@ pub fn show_scene_context_menu(
     locale: &LocaleManager,
 ) {
     let tokens = theme::ThemeTokens::from_ui(ui);
-    ui.set_min_width(CONTEXT_MENU_WIDTH_PX);
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-    ui.spacing_mut().item_spacing.y = metrics::SPACE_2XS;
+    ui.spacing_mut().item_spacing.y = 2.0;
 
     ui.add_space(metrics::SPACE_XS);
     ui.label(
         egui::RichText::new(locale.tr(message_id!("scene-menu-title")))
             .color(tokens.text_weak())
-            .size(metrics::FONT_SMALL_PX),
+            .size(metrics::WINDOW_SECONDARY_PX),
     );
     ui.add_space(metrics::SPACE_2XS);
     ui.separator();

@@ -27,20 +27,11 @@ const NOTICE_MIN_WIDTH_PX: f32 = 80.0;
 /// Maximum width of the update notice window, in points.
 const NOTICE_MAX_WIDTH_PX: f32 = 416.0;
 
-/// Maximum body width of the update notice, in points.
-const NOTICE_BODY_MAX_WIDTH_PX: f32 = 392.0;
-
-/// Padding subtracted from the content rect when sizing the notice body.
-const NOTICE_BODY_MARGIN_PX: f32 = 56.0;
-
 /// Size of the update notice icon, in points.
-const NOTICE_ICON_PX: f32 = 22.0;
+const NOTICE_ICON_PX: f32 = 18.0;
 
 /// Maximum height of the release-notes scroll area, in points.
 const RELEASE_NOTES_MAX_HEIGHT_PX: f32 = 144.0;
-
-/// Height of primary action buttons in the update notice, in points.
-const NOTICE_BUTTON_HEIGHT_PX: f32 = 34.0;
 
 /// Integer permille scale used for download progress.
 const PROGRESS_PERMILLE: u64 = 1000;
@@ -349,7 +340,9 @@ impl UpdateNotice {
         let mut start_install: Option<(AvailableUpdate, PathBuf)> = None;
         let mut skipped_version: Option<String> = None;
         let mut open = true;
-        let mut window = theme::window(
+        let allows_close =
+            !matches!(self.phase, Phase::Downloading { .. }) && self.install_rx.is_none();
+        let window = theme::window(
             theme::ThemeTokens::from_context(ctx),
             locale.tr(message_id!("update-window-title")),
             (ctx.content_rect().width() - NOTICE_WIDTH_MARGIN_PX)
@@ -357,22 +350,16 @@ impl UpdateNotice {
         )
         .id(egui::Id::new("occluview-update-notice"))
         .constrain_to(ctx.content_rect().shrink(theme::metrics::SPACE_L))
+        .open(&mut open)
+        .close_label(locale.tr(message_id!("help-close")))
+        .close_enabled(allows_close)
         .resizable(false)
         .collapsible(false)
         .anchor(
             egui::Align2::RIGHT_BOTTOM,
             egui::vec2(-theme::metrics::SPACE_XL, -theme::metrics::SPACE_XL),
         );
-        if !matches!(self.phase, Phase::Downloading { .. }) && self.install_rx.is_none() {
-            window = window.open(&mut open);
-        }
         let shown = window.show(ctx, |ui| {
-            ui.set_width(
-                NOTICE_BODY_MAX_WIDTH_PX
-                    .min((ctx.content_rect().width() - NOTICE_BODY_MARGIN_PX).max(0.0)),
-            );
-            ui.spacing_mut().item_spacing =
-                egui::vec2(theme::metrics::SPACE_M, theme::metrics::SPACE_M);
             theme::window_contents(ui, ctx.content_rect().height(), |ui| match &self.phase {
                 Phase::Available(update) => {
                     draw_available(
@@ -394,7 +381,6 @@ impl UpdateNotice {
                 Phase::Ready { update, installer } => {
                     draw_ready(
                         ui,
-                        ctx,
                         locale,
                         ReadyNotice {
                             update,
@@ -582,6 +568,10 @@ struct AvailableChoices<'a> {
     skipped_version: &'a mut Option<String>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one window is laid out and painted in reading order"
+)]
 fn draw_available(
     ui: &mut egui::Ui,
     locale: &LocaleManager,
@@ -593,79 +583,87 @@ fn draw_available(
         next_phase,
         skipped_version,
     } = choices;
-    let (icon_rect, _) = ui.allocate_exact_size(
-        egui::vec2(NOTICE_ICON_PX, NOTICE_ICON_PX),
-        egui::Sense::hover(),
-    );
-    paint(
-        ui.painter(),
-        icon_rect,
-        AppIcon::InstallUpdate,
-        theme::ThemeTokens::from_ui(ui).text(),
-    );
-    ui.label(
-        egui::RichText::new(locale.text_with(
-            message_id!("update-available-body"),
-            Some(&args(&[("version", &update.version.to_string())])),
-        ))
-        .color(theme::ThemeTokens::from_ui(ui).text())
-        .strong(),
-    );
+    ui.horizontal(|ui| {
+        let (icon_rect, _) = ui.allocate_exact_size(
+            egui::vec2(NOTICE_ICON_PX, NOTICE_ICON_PX),
+            egui::Sense::hover(),
+        );
+        paint(
+            ui.painter(),
+            icon_rect,
+            AppIcon::InstallUpdate,
+            theme::ThemeTokens::from_ui(ui).text(),
+        );
+        ui.add(
+            egui::Label::new(
+                egui::RichText::new(locale.text_with(
+                    message_id!("update-available-body"),
+                    Some(&args(&[("version", &update.version.to_string())])),
+                ))
+                .color(theme::ThemeTokens::from_ui(ui).text())
+                .strong(),
+            )
+            .wrap(),
+        );
+    });
     ui.label(
         egui::RichText::new(locale.text_with(
             message_id!("update-current-version"),
             Some(&args(&[("version", env!("CARGO_PKG_VERSION"))])),
         ))
         .color(theme::ThemeTokens::from_ui(ui).text_weak())
-        .size(theme::metrics::FONT_LABEL_PX),
+        .size(theme::metrics::WINDOW_SECONDARY_PX),
     );
     if let Some(notes) = update.notes.as_deref()
         && !notes.trim().is_empty()
     {
-        ui.add_space(theme::metrics::SPACE_XS);
         egui::ScrollArea::vertical()
             .id_salt("update-release-notes")
             .max_height(RELEASE_NOTES_MAX_HEIGHT_PX)
             .show(ui, |ui| {
                 ui.add(
                     egui::Label::new(
-                        egui::RichText::new(notes.trim()).size(theme::metrics::FONT_LABEL_PX),
+                        egui::RichText::new(notes.trim()).size(theme::metrics::WINDOW_SECONDARY_PX),
                     )
                     .wrap(),
                 );
             });
     }
-    ui.add_space(theme::metrics::SPACE_S);
-    ui.separator();
-    if update.downloadable() {
-        let label = locale.tr(message_id!("update-download"));
-        if ui
-            .add_sized(
-                egui::vec2(ui.available_width(), NOTICE_BUTTON_HEIGHT_PX),
-                theme::primary_button(theme::ThemeTokens::from_context(ui.ctx()), &label),
-            )
-            .clicked()
-        {
-            *start_download = Some(update.clone());
-        }
-    } else {
-        ui.hyperlink_to(
-            locale.tr(message_id!("update-open-release")),
-            "https://github.com/occlutrace/OccluView/releases/latest",
-        );
-    }
-    ui.horizontal_wrapped(|ui| {
-        if ui.button(locale.tr(message_id!("update-later"))).clicked() {
-            *next_phase = Some(Phase::Dismissed);
-        }
-        if ui
-            .button(locale.tr(message_id!("update-skip")))
-            .on_hover_text(locale.tr(message_id!("update-skip-tooltip")))
-            .clicked()
-        {
-            *skipped_version = Some(update.version.to_string());
-        }
-    });
+    let available = ui.available_width().max(1.0);
+    ui.allocate_ui_with_layout(
+        egui::vec2(available, theme::metrics::WINDOW_CONTROL_HEIGHT_PX),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            if theme::quiet_button(ui, &locale.tr(message_id!("update-skip")), true)
+                .on_hover_text(locale.tr(message_id!("update-skip-tooltip")))
+                .clicked()
+            {
+                *skipped_version = Some(update.version.to_string());
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if update.downloadable() {
+                    if theme::primary_action_button(
+                        ui,
+                        &locale.tr(message_id!("update-download")),
+                        true,
+                    )
+                    .clicked()
+                    {
+                        *start_download = Some(update.clone());
+                    }
+                } else {
+                    ui.hyperlink_to(
+                        locale.tr(message_id!("update-open-release")),
+                        "https://github.com/occlutrace/OccluView/releases/latest",
+                    );
+                }
+                if theme::quiet_button(ui, &locale.tr(message_id!("update-later")), true).clicked()
+                {
+                    *next_phase = Some(Phase::Dismissed);
+                }
+            });
+        },
+    );
 }
 
 fn draw_downloading(
@@ -703,12 +701,7 @@ struct ReadyNotice<'a> {
     next_phase: &'a mut Option<Phase>,
 }
 
-fn draw_ready(
-    ui: &mut egui::Ui,
-    ctx: &egui::Context,
-    locale: &LocaleManager,
-    notice: ReadyNotice<'_>,
-) {
+fn draw_ready(ui: &mut egui::Ui, locale: &LocaleManager, notice: ReadyNotice<'_>) {
     let ReadyNotice {
         update,
         installer,
@@ -733,7 +726,7 @@ fn draw_ready(
     ui.label(
         egui::RichText::new(handoff_hint)
             .color(theme::ThemeTokens::from_ui(ui).text_weak())
-            .size(theme::metrics::FONT_LABEL_PX),
+            .size(theme::metrics::WINDOW_SECONDARY_PX),
     );
     if !can_install {
         ui.label(
@@ -741,32 +734,27 @@ fn draw_ready(
                 .color(theme::ThemeTokens::from_ui(ui).warning()),
         );
     }
-    ui.add_space(theme::metrics::SPACE_S);
-    ui.vertical(|ui| {
-        let install_label = locale.tr(message_id!("update-install-close"));
-        if ui
-            .add_enabled(
-                can_install && !installing,
-                theme::primary_button(theme::ThemeTokens::from_context(ctx), &install_label)
-                    .min_size(egui::vec2(ui.available_width(), NOTICE_BUTTON_HEIGHT_PX)),
-            )
-            .clicked()
-        {
-            // Verified again on the worker thread: this click separates the
-            // check from a privileged install and must not block the UI while
-            // the launcher reports whether the installer started.
-            *start_install = Some((update.clone(), installer.to_path_buf()));
-        }
-        if ui
-            .add_enabled(
-                !installing,
-                egui::Button::new(locale.tr(message_id!("update-later"))),
-            )
-            .clicked()
-        {
-            *next_phase = Some(Phase::Dismissed);
-        }
-    });
+    let available = ui.available_width().max(1.0);
+    ui.allocate_ui_with_layout(
+        egui::vec2(available, theme::metrics::WINDOW_CONTROL_HEIGHT_PX),
+        egui::Layout::right_to_left(egui::Align::Center),
+        |ui| {
+            let install_label = locale.tr(message_id!("update-install-close"));
+            if theme::primary_action_button(ui, &install_label, can_install && !installing)
+                .clicked()
+            {
+                // Verified again on the worker thread: this click separates the
+                // check from a privileged install and must not block the UI while
+                // the launcher reports whether the installer started.
+                *start_install = Some((update.clone(), installer.to_path_buf()));
+            }
+            if theme::quiet_button(ui, &locale.tr(message_id!("update-later")), !installing)
+                .clicked()
+            {
+                *next_phase = Some(Phase::Dismissed);
+            }
+        },
+    );
 }
 
 fn draw_failed(
@@ -782,16 +770,21 @@ fn draw_failed(
     );
     ui.label(
         egui::RichText::new(update_failure_text(message, locale))
-            .color(theme::ThemeTokens::from_ui(ui).text_weak())
-            .size(theme::metrics::FONT_LABEL_PX),
+            .color(theme::ThemeTokens::from_ui(ui).danger())
+            .size(theme::metrics::WINDOW_SECONDARY_PX),
     );
-    ui.add_space(theme::metrics::SPACE_S);
-    if ui
-        .button(locale.tr(message_id!("update-dismiss")))
-        .clicked()
-    {
-        *next_phase = Some(Phase::Dismissed);
-    }
+    let available = ui.available_width().max(1.0);
+    ui.allocate_ui_with_layout(
+        egui::vec2(available, theme::metrics::WINDOW_CONTROL_HEIGHT_PX),
+        egui::Layout::right_to_left(egui::Align::Center),
+        |ui| {
+            if theme::primary_action_button(ui, &locale.tr(message_id!("update-dismiss")), true)
+                .clicked()
+            {
+                *next_phase = Some(Phase::Dismissed);
+            }
+        },
+    );
 }
 
 /// Downloaded fraction in `0.0..=1.0`.

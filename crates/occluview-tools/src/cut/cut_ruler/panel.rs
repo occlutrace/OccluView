@@ -8,7 +8,11 @@ use occluview_mesh_edit::scene::SceneSection;
 use super::model::{CutRuler, SliceBasis, SliceCam, SlicePlaneMap};
 use crate::cut::cut_geometry::snap_to_contour;
 use crate::settings::UnitDisplay;
-use crate::{cut::probe_section, ui::theme};
+use crate::{
+    cut::probe_section,
+    ui::icons::AppIcon,
+    ui::theme::{self, Segment, ThemeTokens, TitleBar},
+};
 
 /// Maximum section image edge in points.
 const MAX_IMAGE_SIDE_PX: f32 = 300.0;
@@ -19,23 +23,38 @@ const IMAGE_SIDE_VIEWPORT_FRACTION: f32 = 0.40;
 /// Minimum section image edge in points.
 const MIN_IMAGE_SIDE_PX: f32 = 170.0;
 
-/// Header height of the section panel in points.
-const PANEL_HEADER_PX: f32 = 22.0;
+/// Padding inside the panel body, in points.
+const PANEL_PADDING_PX: f32 = theme::metrics::WINDOW_PADDING_PX;
 
-/// Footer height of the section panel in points.
-const PANEL_FOOTER_PX: f32 = 15.0;
+/// Height of the panel title bar, in points.
+const PANEL_TITLE_HEIGHT_PX: f32 = theme::metrics::WINDOW_TITLE_BAND_PX;
+
+/// Height of one control row, in points.
+const PANEL_ROW_HEIGHT_PX: f32 = theme::metrics::WINDOW_CONTROL_HEIGHT_PX;
+
+/// Gap between panel rows, in points.
+const PANEL_ROW_GAP_PX: f32 = theme::metrics::WINDOW_ROW_GAP_PX;
+
+/// Gap between panel control groups, in points.
+const PANEL_GROUP_GAP_PX: f32 = theme::metrics::WINDOW_GROUP_GAP_PX;
+
+/// Vertical offset of the image below the panel top, in points.
+const PANEL_IMAGE_TOP_PX: f32 = PANEL_TITLE_HEIGHT_PX
+    + PANEL_PADDING_PX
+    + PANEL_ROW_HEIGHT_PX
+    + PANEL_ROW_GAP_PX
+    + PANEL_ROW_HEIGHT_PX
+    + PANEL_GROUP_GAP_PX;
+
+/// Chrome around the square image, in points.
+const PANEL_CHROME_HEIGHT_PX: f32 =
+    PANEL_IMAGE_TOP_PX + PANEL_ROW_GAP_PX + PANEL_ROW_HEIGHT_PX + PANEL_PADDING_PX;
 
 /// Margin from the viewport edge to the section panel in points.
 const PANEL_MARGIN_PX: f32 = 14.0;
 
 /// Stroke width of section lines in points.
 const SECTION_LINE_PX: f32 = 1.5;
-
-/// Height of the section panel close button, in points.
-const CLOSE_BUTTON_HEIGHT_PX: f32 = 20.0;
-
-/// Font size of the panel footer hint, in points.
-const FOOTER_FONT_PX: f32 = 9.5;
 
 /// Whether the panel draws contours or the shaded slice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -140,14 +159,14 @@ pub fn section_panel_rect(viewport_rect: egui::Rect) -> Option<egui::Rect> {
     if !viewport_rect.is_finite() {
         return None;
     }
-    let chrome_h = PANEL_HEADER_PX + PANEL_FOOTER_PX + theme::metrics::SPACE_S * 2.0;
+    let chrome_h = PANEL_CHROME_HEIGHT_PX;
     let top_reserve = viewport_rect.top()
         + crate::viewer::axis_gizmo::AXIS_GIZMO_LIFT_RESERVE_PX.max(theme::metrics::SPACE_M);
     let side_by_height = viewport_rect.bottom() - theme::metrics::SPACE_XL - chrome_h - top_reserve;
     let pill_right = crate::ui::status_row::status_overlay_rect(viewport_rect).right();
     let side_by_width = viewport_rect.right()
         - PANEL_MARGIN_PX
-        - theme::metrics::SPACE_S * 2.0
+        - PANEL_PADDING_PX * 2.0
         - (pill_right + theme::metrics::SPACE_M);
     let proportional =
         IMAGE_SIDE_VIEWPORT_FRACTION * viewport_rect.height().min(viewport_rect.width());
@@ -158,7 +177,7 @@ pub fn section_panel_rect(viewport_rect: egui::Rect) -> Option<egui::Rect> {
     if side < MIN_IMAGE_SIDE_PX {
         return None;
     }
-    let width = side + theme::metrics::SPACE_S * 2.0;
+    let width = side + PANEL_PADDING_PX * 2.0;
     let height = chrome_h + side;
     Some(egui::Rect::from_min_size(
         egui::pos2(
@@ -180,11 +199,11 @@ pub fn section_panel_contains(viewport_rect: egui::Rect, pos: egui::Pos2) -> boo
 }
 
 fn section_image_rect(panel_rect: egui::Rect) -> egui::Rect {
-    let side = panel_rect.width() - theme::metrics::SPACE_S * 2.0;
+    let side = panel_rect.width() - PANEL_PADDING_PX * 2.0;
     egui::Rect::from_min_size(
         egui::pos2(
-            panel_rect.left() + theme::metrics::SPACE_S,
-            panel_rect.top() + theme::metrics::SPACE_S + PANEL_HEADER_PX,
+            panel_rect.left() + PANEL_PADDING_PX,
+            panel_rect.top() + PANEL_IMAGE_TOP_PX,
         ),
         egui::vec2(side, side),
     )
@@ -218,12 +237,7 @@ where
         return out;
     };
     let image_rect = section_image_rect(panel_rect);
-    draw_panel_frame(ui.painter(), panel_rect);
-    let header = draw_section_header(ui, panel_rect, &out, locale);
-    out.mode = header.mode;
-    out.measure_mode = header.measure_mode;
-    out.magnet = header.magnet;
-    out.command = header.command;
+    let header_consumed = show_panel_chrome(ui, panel_rect, image_rect, &mut out, locale);
 
     let placement = RulerPlacement {
         cam,
@@ -261,165 +275,201 @@ where
         draw_empty_state(ui.painter(), image_rect, locale);
     }
     ruler.draw(&ui.painter_at(image_rect), &draw_map, locale, unit);
-    draw_section_footer(ui.painter(), panel_rect, render.measure_mode, locale);
 
     out.consumed =
-        header.consumed || gesture.consumed || out.panned || ui.rect_contains_pointer(panel_rect);
+        header_consumed || gesture.consumed || out.panned || ui.rect_contains_pointer(panel_rect);
     out
 }
 
-fn draw_panel_frame(painter: &egui::Painter, panel_rect: egui::Rect) {
-    painter.rect_filled(
-        panel_rect,
-        theme::metrics::RADIUS_FLOATING_PX,
-        theme::ThemeTokens::from_painter(painter).panel_fill(),
-    );
-    painter.rect_stroke(
-        panel_rect,
-        theme::metrics::RADIUS_FLOATING_PX,
-        egui::Stroke::new(
-            1.0_f32,
-            theme::ThemeTokens::from_painter(painter).panel_stroke(),
-        ),
-        egui::StrokeKind::Middle,
-    );
-    let header_baseline = panel_rect.top() + theme::metrics::SPACE_S + PANEL_HEADER_PX;
-    painter.line_segment(
-        [
-            egui::pos2(panel_rect.left() + theme::metrics::SPACE_S, header_baseline),
-            egui::pos2(
-                panel_rect.right() - theme::metrics::SPACE_S,
-                header_baseline,
-            ),
-        ],
-        egui::Stroke::new(
-            1.0_f32,
-            theme::ThemeTokens::from_painter(painter).hairline(),
-        ),
-    );
-}
-
-struct HeaderOut {
-    mode: SectionDisplay,
-    measure_mode: SliceMeasureMode,
-    magnet: bool,
-    consumed: bool,
-    command: SectionPanelCommand,
-}
-
-fn draw_section_header(
+#[expect(
+    clippy::too_many_lines,
+    reason = "one window is laid out and painted in reading order"
+)]
+fn show_panel_chrome(
     ui: &mut egui::Ui,
     panel_rect: egui::Rect,
-    current: &SectionPanelOut,
+    image_rect: egui::Rect,
+    out: &mut SectionPanelOut,
     locale: &crate::i18n::LocaleManager,
-) -> HeaderOut {
-    let pad = theme::metrics::SPACE_S;
-    let header_rect = egui::Rect::from_min_size(
-        panel_rect.min + egui::vec2(pad, pad),
-        egui::vec2(panel_rect.width() - pad * 2.0, PANEL_HEADER_PX),
-    );
-    let mut out = HeaderOut {
-        mode: current.mode,
-        measure_mode: current.measure_mode,
-        magnet: current.magnet,
-        consumed: false,
-        command: SectionPanelCommand::None,
+) -> bool {
+    let tokens = ThemeTokens::from_ui(ui);
+    let title = locale.tr(crate::i18n::message_id!("section-panel-title"));
+    let close_label = locale.tr(crate::i18n::message_id!("cut-close-section"));
+    let hint = match out.measure_mode {
+        SliceMeasureMode::Distance => locale.tr(crate::i18n::message_id!("cut-footer-distance")),
+        SliceMeasureMode::Thickness => locale.tr(crate::i18n::message_id!("cut-footer-thickness")),
     };
+    let lines = locale.tr(crate::i18n::message_id!("cut-lines"));
+    let mesh = locale.tr(crate::i18n::message_id!("cut-mesh"));
+    let dist = locale.tr(crate::i18n::message_id!("cut-dist"));
+    let thick = locale.tr(crate::i18n::message_id!("cut-thick"));
+    let dist_hint = locale.tr(crate::i18n::message_id!("cut-dist-hint"));
+    let thick_hint = locale.tr(crate::i18n::message_id!("cut-thick-hint"));
+    let snap = locale.tr(crate::i18n::message_id!("cut-snap"));
+    let snap_hint = locale.tr(crate::i18n::message_id!("cut-snap-hint"));
+    let mut consumed = false;
     ui.scope_builder(
         egui::UiBuilder::new()
-            .max_rect(header_rect)
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            .max_rect(panel_rect)
+            .layout(egui::Layout::top_down(egui::Align::Min)),
         |ui| {
-            ui.spacing_mut().item_spacing.x = theme::metrics::SPACE_XS;
-            let lines = ui.selectable_label(
-                matches!(current.mode, SectionDisplay::Lines),
-                locale.tr(crate::i18n::message_id!("cut-lines")).as_str(),
-            );
-            if lines.clicked() {
-                out.mode = SectionDisplay::Lines;
-            }
-            let mesh = ui.selectable_label(
-                matches!(current.mode, SectionDisplay::Mesh),
-                locale.tr(crate::i18n::message_id!("cut-mesh")).as_str(),
-            );
-            if mesh.clicked() {
-                out.mode = SectionDisplay::Mesh;
-            }
-            ui.separator();
-            let dist = ui
-                .selectable_label(
-                    matches!(current.measure_mode, SliceMeasureMode::Distance),
-                    locale.tr(crate::i18n::message_id!("cut-dist")).as_str(),
-                )
-                .on_hover_text(locale.tr(crate::i18n::message_id!("cut-dist-hint")));
-            if dist.clicked() {
-                out.measure_mode = SliceMeasureMode::Distance;
-            }
-            let thick = ui
-                .selectable_label(
-                    matches!(current.measure_mode, SliceMeasureMode::Thickness),
-                    locale.tr(crate::i18n::message_id!("cut-thick")).as_str(),
-                )
-                .on_hover_text(locale.tr(crate::i18n::message_id!("cut-thick-hint")));
-            if thick.clicked() {
-                out.measure_mode = SliceMeasureMode::Thickness;
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let (close_hovered, close_clicked) = draw_close_button(ui, locale);
-                if close_clicked {
-                    out.command = SectionPanelCommand::Close;
-                }
-                let snap = ui
-                    .selectable_label(
-                        current.magnet,
-                        locale.tr(crate::i18n::message_id!("cut-snap")).as_str(),
+            theme::window_frame(tokens).show(ui, |ui| {
+                ui.set_min_size(panel_rect.size());
+                ui.set_max_size(panel_rect.size());
+                let title_rect = egui::Rect::from_min_size(
+                    panel_rect.min,
+                    egui::vec2(panel_rect.width(), PANEL_TITLE_HEIGHT_PX),
+                );
+                let closed = ui
+                    .scope_builder(
+                        egui::UiBuilder::new()
+                            .max_rect(title_rect)
+                            .layout(egui::Layout::top_down(egui::Align::Min)),
+                        |ui| {
+                            ui.set_width(title_rect.width());
+                            ui.set_height(title_rect.height());
+                            theme::title_bar(
+                                ui,
+                                TitleBar {
+                                    title: &title,
+                                    icon: None,
+                                    close_label: &close_label,
+                                    close_enabled: true,
+                                    drag: None,
+                                    tooltip: Some(&hint),
+                                },
+                            )
+                        },
                     )
-                    .on_hover_text(locale.tr(crate::i18n::message_id!("cut-snap-hint")));
-                if snap.clicked() {
-                    out.magnet = !current.magnet;
+                    .inner;
+                if closed {
+                    out.command = SectionPanelCommand::Close;
+                    consumed = true;
                 }
-                out.consumed |= close_hovered || close_clicked || snap.hovered() || snap.clicked();
+                let content_width = (panel_rect.width() - PANEL_PADDING_PX * 2.0).max(1.0);
+                let row_top = panel_rect.top() + PANEL_TITLE_HEIGHT_PX + PANEL_PADDING_PX;
+                let row1 = egui::Rect::from_min_size(
+                    egui::pos2(panel_rect.left() + PANEL_PADDING_PX, row_top),
+                    egui::vec2(content_width, PANEL_ROW_HEIGHT_PX),
+                );
+                let mode_choice = [
+                    Segment {
+                        icon: Some(AppIcon::SurfaceMode),
+                        label: &lines,
+                        tooltip: None,
+                        enabled: true,
+                        active: matches!(out.mode, SectionDisplay::Lines),
+                    },
+                    Segment {
+                        icon: Some(AppIcon::Wireframe),
+                        label: &mesh,
+                        tooltip: None,
+                        enabled: true,
+                        active: matches!(out.mode, SectionDisplay::Mesh),
+                    },
+                ];
+                if let Some(index) = segmented_at(ui, row1, &mode_choice) {
+                    out.mode = if index == 0 {
+                        SectionDisplay::Lines
+                    } else {
+                        SectionDisplay::Mesh
+                    };
+                    consumed = true;
+                }
+                let row2 = egui::Rect::from_min_size(
+                    egui::pos2(
+                        panel_rect.left() + PANEL_PADDING_PX,
+                        row1.bottom() + PANEL_ROW_GAP_PX,
+                    ),
+                    egui::vec2(content_width, PANEL_ROW_HEIGHT_PX),
+                );
+                let measure_choice = [
+                    Segment {
+                        icon: Some(AppIcon::Ruler),
+                        label: &dist,
+                        tooltip: Some(&dist_hint),
+                        enabled: true,
+                        active: matches!(out.measure_mode, SliceMeasureMode::Distance),
+                    },
+                    Segment {
+                        icon: Some(AppIcon::Thickness),
+                        label: &thick,
+                        tooltip: Some(&thick_hint),
+                        enabled: true,
+                        active: matches!(out.measure_mode, SliceMeasureMode::Thickness),
+                    },
+                ];
+                if let Some(index) = segmented_at(ui, row2, &measure_choice) {
+                    out.measure_mode = if index == 0 {
+                        SliceMeasureMode::Distance
+                    } else {
+                        SliceMeasureMode::Thickness
+                    };
+                    consumed = true;
+                }
+                let snap_rect = egui::Rect::from_min_size(
+                    egui::pos2(
+                        panel_rect.left() + PANEL_PADDING_PX,
+                        image_rect.bottom() + PANEL_ROW_GAP_PX,
+                    ),
+                    egui::vec2(content_width, PANEL_ROW_HEIGHT_PX),
+                );
+                if snap_toggle(ui, snap_rect, &snap, &snap_hint, out.magnet) {
+                    out.magnet = !out.magnet;
+                    consumed = true;
+                }
             });
-            out.consumed |= lines.hovered()
-                || mesh.hovered()
-                || dist.hovered()
-                || thick.hovered()
-                || lines.clicked()
-                || mesh.clicked()
-                || dist.clicked()
-                || thick.clicked();
         },
     );
-    out
+    consumed
 }
 
-fn draw_close_button(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) -> (bool, bool) {
-    let (close_rect, close) = ui.allocate_exact_size(
-        egui::vec2(theme::metrics::SPACE_2XL, CLOSE_BUTTON_HEIGHT_PX),
-        egui::Sense::click(),
-    );
-    let label = locale.tr(crate::i18n::message_id!("cut-close-section"));
-    crate::ui::accessibility::button(&close, &label, true, None);
-    let close_hovered = close.hovered();
-    crate::ui::icons::paint(
-        ui.painter(),
-        close_rect,
-        crate::ui::icons::AppIcon::Close,
-        if close_hovered {
-            theme::ThemeTokens::from_ui(ui).text()
-        } else {
-            theme::ThemeTokens::from_ui(ui).text_weak()
+fn segmented_at(ui: &mut egui::Ui, rect: egui::Rect, segments: &[Segment<'_>]) -> Option<usize> {
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .max_rect(rect)
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+        |ui| {
+            ui.set_width(rect.width());
+            ui.set_height(rect.height());
+            theme::segmented(ui, segments)
         },
-    );
-    theme::paint_focus_ring(
-        ui.painter(),
-        &close,
-        close_rect,
-        theme::metrics::RADIUS_CELL_PX,
-        theme::ThemeTokens::from_ui(ui).accent(),
-    );
-    let close_clicked = close.on_hover_text(label).clicked();
-    (close_hovered, close_clicked)
+    )
+    .inner
+}
+
+fn snap_toggle(ui: &mut egui::Ui, rect: egui::Rect, label: &str, hint: &str, active: bool) -> bool {
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .max_rect(rect)
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+        |ui| {
+            ui.set_width(rect.width());
+            ui.set_height(rect.height());
+            let width = theme::button_width(ui, None, label).clamp(48.0, rect.width());
+            theme::segment_cell(
+                ui,
+                egui::vec2(width, PANEL_ROW_HEIGHT_PX),
+                &Segment {
+                    icon: None,
+                    label,
+                    tooltip: Some(hint),
+                    enabled: true,
+                    active,
+                },
+            )
+            .clicked()
+        },
+    )
+    .inner
+}
+
+#[cfg(test)]
+fn draw_close_button(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) -> (bool, bool) {
+    let (close_rect, _) = ui.allocate_exact_size(egui::Vec2::splat(22.0), egui::Sense::hover());
+    let label = locale.tr(crate::i18n::message_id!("cut-close-section"));
+    let close = theme::close_cross(ui, close_rect, &label, true);
+    (close.hovered(), close.clicked())
 }
 
 fn handle_panel_gesture(
@@ -608,29 +658,7 @@ fn draw_empty_state(
         egui::Align2::CENTER_CENTER,
         locale.tr(crate::i18n::message_id!("cut-empty")),
         egui::FontId::proportional(theme::metrics::FONT_LABEL_PX),
-        theme::ThemeTokens::from_painter(painter).text_muted(),
-    );
-}
-
-fn draw_section_footer(
-    painter: &egui::Painter,
-    panel_rect: egui::Rect,
-    measure_mode: SliceMeasureMode,
-    locale: &crate::i18n::LocaleManager,
-) {
-    let hint = match measure_mode {
-        SliceMeasureMode::Distance => locale.tr(crate::i18n::message_id!("cut-footer-distance")),
-        SliceMeasureMode::Thickness => locale.tr(crate::i18n::message_id!("cut-footer-thickness")),
-    };
-    painter.text(
-        egui::pos2(
-            panel_rect.center().x,
-            panel_rect.bottom() - theme::metrics::SPACE_S,
-        ),
-        egui::Align2::CENTER_BOTTOM,
-        hint,
-        egui::FontId::proportional(FOOTER_FONT_PX),
-        theme::ThemeTokens::from_painter(painter).text_muted(),
+        ThemeTokens::from_painter(painter).text_muted(),
     );
 }
 

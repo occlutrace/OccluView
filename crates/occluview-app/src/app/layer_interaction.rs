@@ -538,6 +538,9 @@ impl SceneContext<'_> {
         let menu_state = self.scene_menu_state();
         egui::Popup::context_menu(&response)
             .sense(crate::ui::theme::SURFACE_SENSE)
+            .frame(crate::ui::theme::menu_frame(
+                crate::ui::theme::ThemeTokens::from_context(ctx),
+            ))
             .open_memory(open_requested.then_some(egui::SetOpenCommand::Bool(true)))
             .show(|ui| match target {
                 Some(target) => {

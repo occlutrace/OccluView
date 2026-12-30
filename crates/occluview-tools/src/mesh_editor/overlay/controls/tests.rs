@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::theme::{self, ButtonKind, ThemeTokens};
 
 #[test]
 fn cell_width_splits_a_row_into_equal_columns() {
@@ -41,7 +42,7 @@ fn a_focused_primary_editor_button_shows_a_ring() {
             ..Default::default()
         },
         |ui| {
-            text_button(ui, 100.0, "Done", true, true);
+            theme::window_button(ui, None, "Done", ButtonKind::Primary, true);
         },
     );
     output.textures_delta.clear();
