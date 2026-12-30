@@ -575,7 +575,7 @@ impl SceneContext<'_> {
     }
 }
 
-fn scenes_popup_id() -> egui::Id {
+pub(super) fn scenes_popup_id() -> egui::Id {
     egui::Id::new("workspace-scenes-popup")
 }
 

@@ -286,3 +286,79 @@ fn workspace_command_errors_keep_the_existing_localized_text() {
         "no peer"
     );
 }
+
+fn scenes_toolbar_frame(
+    ctx: &egui::Context,
+    app: &mut OccluViewApp,
+    events: Vec<egui::Event>,
+) -> egui::FullOutput {
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            events,
+            focused: true,
+            ..Default::default()
+        },
+        |ui| {
+            egui::Panel::top("scenes-toolbar")
+                .exact_size(30.0)
+                .show(ui, |ui| {
+                    ui.horizontal_centered(|ui| {
+                        if let Some(mut scene) = app.active_context() {
+                            scene.show_scenes_menu(ui, false);
+                        }
+                    });
+                });
+        },
+    );
+    output.textures_delta.clear();
+    output
+}
+
+#[test]
+fn scene_menu_has_the_documented_width() {
+    let ctx = egui::Context::default();
+    let mut app = OccluViewApp::new_for_tests(ctx.clone());
+    let output = scenes_toolbar_frame(&ctx, &mut app, Vec::new());
+    let trigger = crate::dev::wireframes::text_center(&output, "Scenes")
+        .expect("the Scenes toolbar trigger renders");
+    let _ = scenes_toolbar_frame(
+        &ctx,
+        &mut app,
+        vec![
+            egui::Event::PointerMoved(trigger),
+            egui::Event::PointerButton {
+                pos: trigger,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+    );
+    let _ = scenes_toolbar_frame(
+        &ctx,
+        &mut app,
+        vec![
+            egui::Event::PointerMoved(trigger),
+            egui::Event::PointerButton {
+                pos: trigger,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ],
+    );
+    assert!(egui::Popup::is_id_open(&ctx, super::scenes_popup_id()));
+    let _ = scenes_toolbar_frame(&ctx, &mut app, Vec::new());
+    let rect = ctx
+        .memory(|memory| memory.area_rect(super::scenes_popup_id()))
+        .expect("the Scenes popup renders");
+    assert!(
+        rect.width() <= 320.0,
+        "the scene switcher must fit its rows, got {} points",
+        rect.width()
+    );
+}

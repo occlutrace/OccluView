@@ -307,7 +307,7 @@ const REPAIR_MODAL_DEFAULT_SIZE: egui::Vec2 = egui::vec2(440.0, 320.0);
 const REPAIR_MODAL_CONTENT_WIDTH: f32 = 400.0;
 
 /// Row height of the repair report modal body in points.
-const REPAIR_MODAL_BODY_ROW_HEIGHT: f32 = 22.0;
+const REPAIR_MODAL_BODY_ROW_HEIGHT: f32 = metrics::REPAIR_GUTTER_ICON_PX + metrics::SPACE_M;
 
 /// Minimum height of the repair report modal body in points.
 const REPAIR_MODAL_BODY_MIN_HEIGHT: f32 = 42.0;

@@ -9,6 +9,7 @@ use super::recent_popup::RecentFilesAction;
 use super::recent_popup::{recent_files_popup_id, show_recent_files_popup};
 use super::settings::popup::{settings_popup_id, show_settings_toolbar_toggle};
 use super::state_tool::ViewportTool;
+use super::workspace_commands::scenes_popup_id;
 use super::{OPEN_DIALOG_EXTENSIONS, SceneContext};
 use crate::measure::tool::{self, MeasureMode};
 use crate::ui::icons::AppIcon;
@@ -128,7 +129,7 @@ impl SceneContext<'_> {
                 .ui
                 .locale
                 .tr(crate::i18n::message_id!("workspace-scenes")),
-            false,
+            egui::Popup::is_id_open(ui.ctx(), scenes_popup_id()),
         );
         controls_width + scenes_width + chrome_width > ui.available_width()
     }

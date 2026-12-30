@@ -126,7 +126,8 @@ impl SceneContext<'_> {
             .then_some(layers.right() + STRIP_GAP_PX);
         let top = if self.tools.contacts.is_open() {
             self.scene_contact_bar_rect(ctx, viewport_rect).bottom() + STRIP_GAP_PX
-        } else if layers.intersects(viewport_rect) && viewport_rect.right() - layers.right() < width
+        } else if layers.intersects(viewport_rect)
+            && viewport_rect.right() - layers.right() < width + STRIP_GAP_PX * 2.0
         {
             layers.bottom() + STRIP_GAP_PX
         } else {

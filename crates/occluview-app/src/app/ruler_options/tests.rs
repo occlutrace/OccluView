@@ -86,3 +86,21 @@ fn shift_returns_the_other_line_angle_and_keeps_the_setting() -> anyhow::Result<
     );
     Ok(())
 }
+
+#[test]
+fn ruler_strip_drops_below_layers_when_the_gap_does_not_fit() -> anyhow::Result<()> {
+    let mut app = test_app("ruler-strip-gap");
+    let ctx = egui::Context::default();
+    let scene = app
+        .active_context()
+        .ok_or_else(|| anyhow::anyhow!("live scene"))?;
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 600.0));
+    let layers = scene.layers_panel_rect(&ctx, viewport);
+    let origin = scene.ruler_options_origin(&ctx, viewport, STRIP_WIDTH);
+
+    assert!(
+        origin.x >= layers.right() + STRIP_GAP_PX || origin.y >= layers.bottom() + STRIP_GAP_PX,
+        "the strip must sit clear of the layers panel; panel={layers:?}, origin={origin:?}"
+    );
+    Ok(())
+}

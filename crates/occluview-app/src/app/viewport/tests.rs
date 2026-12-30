@@ -181,6 +181,21 @@ fn pixel_scroll_setting_routes_viewport_input_to_pan_or_zoom() {
     assert!(zoomed.orthographic_height < initial.orthographic_height);
 }
 
+#[test]
+fn point_scroll_pan_follows_the_content_delta() {
+    let initial = Camera::default();
+    let (changed, panned) = camera_after_point_scroll(ScrollBehavior::Pan);
+    assert!(changed);
+    let mut expected = initial;
+    expected.pan_screen(glam::Vec2::new(0.0, 40.0), glam::Vec2::new(800.0, 600.0));
+    assert!(
+        (panned.target - expected.target).length() < 1e-4,
+        "positive wheel Y means content moves down, so pan must pass the delta unchanged; got {:?}, expected {:?}",
+        panned.target,
+        expected.target
+    );
+}
+
 fn camera_after_pinch(gesture_factor: f32) -> (bool, f32) {
     let ctx = egui::Context::default();
     let viewport_rect =
@@ -304,4 +319,156 @@ fn a_stationary_or_non_finite_drag_pan_reports_no_camera_change() {
         viewport
     ));
     assert_ne!(camera.target, before);
+}
+
+#[test]
+fn point_scroll_moves_content_in_the_scroll_direction() {
+    let ctx = egui::Context::default();
+    let viewport_rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
+    let input = egui::RawInput {
+        screen_rect: Some(viewport_rect),
+        events: vec![egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, 40.0),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        }],
+        ..Default::default()
+    };
+    let mut camera = Camera {
+        yaw: 0.0,
+        pitch: 0.0,
+        orthographic_height: 100.0,
+        ..Camera::default()
+    };
+    let mut changed = false;
+    ctx.run_ui(input, |ui| {
+        changed =
+            pan_camera_from_point_scroll(&mut camera, ui.ctx(), viewport_rect, ScrollBehavior::Pan);
+    })
+    .drop_without_applying_deltas();
+
+    let expected = vec3(0.0, 40.0 * 100.0 / 600.0, 0.0);
+    assert!(changed, "a point scroll must pan the camera");
+    assert!(
+        (camera.target - expected).length() < 1e-4,
+        "positive Y scroll moves content down, so the target must rise: expected {expected}, got {}",
+        camera.target
+    );
+}
+
+fn scene_viewport_frame(
+    app: &mut OccluViewApp,
+    ctx: &egui::Context,
+    viewport: egui::Rect,
+    events: Vec<egui::Event>,
+) {
+    let id = egui::Id::new("app-31-viewport");
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(viewport),
+            focused: true,
+            events,
+            ..Default::default()
+        },
+        |ui| {
+            let response = ui.interact(viewport, id, egui::Sense::click());
+            let Some(mut scene) = app.active_context() else {
+                panic!("active scene missing");
+            };
+            scene.handle_viewport_input(ui.ctx(), &response, viewport, false);
+        },
+    )
+    .drop_without_applying_deltas();
+}
+
+#[test]
+fn pointer_motion_suppresses_the_context_menu_after_a_raw_event() {
+    let ctx = egui::Context::default();
+    let mut app = OccluViewApp::new_for_tests(ctx.clone());
+    if let Some(mut scene) = app.active_context() {
+        scene.set_scene(named_scene("surface", 0.0), true);
+    }
+    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
+    let start = egui::pos2(400.0, 300.0);
+    let moved = egui::pos2(402.0, 300.0);
+    scene_viewport_frame(
+        &mut app,
+        &ctx,
+        viewport,
+        vec![
+            egui::Event::PointerMoved(start),
+            egui::Event::MouseMoved(egui::vec2(5.0, 0.0)),
+        ],
+    );
+    scene_viewport_frame(
+        &mut app,
+        &ctx,
+        viewport,
+        vec![egui::Event::PointerButton {
+            pos: start,
+            button: egui::PointerButton::Secondary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    scene_viewport_frame(
+        &mut app,
+        &ctx,
+        viewport,
+        vec![egui::Event::PointerMoved(moved)],
+    );
+    scene_viewport_frame(
+        &mut app,
+        &ctx,
+        viewport,
+        vec![egui::Event::PointerButton {
+            pos: moved,
+            button: egui::PointerButton::Secondary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+
+    let Some(scene) = app.active_context() else {
+        panic!("active scene missing");
+    };
+    assert!(
+        scene.scene_ui.viewport_context_menu.is_none(),
+        "a 2-point pointer move during the secondary gesture must suppress the context menu"
+    );
+}
+
+#[test]
+fn viewport_without_height_does_not_pan() {
+    let mut camera = Camera::default();
+    let before = camera.target;
+    assert!(
+        !pan_camera_from_drag(&mut camera, egui::vec2(40.0, 0.0), egui::vec2(800.0, 0.0)),
+        "a zero-height viewport must not report a pan"
+    );
+    assert_eq!(camera.target, before);
+
+    let ctx = egui::Context::default();
+    let screen = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
+    let viewport_rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 0.0));
+    let input = egui::RawInput {
+        screen_rect: Some(screen),
+        events: vec![egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, 40.0),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        }],
+        ..Default::default()
+    };
+    ctx.run_ui(input, |ui| {
+        let _ =
+            pan_camera_from_point_scroll(&mut camera, ui.ctx(), viewport_rect, ScrollBehavior::Pan);
+    })
+    .drop_without_applying_deltas();
+    assert_eq!(
+        camera.target, before,
+        "a zero-height viewport must not pan on point scroll"
+    );
 }

@@ -8,7 +8,7 @@ use occluview_core::Scene;
 
 use super::{MeshSelectionDrag, discard_lasso_outline};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
-use crate::layers_overlay::{LayerOverlayChanges, LayerRowChange};
+use crate::layers_overlay::{LayerDragSource, LayerOverlayChanges, LayerRowChange};
 
 /// Horizontal offset of the antagonist layer in the reading fixture.
 const ANTAGONIST_X_OFFSET: f32 = 0.1;
@@ -240,5 +240,39 @@ fn removing_a_layer_drops_its_translucent_restore_entry() {
     assert!(
         !document.translucent_layer_restore.contains_key(&removed),
         "a removed layer must not keep a translucent restore entry"
+    );
+}
+
+#[test]
+fn activation_press_does_not_start_a_layer_drag() {
+    use std::sync::Arc;
+
+    use crate::app::test_support::{named_scene, test_app};
+    use crate::app::workspace::input::PointerRoute;
+
+    let mut app = test_app("layer-drag-activation");
+    let scene_key = app.workspace.scenes[0].key;
+    let model = named_scene("scan", 0.0);
+    let layer_id = model.meshes()[0].id();
+    app.workspace.scenes[0].document.scene = Some(Arc::new(model));
+    let mut changes = LayerOverlayChanges {
+        drag_started: Some(LayerDragSource {
+            scene_id: scene_key.id.get(),
+            layer_id,
+            label: "scan".to_owned(),
+            tint: [0.0; TINT_CHANNELS],
+        }),
+        ..LayerOverlayChanges::default()
+    };
+    let mut context = app.active_context().expect("live test scene");
+    // After a focus loss and an activating press, InputArbiter suppresses the
+    // route and starts no gesture capture, so this egui drag_started has no owner.
+    context.input_route = PointerRoute::Suppressed;
+    context.input_capture = None;
+    context.input_allowed = false;
+    context.apply_layer_overlay_intents(&mut changes);
+    assert!(
+        context.layer_drag.is_none(),
+        "a press that only activates the window must not start a layer drag"
     );
 }

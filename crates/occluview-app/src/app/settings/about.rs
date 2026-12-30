@@ -43,11 +43,15 @@ impl SceneContext<'_> {
                 about_header(ui, &self.ui.locale, logo.as_ref(), graphics);
 
                 ui.add_space(metrics::WINDOW_ROW_GAP_PX);
-                centered_about_row(ui, ABOUT_ACTION_WIDTH * 2.0 + metrics::SPACE_S, |ui| {
+                // A narrow window shrinks the links instead of widening the card.
+                let action_width = ((ui.available_width() - metrics::SPACE_S) * 0.5)
+                    .clamp(0.0, ABOUT_ACTION_WIDTH);
+                let row_width = action_width * 2.0 + metrics::SPACE_S;
+                centered_about_row(ui, row_width, |ui| {
                     ui.spacing_mut().item_spacing.x = metrics::SPACE_S;
                     if about_link_clicked(
                         ui,
-                        ABOUT_ACTION_WIDTH,
+                        action_width,
                         AppIcon::Globe,
                         &self.ui.locale.tr(message_id!("about-website")),
                     ) {
@@ -55,7 +59,7 @@ impl SceneContext<'_> {
                     }
                     if about_link_clicked(
                         ui,
-                        ABOUT_ACTION_WIDTH,
+                        action_width,
                         AppIcon::Github,
                         &self.ui.locale.tr(message_id!("about-source")),
                     ) {
@@ -63,10 +67,10 @@ impl SceneContext<'_> {
                     }
                 });
                 ui.add_space(metrics::SPACE_2XS);
-                centered_about_row(ui, ABOUT_ACTION_WIDTH * 2.0 + metrics::SPACE_S, |ui| {
+                centered_about_row(ui, row_width, |ui| {
                     if about_link_clicked(
                         ui,
-                        ABOUT_ACTION_WIDTH * 2.0 + metrics::SPACE_S,
+                        row_width,
                         AppIcon::Licenses,
                         &self.ui.locale.tr(message_id!("about-licenses")),
                     ) {
@@ -75,7 +79,7 @@ impl SceneContext<'_> {
                 });
                 ui.add_space(metrics::SPACE_2XS);
                 ui.add_space(metrics::SPACE_2XS);
-                centered_about_row(ui, ABOUT_FOOTER_WIDTH, |ui| {
+                ui.vertical_centered(|ui| {
                     ui.label(
                         egui::RichText::new(self.ui.locale.tr(message_id!("about-license-kind")))
                             .size(metrics::WINDOW_SECONDARY_PX)
@@ -155,11 +159,8 @@ const ABOUT_LINK_ICON_PX: f32 = 14.0;
 /// Gap between an About link icon and its label in points.
 const ABOUT_LINK_GAP_PX: f32 = 7.0;
 
-/// Width of one About action link in points.
+/// Widest About action link in points.
 const ABOUT_ACTION_WIDTH: f32 = 132.0;
-
-/// Width of the About footer row in points.
-const ABOUT_FOOTER_WIDTH: f32 = 146.0;
 
 /// Height of an About action row in points.
 const ABOUT_ACTION_ROW_HEIGHT: f32 = metrics::WINDOW_CONTROL_HEIGHT_PX;

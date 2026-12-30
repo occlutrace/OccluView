@@ -33,6 +33,8 @@ pub(super) struct RenderState {
     pub(super) offscreen_failed: bool,
     /// Deadline for the next retry after a retryable offscreen failure.
     pub(super) offscreen_retry_after: Option<Instant>,
+    /// Latched render fault whose recovery dialog has not been raised.
+    pub(super) unreported_fault: Option<String>,
     pub(super) prepared_scene: Option<PreparedScene>,
     pub(super) prepared_selection_overlay: Option<PreparedScene>,
     pub(super) render_extent_px: [u16; 2],
@@ -81,6 +83,7 @@ impl RenderState {
             offscreen: None,
             offscreen_failed: false,
             offscreen_retry_after: None,
+            unreported_fault: None,
             prepared_scene: None,
             prepared_selection_overlay: None,
             render_extent_px: DEFAULT_RENDER_EXTENT_PX,

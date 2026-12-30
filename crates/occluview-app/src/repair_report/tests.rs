@@ -397,3 +397,17 @@ fn repair_report_is_centered_and_bounded_like_the_other_information_modals() {
         rect.height()
     );
 }
+
+#[test]
+fn repair_body_height_covers_row_spacing() {
+    // Each report row contains the 16 pt gutter icon, and the modal surface
+    // separates consecutive rows by its 8 pt vertical item spacing. Six rows
+    // therefore span at least 6 * 16 + 5 * 8 = 136 points, which still fits
+    // inside the 230 pt body maximum.
+    let required = 6.0 * metrics::REPAIR_GUTTER_ICON_PX + 5.0 * metrics::SPACE_M;
+    let height = repair_body_height(true, 6, false, false);
+    assert!(
+        height >= required,
+        "six report rows span {required} pt but repair_body_height gave {height} pt"
+    );
+}

@@ -396,3 +396,32 @@ fn removing_a_pair_layer_cancels_the_running_reading() {
         "the remaining layer must repaint without the dropped colours"
     );
 }
+
+#[test]
+fn flatten_toggle_reports_remeasuring() {
+    let mut app = test_app("contact-flatten-reports-remeasuring");
+    let ctx = app.ui.repaint_ctx.clone();
+    let (scene, first, _second, _third) = three_layer_scene();
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+
+    assert!(open_contacts_on(&mut app, first));
+    let request = pending(&app);
+    deliver_measured_answer(&app, request);
+    app.active_context()
+        .expect("live test scene")
+        .drain_contacts_worker(&ctx);
+    assert!(
+        !app.workspace.scenes[0].tools.contacts.fields().is_empty(),
+        "fixture: the reading is painted before the patch rule changes"
+    );
+
+    app.active_context()
+        .expect("live test scene")
+        .set_contacts_flatten_patches(true);
+
+    assert_eq!(
+        app.workspace.scenes[0].tools.contacts.status(),
+        Some(ContactStatus::Remeasuring),
+        "dropping a measured field for a replacement reading must report re-measuring"
+    );
+}

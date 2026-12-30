@@ -45,6 +45,61 @@ verification in Explorer.
 
 ### Fixed
 
+- Sculpt: Relax measures against the surface as the dab left it, one split pass stays within the
+  group limit, and a very long session no longer yields empty axes or normals.
+- Sculpt: a press queued behind Undo or Redo follows a camera turn, stays one stroke when the pointer
+  then leaves the view, and is applied before Done closes the session.
+- Sculpt: the cursor faces the viewer on off-axis hits, Undo or Redo pressed just before Done settles
+  is no longer dropped, and wheel travel from a busy moment no longer adds to the next notch.
+- A surface hit at exactly the search radius is no longer lost to rounding.
+- OBJ, OFF, PLY and ASCII STL imports count their working buffers against the memory limit, and a
+  repeated large OFF face is no longer counted again.
+- OBJ imports accept the one-value `Kd` form, BOM-prefixed binary STL with a too-large count opens,
+  and free-form ASCII OFF with data on the counts line opens.
+- Binary OFF files with more than four face colour values are refused as malformed.
+- OBJ and PLY export no longer refuse a mesh because of a non-finite texture coordinate that is not
+  written.
+- Transferring layers keeps older Undo steps when dropping Redo already makes room, and keeps the
+  requested layer order.
+- Removing a layer keeps the Undo and Redo of the other layers, and a scene change during a running
+  edit keeps that edit undoable.
+- A mesh edit session that fails to start keeps the marks already made.
+- A Replace frees its budget before the next queued load is checked, drops cached geometry of the old
+  scene, and no longer discards a newer queued Replace.
+- A file opened by a second launch raises the window even when it loads slowly.
+- Merging layers keeps their texture coordinates, so the export does not silently become STL.
+- One Undo after Reset positions during a hand drag returns to the pose shown before the reset.
+- Separating a textured mesh without texture coordinates is no longer refused for texture memory.
+- A Close Holes undo names a layer it changed, Undo and Redo with no history say so, and a stale
+  Split bridge menu request is refused.
+- Shared texture pixels count once toward the Undo memory budget.
+- Switching Align to Manual with the brush armed no longer leaves "Measuring…", and a best fit that
+  changes nothing clears the old rejected-point marks.
+- Contact view: toggling the flatten rule says it is re-measuring, `P` typed into a text field pins
+  nothing, and the bar, its details and the retry button stay inside their space.
+- A failed Cut View or Bridge Split slice offers the graphics retry, a graphics fault waits for an
+  open dialog, and a deferred slice is redrawn when the wait ends.
+- A settings number too large to save no longer makes the next start reject all settings, and a
+  settings file from a newer version is left in place.
+- Trackpad scrolling in Pan mode moves the view with the fingers.
+- A short right-drag no longer opens the context menu, a collapsed viewport no longer makes the view
+  jump, and dragged files keep the copy cursor over the empty view.
+- Dropping a layer onto a floating window cancels the move, and a click that only activates the
+  window starts no layer drag.
+- A scene beside a screen safe area is rendered.
+- The selection rectangle ends where the button was released, and a lasso point lands where it was
+  pressed.
+- A lasso drawn as a straight line selects nothing.
+- The Bridge Split separator disc stays visible at every zoom.
+- Holding still on the Section panel no longer counts as a pan, and a drag keeps the grabbed point
+  under the pointer.
+- Mesh Editing is unavailable on a hidden layer instead of failing.
+- Measuring no longer reacts to the pointer over the axis gizmo.
+- The unsaved-unit warning, the loading spinner status, the Scenes toolbar, the ruler options, the
+  About window, the repair report, the mesh editor and toolbar close marks no longer overlap or
+  run off screen.
+- Thumbnails of large OBJ scans use the normals stored in the file.
+- Explorer preview releases a replaced file stream outside its lock.
 - Turning a scan no longer changes which holes count as its open border.
 - Moving one scan of an Align pair to another scene removes the exclusion paint left on the other.
 - Saving settings no longer writes through a link left at the temporary file.

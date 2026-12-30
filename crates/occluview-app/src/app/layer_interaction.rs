@@ -7,7 +7,7 @@ use eframe::egui;
 use occluview_core::{Scene, SceneMesh, ScenePickHit};
 
 use super::workspace::commands::{LayerDragPayload, SplitSide, WorkspaceCommand};
-use super::workspace::input::PaneTarget;
+use super::workspace::input::{GestureKind, PaneTarget};
 use super::{LayerOverlayChanges, MeshSelectionDrag, SceneContext, layers_overlay, pick_scene_hit};
 use crate::layers_overlay::LayerRowChange;
 
@@ -211,8 +211,12 @@ impl SceneContext<'_> {
     }
 
     fn apply_layer_overlay_intents(&mut self, changes: &mut LayerOverlayChanges) {
+        // A press the arbiter gave to nobody, such as one that activates the window, drags nothing.
         if self.is_active
             && !self.ui.modal_dialog_open()
+            && self
+                .input_capture
+                .is_some_and(|owner| owner.kind == GestureKind::LayerDrag)
             && let Some(source) = changes.drag_started.take()
         {
             let layer_is_live = self.layer_exists_in_live_scene(source.layer_id);

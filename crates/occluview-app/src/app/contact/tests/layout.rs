@@ -98,3 +98,14 @@ fn contact_details_stay_inside_a_narrow_viewport() {
     );
     assert!(details.height() > 0.0, "the popover must still draw");
 }
+
+#[test]
+fn details_popover_stays_inside_a_short_narrow_viewport() {
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 320.0));
+    let details =
+        details_rect_in_viewport("contact-details-short-narrow", viewport).expect("details drawn");
+    assert!(
+        viewport.contains_rect(details),
+        "the details popover must stay inside a short narrow viewport: {details:?}"
+    );
+}

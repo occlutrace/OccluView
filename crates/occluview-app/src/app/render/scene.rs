@@ -17,7 +17,9 @@ use crate::ui::theme::viewport_ink;
 use crate::viewer::{AxisGizmoInput, paint_axis_gizmo};
 
 /// Vertical offset of the unverified-units warning in points.
-const UNVERIFIED_UNITS_OFFSET_Y: f32 = -22.0;
+const UNVERIFIED_UNITS_OFFSET_Y: f32 = -(crate::ui::theme::metrics::STATUS_BOTTOM_OFFSET_PX
+    + crate::ui::theme::metrics::STATUS_HEIGHT_PX
+    + crate::ui::theme::metrics::SPACE_XS);
 /// Font size of the unverified-units warning in points.
 const UNVERIFIED_UNITS_FONT_SIZE: f32 = 11.0;
 
@@ -91,6 +93,10 @@ impl SceneContext<'_> {
             root_ui.scope_builder(egui::UiBuilder::new().max_rect(viewport_rect), |ui| {
                 ui.centered_and_justified(egui::Ui::spinner);
             });
+            // A failed first frame is explained here while the spinner stays.
+            if self.is_active {
+                self.show_status_overlay(root_ui, viewport_rect);
+            }
             None
         };
         if let Some(response) = response {

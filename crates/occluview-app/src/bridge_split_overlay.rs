@@ -293,9 +293,7 @@ pub(crate) fn paint_separator_disc(
             theme::metrics::SPACE_XS,
         ));
     }
-    if let Some((center, depth)) = project_world_to_viewport(camera, viewport_rect, pose.center)
-        && depth > 0.0
-    {
+    if let Some((center, _)) = project_world_to_viewport(camera, viewport_rect, pose.center) {
         painter.circle_filled(
             center,
             theme::metrics::RADIUS_CELL_PX,
@@ -327,10 +325,8 @@ fn project_rim(
     for index in 0..RIM_SEGMENTS {
         let theta = std::f32::consts::TAU * f32::from(index) / f32::from(RIM_SEGMENTS);
         let point = center + (u * theta.cos() + v * theta.sin()) * radius_mm;
-        let (screen, depth) = project_world_to_viewport(camera, viewport_rect, point)?;
-        if depth <= 0.0 {
-            return None;
-        }
+        // Orthographic clip planes reach behind the eye, so depth sign hides nothing.
+        let (screen, _) = project_world_to_viewport(camera, viewport_rect, point)?;
         rim.push(screen);
     }
     rim.push(rim[0]);

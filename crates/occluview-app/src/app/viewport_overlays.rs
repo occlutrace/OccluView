@@ -42,7 +42,8 @@ impl SceneContext<'_> {
         response: &egui::Response,
         ctx: &egui::Context,
     ) {
-        if response.hovered() {
+        let files_hover = ctx.input(|input| !input.raw.hovered_files.is_empty());
+        if response.hovered() && !files_hover {
             ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         if self.input_allowed && !self.ui.modal_dialog_open() && response.clicked() {
