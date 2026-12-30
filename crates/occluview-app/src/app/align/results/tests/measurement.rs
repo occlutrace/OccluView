@@ -294,3 +294,20 @@ fn removing_a_named_layer_revokes_refined_authority() {
     );
     assert!(!app.workspace.scenes[0].tools.align.settings.show_deviation);
 }
+
+#[test]
+fn tab_switch_with_the_brush_armed_does_not_measure() {
+    let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("tab-brush-measure");
+    let mut scene = app.active_context().expect("live test scene");
+    scene.tools.align.brush.set_armed(true);
+    scene.refresh_marks_overlay();
+    scene.tools.align.tab = AlignTab::Manually;
+    scene.tools.align.brush.set_armed(false);
+    scene.refresh_marks_overlay();
+    scene.settle_align_tab_change();
+
+    assert!(
+        scene.tools.align.status.is_none(),
+        "switching to the Manual tab must not leave a measurement status for work it discarded"
+    );
+}

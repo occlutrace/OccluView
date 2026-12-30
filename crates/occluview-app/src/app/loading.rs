@@ -514,6 +514,21 @@ impl SceneContext<'_> {
         self.document.hidden_layer_stack.clear();
         self.document.translucent_layer_restore.clear();
         self.document.focused_layer_id = None;
+        // Cached arrays of the old scene are outside the workspace budget.
+        self.tools.align.geometry.clear();
+        self.tools.contacts.geometry_mut().clear();
+    }
+
+    /// Bytes this scene and the shared history hold toward the workspace budget.
+    fn committed_bytes(&self) -> usize {
+        let scene = self
+            .document
+            .scene
+            .as_deref()
+            .map_or(0, Scene::estimated_memory_bytes);
+        usize::try_from(scene)
+            .unwrap_or(usize::MAX)
+            .saturating_add(self.document.edit_mode.history_bytes())
     }
 
     pub(super) fn apply_scene_load_result(
@@ -635,6 +650,7 @@ impl SceneContext<'_> {
         };
         let scene_ready_ms = pending.started_at.elapsed().as_millis();
         let old_key = self.scene_key;
+        let bytes_before = self.committed_bytes();
         let (scene, current_paths) = self.resolve_loaded_scene(&pending, scene, append);
         let recent_paths = current_paths.clone();
         if !append {
@@ -662,6 +678,11 @@ impl SceneContext<'_> {
         self.persistence.push_recent_paths(&recent_paths);
         self.persistence.save_recent_files();
         self.scene_ui.status_message = self.ambiguous_units_notice();
+        // A load queued in this frame is budgeted against what was just committed.
+        self.workspace_retained_bytes = self
+            .workspace_retained_bytes
+            .saturating_sub(bytes_before)
+            .saturating_add(self.committed_bytes());
         tracing::info!(
             source = pending.source,
             append,
@@ -802,7 +823,6 @@ impl SceneContext<'_> {
             return;
         }
         self.ui.foreground_pulse_until = None;
-        self.platform.pending_raise_token = None;
         ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
             egui::viewport::WindowLevel::Normal,
         ));

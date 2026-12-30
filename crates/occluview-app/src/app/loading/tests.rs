@@ -205,3 +205,147 @@ fn a_replaced_scene_beyond_its_headroom_still_counts_while_the_file_is_read() {
     // Of 1.5 GiB, the 0.5 GiB beyond that stays counted: 2 - 1.5 + 0.5.
     assert_eq!(reader_reserved_bytes(limit, gib + gib / 2), gib);
 }
+
+#[test]
+fn queued_append_after_replace_is_budgeted_against_the_committed_scene() {
+    use crate::app::test_support::{delivered_load_for, named_scene, test_app};
+    use crate::scene_loading::SceneLoadRequest;
+    use std::time::Duration;
+
+    let limit = occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
+    let dir = std::env::temp_dir().join(format!("occluview-test-020-1-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create fixture directory");
+    let append_path = dir.join("append.stl");
+    let append_mesh = occluview_core::Mesh::new(
+        Some("append".to_owned()),
+        vec![
+            occluview_core::Vertex::at(glam::Vec3::new(0.0, 0.0, 0.0)),
+            occluview_core::Vertex::at(glam::Vec3::new(1.0, 0.0, 0.0)),
+            occluview_core::Vertex::at(glam::Vec3::new(0.0, 1.0, 0.0)),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("fixture mesh");
+    occluview_formats::write::write_mesh_overwrite(
+        &append_path,
+        &append_mesh,
+        occluview_formats::write::MeshWriteFormat::StlBinary,
+        occluview_formats::write::MeshWriteOptions::default(),
+    )
+    .expect("write fixture scan");
+
+    let mut app = test_app("020-1");
+    let mut context = app.active_context().expect("live scene");
+    context.document.scene = Some(Arc::new(big_current_scene()));
+    context.workspace_retained_bytes = usize::try_from(limit).expect("budget fits usize");
+
+    let pending = delivered_load_for(
+        context.scene_key,
+        context.document.content_revision,
+        named_scene("replacement", 10.0),
+        SceneLoadMode::Replace,
+        "/cases/replacement.stl",
+    );
+    context.loader.enqueue(SceneLoadRequest {
+        scene_key: context.scene_key,
+        paths: vec![append_path],
+        source: "drop",
+        mode: SceneLoadMode::Append,
+        content_revision_at_request: context.document.content_revision,
+        dirty_at_request: false,
+        requested_at: pending.requested_at + Duration::from_millis(1),
+    });
+    context.loader.install_active(pending);
+
+    context.poll_scene_load(&egui::Context::default());
+
+    let append = context
+        .loader
+        .take_active_for_test(context.scene_key)
+        .expect("the queued Append starts after the Replace commits");
+    let result = append.receiver.recv().expect("the loader returns a result");
+    let failure = match result {
+        Ok(_) => None,
+        Err(error) => Some(format!("{error:#}")),
+    };
+    assert!(
+        failure.is_none(),
+        "after the Replace commits a small scene, the queued Append must be admitted against that workspace, not the pre-Replace 2 GiB snapshot: {failure:?}"
+    );
+}
+
+#[test]
+fn replace_drops_cached_geometry_of_the_replaced_scene() {
+    use crate::app::test_support::{delivered_load_for, named_scene, test_app};
+
+    let mut app = test_app("020-2");
+    let mut context = app.active_context().expect("live scene");
+    let old_scene = named_scene("old", 0.0);
+    let old_entry = old_scene.meshes()[0].clone();
+    context.document.scene = Some(Arc::new(old_scene));
+    let align_cached = context.tools.align.geometry.local_positions(&old_entry);
+    let contact_cached = context
+        .tools
+        .contacts
+        .geometry_mut()
+        .local_positions(&old_entry);
+    assert_eq!(
+        Arc::strong_count(&align_cached),
+        2,
+        "fixture: the align cache holds one clone"
+    );
+    assert_eq!(
+        Arc::strong_count(&contact_cached),
+        2,
+        "fixture: the contact cache holds one clone"
+    );
+    drop(old_entry);
+
+    let pending = delivered_load_for(
+        context.scene_key,
+        context.document.content_revision,
+        named_scene("new", 10.0),
+        SceneLoadMode::Replace,
+        "/cases/new.stl",
+    );
+    let loaded = pending
+        .receiver
+        .recv()
+        .expect("the loader result")
+        .expect("a valid scene");
+    context.apply_scene_load_result(pending, Ok(loaded), &egui::Context::default());
+
+    assert_eq!(
+        Arc::strong_count(&align_cached),
+        1,
+        "a committed Replace must drop the old scene's cached align geometry"
+    );
+    assert_eq!(
+        Arc::strong_count(&contact_cached),
+        1,
+        "a committed Replace must drop the old scene's cached contact geometry"
+    );
+}
+
+#[test]
+fn pulse_expiry_keeps_the_raise_token_until_the_load_settles() {
+    use crate::app::test_support::test_app;
+    use std::time::{Duration, Instant};
+
+    let mut app = test_app("020-3");
+    let mut context = app.active_context().expect("live scene");
+    context.platform.pending_raise_token = Some("launcher_TIME123".to_owned());
+    context.ui.foreground_pulse_until = Some(
+        Instant::now()
+            .checked_sub(Duration::from_millis(1))
+            .expect("past instant"),
+    );
+
+    context.finish_foreground_pulse_if_due(&egui::Context::default());
+
+    assert_eq!(
+        context.platform.pending_raise_token.as_deref(),
+        Some("launcher_TIME123"),
+        "the visual pulse ends before a slow load settles; dropping the activation token here loses the handoff's startup notification"
+    );
+}

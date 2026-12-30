@@ -345,3 +345,16 @@ fn resetting_the_align_state_discards_a_queued_completion() {
         "the discarded completion must not become a history step"
     );
 }
+
+#[test]
+fn best_fit_correction_clears_rejected_pairs() {
+    let (mut app, _moving, _fixed) = app_with_a_pair("noop-best-fit-rejected");
+    let mut scene = app.active_context().expect("live test scene");
+    scene.tools.align.rejected = vec![0];
+    scene.land_fit_for_tests(AlignOutcome::Candidates(candidate_result(Rigid::IDENTITY)));
+
+    assert!(
+        scene.tools.align.rejected.is_empty(),
+        "a landed best fit replaces the last fit, so old outlier marks must go"
+    );
+}

@@ -451,9 +451,12 @@ fn merged_layers(visible: &[&SceneMesh]) -> Result<Option<Mesh>, SceneMergeError
     if has_point_cloud {
         return Ok(Some(Mesh::point_cloud(name, vertices)));
     }
-    Mesh::new_preserving_sculpt_normals(name, vertices, indices)
-        .map(Some)
-        .map_err(|_| SceneMergeError::InvalidGeometry)
+    let mut merged = Mesh::new_preserving_sculpt_normals(name, vertices, indices)
+        .map_err(|_| SceneMergeError::InvalidGeometry)?;
+    for entry in visible {
+        merged.inherit_uv_channel(&entry.mesh);
+    }
+    Ok(Some(merged))
 }
 
 #[cfg(test)]

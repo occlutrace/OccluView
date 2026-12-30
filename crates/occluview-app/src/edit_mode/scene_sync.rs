@@ -73,12 +73,11 @@ impl EditModeController {
             }
             HistoryStepKind::Transfer => return,
         };
-        let layer_exists = scene
-            .meshes()
-            .iter()
-            .any(|entry| entry.id() == undo_layer_id);
-        if !layer_exists && !self.has_active_session() {
-            self.history.borrow_mut().clear_scope(self.history_scope);
+        let exists = |layer_id| scene.meshes().iter().any(|entry| entry.id() == layer_id);
+        if !exists(undo_layer_id) && !self.has_active_session() {
+            self.history
+                .borrow_mut()
+                .clear_missing_layers(self.history_scope, exists);
         }
     }
 }

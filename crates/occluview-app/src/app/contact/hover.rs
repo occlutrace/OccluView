@@ -108,6 +108,7 @@ impl SceneContext<'_> {
         if !self.tools.contacts.is_open()
             || self.ui.modal_dialog_open()
             || self.tools.bridge_split_active()
+            || ctx.egui_wants_keyboard_input()
         {
             return;
         }

@@ -24,7 +24,6 @@ pub(super) struct PendingEntry {
     pub(super) kind: HistoryStepKind,
     pub(super) payload: Box<dyn HistoryPayload>,
     pub(super) bytes: usize,
-    pub(super) eviction_plan: Vec<HistoryCommandId>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -90,7 +89,6 @@ impl WorkspaceHistory {
     pub(super) fn reserve_pending<T: HistoryPayload>(
         &mut self,
         reservation: PendingReservation<T>,
-        eviction_plan: Vec<HistoryCommandId>,
     ) -> Option<HistoryCommandId> {
         // Admission is not budget-checked; commit trims, so a discarded or failed edit
         // leaves Undo intact.
@@ -112,7 +110,6 @@ impl WorkspaceHistory {
                 kind: reservation.kind,
                 payload: Box::new(reservation.payload),
                 bytes: reservation.bytes,
-                eviction_plan,
             },
         );
         self.recount_bytes();

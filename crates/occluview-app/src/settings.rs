@@ -283,11 +283,39 @@ impl Settings {
         }
     }
 
+    /// A number beyond `f32::MAX` reads as infinity, which JSON cannot store.
+    fn reset_non_finite_values(&mut self) {
+        let defaults = Self::default();
+        let fields = [
+            (&mut self.orbit_sensitivity, defaults.orbit_sensitivity),
+            (&mut self.zoom_sensitivity, defaults.zoom_sensitivity),
+            (&mut self.ui_scale, defaults.ui_scale),
+        ];
+        let radii = self
+            .sculpt_radii_mm
+            .iter_mut()
+            .zip(defaults.sculpt_radii_mm);
+        let strengths = self
+            .sculpt_strengths
+            .iter_mut()
+            .zip(defaults.sculpt_strengths);
+        for (value, fallback) in fields.into_iter().chain(radii).chain(strengths) {
+            if !value.is_finite() {
+                *value = fallback;
+            }
+        }
+        self.legacy_sculpt_size = self.legacy_sculpt_size.filter(|value| value.is_finite());
+        self.legacy_sculpt_intensity = self
+            .legacy_sculpt_intensity
+            .filter(|value| value.is_finite());
+    }
+
     fn from_json_slice(bytes: &[u8]) -> std::result::Result<Self, serde_json::Error> {
         let serialized: serde_json::Value = serde_json::from_slice(bytes)?;
         let has_explicit_radii = serialized.get("sculpt_radii_mm").is_some();
         let has_explicit_strengths = serialized.get("sculpt_strengths").is_some();
         let mut settings: Self = serde_json::from_value(serialized)?;
+        settings.reset_non_finite_values();
         settings.migrate_legacy_sculpt_preferences(has_explicit_radii, has_explicit_strengths);
         Ok(settings)
     }

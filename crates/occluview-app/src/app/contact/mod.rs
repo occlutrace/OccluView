@@ -120,9 +120,10 @@ impl SceneContext<'_> {
         if !self.tools.contacts.set_flatten_patches(next) {
             return;
         }
+        // Submitted while the old reading is still held, so it is reported as re-measuring.
+        self.submit_contacts_job();
         self.tools.contacts.drop_fields();
         self.mark_scene_materials_changed();
-        self.submit_contacts_job();
     }
 
     pub(super) fn sync_contacts_with_scene(&mut self, ctx: &egui::Context) {

@@ -213,3 +213,18 @@ fn saving_does_not_write_through_a_symlinked_temp_file() -> Result<()> {
     std::fs::remove_dir_all(&root)?;
     Ok(())
 }
+
+#[test]
+fn overflowing_float_does_not_poison_saved_settings() -> Result<()> {
+    let loaded = Settings::from_json_slice(br#"{"orbit_sensitivity":1e40}"#);
+    let Ok(settings) = loaded else {
+        return Ok(());
+    };
+    let saved = serde_json::to_vec(&settings)?;
+    let saved_text = String::from_utf8_lossy(&saved);
+    assert!(
+        Settings::from_json_slice(&saved).is_ok(),
+        "a settings document accepted by load must survive save; saved: {saved_text}"
+    );
+    Ok(())
+}

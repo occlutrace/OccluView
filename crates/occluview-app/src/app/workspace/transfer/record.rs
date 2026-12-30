@@ -221,16 +221,19 @@ impl OccluViewApp {
         if requested_ids.len() != requested.as_slice().len() {
             return Err(TransferError::DuplicateLayer);
         }
-        let source_rows = source_scene
-            .meshes()
+        let source_rows = requested
+            .as_slice()
             .iter()
-            .enumerate()
-            .filter(|(_, layer)| requested_ids.contains(&layer.id()))
-            .map(|(index, layer)| (index, layer.clone()))
-            .collect::<Vec<_>>();
-        if source_rows.len() != requested_ids.len() {
-            return Err(TransferError::LayerMissing);
-        }
+            .map(|id| {
+                source_scene
+                    .meshes()
+                    .iter()
+                    .enumerate()
+                    .find(|(_, layer)| layer.id() == *id)
+                    .map(|(index, layer)| (index, layer.clone()))
+            })
+            .collect::<Option<Vec<_>>>()
+            .ok_or(TransferError::LayerMissing)?;
 
         Ok(TransferSourceSnapshot {
             source_rows,

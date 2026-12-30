@@ -10,6 +10,7 @@ use occluview_core::SceneMeshId;
 
 use super::super::SceneContext;
 use super::pose_mutation::{PoseMutation, stage_layer_pose};
+use crate::align::panel::AlignTab;
 use crate::align::state::{AlignOverlay, FittedAlignment};
 use crate::align::worker::{AlignCompletion, AlignFailure, AlignOutcome, AlignWorker};
 use crate::i18n::{MessageId, message_id};
@@ -209,6 +210,8 @@ impl SceneContext<'_> {
         if !self.apply_fit_correction(best.pose) {
             return;
         }
+        // A surface fit uses no clicked pairs, so the last fit's outliers are stale.
+        self.tools.align.rejected.clear();
         self.tools.align.fitted = self.current_fit_key().map(|key| FittedAlignment {
             key,
             confidence: best.confidence,
@@ -270,10 +273,10 @@ impl SceneContext<'_> {
         self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-status-measured")));
     }
 
-    /// Re-run the measurement when the brush is closed, the fit authorized, the map
-    /// shown, and both roles named.
+    /// Re-run the measurement when the Automatic tab is open, the brush is closed, the
+    /// fit authorized, the map shown, and both roles named.
     pub(super) fn measure_if_shown(&mut self) {
-        if self.tools.align.brush.is_armed() {
+        if self.tools.align.tab != AlignTab::Automatically || self.tools.align.brush.is_armed() {
             return;
         }
         if self.alignment_measurement_ready()

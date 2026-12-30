@@ -252,7 +252,9 @@ fn triangle_world_points(
 /// Outline bounds clipped to `viewport_rect`; `None` when the outline or clipped bounds
 /// are invalid.
 fn outline_bounds(polygon_px: &[egui::Pos2], viewport_rect: egui::Rect) -> Option<egui::Rect> {
-    if polygon_px.len() < MIN_POLYGON_VERTICES || polygon_px.iter().any(|point| !point.is_finite())
+    if polygon_px.len() < MIN_POLYGON_VERTICES
+        || polygon_px.iter().any(|point| !point.is_finite())
+        || is_collinear(polygon_px)
     {
         return None;
     }
@@ -262,6 +264,25 @@ fn outline_bounds(polygon_px: &[egui::Pos2], viewport_rect: egui::Rect) -> Optio
     }
     let bounds = bounds.intersect(viewport_rect);
     (bounds.width() > f32::EPSILON && bounds.height() > f32::EPSILON).then_some(bounds)
+}
+
+/// Whether every point lies on one line, so the outline encloses nothing.
+#[allow(
+    clippy::float_cmp,
+    reason = "A product of two f32 values is exact in f64, so equality is exact collinearity."
+)]
+fn is_collinear(points: &[egui::Pos2]) -> bool {
+    let Some((&first, rest)) = points.split_first() else {
+        return true;
+    };
+    let Some(&second) = rest.iter().find(|point| **point != first) else {
+        return true;
+    };
+    let along = (second - first).to_pos2();
+    rest.iter().all(|&point| {
+        let to = point - first;
+        f64::from(along.x) * f64::from(to.y) == f64::from(along.y) * f64::from(to.x)
+    })
 }
 
 fn faces_viewer(a: Vec3, b: Vec3, c: Vec3, toward_viewer: Vec3) -> bool {

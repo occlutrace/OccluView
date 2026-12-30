@@ -8,6 +8,7 @@ use std::sync::Arc;
 use glam::Vec3;
 
 use super::*;
+use crate::align::state::AlignDrag;
 use crate::app::test_support::{named_scene, push_named_layer, test_app};
 use crate::edit_mode::EditModeController;
 
@@ -190,5 +191,53 @@ fn resetting_positions_while_busy_reports_without_changing_the_scene() {
                 .tr(message_id!("repair-edit-busy"))
                 .as_str()
         )
+    );
+}
+
+#[test]
+fn resetting_positions_settles_an_open_drag_first() {
+    let mut app = test_app("reset-positions-open-drag");
+    let mut scene = named_scene("lower", 0.0);
+    let layer_id = scene.meshes()[0].id();
+    let start = Affine3A::from_translation(Vec3::new(1.0, 0.0, 0.0));
+    scene.meshes_mut()[0].transform = start;
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+
+    let drag_step = Affine3A::from_translation(Vec3::new(3.0, 0.0, 0.0));
+    let before_reset = drag_step * start;
+    {
+        let mut context = app.active_context().expect("live test scene");
+        context.tools.align.drag = Some(AlignDrag {
+            layer: layer_id,
+            start,
+            grab_local: Vec3::ZERO,
+        });
+        context.nudge_align_layer(layer_id, drag_step);
+        assert_eq!(
+            context.document.scene.as_ref().expect("scene").meshes()[0].transform,
+            before_reset,
+            "fixture: the held drag moved the layer"
+        );
+        context.reset_layer_positions(&egui::Context::default());
+    }
+
+    assert_eq!(
+        app.workspace.scenes[0].document.edit_mode.undo_len(),
+        2,
+        "the settled drag is one step and the reset is the next"
+    );
+    app.active_context()
+        .expect("live test scene")
+        .apply_history_navigation_now(false, &egui::Context::default());
+    assert_eq!(
+        app.workspace.scenes[0]
+            .document
+            .scene
+            .as_ref()
+            .expect("scene")
+            .meshes()[0]
+            .transform,
+        before_reset,
+        "one Undo after Reset positions returns to the pose shown before the reset"
     );
 }

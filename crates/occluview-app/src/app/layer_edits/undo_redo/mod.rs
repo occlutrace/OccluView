@@ -22,6 +22,7 @@ pub(in crate::app) fn apply_last_mesh_edit_undo_with_status(
     paths: &[PathBuf],
 ) -> LayerContextApply {
     let Some(layer_id) = app.document.edit_mode.undo_layer_id() else {
+        app.scene_ui.status_message = Some(app.ui.locale.tr(message_id!("undo-nothing")));
         return LayerContextApply::default();
     };
     let Some(index) = history_layer_index(app, scene, layer_id, message_id!("undo-nothing")) else {
@@ -46,6 +47,7 @@ pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
     paths: &[PathBuf],
 ) -> LayerContextApply {
     let Some(layer_id) = app.document.edit_mode.redo_layer_id() else {
+        app.scene_ui.status_message = Some(app.ui.locale.tr(message_id!("redo-nothing")));
         return LayerContextApply::default();
     };
     let Some(index) = history_layer_index(app, scene, layer_id, message_id!("redo-nothing")) else {

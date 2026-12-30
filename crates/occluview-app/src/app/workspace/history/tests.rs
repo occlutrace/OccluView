@@ -9,7 +9,7 @@ use std::mem::size_of;
 use std::path::PathBuf;
 
 use occluview_core::test_support::simple_triangle_mesh;
-use occluview_core::{Mesh, Scene, SceneMesh};
+use occluview_core::{Mesh, MeshTexture, Scene, SceneMesh};
 
 use super::{
     AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryPayload,
@@ -317,3 +317,50 @@ fn scene_snapshots_count_shared_mesh_allocations_once() {
 mod transfer_records;
 
 mod journal;
+
+#[test]
+fn shared_texture_counts_once_in_history_bytes() {
+    let scope = scene_key(10, 1);
+    let texture_bytes = 32 * 32 * 4;
+    let mut mesh = Mesh::empty();
+    mesh.set_texture(MeshTexture::new(32, 32, vec![0; texture_bytes]));
+    let copy = mesh.clone();
+    let first = SceneMesh::new(mesh);
+    let second = SceneMesh::new(copy);
+    assert!(
+        std::ptr::eq(
+            first.mesh.texture().expect("texture").rgba().as_ptr(),
+            second.mesh.texture().expect("texture").rgba().as_ptr()
+        ),
+        "Mesh::clone shares the texture pixel buffer"
+    );
+    let mut history = WorkspaceHistory::new(usize::MAX, usize::MAX);
+    let a = history
+        .push_pending_edit(
+            Some(scope),
+            HistoryStepKind::LayerEdit {
+                layer_id: first.id(),
+            },
+            MeshEditUndoSnapshot::Layer(first),
+            usize::MAX,
+        )
+        .expect("admitted");
+    assert!(history.commit_pending_edit(a));
+    let bytes = history.used_bytes();
+    let b = history
+        .push_pending_edit(
+            Some(scope),
+            HistoryStepKind::LayerEdit {
+                layer_id: second.id(),
+            },
+            MeshEditUndoSnapshot::Layer(second),
+            usize::MAX,
+        )
+        .expect("admitted");
+    assert!(history.commit_pending_edit(b));
+    assert_eq!(
+        history.used_bytes() - bytes,
+        size_of::<SceneMesh>() + size_of::<Mesh>() + 2 * size_of::<usize>(),
+        "the second snapshot allocates only its Arc<Mesh> wrapper; the shared texture pixels count once"
+    );
+}

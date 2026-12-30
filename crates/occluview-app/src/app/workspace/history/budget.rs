@@ -17,6 +17,7 @@ const OVERLAY_COLOR_CHANNELS: usize = 4;
 enum SharedAllocation {
     Mesh(usize),
     Overlay(usize),
+    Texture(usize),
 }
 
 /// Byte estimate for one journal item: exclusive bytes plus shared mesh and overlay allocations.
@@ -141,7 +142,16 @@ fn mesh_allocation(layer: &SceneMesh) -> (SharedAllocation, usize) {
 }
 
 fn scene_mesh_allocations(layer: &SceneMesh, memory: &mut MemoryContribution) {
-    memory.shared_allocations.push(mesh_allocation(layer));
+    let (mesh, mut mesh_bytes) = mesh_allocation(layer);
+    if let Some(texture) = layer.mesh.texture() {
+        let texture_bytes = texture.allocation_bytes();
+        mesh_bytes = mesh_bytes.saturating_sub(texture_bytes);
+        memory.shared_allocations.push((
+            SharedAllocation::Texture(texture.rgba().as_ptr() as usize),
+            texture_bytes,
+        ));
+    }
+    memory.shared_allocations.push((mesh, mesh_bytes));
     if let Some(colors) = layer.overlay_colors() {
         let color_bytes = colors
             .capacity()

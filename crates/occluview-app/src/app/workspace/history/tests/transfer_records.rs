@@ -277,3 +277,36 @@ fn auto_created_destination_redo_rekeys_to_a_fresh_scene_epoch() {
         Ok(())
     );
 }
+
+#[test]
+fn transfer_commit_keeps_undo_that_dropping_redo_made_room_for() {
+    let source = scene_key(30, 1);
+    let destination = scene_key(31, 1);
+    let mut history = WorkspaceHistory::new(2, 1024);
+    let older = layer_edit(&mut history, source, "older");
+    let newer = layer_edit(&mut history, source, "newer");
+    assert!(
+        history
+            .navigate_edit(
+                Some(source),
+                HistoryDirection::Undo,
+                newer,
+                HistorySnapshot {
+                    value: "after".to_owned(),
+                    bytes: "after".len(),
+                },
+            )
+            .is_some()
+    );
+    assert_eq!(history.undo_len(Some(source)), 1);
+    assert!(
+        history
+            .top_step(Some(source), HistoryDirection::Redo)
+            .is_some()
+    );
+
+    commit_transfer(&mut history, source, destination, false);
+
+    assert!(history.payload::<String>(older).is_some());
+    assert_eq!(history.undo_len(Some(source)), 2);
+}

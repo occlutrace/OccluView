@@ -342,3 +342,38 @@ fn undo_after_a_layer_is_added_reports_unavailable_status() {
         Some(expected.as_str())
     );
 }
+
+/// With an empty stack, Ctrl+Z / Ctrl+Y must report that there is nothing to do
+/// rather than leaving the previous status line in place.
+#[test]
+fn empty_history_reports_nothing_to_undo_or_redo() {
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    let mut scene = Scene::new();
+    let undo_expected = context
+        .ui
+        .locale
+        .tr(crate::i18n::message_id!("undo-nothing"));
+    let redo_expected = context
+        .ui
+        .locale
+        .tr(crate::i18n::message_id!("redo-nothing"));
+
+    context.scene_ui.status_message = Some("stale status".to_string());
+    let undo = apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]);
+    assert!(!undo.scene_changed);
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(undo_expected.as_str())
+    );
+
+    context.scene_ui.status_message = Some("stale status".to_string());
+    let redo = apply_last_mesh_edit_redo_with_status(&mut context, &mut scene, &[]);
+    assert!(!redo.scene_changed);
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(redo_expected.as_str())
+    );
+}

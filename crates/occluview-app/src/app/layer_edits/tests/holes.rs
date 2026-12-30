@@ -500,3 +500,50 @@ fn large_hundredth_limit_prints_two_decimals() {
         "99.99 is a hundredth and must print two decimals, got {status:?}"
     );
 }
+
+/// A close-holes batch that changes only the open tube must record its undo step
+/// and status under the tube, not under the unchanged watertight layer before it.
+#[test]
+fn close_holes_undo_names_a_changed_layer() {
+    let mut scene = scene_with_a_tube().expect("the tube fixture must build");
+    let tetra = crate::app::layer_edits::tests::clean_tetrahedron().expect("the tetrahedron");
+    assert_eq!(scene.insert(0, SceneMesh::new(tetra)), 0);
+    let tube_id = scene.meshes()[1].id();
+    let mut app = crate::app::OccluViewApp::new_for_tests(egui::Context::default());
+    let mut context = app.active_context().expect("active scene");
+    context.document.scene = Some(Arc::new(scene.clone()));
+    for entry in scene.meshes().to_vec() {
+        assert!(
+            context
+                .document
+                .edit_mode
+                .begin_face_selection(&entry, &scene)
+        );
+        assert!(context.document.edit_mode.select_all_faces());
+    }
+
+    let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
+        &mut scene,
+        &mut context.document.edit_mode,
+        LayerContextAction::CloseHoles,
+    )
+    .expect("close holes must run");
+    assert_eq!(outcome.changed_layers, vec![tube_id]);
+    let expected = context
+        .ui
+        .locale
+        .tr_with(crate::i18n::message_id!("undo-undid"), &[("layer", "tube")]);
+
+    assert!(
+        crate::app::layer_edits::apply_last_mesh_edit_undo_with_status(
+            &mut context,
+            &mut scene,
+            &[]
+        )
+        .scene_changed
+    );
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(expected.as_str())
+    );
+}

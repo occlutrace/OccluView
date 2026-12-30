@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
 use glam::Vec3;
-use occluview_core::{Mesh, MeshKind, MeshTexture, Scene, SceneMesh, Vertex};
+use occluview_core::{Mesh, MeshBuilder, MeshKind, MeshTexture, Scene, SceneMesh, Vertex};
 use occluview_formats::write::MeshWriteFormat;
 
 use super::{
@@ -241,6 +241,39 @@ fn a_single_visible_textured_layer_keeps_its_texture() -> Result<()> {
     assert!(
         !merge_drops_visible_texture(&scene),
         "a hidden textured layer must not trigger the texture warning"
+    );
+    Ok(())
+}
+
+#[test]
+fn merged_scene_keeps_a_declared_uv_channel() -> Result<()> {
+    let mut scene = Scene::new();
+    for x in [0.0_f32, 10.0] {
+        let mut builder = MeshBuilder::new().with_name("scan");
+        for position in [
+            Vec3::new(x, 0.0, 0.0),
+            Vec3::new(x + 1.0, 0.0, 0.0),
+            Vec3::new(x, 1.0, 0.0),
+        ] {
+            builder.push_vertex(Vertex::at(position));
+        }
+        builder.push_triangle(0, 1, 2);
+        builder.mark_texture_coordinates();
+        scene.add(SceneMesh::new(builder.build()?));
+    }
+
+    let merged = merged_scene_mesh(&scene)
+        .expect("scene merge")
+        .expect("two visible layers merge");
+
+    assert!(
+        merged.has_uvs(),
+        "a merged scene must inherit the UV channel its visible layers declare, even when every coordinate is zero"
+    );
+    assert_eq!(
+        crate::app::layer_export::format_for_mesh_payload(&merged),
+        MeshWriteFormat::PlyBinaryLittleEndian,
+        "a declared UV channel must keep the merged scene out of STL, which would drop it"
     );
     Ok(())
 }

@@ -53,6 +53,8 @@ impl SceneContext<'_> {
 
     /// Return every layer to its unit origin (identity, scaled to its units), as one undo step.
     fn reset_layer_positions(&mut self, ctx: &egui::Context) {
+        // A live drag holds its own pose; settle it so the reset is not overwritten.
+        self.finish_align_drag();
         let Some(scene) = self.document.scene.clone() else {
             return;
         };
