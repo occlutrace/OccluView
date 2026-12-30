@@ -41,7 +41,16 @@ pub(super) fn update_row(
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let label = locale.tr(message_id!("settings-check-now"));
-                let button = theme::quiet_button(ui, &label, enabled);
+                let width = theme::button_width(ui, None, &label)
+                    + theme::metrics::FITTED_PAD_X_PX;
+                let button = theme::window_button_sized(
+                    ui,
+                    width,
+                    None,
+                    &label,
+                    theme::ButtonKind::Quiet,
+                    enabled,
+                );
                 let button = if enabled {
                     button
                 } else {
