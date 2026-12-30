@@ -232,56 +232,7 @@ mesh-export-failed-summary = Could not export layer: { $detail }
 ## Repair card and toasts.
 
 repair-title = Mesh Repair
-repair-clean-headline = Nothing to repair — mesh is clean
-# $count selects the plural; $grouped is the thousands-grouped number.
-repair-line-welded = { $count ->
-    [one] Welded { $grouped } duplicate vertex
-   *[other] Welded { $grouped } duplicate vertices
-}
-repair-line-slivers = { $count ->
-    [one] Removed { $grouped } sliver face
-   *[other] Removed { $grouped } sliver faces
-}
-repair-line-duplicate-faces = { $count ->
-    [one] Removed { $grouped } duplicate face
-   *[other] Removed { $grouped } duplicate faces
-}
-repair-line-nonmanifold = { $count ->
-    [one] Fixed { $grouped } non-manifold edge
-   *[other] Fixed { $grouped } non-manifold edges
-}
-repair-line-bowtie = { $count ->
-    [one] Split { $grouped } bowtie vertex
-   *[other] Split { $grouped } bowtie vertices
-}
-repair-line-reoriented = { $count ->
-    [one] Reoriented { $grouped } triangle
-   *[other] Reoriented { $grouped } triangles
-}
-repair-line-flipped = { $count ->
-    [one] Flipped { $grouped } inside-out part
-   *[other] Flipped { $grouped } inside-out parts
-}
-repair-line-debris = { $count ->
-    [one] Removed { $grouped } debris part
-   *[other] Removed { $grouped } debris parts
-}
-repair-line-pinholes = { $count ->
-    [one] Closed { $grouped } pinhole
-   *[other] Closed { $grouped } pinholes
-}
-repair-line-unused = { $count ->
-    [one] Removed { $grouped } unused vertex
-   *[other] Removed { $grouped } unused vertices
-}
-repair-open-rims = { $count ->
-    [one] { $grouped } open rim left (scan boundary)
-   *[other] { $grouped } open rims left (scan boundary)
-}
-repair-skipped-rims = { $count ->
-    [one] { $grouped } rim could not be filled (non-simple)
-   *[other] { $grouped } rims could not be filled (non-simple)
-}
+repair-clean-headline = Mesh is clean
 repair-copy-title = Repair report — { $layer }
 repair-copy-before = Before: { $vertices } vertices, { $triangles } triangles
 repair-copy-after = After:  { $vertices } vertices, { $triangles } triangles
@@ -349,7 +300,7 @@ repair-toast-clean-rims = Mesh is already clean: { $layer }, { $count ->
 }
 repair-toast-clean = Mesh is already clean: { $layer }
 repair-edit-busy = Layer edit already in progress
-repair-units-unconfirmed = The units of { $layer } are not confirmed, so its size is unknown. Confirm millimeters or meters in the menu of this layer, then repair again
+repair-units-unconfirmed = Units of { $layer } not confirmed — set them in its menu
 repair-edit-failed-title = Could not edit layer
 repair-edit-failed-summary = Could not edit layer: { $detail }
 edit-locked-status = { $status } (not undoable: snapshot too large)
@@ -1170,7 +1121,7 @@ mesh-export-unsupported-format = unsupported export format .{ $extension }; use 
 mesh-export-invalid-action = layer export received a non-export action
 mesh-export-layer-unavailable = layer { $index } is no longer available
 mesh-export-identity-changed = layer identity changed before export
-export-units-unconfirmed = the units of a marked layer are not confirmed, so its size is unknown. Confirm millimeters or meters in that layer’s menu, then save again
+export-units-unconfirmed = units not confirmed — set them in the layer menu
 dialog-filter-stl-mesh = STL mesh
 dialog-filter-ply-mesh = PLY mesh
 dialog-filter-obj-mesh = OBJ mesh

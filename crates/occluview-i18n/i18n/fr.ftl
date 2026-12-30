@@ -230,55 +230,7 @@ mesh-export-failed-summary = Export du calque impossible : { $detail }
 ## Repair card and toasts.
 
 repair-title = Réparation de maillages
-repair-clean-headline = Rien à réparer — maillage propre
-repair-line-welded = { $count ->
-    [one] { $grouped } sommet dupliqué soudé
-   *[other] { $grouped } sommets dupliqués soudés
-}
-repair-line-slivers = { $count ->
-    [one] { $grouped } face dégénérée supprimée
-   *[other] { $grouped } faces dégénérées supprimées
-}
-repair-line-duplicate-faces = { $count ->
-    [one] { $grouped } face dupliquée supprimée
-   *[other] { $grouped } faces dupliquées supprimées
-}
-repair-line-nonmanifold = { $count ->
-    [one] { $grouped } arête non-manifold réparée
-   *[other] { $grouped } arêtes non-manifold réparées
-}
-repair-line-bowtie = { $count ->
-    [one] { $grouped } sommet bowtie divisé
-   *[other] { $grouped } sommets bowtie divisés
-}
-repair-line-reoriented = { $count ->
-    [one] { $grouped } triangle réorienté
-   *[other] { $grouped } triangles réorientés
-}
-repair-line-flipped = { $count ->
-    [one] { $grouped } partie retournée
-   *[other] { $grouped } parties retournées
-}
-repair-line-debris = { $count ->
-    [one] { $grouped } débris supprimé
-   *[other] { $grouped } débris supprimés
-}
-repair-line-pinholes = { $count ->
-    [one] { $grouped } micro-trou rebouché
-   *[other] { $grouped } micro-trous rebouchés
-}
-repair-line-unused = { $count ->
-    [one] { $grouped } sommet inutile supprimé
-   *[other] { $grouped } sommets inutiles supprimés
-}
-repair-open-rims = { $count ->
-    [one] { $grouped } bord ouvert (limite du scan)
-   *[other] { $grouped } bords ouverts (limite du scan)
-}
-repair-skipped-rims = { $count ->
-    [one] { $grouped } bord non rebouché (non simple)
-   *[other] { $grouped } bords non rebouchés (non simples)
-}
+repair-clean-headline = Maillage propre
 repair-copy-title = Rapport de réparation — { $layer }
 repair-copy-before = Avant : { $vertices } sommets, { $triangles } triangles
 repair-copy-after = Après : { $vertices } sommets, { $triangles } triangles
@@ -346,7 +298,7 @@ repair-toast-clean-rims = Maillage déjà propre : { $layer }, { $count ->
 }
 repair-toast-clean = Maillage déjà propre : { $layer }
 repair-edit-busy = Édition de calque en cours
-repair-units-unconfirmed = Les unités de { $layer } ne sont pas confirmées, sa taille est donc inconnue. Confirmez les millimètres ou les mètres dans le menu de ce calque, puis réparez à nouveau
+repair-units-unconfirmed = Unités de { $layer } non confirmées — à définir dans son menu
 repair-edit-failed-title = Édition du calque impossible
 repair-edit-failed-summary = Édition du calque impossible : { $detail }
 edit-locked-status = { $status } (non annulable : instantané trop volumineux)
@@ -1168,7 +1120,7 @@ mesh-export-unsupported-format = format d’export non pris en charge .{ $extens
 mesh-export-invalid-action = l’export de calque a reçu une action qui n’est pas un export
 mesh-export-layer-unavailable = le calque { $index } n’est plus disponible
 mesh-export-identity-changed = l’identité du calque a changé avant l’export
-export-units-unconfirmed = les unités d’un calque marqué ne sont pas confirmées, sa taille est donc inconnue. Confirmez les millimètres ou les mètres dans le menu de ce calque, puis enregistrez à nouveau
+export-units-unconfirmed = unités non confirmées — à définir dans le menu du calque
 dialog-filter-stl-mesh = Maillage STL
 dialog-filter-ply-mesh = Maillage PLY
 dialog-filter-obj-mesh = Maillage OBJ
