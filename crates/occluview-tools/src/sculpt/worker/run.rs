@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use occluview_core::MeshDelta;
+use occluview_core::{Mesh, MeshDelta};
 use rayon::prelude::*;
 
 use crate::sculpt::kernel::vertex_from_edit_vertex;
@@ -95,33 +95,15 @@ pub(super) fn run_worker_with(
     }
 }
 
-/// Commit the finished stroke as one undoable mesh; `false` means stop.
-fn finish_stroke(
+/// The layer's mesh with the stroke in it, sharing what the stroke left unchanged.
+fn committed_mesh(
     session: &mut SculptSession,
-    state: &WorkerState,
-    queue: &SculptCommandQueue,
-) -> bool {
-    state.begin_geometry_update();
-    session.session.finish_stroke();
-    let dirty = session.dirty_stroke;
-    session.dirty_stroke = false;
-    let topology_dirty = session.topology_dirty_stroke;
-    session.topology_dirty_stroke = false;
-    let start_mesh = session.stroke_start_mesh.take();
-    if !dirty {
-        state.finish_geometry_update();
-        return true;
-    }
-    let Some(before) = start_mesh else {
-        state.set_error(SculptFailure::MissingUndoBaseline);
-        // A missing undo baseline is terminal: stop rather than publish past a lost boundary.
-        return finish_geometry_and_stop(state, queue);
-    };
+    topology_dirty: bool,
+) -> Result<Arc<Mesh>, SculptFailure> {
     let Ok(shadow) = session.shadow.read() else {
-        state.set_error(SculptFailure::ShadowPoisoned);
-        return finish_geometry_and_stop(state, queue);
+        return Err(SculptFailure::ShadowPoisoned);
     };
-    let mesh = if topology_dirty {
+    if topology_dirty {
         let live = session.session.vertices();
         let row = |id: usize| vertex_from_edit_vertex(live[id]);
         let vertices = session.standby.take(&session.base_mesh, live.len(), row);
@@ -155,8 +137,32 @@ fn finish_stroke(
             .with_sculpted_vertices_uncached(vertices)
             .map(Arc::new)
             .ok_or(SculptFailure::VertexCountChanged)
+    }
+}
+
+/// Commit the finished stroke as one undoable mesh; `false` means stop.
+fn finish_stroke(
+    session: &mut SculptSession,
+    state: &WorkerState,
+    queue: &SculptCommandQueue,
+) -> bool {
+    state.begin_geometry_update();
+    session.session.finish_stroke();
+    let dirty = session.dirty_stroke;
+    session.dirty_stroke = false;
+    let topology_dirty = session.topology_dirty_stroke;
+    session.topology_dirty_stroke = false;
+    let start_mesh = session.stroke_start_mesh.take();
+    if !dirty {
+        state.finish_geometry_update();
+        return true;
+    }
+    let Some(before) = start_mesh else {
+        state.set_error(SculptFailure::MissingUndoBaseline);
+        // A missing undo baseline is terminal: stop rather than publish past a lost boundary.
+        return finish_geometry_and_stop(state, queue);
     };
-    let mesh = match mesh {
+    let mesh = match committed_mesh(session, topology_dirty) {
         Ok(mesh) => mesh,
         Err(failure) => {
             state.set_error(failure);
@@ -173,7 +179,7 @@ fn finish_stroke(
     );
     mesh.warm_bvh();
     // Read here so that the frame thread does not.
-    let _ = mesh.bbox();
+    let _bbox = mesh.bbox();
     let undo = MeshDelta::between(&mesh, &before);
     if state.has_error() {
         return finish_geometry_and_stop(state, queue);
@@ -193,7 +199,7 @@ fn finish_stroke(
     // The cut disc asks for the frame on the frame thread; have it ready.
     let committed = Arc::clone(&session.base_mesh);
     rayon::spawn(move || {
-        let _ = committed.principal_frame_cached();
+        let _frame = committed.principal_frame_cached();
     });
     true
 }

@@ -220,7 +220,7 @@ fn session_over(mesh: &Mesh) -> (SculptSession, Arc<RwLock<Vec<Vertex>>>) {
         dirty_stroke: false,
         topology_dirty_stroke: false,
         stroke_start_mesh: None,
-        standby: Default::default(),
+        standby: StandbyVertices::default(),
     };
     (session, shadow)
 }
