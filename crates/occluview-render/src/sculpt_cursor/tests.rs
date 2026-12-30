@@ -12,9 +12,9 @@ use glam::DVec3;
 use occluview_geometry::{KNIFE_AXIS_MIN_LENGTH, TipStamp, stamp_weight};
 
 use super::{
-    SCULPT_CYLINDER_PLATEAU, SCULPT_KNIFE_CROSS_SHARE, SculptBrushUniform, SculptFeedbackStyle,
-    SculptToolShape, SculptToolUniform, SculptToolVertex, sculpt_surface_light_intensity,
-    sculpt_tool_length, tool_vertex_layout, unit_tube_geometry,
+    AXIAL_SEGMENTS, SCULPT_CYLINDER_PLATEAU, SCULPT_KNIFE_CROSS_SHARE, SEGMENTS,
+    SculptBrushUniform, SculptFeedbackStyle, SculptToolShape, SculptToolUniform, SculptToolVertex,
+    sculpt_surface_light_intensity, sculpt_tool_length, tool_vertex_layout, unit_tube_geometry,
 };
 
 mod gpu;
@@ -63,7 +63,7 @@ fn shader_struct_layout(source: &str, name: &str) -> (Vec<usize>, usize) {
 #[test]
 fn cursor_uniforms_have_the_wgsl_alignment_their_bindings_require() {
     assert_eq!(size_of::<SculptBrushUniform>(), 96);
-    assert_eq!(size_of::<SculptToolUniform>(), 96);
+    assert_eq!(size_of::<SculptToolUniform>(), 112);
 }
 
 /// Brightest at the center, zero at and beyond 1 r.
@@ -187,8 +187,8 @@ fn cursor_feedback_styles_have_stable_gpu_tags() {
 #[test]
 fn tool_geometry_is_open_and_uses_bounded_static_buffers() {
     let (vertices, indices) = unit_tube_geometry();
-    assert_eq!(vertices.len(), 32 * 4);
-    assert_eq!(indices.len(), 32 * 6);
+    assert_eq!(vertices.len(), (SEGMENTS + 1) * (AXIAL_SEGMENTS + 1));
+    assert_eq!(indices.len(), SEGMENTS * AXIAL_SEGMENTS * 6);
     assert!(vertices.iter().all(|vertex| {
         vertex
             .position
@@ -208,18 +208,21 @@ fn tool_geometry_is_open_and_uses_bounded_static_buffers() {
             "vertex outside the unit ring: {vertex:?}"
         );
         assert!(
-            vertex.position[2] == 0.0 || vertex.position[2] == 1.0,
-            "vertex outside the two open ring levels: {vertex:?}"
+            (0.0..=1.0).contains(&vertex.position[2]),
+            "vertex outside the open axial span: {vertex:?}"
         );
     }
-    assert_eq!(
-        vertices.iter().filter(|v| v.position[2] == 0.0).count(),
-        32 * 2
-    );
-    assert_eq!(
-        vertices.iter().filter(|v| v.position[2] == 1.0).count(),
-        32 * 2
-    );
+    for level in 0..=AXIAL_SEGMENTS {
+        let z = level as f32 / AXIAL_SEGMENTS as f32;
+        assert_eq!(
+            vertices
+                .iter()
+                .filter(|v| (v.position[2] - z).abs() < 1e-6)
+                .count(),
+            SEGMENTS + 1,
+            "missing ring at axial level {level}"
+        );
+    }
 }
 
 #[test]
@@ -283,6 +286,10 @@ fn sculpt_uniform_offsets_match_the_wgsl_structs() {
             offset_of!(SculptToolUniform, opacity),
             offset_of!(SculptToolUniform, shape),
             offset_of!(SculptToolUniform, action),
+            offset_of!(SculptToolUniform, smooth),
+            offset_of!(SculptToolUniform, knife_cross_share),
+            offset_of!(SculptToolUniform, cylinder_plateau),
+            offset_of!(SculptToolUniform, padding_0),
         ],
         "SculptToolUniform member offsets"
     );
