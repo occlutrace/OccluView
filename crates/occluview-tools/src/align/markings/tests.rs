@@ -65,3 +65,21 @@ fn dab_at(center: DVec3, radius_mm: f64, erase: bool) -> MaskEdit {
         erase,
     }
 }
+
+#[test]
+fn paint_on_one_scan_leaves_the_other_scans_revision() {
+    let positions = grid(5);
+    let mut markings = Markings::default();
+    let changed = markings.dab(
+        AlignSide::Moving,
+        &mesh(&positions),
+        &dab_at(DVec3::ZERO, 1.0, false),
+    );
+    assert!(changed > 0);
+    assert_eq!(markings.revision_of(AlignSide::Fixed), 0);
+    assert_eq!(markings.revision_of(AlignSide::Moving), markings.revision());
+
+    assert!(markings.swap_sides());
+    assert_eq!(markings.revision_of(AlignSide::Fixed), markings.revision());
+    assert_eq!(markings.revision_of(AlignSide::Moving), markings.revision());
+}
