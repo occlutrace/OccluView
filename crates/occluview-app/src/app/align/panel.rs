@@ -155,11 +155,7 @@ impl SceneContext<'_> {
             egui::Id::new(self.scene_key),
             AlignPanelView {
                 tool: &self.tools.align.tool,
-                layer_count: self
-                    .document
-                    .scene
-                    .as_ref()
-                    .map_or(0, |scene| scene.meshes().len()),
+                layer_count: self.align_layer_count(),
                 settings: &mut state.settings,
                 status: self.tools.align.status.as_deref(),
                 fit: align_fit_state(self),
@@ -188,6 +184,14 @@ impl SceneContext<'_> {
         (action, mask_command)
     }
 
+    /// Rows of the Layers overlay, which the Align windows open clear of.
+    fn align_layer_count(&self) -> usize {
+        self.document
+            .scene
+            .as_ref()
+            .map_or(0, |scene| scene.meshes().len())
+    }
+
     fn show_align_brush_window(
         &self,
         ctx: &egui::Context,
@@ -200,6 +204,7 @@ impl SceneContext<'_> {
             egui::Id::new(self.scene_key),
             BrushPanelView {
                 viewport_rect,
+                layer_count: self.align_layer_count(),
                 brush: &mut state.brush,
                 roles: status.roles.as_ref(),
                 enabled: !status.busy,

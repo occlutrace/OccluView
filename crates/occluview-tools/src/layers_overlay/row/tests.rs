@@ -230,3 +230,134 @@ fn a_focused_tint_swatch_paints_a_ring() {
         show_tint_control(ui, &params, &mut edit, sink);
     }));
 }
+
+#[test]
+fn opacity_slider_accessibility_matches_the_enabled_control() {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let locale = LocaleManager::for_tests();
+    let mesh = SceneMesh::new(Mesh::empty());
+    let mut params = row_params(&locale, mesh.id());
+    params.state.visible = false;
+    let mut context_request = None;
+    let mut scene_action: Option<LayerOverlaySceneAction> = None;
+    let mut edit = RowEditState {
+        visible: true,
+        opacity: 0.5,
+        tint: [1.0; RGBA_CHANNELS],
+        tint_clicked: false,
+        changed: false,
+    };
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(320.0, 60.0),
+            )),
+            focused: true,
+            ..Default::default()
+        },
+        |ui| {
+            let mut sink = LayerRowSink {
+                context_request: &mut context_request,
+                scene_action: &mut scene_action,
+            };
+            show_opacity_control(ui, &params, &mut edit, &mut sink);
+        },
+    );
+    output.textures_delta.clear();
+    let update = output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .expect("the opacity slider publishes an AccessKit node");
+    let slider = update
+        .nodes
+        .iter()
+        .find_map(|(_, node)| (node.role() == egui::accesskit::Role::Slider).then_some(node))
+        .expect("opacity slider node");
+    assert!(
+        !slider.is_disabled(),
+        "the slider is enabled by edit.visible and must not report disabled"
+    );
+}
+
+#[test]
+fn shift_f10_on_the_focused_eye_opens_the_menu() {
+    let ctx = egui::Context::default();
+    let locale = LocaleManager::for_tests();
+    let mesh = SceneMesh::new(Mesh::empty());
+    let params = row_params(&locale, mesh.id());
+    let mut context_request = None;
+    let mut scene_action: Option<LayerOverlaySceneAction> = None;
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(200.0, 60.0));
+    let tab = egui::Event::Key {
+        key: egui::Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            focused: true,
+            events: vec![tab],
+            ..Default::default()
+        },
+        |ui| {
+            let tokens = ThemeTokens::from_ui(ui);
+            let mut sink = LayerRowSink {
+                context_request: &mut context_request,
+                scene_action: &mut scene_action,
+            };
+            let mut edit = RowEditState {
+                visible: true,
+                opacity: 1.0,
+                tint: [1.0; RGBA_CHANNELS],
+                tint_clicked: false,
+                changed: false,
+            };
+            show_eye_control(ui, &params, tokens, &mut edit, &mut sink);
+        },
+    );
+    output.textures_delta.clear();
+    let eye_id = ctx
+        .memory(egui::Memory::focused)
+        .expect("Tab focuses the eye control");
+    let shift_f10 = egui::Event::Key {
+        key: egui::Key::F10,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::SHIFT,
+    };
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            focused: true,
+            events: vec![shift_f10],
+            ..Default::default()
+        },
+        |ui| {
+            let tokens = ThemeTokens::from_ui(ui);
+            let mut sink = LayerRowSink {
+                context_request: &mut context_request,
+                scene_action: &mut scene_action,
+            };
+            let mut edit = RowEditState {
+                visible: true,
+                opacity: 1.0,
+                tint: [1.0; RGBA_CHANNELS],
+                tint_clicked: false,
+                changed: false,
+            };
+            show_eye_control(ui, &params, tokens, &mut edit, &mut sink);
+        },
+    );
+    output.textures_delta.clear();
+    assert!(
+        egui::Popup::is_id_open(&ctx, eye_id.with("popup")),
+        "Shift+F10 on the focused eye control must open the layer menu"
+    );
+}

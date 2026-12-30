@@ -30,6 +30,8 @@ pub enum BrushPanelAction {
 pub struct BrushPanelView<'a> {
     /// Viewport rectangle used to place and constrain the window.
     pub viewport_rect: egui::Rect,
+    /// Rows in the Layers overlay, which the window opens clear of.
+    pub layer_count: usize,
     /// Mutable brush settings edited by the window.
     pub brush: &'a mut AlignBrush,
     /// Role names shown beside the moving and fixed targets, when known.
@@ -40,12 +42,17 @@ pub struct BrushPanelView<'a> {
     pub locale: &'a crate::i18n::LocaleManager,
 }
 
-fn brush_default_pos(viewport_rect: egui::Rect) -> egui::Pos2 {
-    let align_left = crate::align::panel::panel_default_pos(viewport_rect, 0).x;
-    egui::pos2(
-        align_left - theme::metrics::SPACE_XL - WINDOW_WIDTH,
-        viewport_rect.top() + theme::metrics::SPACE_XL,
-    )
+/// Beside the Align window, below the Layers overlay when the two would overlap.
+fn brush_default_pos(viewport_rect: egui::Rect, layer_count: usize) -> egui::Pos2 {
+    let align_left = crate::align::panel::panel_default_pos(viewport_rect, layer_count).x;
+    let left = align_left - theme::metrics::SPACE_XL - WINDOW_WIDTH;
+    let layers = crate::layers_overlay::layer_overlay_rect(viewport_rect, layer_count);
+    let top = if left < layers.right() + theme::metrics::SPACE_M {
+        layers.bottom() + theme::metrics::SPACE_L
+    } else {
+        viewport_rect.top() + theme::metrics::SPACE_XL
+    };
+    egui::pos2(left, top)
 }
 
 /// Show the Brush window; returns what the operator asked for.
@@ -68,7 +75,7 @@ pub fn show(
         view.locale
             .tr(crate::i18n::message_id!("align-brush-close")),
     )
-    .default_pos(brush_default_pos(view.viewport_rect))
+    .default_pos(brush_default_pos(view.viewport_rect, view.layer_count))
     .constrain_to(view.viewport_rect)
     .show(ctx, |ui| {
         action = theme::window_contents(ui, view.viewport_rect.height(), |ui| {

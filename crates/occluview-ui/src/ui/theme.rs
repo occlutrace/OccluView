@@ -220,8 +220,6 @@ pub mod metrics {
     pub const LAYER_OVERLAY_TOP_OFFSET_PX: f32 = 14.0;
     /// Bottom space reserved for the status row below the layer overlay, in points.
     pub const LAYER_OVERLAY_BOTTOM_RESERVE_PX: f32 = 52.0;
-    /// Horizontal margin inside the layer overlay frame, in points.
-    pub const LAYER_OVERLAY_FRAME_MARGIN_PX: f32 = 20.0;
     /// Minimum width of the layer overlay, in points.
     pub const LAYER_OVERLAY_MIN_WIDTH_PX: f32 = 180.0;
     /// Lower bound for the proportional layer overlay width, in points.

@@ -215,14 +215,22 @@ pub(super) fn angle_arc(
 }
 
 /// Label position for the angle at `corner`: on the bisector past the arc.
-/// `None` when a direction collapses; opposing directions bisect along the normal.
+/// `None` when a direction collapses; opposing directions bisect along the swept normal.
 pub(super) fn angle_label_anchor(
     corner: egui::Pos2,
     from: egui::Vec2,
     to: egui::Vec2,
 ) -> Option<egui::Pos2> {
     let (from, to) = (normalized_direction(from)?, normalized_direction(to)?);
-    let bisector = normalized_direction(from + to).unwrap_or_else(|| from.rot90());
+    // Opposed directions leave no bisector; take the side `angle_arc` sweeps through.
+    let bisector = normalized_direction(from + to).unwrap_or_else(|| {
+        let cross = from.x.mul_add(to.y, -(from.y * to.x));
+        if cross.is_sign_negative() {
+            from.rot90()
+        } else {
+            -from.rot90()
+        }
+    });
     Some(corner + bisector * (ANGLE_ARC_RADIUS_PX + theme::metrics::SPACE_XL))
 }
 
