@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
-use occluview_formats::FormatError;
+use occluview_formats::{FormatError, triangulate_polygon};
 
 use super::cluster::{
     CLUSTER_GRID_CELLS, FAST_POINT_CLOUD_TARGET, ROBUST_BOUNDS_SAMPLE_LIMIT, RobustBoundsSampler,
@@ -88,6 +88,8 @@ fn cluster_obj_faces(
 ) -> Result<(), FormatError> {
     let mut seen_vertices = 0usize;
     let mut cursor = bom_len;
+    let mut points = Vec::new();
+    let mut triangles = Vec::new();
     for (line, raw_line) in body
         .split_inclusive('\n')
         .zip(raw_body.split_inclusive(|byte| *byte == b'\n'))
@@ -112,14 +114,19 @@ fn cluster_obj_faces(
                 reason: "malformed face line".to_string(),
             },
         )?;
-        if indices.len() >= 3 {
-            for triangle in 1..indices.len() - 1 {
-                cluster.push_triangle(
-                    source_vertices[indices[0]],
-                    source_vertices[indices[triangle]],
-                    source_vertices[indices[triangle + 1]],
-                );
-            }
+        points.clear();
+        points.extend(
+            indices
+                .iter()
+                .map(|&index| Vec3::from_array(source_vertices[index].position)),
+        );
+        triangulate_polygon(&points, &mut triangles, "OBJ", line_offset)?;
+        for &[a, b, c] in &triangles {
+            cluster.push_triangle(
+                source_vertices[indices[a]],
+                source_vertices[indices[b]],
+                source_vertices[indices[c]],
+            );
         }
     }
     Ok(())

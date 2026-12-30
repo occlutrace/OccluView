@@ -297,3 +297,21 @@ fn fast_binary_stl_accepts_a_header_starting_with_bom_bytes() {
         .expect("binary header starting with BOM bytes");
     assert_eq!(mesh.triangle_count(), 1);
 }
+
+#[test]
+fn audit_thumbnail_105_1_binary_stl_bom_header_overstated_count_still_reads() {
+    let mut bytes = vec![0u8; STL_FIRST_TRIANGLE_OFFSET];
+    bytes[..3].copy_from_slice(&[0xEF, 0xBB, 0xBF]);
+    bytes[STL_HEADER_SIZE..STL_FIRST_TRIANGLE_OFFSET].copy_from_slice(&2u32.to_le_bytes());
+    occluview_core::test_support::append_binary_stl_facet(
+        &mut bytes,
+        [1.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+    );
+
+    let mesh = try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
+        .expect("an overstated binary STL with a BOM-byte header must keep its complete triangle");
+    assert_eq!(mesh.triangle_count(), 1);
+}

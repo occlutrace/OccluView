@@ -358,3 +358,60 @@ property uchar red\nproperty uchar blue\nend_header\n"
     let mesh = fast_ply_thumbnail_mesh(&binary).expect("binary partial colors");
     assert_eq!(mesh.vertices()[0].color, [7, 255, 9, 255]);
 }
+
+#[test]
+fn audit_thumbnail_105_4_ply_fast_path_keeps_authored_vertex_normals() {
+    let bytes = br"ply
+format ascii 1.0
+element vertex 1
+property float x
+property float y
+property float z
+property float nx
+property float ny
+property float nz
+end_header
+0 0 0 1 0 0
+";
+    match fast_ply_thumbnail_mesh(bytes) {
+        Ok(mesh) => {
+            assert_eq!(mesh.vertices().len(), 1);
+            assert_eq!(
+                mesh.vertices()[0].normal,
+                [1.0, 0.0, 0.0],
+                "the PLY nx ny nz properties must reach the fast point-cloud mesh"
+            );
+        }
+        Err(FormatError::Deferred { .. }) => {}
+        Err(error) => panic!("unexpected PLY error: {error}"),
+    }
+}
+
+#[test]
+fn audit_thumbnail_105_5_ply_fast_path_keeps_vertex_alpha() {
+    let bytes = br"ply
+format ascii 1.0
+element vertex 1
+property float x
+property float y
+property float z
+property uchar red
+property uchar green
+property uchar blue
+property uchar alpha
+end_header
+0 0 0 10 20 30 128
+";
+    match fast_ply_thumbnail_mesh(bytes) {
+        Ok(mesh) => {
+            assert_eq!(mesh.vertices().len(), 1);
+            assert_eq!(
+                mesh.vertices()[0].color,
+                [10, 20, 30, 128],
+                "the PLY alpha property must not be replaced with opaque 255"
+            );
+        }
+        Err(FormatError::Deferred { .. }) => {}
+        Err(error) => panic!("unexpected PLY error: {error}"),
+    }
+}

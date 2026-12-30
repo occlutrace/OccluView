@@ -1,5 +1,6 @@
 //! OBJ fast-path point cloud, color and BOM tests.
 
+use glam::Vec3;
 use occluview_formats::FormatError;
 
 use super::super::FormatKind;
@@ -105,4 +106,27 @@ fn obj_fast_path_declines_when_declared_faces_are_all_degenerate() {
         fast_obj_thumbnail_mesh(bytes),
         Err(FormatError::Deferred { .. })
     ));
+}
+
+#[test]
+fn audit_thumbnail_105_2_obj_concave_quad_keeps_its_polygon_area() {
+    let bytes = b"v 4 0 0\nv 1 0.5 0\nv 0 4 0\nv 0 0 0\nf 1 2 3 4\n";
+    let mesh = fast_obj_thumbnail_mesh(bytes).expect("concave OBJ face");
+    let vertices = mesh.vertices();
+    let area: f32 = mesh
+        .indices()
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|triangle| {
+            let a = Vec3::from_array(vertices[triangle[0] as usize].position);
+            let b = Vec3::from_array(vertices[triangle[1] as usize].position);
+            let c = Vec3::from_array(vertices[triangle[2] as usize].position);
+            (b - a).cross(c - a).length() * 0.5
+        })
+        .sum();
+    assert!(
+        (area - 3.0).abs() < 1.0e-4,
+        "concave quad area must stay 3.0, got {area}"
+    );
 }

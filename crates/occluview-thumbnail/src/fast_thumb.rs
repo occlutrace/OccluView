@@ -49,7 +49,8 @@ pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> 
             } else if stl_ascii::looks_like_ascii(stripped) {
                 None
             } else {
-                fast_binary_stl_thumbnail_mesh(stripped).ok()
+                // No layout matches, so the leading bytes are the header, BOM and all.
+                fast_binary_stl_thumbnail_mesh(bytes).ok()
             }
         }
         FormatKind::Obj => fast_obj_thumbnail_mesh(bytes)
