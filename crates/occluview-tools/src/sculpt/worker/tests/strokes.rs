@@ -372,16 +372,16 @@ fn assert_picks_like_a_fresh_tree(mesh: &Mesh) {
     fresh.warm_bvh();
     let pick = |mesh: &Mesh, origin: Vec3| {
         mesh.pick_ray_local_with_vertices(
-            occluview_core::LiveRayPick::new(mesh.vertices(), &[], origin, Vec3::NEG_Z),
+            LiveRayPick::new(mesh.vertices(), &[], origin, Vec3::NEG_Z),
             |_| true,
         )
         .map(|(_, point)| point.to_array().map(f32::to_bits))
     };
     let bbox = mesh.bbox();
     let mut hits = 0;
-    for column in 0..=40 {
-        for row in 0..=40 {
-            let at = Vec3::new(column as f32, row as f32, 0.0) / 40.0;
+    for column in 0..=40_u8 {
+        for row in 0..=40_u8 {
+            let at = Vec3::new(f32::from(column), f32::from(row), 0.0) / 40.0;
             let origin = bbox.min + (bbox.max - bbox.min) * at;
             let origin = origin.with_z(bbox.max.z + 1.0);
             let expected = pick(&fresh, origin);

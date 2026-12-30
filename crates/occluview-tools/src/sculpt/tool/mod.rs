@@ -208,10 +208,7 @@ impl SculptTool {
         let Some(entry) = scene.meshes().get(index) else {
             return false;
         };
-        if !is_sculptable(entry) {
-            return false;
-        }
-        if uniform_scale_factor(&entry.transform).is_none() {
+        if !is_sculptable(entry) || uniform_scale_factor(&entry.transform).is_none() {
             return false;
         }
         let layer_id = entry.id();

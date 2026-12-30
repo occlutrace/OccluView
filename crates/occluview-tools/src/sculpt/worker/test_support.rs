@@ -505,6 +505,7 @@ fn spawn_worker_thread_for_tests(
 
 /// Input time of a test pointer sample: each a second after the one before it, so none joins
 /// another into one path.
+#[cfg(test)]
 pub(crate) fn next_test_input_ms() -> f64 {
     static SAMPLES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let sample = SAMPLES.fetch_add(1, Ordering::Relaxed);
