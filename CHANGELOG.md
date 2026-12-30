@@ -59,6 +59,9 @@ verification in Explorer.
 
 ### Fixed
 
+- Sculpting large dense scans (STL of 100 to 200 MB) is much faster: a brush step and the
+  end of a stroke no longer repeat work over the whole file. Brush shapes and Undo are
+  unchanged.
 - A binary STL that begins with a byte-order mark now opens the same way in the viewer and in the file
   manager preview.
 - PLY files with decimal colors from 0 to 255 no longer open white.

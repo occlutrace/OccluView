@@ -200,8 +200,8 @@ impl BrushSession {
     /// Seal the current stroke, so the next dab opens a new one.
     pub(in crate::sculpt) fn finish_stroke(&mut self) {
         if self.stroke_open {
-            // The record is unused; app history keeps whole-scene snapshots.
-            let _ = self.kernel.end_stroke();
+            // App history keeps whole-scene snapshots, so no record is built.
+            self.kernel.discard_stroke();
             self.stroke_open = false;
         }
     }

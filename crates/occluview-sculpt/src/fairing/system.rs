@@ -1,10 +1,64 @@
 //! Fairing system assembly, selection validation, scratch reuse, and ordered solves.
 
+use std::ops::{Add, AddAssign, Mul, Sub, SubAssign};
+
 use glam::DVec3;
 
 use super::job::FairingJob;
 use super::{MAX_SOLVE_STEPS, MIN_VERTEX_AREA_MM2, SMOOTH_SCALE_FRACTION};
 use crate::hash::FxHashSet;
+
+/// One unknown of the solve: a position, or the height of a surface whose positions all lie on
+/// the x axis. A height solve does the same arithmetic on the same bits as a position solve of
+/// such a surface, on a third of the memory.
+pub(super) trait Unknown:
+    Copy
+    + Send
+    + Sync
+    + Add<Output = Self>
+    + Sub<Output = Self>
+    + Mul<f64, Output = Self>
+    + AddAssign
+    + SubAssign
+{
+    const ZERO: Self;
+    fn of(position: DVec3) -> Self;
+    fn position(self) -> DVec3;
+    fn inner(self, other: Self) -> f64;
+    fn norm(self) -> f64;
+}
+
+impl Unknown for DVec3 {
+    const ZERO: Self = DVec3::ZERO;
+    fn of(position: DVec3) -> Self {
+        position
+    }
+    fn position(self) -> DVec3 {
+        self
+    }
+    fn inner(self, other: Self) -> f64 {
+        self.dot(other)
+    }
+    fn norm(self) -> f64 {
+        self.length()
+    }
+}
+
+impl Unknown for f64 {
+    const ZERO: Self = 0.0;
+    fn of(position: DVec3) -> Self {
+        position.x
+    }
+    fn position(self) -> DVec3 {
+        DVec3::new(self, 0.0, 0.0)
+    }
+    fn inner(self, other: Self) -> f64 {
+        self * other
+    }
+    fn norm(self) -> f64 {
+        self.abs()
+    }
+}
 
 /// Smoothing scale in millimeters for a brush radius; `strength` has no effect.
 pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
@@ -86,8 +140,8 @@ impl FreeOperator {
         operator
     }
 
-    pub(super) fn multiply(&self, diagonal: &[f64], x: &[DVec3], out: &mut Vec<DVec3>) {
-        out.resize(diagonal.len(), DVec3::ZERO);
+    pub(super) fn multiply<V: Unknown>(&self, diagonal: &[f64], x: &[V], out: &mut Vec<V>) {
+        out.resize(diagonal.len(), V::ZERO);
         #[cfg(feature = "parallel")]
         if diagonal.len() >= crate::sculpt_session::PAR_FLOOR {
             use rayon::prelude::*;
@@ -101,8 +155,8 @@ impl FreeOperator {
         }
     }
 
-    fn multiply_row(&self, diagonal: &[f64], x: &[DVec3], row: usize) -> DVec3 {
-        let mut sum = DVec3::ZERO;
+    fn multiply_row<V: Unknown>(&self, diagonal: &[f64], x: &[V], row: usize) -> V {
+        let mut sum = V::ZERO;
         for entry in self.row_start[row]..self.row_start[row + 1] {
             sum += x[self.column[entry]] * self.weight[entry];
         }
@@ -137,8 +191,8 @@ impl FairingSystem {
     }
 }
 
-pub(super) fn dot(a: &[DVec3], b: &[DVec3]) -> f64 {
-    a.iter().zip(b).map(|(x, y)| x.dot(*y)).sum()
+pub(super) fn dot<V: Unknown>(a: &[V], b: &[V]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x.inner(*y)).sum()
 }
 
 /// Fair one selection into `out` as moved `(vertex, target)` pairs in mm in graph row order;
@@ -151,7 +205,8 @@ pub fn fair_selection<S: FairingSurface + ?Sized>(
     out: &mut Vec<(u32, DVec3)>,
 ) {
     out.clear();
-    let Some(mut job) = FairingJob::new(surface, selection, feature_size_mm, scratch) else {
+    let Some(mut job) = FairingJob::<DVec3>::new(surface, selection, feature_size_mm, scratch)
+    else {
         return;
     };
     job.advance(MAX_SOLVE_STEPS);

@@ -59,12 +59,27 @@ impl SculptSession {
         self.finish_stroke_record()
     }
 
-    fn finish_stroke_record(&mut self) -> StrokeRecord {
+    /// Close the stroke without building its undo record, for a host that keeps whole meshes:
+    /// the record sorts and copies every vertex the stroke moved.
+    pub fn discard_stroke(&mut self) {
+        self.close_stroke();
+        self.stroke_indices = Vec::new();
+        self.stroke_positions = Vec::new();
+        drop(std::mem::take(&mut self.topo_journal));
+    }
+
+    fn close_stroke(&mut self) {
         self.dab_axis = None;
         self.dab_axis_memory = None;
         self.set_stroke_open(false);
         self.stroke_path = None;
         self.invalidate_sheet_state(false);
+        self.set_remesh_armed(false);
+        self.topo_touched.clear();
+    }
+
+    fn finish_stroke_record(&mut self) -> StrokeRecord {
+        self.close_stroke();
         let count = self.stroke_indices.len();
         let stroke_indices = std::mem::take(&mut self.stroke_indices);
         let stroke_positions = std::mem::take(&mut self.stroke_positions);
@@ -92,8 +107,6 @@ impl SculptSession {
         let mut journal = std::mem::take(&mut self.topo_journal);
         journal.next_revision = self.topo_revision.0;
         self.seal_material_edits(&mut journal);
-        self.set_remesh_armed(false);
-        self.topo_touched.clear();
         StrokeRecord {
             indices,
             before,

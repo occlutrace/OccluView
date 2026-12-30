@@ -1,8 +1,6 @@
 //! Modified incomplete Cholesky preconditioner for the free-row system.
 
-use glam::DVec3;
-
-use super::system::FreeOperator;
+use super::system::{FreeOperator, Unknown};
 
 pub(super) struct ModifiedIncompleteCholesky {
     row_start: Vec<usize>,
@@ -80,7 +78,7 @@ impl ModifiedIncompleteCholesky {
         factor
     }
 
-    pub(super) fn apply(&self, residual: &[DVec3], out: &mut Vec<DVec3>) {
+    pub(super) fn apply<V: Unknown>(&self, residual: &[V], out: &mut Vec<V>) {
         out.clear();
         out.extend_from_slice(residual);
         for i in 0..out.len() {

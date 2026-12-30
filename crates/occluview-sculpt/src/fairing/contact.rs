@@ -105,7 +105,8 @@ where
     } = request;
     let mut stats = FairingContactStats::default();
     out.clear();
-    let Some(mut job) = FairingJob::new(surface, selection, feature_size_mm, scratch) else {
+    let Some(mut job) = FairingJob::<DVec3>::new(surface, selection, feature_size_mm, scratch)
+    else {
         return stats;
     };
     job.advance(MAX_SOLVE_STEPS);

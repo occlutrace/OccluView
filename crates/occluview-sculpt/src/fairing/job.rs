@@ -4,23 +4,23 @@ use glam::DVec3;
 
 use super::preconditioner::ModifiedIncompleteCholesky;
 use super::system::{
-    FairingScratch, FairingSurface, FairingSystem, FreeOperator, build_system, dot,
+    FairingScratch, FairingSurface, FairingSystem, FreeOperator, Unknown, build_system, dot,
     graph_order_rows, selection_is_valid,
 };
 use super::{MAX_SOLVE_STEPS, SOLVE_SETTLED_MM, SOLVE_TOLERANCE, TIME_PER_SCALE_SQUARED};
 
-pub(super) struct FairingJob {
+pub(super) struct FairingJob<V: Unknown = DVec3> {
     pub(super) system: FairingSystem,
     pub(super) operator: FreeOperator,
     preconditioner: ModifiedIncompleteCholesky,
     pub(super) selection: Vec<(u32, f64)>,
-    pub(super) rhs: Vec<DVec3>,
+    pub(super) rhs: Vec<V>,
     pub(super) diagonal: Vec<f64>,
-    pub(super) x: Vec<DVec3>,
-    pub(super) r: Vec<DVec3>,
-    z: Vec<DVec3>,
-    p: Vec<DVec3>,
-    ap: Vec<DVec3>,
+    pub(super) x: Vec<V>,
+    pub(super) r: Vec<V>,
+    z: Vec<V>,
+    p: Vec<V>,
+    ap: Vec<V>,
     rz: f64,
     pub(super) target: f64,
     settled: f64,
@@ -29,16 +29,16 @@ pub(super) struct FairingJob {
     feature_size_mm: f64,
 }
 
-fn update_solution_row(x: &mut DVec3, r: &mut DVec3, p: DVec3, ap: DVec3, alpha: f64) {
+fn update_solution_row<V: Unknown>(x: &mut V, r: &mut V, p: V, ap: V, alpha: f64) {
     *x += p * alpha;
     *r -= ap * alpha;
 }
 
-fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
+fn update_direction_row<V: Unknown>(p: &mut V, z: V, beta: f64) {
     *p = z + (*p * beta);
 }
 
-impl FairingJob {
+impl<V: Unknown> FairingJob<V> {
     /// Returns `None` for an invalid selection, weight, vertex id or feature size,
     /// or no movable row.
     pub(super) fn new<S: FairingSurface + ?Sized>(
@@ -60,13 +60,14 @@ impl FairingJob {
         let ordered_selection = graph_order_rows(surface, selection, scratch);
         let system = build_system(surface, &ordered_selection, scratch)?;
         let (b, diagonal) = system.right_hand_side(time);
+        let b: Vec<V> = b.into_iter().map(V::of).collect();
         let operator = FreeOperator::new(&system, time);
         let preconditioner = ModifiedIncompleteCholesky::new(&operator, &diagonal);
-        let mut x: Vec<DVec3> = system
+        let mut x: Vec<V> = system
             .position
             .iter()
             .zip(&system.free)
-            .filter_map(|(&p, &free)| free.then_some(p))
+            .filter_map(|(&p, &free)| free.then_some(V::of(p)))
             .collect();
         if scratch
             .warm_feature_size_mm
@@ -81,7 +82,7 @@ impl FairingJob {
                     .binary_search_by_key(&vertex, |&(id, _)| id)
                 {
                     let free_row = system.free_row[row] as usize;
-                    x[free_row] += scratch.warm_start[index].1;
+                    x[free_row] += V::of(scratch.warm_start[index].1);
                 }
             }
         }
@@ -115,14 +116,21 @@ impl FairingJob {
         for (position, &(vertex, _)) in self.system.position.iter_mut().zip(&self.selection) {
             *position = surface.position(vertex);
         }
-        self.rhs = self.system.right_hand_side(self.time).0;
+        self.rhs.clear();
+        self.rhs.extend(
+            self.system
+                .right_hand_side(self.time)
+                .0
+                .into_iter()
+                .map(V::of),
+        );
         self.x.clear();
         self.x.extend(
             self.system
                 .position
                 .iter()
                 .zip(&self.system.free)
-                .filter_map(|(&p, &free)| free.then_some(p)),
+                .filter_map(|(&p, &free)| free.then_some(V::of(p))),
         );
         self.begin();
     }
@@ -133,12 +141,12 @@ impl FairingJob {
             .multiply(&self.diagonal, &self.x, &mut self.ap);
         self.r.clear();
         self.r
-            .extend(self.rhs.iter().zip(&self.ap).map(|(b, a)| b - (*a)));
+            .extend(self.rhs.iter().zip(&self.ap).map(|(&b, &a)| b - a));
         self.settled = self
             .r
             .iter()
             .zip(&self.diagonal)
-            .fold(0.0f64, |m, (r, d)| m.max(r.length() / d.max(1e-30)));
+            .fold(0.0f64, |m, (r, d)| m.max(r.norm() / d.max(1e-30)));
         self.preconditioner.apply(&self.r, &mut self.z);
         self.rz = dot(&self.r, &self.z);
         self.target = dot(&self.r, &self.r) * SOLVE_TOLERANCE * SOLVE_TOLERANCE;
@@ -195,7 +203,7 @@ impl FairingJob {
             for i in 0..self.x.len() {
                 self.settled = self
                     .settled
-                    .max(self.r[i].length() / self.diagonal[i].max(1e-30));
+                    .max(self.r[i].norm() / self.diagonal[i].max(1e-30));
             }
             let next = dot(&self.r, &self.z);
             let beta = next / self.rz;
@@ -227,9 +235,10 @@ impl FairingJob {
                 continue;
             }
             let free_row = self.system.free_row[row] as usize;
-            scratch
-                .warm_start
-                .push((vertex, self.x[free_row] - self.system.position[row]));
+            scratch.warm_start.push((
+                vertex,
+                self.x[free_row].position() - self.system.position[row],
+            ));
         }
         scratch
             .warm_start
@@ -247,7 +256,8 @@ impl FairingJob {
                 continue;
             }
             let here = self.system.position[row];
-            let target = here + ((self.x[self.system.free_row[row] as usize] - here) * weight);
+            let solved = self.x[self.system.free_row[row] as usize].position();
+            let target = here + ((solved - here) * weight);
             if target.x.is_finite()
                 && target.y.is_finite()
                 && target.z.is_finite()

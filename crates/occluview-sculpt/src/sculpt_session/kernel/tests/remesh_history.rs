@@ -514,3 +514,32 @@ fn a_split_on_an_attribute_seam_adds_a_vertex_per_side_and_keeps_exact_history()
 
     assert_seam_history_is_exact(&mut session, &verts, &tris, &twins);
 }
+
+#[test]
+fn a_discarded_stroke_leaves_the_session_as_an_ended_one_does() {
+    let stroke = |session: &mut SculptSession| {
+        session.start_stroke();
+        session.dab(&centered_dab(2.4, BrushMode::Deposit, 0.4));
+        session.dab(&centered_dab(2.4, BrushMode::Smooth, 0.4));
+    };
+    let mut ended = grid_session(8, 0.5, 0.0);
+    let mut discarded = grid_session(8, 0.5, 0.0);
+    stroke(&mut ended);
+    stroke(&mut discarded);
+    let _ = ended.end_stroke();
+    discarded.discard_stroke();
+
+    stroke(&mut ended);
+    stroke(&mut discarded);
+
+    assert_eq!(ended.tris, discarded.tris);
+    assert_eq!(ended.verts, discarded.verts);
+    let (first, second) = (ended.end_stroke(), discarded.end_stroke());
+    assert!(
+        !first.indices.is_empty(),
+        "the second stroke must move vertices"
+    );
+    assert_eq!(first.indices, second.indices);
+    assert_eq!(first.before, second.before);
+    assert_eq!(first.after, second.after);
+}

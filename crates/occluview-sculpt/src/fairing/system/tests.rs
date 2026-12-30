@@ -66,7 +66,7 @@ fn fairing_refuses_unaddressable_neighbors_before_building_rows() {
     };
     let mut scratch = FairingScratch::default();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        FairingJob::new(&surface, &[(0, 1.0)], 1.0, &mut scratch)
+        FairingJob::<DVec3>::new(&surface, &[(0, 1.0)], 1.0, &mut scratch)
     }));
     assert!(result.is_ok(), "invalid adjacency must not panic");
     assert!(result.ok().flatten().is_none());
@@ -169,7 +169,7 @@ fn a_restarted_job_solves_like_a_new_one() {
         .map(|vertex| (vertex, if vertex % 7 == 0 { 0.0 } else { 1.0 }))
         .collect();
     let mut scratch = FairingScratch::default();
-    let mut job = FairingJob::new(&surface, &selection, 2.0, &mut scratch).expect("job");
+    let mut job = FairingJob::<DVec3>::new(&surface, &selection, 2.0, &mut scratch).expect("job");
     job.advance(MAX_SOLVE_STEPS);
 
     for (vertex, position) in surface.positions.iter_mut().enumerate() {
@@ -190,4 +190,36 @@ fn a_restarted_job_solves_like_a_new_one() {
     );
     assert!(!fresh.is_empty());
     assert_eq!(restarted, fresh);
+}
+
+#[cfg(feature = "parallel")]
+#[test]
+fn a_height_solve_matches_the_position_solve_bit_for_bit() {
+    let mut surface = grid_surface(20);
+    for position in &mut surface.positions {
+        *position = DVec3::new(position.z, 0.0, 0.0);
+    }
+    let selection: Vec<(u32, f64)> = (0..400u32)
+        .map(|vertex| (vertex, if vertex % 7 == 0 { 0.0 } else { 0.8 }))
+        .collect();
+    let mut positions = Vec::new();
+    fair_selection(
+        &surface,
+        &selection,
+        2.0,
+        &mut FairingScratch::default(),
+        &mut positions,
+    );
+    let mut job = FairingJob::<f64>::new(&surface, &selection, 2.0, &mut FairingScratch::default())
+        .expect("job");
+    job.advance(MAX_SOLVE_STEPS);
+    let mut heights = Vec::new();
+    job.targets(&mut heights);
+
+    assert!(!positions.is_empty());
+    assert_eq!(heights.len(), positions.len());
+    for (&(vertex, height), &(other, position)) in heights.iter().zip(&positions) {
+        assert_eq!(vertex, other);
+        assert_eq!(height.x.to_bits(), position.x.to_bits());
+    }
 }
