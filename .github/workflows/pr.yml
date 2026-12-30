@@ -34,7 +34,17 @@ jobs:
           toolchain: "1.98.0"
           components: clippy
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: clippy
+        shell: bash
+        run: |
+          status=0
+          cargo clippy --workspace --all-targets --all-features --locked --keep-going -- -D warnings > clippy.log 2>&1 || status=$?
+          cat clippy.log
+          if [[ $status -ne 0 ]]; then
+            found=$(grep -A8 -E '^(error|warning)' clippy.log | head -150 | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=clippy::$found"
+          fi
+          exit "$status"
 
   cross-platform:
     name: clippy (${{ matrix.os }})
@@ -54,7 +64,16 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
       - name: clippy --workspace --all-targets --all-features
-        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+        shell: bash
+        run: |
+          status=0
+          cargo clippy --workspace --all-targets --all-features --locked --keep-going -- -D warnings > clippy.log 2>&1 || status=$?
+          cat clippy.log
+          if [[ $status -ne 0 ]]; then
+            found=$(grep -A8 -E '^(error|warning)' clippy.log | head -150 | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=clippy::$found"
+          fi
+          exit "$status"
 
   test:
     name: test
@@ -80,7 +99,15 @@ jobs:
       - name: cargo test
         env:
           OCCLUVIEW_REQUIRE_GPU_TESTS: "1"
-        run: cargo test --workspace --all-targets --locked --no-fail-fast
+        run: |
+          status=0
+          cargo test --workspace --all-targets --locked --no-fail-fast > test.log 2>&1 || status=$?
+          cat test.log
+          if [[ $status -ne 0 ]]; then
+            found=$(grep -A6 -E "panicked at|^error|^test .* FAILED$|^failures:$" test.log | head -150 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=test::$found"
+          fi
+          exit "$status"
       - name: cargo test --doc
         run: cargo test --workspace --doc --all-features --locked
 
