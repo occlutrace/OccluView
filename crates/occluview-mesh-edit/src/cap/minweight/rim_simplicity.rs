@@ -36,7 +36,8 @@ pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
             let (b0, b1) = (points[j], points[(j + 1) % n]);
             let local_scale = edge_len[i].min(edge_len[j]);
             let threshold = local_scale * RIM_PROXIMITY_FRACTION;
-            if segment_distance(a0, a1, b0, b1) < threshold {
+            // Inclusive: a zero-length edge has a zero threshold and may still lie on another.
+            if segment_distance(a0, a1, b0, b1) <= threshold {
                 let endpoint_touch = a0 == b0 || a0 == b1 || a1 == b0 || a1 == b1;
                 if !endpoint_touch {
                     return false;

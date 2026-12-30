@@ -204,6 +204,19 @@ fn debris_by_rim(
         }
     }
 
+    // A piece enclosed by a piece that is itself debris goes with the outer hole.
+    for piece in 0..mesh.vertices.len() {
+        for _ in 0..rims.len() {
+            let Some(outer) = hole_of[piece]
+                .and_then(|slot| rims[slot].first())
+                .and_then(|&first| hole_of[pieces.root(first)])
+            else {
+                break;
+            };
+            hole_of[piece] = Some(outer);
+        }
+    }
+
     let parent_of: Vec<Option<usize>> = rims
         .iter()
         .map(|rim| rim.first().and_then(|&first| hole_of[pieces.root(first)]))
@@ -238,3 +251,6 @@ pub(super) fn drop_triangles(kept: &mut Option<Vec<bool>>, original: usize, drop
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

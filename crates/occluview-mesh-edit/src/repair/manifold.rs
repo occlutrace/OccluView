@@ -26,9 +26,23 @@ pub(super) fn split_edges(
                 .map(|&(_, triangle)| (triangle_area_f64(mesh, triangle), triangle))
                 .collect();
             faces.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
+            // One new end is enough to leave the edge. It goes to the end whose other side
+            // of the face is shared by fewer faces, so the neighbours stay attached.
+            let shared = |one: u32, other: u32| {
+                let edge = (one.min(other), one.max(other));
+                incidence.partition_point(|entry| entry.0 <= edge)
+                    - incidence.partition_point(|entry| entry.0 < edge)
+            };
             for &(_, triangle) in &faces[2..] {
-                detach.push((triangle, a));
-                detach.push((triangle, b));
+                let third = mesh.indices[triangle * 3..triangle * 3 + 3]
+                    .iter()
+                    .copied()
+                    .find(|&vertex| vertex != a && vertex != b);
+                let end = match third {
+                    Some(third) if shared(b, third) < shared(a, third) => b,
+                    _ => a,
+                };
+                detach.push((triangle, end));
             }
         }
         run_start = run_end;

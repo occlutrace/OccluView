@@ -104,8 +104,10 @@ impl MarkedRegion {
         for (triangle, _) in corners.iter().zip(marked).filter(|&(_, &marked)| marked) {
             let points = triangle.map(position);
             for (corner, point) in points.iter().enumerate() {
-                lo = lo.min(*point);
-                hi = hi.max(*point);
+                if point.is_finite() {
+                    lo = lo.min(*point);
+                    hi = hi.max(*point);
+                }
                 let length = point.distance(points[(corner + 1) % 3]);
                 if length.is_finite() {
                     edge_sum += f64::from(length);
@@ -363,3 +365,6 @@ pub(crate) fn hole_leftovers(
     leftovers.faces.sort_unstable();
     leftovers
 }
+
+#[cfg(test)]
+mod tests;

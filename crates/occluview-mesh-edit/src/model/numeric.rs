@@ -16,7 +16,8 @@ pub(crate) fn count_as_f32(count: usize) -> f32 {
 /// Right-handed basis `(u, v)` with unit `u` and `u x v = normal` (orthonormal for
 /// a unit normal); zero normal gives NaN.
 pub(crate) fn basis_from_normal(normal: Vec3) -> (Vec3, Vec3) {
-    let axis = if normal.x.abs() > 0.9 {
+    // Chosen on the direction, so a short normal along X does not pick X.
+    let axis = if normal.normalize().x.abs() > 0.9 {
         Vec3::Y
     } else {
         Vec3::X
