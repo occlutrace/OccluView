@@ -53,6 +53,7 @@ verification in Explorer.
   is no surface to penetrate.
 - Cut View: Thick measures through the material of the clicked layer only, no longer the gap to
   another layer or the space between two walls.
+- Aligning by two pairs follows the Inverted orientation setting and no longer turns the scan over.
 - Sculpt: Relax measures against the surface as the dab left it, one split pass stays within the
   group limit, and a very long session no longer yields empty axes or normals.
 - Sculpt: a press queued behind Undo or Redo follows a camera turn, stays one stroke when the pointer

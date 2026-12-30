@@ -4,7 +4,7 @@ use glam::{DAffine3, DVec3};
 
 use occluview_align::{
     AlignmentInput, CancelFlag, DeviationMap, DeviationStats, FitBounds, FitRejection, MAX_PAIRS,
-    MeshInput, Observability, SearchControl, Soup, SurfaceIndex, bounds_of, deviation,
+    MeshInput, Observability, Orientation, SearchControl, Soup, SurfaceIndex, bounds_of, deviation,
     deviation_colors, deviation_stats, display_map_cancellable, fit_pairs, observability,
     search_alignment,
 };
@@ -204,7 +204,15 @@ fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
         .iter()
         .map(|pair| (facing * pair.moving_normal).normalize_or_zero())
         .collect();
-    let fixed_normals: Vec<DVec3> = job.pairs.iter().map(|pair| pair.fixed_normal).collect();
+    // The fit turns the moving normals onto these; surfaces that face each other are opposed.
+    let target_normals: Vec<DVec3> = job
+        .pairs
+        .iter()
+        .map(|pair| match job.settings.orientation {
+            Orientation::Inverted => -pair.fixed_normal,
+            Orientation::Match | Orientation::Ignored => pair.fixed_normal,
+        })
+        .collect();
     let fixed = fixed_soup(job);
     let Some((moving_center, moving_extent)) = bounds_of(moving) else {
         return AlignOutcome::Failed {
@@ -232,7 +240,7 @@ fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
     match fit_pairs(
         &moving_points,
         &fixed_points,
-        Some((&moving_normals, &fixed_normals)),
+        Some((&moving_normals, &target_normals)),
         &bounds,
     ) {
         Ok(fit) => AlignOutcome::Aligned {

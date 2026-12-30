@@ -249,3 +249,53 @@ fn is_busy_is_false_once_a_queue_poison_fails_the_worker() {
         "a failed worker reports not busy even while its busy counter is nonzero"
     );
 }
+
+/// Two clicked pairs on the 10 mm sheets: moving x maps to fixed y. The moving normals are
+/// +Z and the fixed ones `fixed_normal`.
+fn two_pair_correction(orientation: Orientation, fixed_normal: DVec3) -> Rigid {
+    let (worker, repaint_rx) = worker_with_repaint();
+    let generation = worker.generation();
+    let mut job = observable_measure_job(generation);
+    job.kind = AlignJobKind::Align;
+    job.settings.orientation = orientation;
+    job.pairs = vec![
+        WorldPair {
+            moving: DVec3::new(2.0, 5.0, 0.0),
+            moving_normal: DVec3::Z,
+            fixed: DVec3::new(5.0, 2.0, 0.0),
+            fixed_normal,
+        },
+        WorldPair {
+            moving: DVec3::new(8.0, 5.0, 0.0),
+            moving_normal: DVec3::Z,
+            fixed: DVec3::new(5.0, 8.0, 0.0),
+            fixed_normal,
+        },
+    ];
+    worker.submit(job);
+    match harvest_one(&worker, &repaint_rx).remove(0).outcome {
+        AlignOutcome::Aligned { correction, .. } => correction,
+        _ => panic!("two pairs answer with one correction"),
+    }
+}
+
+#[test]
+fn two_pairs_face_the_scans_the_way_the_orientation_setting_says() {
+    // Facing kept: a quarter turn about +Z, (x, y, z) -> (10 - y, x, z).
+    // Facing reversed: the same with a half turn about the pair line, -> (y, x, -z).
+    let probe = DVec3::new(3.0, 1.0, 1.0);
+    let kept = DVec3::new(9.0, 3.0, 1.0);
+    let reversed = DVec3::new(1.0, 3.0, -1.0);
+    for (orientation, fixed_normal, expected) in [
+        (Orientation::Match, DVec3::Z, kept),
+        (Orientation::Match, DVec3::NEG_Z, reversed),
+        (Orientation::Inverted, DVec3::NEG_Z, kept),
+        (Orientation::Inverted, DVec3::Z, reversed),
+    ] {
+        let found = two_pair_correction(orientation, fixed_normal).apply(probe);
+        assert!(
+            (found - expected).length() < 1e-9,
+            "{orientation:?} against {fixed_normal}: {found}, not {expected}"
+        );
+    }
+}
