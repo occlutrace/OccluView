@@ -208,6 +208,8 @@ verification in Explorer.
 - The contact map shows penetration of any depth. Places more than 0.6 mm deep were left unpainted
   and the greatest depth read too small. Gaps are still shown up to 0.6 mm.
 - Undo and Redo of a mesh edit keep the visibility, color and opacity set after the edit.
+- Repair of a GLB layer whose units are not confirmed is refused until the layer menu says
+  millimeters or meters. It used to join points up to 1000 times too far apart.
 
 ### Removed
 

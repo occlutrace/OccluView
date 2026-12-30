@@ -340,6 +340,7 @@ repair-toast-clean-rims = Malla ya limpia: { $layer }, { $count ->
 }
 repair-toast-clean = Malla ya limpia: { $layer }
 repair-edit-busy = Edición de capa en curso
+repair-units-unconfirmed = Las unidades de { $layer } no están confirmadas, así que su tamaño se desconoce. Confirma milímetros o metros en el menú de esta capa y repara de nuevo
 repair-edit-failed-title = No se pudo editar la capa
 repair-edit-failed-summary = No se pudo editar la capa: { $detail }
 edit-locked-status = { $status } (sin deshacer: instantánea demasiado grande)

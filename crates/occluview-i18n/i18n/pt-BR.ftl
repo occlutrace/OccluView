@@ -341,6 +341,7 @@ repair-toast-clean-rims = Malha limpa: { $layer }, { $count ->
 }
 repair-toast-clean = Malha limpa: { $layer }
 repair-edit-busy = Edição em curso
+repair-units-unconfirmed = As unidades de { $layer } não estão confirmadas, então o tamanho é desconhecido. Confirme milímetros ou metros no menu desta camada e repare novamente
 repair-edit-failed-title = Não deu para editar a camada
 repair-edit-failed-summary = Não deu para editar a camada: { $detail }
 edit-locked-status = { $status } (sem desfazer: snapshot grande demais)

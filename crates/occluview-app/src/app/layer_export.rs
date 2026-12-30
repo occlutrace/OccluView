@@ -293,8 +293,8 @@ fn write_layer_export_to_path(
         .with_context(|| format!("writing {}", target.path().display()))
 }
 
-/// Whether the size of the layer is still a guess. An exported file is read as millimeters, so
-/// such a layer is not written.
+/// Whether the size of the layer is still a guess. An exported file is read as millimeters and
+/// Repair welds by a step in millimeters, so such a layer is neither written nor repaired.
 pub(in crate::app) fn has_unconfirmed_units(entry: &SceneMesh) -> bool {
     entry.import_units().confidence == UnitConfidence::Ambiguous
 }

@@ -340,6 +340,7 @@ repair-toast-clean-rims = Mesh già pulita: { $layer }, { $count ->
 }
 repair-toast-clean = Mesh già pulita: { $layer }
 repair-edit-busy = Editing del livello in corso
+repair-units-unconfirmed = Le unità di { $layer } non sono confermate, quindi la sua dimensione è sconosciuta. Conferma millimetri o metri nel menu di questo livello, poi ripara di nuovo
 repair-edit-failed-title = Modifica del livello fallita
 repair-edit-failed-summary = Modifica del livello fallita: { $detail }
 edit-locked-status = { $status } (non annullabile: snapshot troppo grande)
