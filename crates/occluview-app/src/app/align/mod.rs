@@ -531,7 +531,7 @@ impl SceneContext<'_> {
         let fixed_key = SurfaceKey {
             geometry: fixed.mesh.geometry_id(),
             pose: transform_key(fixed.transform),
-            markings: mask_revision,
+            markings: markings.revision_of(AlignSide::Fixed),
         };
         let moving_positions = geometry.local_positions(moving);
         let moving_indices = geometry.indices(moving);

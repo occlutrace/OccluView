@@ -107,6 +107,8 @@ struct SideMarkings {
     painted_on: Option<MaskIdentity>,
     marked: usize,
     touched: Vec<u32>,
+    /// [`Markings::revision`] at this side's last change.
+    changed_at: u64,
 }
 
 impl SideMarkings {
@@ -176,6 +178,12 @@ impl Markings {
         self.revision
     }
 
+    /// The revision at which `side` last changed. A cache built from one scan keys on
+    /// this, so paint on the other scan leaves it valid.
+    pub fn revision_of(&self, side: AlignSide) -> u64 {
+        self.side(side).changed_at
+    }
+
     /// Vertices the last dab changed, in ascending order; a whole-mesh command empties it.
     pub fn touched(&self, side: AlignSide) -> &[u32] {
         &self.side(side).touched
@@ -235,6 +243,7 @@ impl Markings {
             state.painted_on = Some(identity);
             self.stroke_open = true;
             self.revision = self.revision.wrapping_add(1);
+            self.side_mut(side).changed_at = self.revision;
         } else if reuse {
             state.mask = Some(owned);
         }
@@ -297,6 +306,7 @@ impl Markings {
         state.mask = Some(owned);
         state.touched.clear();
         self.revision = self.revision.wrapping_add(1);
+        self.side_mut(side).changed_at = self.revision;
         Some(MaskCommandOutcome {
             marked,
             vertex_count: mesh.vertex_count,
@@ -310,6 +320,8 @@ impl Markings {
         }
         std::mem::swap(&mut self.moving, &mut self.fixed);
         self.revision = self.revision.wrapping_add(1);
+        self.moving.changed_at = self.revision;
+        self.fixed.changed_at = self.revision;
         true
     }
 
@@ -323,6 +335,8 @@ impl Markings {
         self.fixed = SideMarkings::default();
         self.stroke_open = false;
         self.revision = self.revision.wrapping_add(1);
+        self.moving.changed_at = self.revision;
+        self.fixed.changed_at = self.revision;
         true
     }
 }
