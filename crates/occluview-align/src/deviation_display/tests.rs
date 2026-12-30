@@ -9,10 +9,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use occluview_geometry::coincident_position_key;
-use occluview_geometry::surface::{CancelFlag, Soup};
+use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
 
-use super::{DISPLAY_PASSES, display_map, display_map_cancellable};
-use crate::{DeviationMap, NO_DATA_COLOR, RampSettings, Validity, deviation_colors};
+use super::{DISPLAY_PASSES, display_map, display_map_cancellable, display_map_from_points};
+use crate::{
+    DeviationMap, DeviationSettings, NO_DATA_COLOR, Orientation, RampSettings, Rigid, Validity,
+    deviation_colors, deviation_with_points,
+};
 
 const SIDE: usize = 24;
 
@@ -270,4 +273,56 @@ fn the_averages_have_the_bits_of_summing_in_position_order() {
             bits(averaged_in_position_order(&raw, moving))
         );
     }
+}
+
+/// A soup whose corners agree bit for bit, within the weld step, and as `0.0` against `-0.0`.
+#[test]
+fn the_measured_points_smooth_to_the_same_bytes_as_every_vertex() {
+    let (mut grid_positions, indices) = grid();
+    for (vertex, z) in grid_positions.iter_mut().skip(2).step_by(3).enumerate() {
+        *z = ((vertex % 7) as f32) * 0.01;
+    }
+    let (mut positions, order) = soup_of(&grid_positions, &indices);
+    for (corner, x) in positions.iter_mut().step_by(3).enumerate() {
+        if corner % 5 == 0 {
+            *x += 1.0e-6;
+        }
+        if *x == 0.0 && corner % 2 == 0 {
+            *x = -0.0;
+        }
+    }
+    let moving = Soup {
+        positions: &positions,
+        indices: &order,
+        mask: None,
+    };
+    let fixed = SurfaceIndex::build(Soup {
+        positions: &grid_positions,
+        indices: &indices,
+        mask: None,
+    })
+    .expect("fixed surface");
+    let settings = DeviationSettings {
+        influence_radius_mm: 3.0,
+        orientation: Orientation::Match,
+    };
+    let cancel = CancelFlag::new();
+
+    let (map, points) = deviation_with_points(moving, &fixed, Rigid::IDENTITY, &settings, &cancel);
+    let shared = display_map_from_points(&map, moving, points.as_ref(), &cancel).expect("shown");
+    let welded = display_map_cancellable(&map, moving, &cancel).expect("shown");
+
+    assert!(points.is_some(), "every vertex has a point");
+    let bits = |map: &DeviationMap| {
+        map.signed_mm
+            .iter()
+            .map(|v| v.to_bits())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(bits(&shared), bits(&welded));
+    assert_ne!(
+        bits(&shared),
+        bits(&map),
+        "the smoothing changed nothing to compare"
+    );
 }
