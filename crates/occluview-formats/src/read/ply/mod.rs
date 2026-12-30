@@ -4,6 +4,7 @@
 mod ascii;
 mod base64;
 mod binary;
+pub mod color;
 pub mod header;
 mod plan;
 

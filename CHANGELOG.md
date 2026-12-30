@@ -59,6 +59,8 @@ verification in Explorer.
 
 ### Fixed
 
+- PLY colors stored as floats or as 16-bit integers are read in their own range. Floats used to be
+  dropped, and 16-bit values above 255 turned white.
 - A PLY that names its face list `vertex_index` opens.
 - An OBJ whose material has a color of its own opens. The scan keeps its own colors, and a note
   says that the material color is not shown.
