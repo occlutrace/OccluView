@@ -137,7 +137,7 @@ fn compose_passes(
     scratch: &mut HeightFairingScratch,
 ) {
     scratch.filtered_heights.clone_from(&scratch.heights);
-    scratch.combined.resize(positions.len(), 0.0);
+    scratch.combined.resize(scratch.heights.len(), 0.0);
     scratch.combined.fill(0.0);
     // Only the heights differ between the five solves, so one job serves them all.
     let mut job: Option<FairingJob<f64>> = None;
