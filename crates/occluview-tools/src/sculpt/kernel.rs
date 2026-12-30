@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use glam::DVec3;
+use glam::{DVec3, Vec2};
 
 use occluview_core::Vertex;
 use occluview_mesh_edit::{EditVertex, MeshEditBuffers, MeshEditError, MeshTopology};
@@ -142,7 +142,7 @@ impl BrushSession {
                 &mesh.vertices[left as usize],
                 &mesh.vertices[right as usize],
             );
-            left.uv == right.uv && left.color == right.color
+            Vec2::from_array(left.uv) == Vec2::from_array(right.uv) && left.color == right.color
         });
         Ok(Self {
             kernel,

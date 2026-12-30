@@ -94,8 +94,8 @@ fn prepare_rejects_a_non_finite_vertex_position() {
 /// Flat 8 x 8 mm sheet of 1 mm cells cut into two texture charts along `x = 0`: `u` stays in
 /// `0..=0.4` on the left and in `0.6..=1` on the right, and each chart has its own color.
 fn two_chart_sheet() -> MeshEditBuffers {
-    const CELLS: u32 = 8;
-    const COLUMNS: u32 = 5;
+    const CELLS: u16 = 8;
+    const COLUMNS: u16 = 5;
     let mut vertices = Vec::new();
     for (left, first_u, color) in [
         (-4.0_f32, 0.0_f32, [200, 40, 40, 255]),
@@ -103,19 +103,21 @@ fn two_chart_sheet() -> MeshEditBuffers {
     ] {
         for row in 0..=CELLS {
             for column in 0..COLUMNS {
-                let mut vertex = EditVertex::at([left + column as f32, row as f32 - 4.0, 0.0]);
-                vertex.uv = [first_u + column as f32 * 0.1, row as f32 / CELLS as f32];
+                let (x, y) = (f32::from(column), f32::from(row));
+                let mut vertex = EditVertex::at([left + x, y - 4.0, 0.0]);
+                vertex.uv = [first_u + x * 0.1, y / f32::from(CELLS)];
                 vertex.color = color;
                 vertices.push(vertex);
             }
         }
     }
     let mut indices = Vec::new();
+    let (cells, columns) = (u32::from(CELLS), u32::from(COLUMNS));
     for chart in 0..2 {
-        for row in 0..CELLS {
-            for column in 0..COLUMNS - 1 {
-                let a = chart * COLUMNS * (CELLS + 1) + row * COLUMNS + column;
-                let (b, c, d) = (a + 1, a + COLUMNS, a + COLUMNS + 1);
+        for row in 0..cells {
+            for column in 0..columns - 1 {
+                let a = chart * columns * (cells + 1) + row * columns + column;
+                let (b, c, d) = (a + 1, a + columns, a + columns + 1);
                 indices.extend_from_slice(&[a, b, d, a, d, c]);
             }
         }

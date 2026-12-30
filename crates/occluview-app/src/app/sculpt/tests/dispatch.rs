@@ -282,6 +282,29 @@ fn drive_press_and_exit(app: &mut crate::app::OccluViewApp) {
     drive_sculpt_frame(app, vec![button(outside, false)]);
 }
 
+/// Drives frames until the queued press starts. A start waits for a later frame while the
+/// paused worker holds its queue lock, so each frame begins once the worker is parked again.
+fn drive_until_press_is_taken(app: &mut crate::app::OccluViewApp) {
+    for _ in 0..200 {
+        let worker = app.workspace.scenes[0]
+            .tools
+            .sculpt
+            .worker
+            .as_ref()
+            .expect("worker");
+        assert!(worker.wait_until_paused_for_tests(std::time::Duration::from_secs(2)));
+        drive_sculpt_frame(app, Vec::new());
+        if app.workspace.scenes[0]
+            .tools
+            .sculpt
+            .pending_presses
+            .is_empty()
+        {
+            break;
+        }
+    }
+}
+
 #[test]
 fn leaving_after_the_endpoint_does_not_break_the_queued_segment() {
     let (mut app, _) = app_with_a_live_stroke("sculpt-pending-break-after-endpoint");
@@ -329,7 +352,7 @@ fn leaving_after_the_endpoint_does_not_break_the_queued_segment() {
         );
     }
     app.workspace.scenes[0].tools.sculpt.pending_history = None;
-    drive_sculpt_frame(&mut app, Vec::new());
+    drive_until_press_is_taken(&mut app);
     let trace = app.workspace.scenes[0]
         .tools
         .sculpt

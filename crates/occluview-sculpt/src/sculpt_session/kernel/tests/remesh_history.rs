@@ -414,9 +414,8 @@ fn splitting_stops_at_the_group_growth_budget() {
     );
 }
 
-#[test]
-fn a_split_on_an_attribute_seam_adds_a_vertex_per_side_and_keeps_exact_history() {
-    // Two 2 x 4 cell charts share the column x = 0; vertices 0..15 are the left one.
+/// Two 2 x 4 cell charts that share the column x = 0; vertices 0..15 are the left one.
+fn two_seamed_charts() -> (Vec<f32>, Vec<u32>) {
     let mut verts = Vec::new();
     let mut tris = Vec::new();
     for left in [-2.0_f32, 0.0] {
@@ -433,6 +432,44 @@ fn a_split_on_an_attribute_seam_adds_a_vertex_per_side_and_keeps_exact_history()
             }
         }
     }
+    (verts, tris)
+}
+
+/// Ends the stroke, then undoes and redoes it from the encoded journal.
+fn assert_seam_history_is_exact(
+    session: &mut SculptSession,
+    verts: &[f32],
+    tris: &[u32],
+    twins: &[u32],
+) {
+    let after = (session.verts.clone(), session.tris.clone());
+    let normals = session.brush_normals.clone();
+    let record = session.end_stroke();
+    let decoded = TopoJournal::decode(&record.journal.encode_u32(), &record.journal.encode_f32())
+        .expect("the journal decodes");
+    session
+        .restore_topo(&record.indices, &record.before, false, &decoded)
+        .unwrap();
+    assert_eq!((&session.verts[..], &session.tris[..]), (verts, tris));
+    assert_eq!(
+        session.topology.group_count(),
+        session.topology.base_group_count() as usize
+    );
+    assert_rows(session);
+    session
+        .restore_topo(&record.indices, &record.after, true, &decoded)
+        .unwrap();
+    assert_eq!((&session.verts, &session.tris), (&after.0, &after.1));
+    assert_eq!(session.brush_normals, normals);
+    for &group in twins {
+        assert_eq!(session.topology.members(group).len(), 2);
+    }
+    assert_rows(session);
+}
+
+#[test]
+fn a_split_on_an_attribute_seam_adds_a_vertex_per_side_and_keeps_exact_history() {
+    let (verts, tris) = two_seamed_charts();
     let mut session = SculptSession::new(verts.clone(), tris.clone()).expect("valid mesh fixture");
     session.keep_attribute_seams(|left, right| (left < 15) == (right < 15));
     session.start_stroke();
@@ -475,24 +512,5 @@ fn a_split_on_an_attribute_seam_adds_a_vertex_per_side_and_keeps_exact_history()
         assert_eq!(normal(*left), normal(*right));
     }
 
-    let after = (session.verts.clone(), session.tris.clone());
-    let normals = session.brush_normals.clone();
-    let record = session.end_stroke();
-    let decoded = TopoJournal::decode(&record.journal.encode_u32(), &record.journal.encode_f32())
-        .expect("the journal decodes");
-    session
-        .restore_topo(&record.indices, &record.before, false, &decoded)
-        .unwrap();
-    assert_eq!((&session.verts, &session.tris), (&verts, &tris));
-    assert_eq!(session.topology.group_count() as u32, first_added);
-    assert_rows(&session);
-    session
-        .restore_topo(&record.indices, &record.after, true, &decoded)
-        .unwrap();
-    assert_eq!((&session.verts, &session.tris), (&after.0, &after.1));
-    assert_eq!(session.brush_normals, normals);
-    for &group in &twins {
-        assert_eq!(session.topology.members(group).len(), 2);
-    }
-    assert_rows(&session);
+    assert_seam_history_is_exact(&mut session, &verts, &tris, &twins);
 }
