@@ -3,6 +3,8 @@ name: Pull request checks
 on:
   pull_request:
   workflow_dispatch:
+  push:
+    branches: [audit-3012-clean]
 
 permissions:
   contents: read
