@@ -64,6 +64,8 @@ pub mod metrics {
     pub const WINDOW_ICON_GAP_PX: f32 = 3.0;
     /// Horizontal padding inside a segment cell, in points.
     pub const SEGMENT_PAD_X_PX: f32 = 1.5;
+    /// Side room a control sized by its own word keeps between word and border.
+    pub const FITTED_PAD_X_PX: f32 = 8.0;
     /// Horizontal padding inside a quiet button or segment cell, in points.
     pub const WINDOW_CONTROL_PAD_X_PX: f32 = 4.0;
     /// Height of a menu row, in points.

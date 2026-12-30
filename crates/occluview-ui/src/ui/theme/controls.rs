@@ -354,7 +354,7 @@ pub fn segmented_measure(ui: &egui::Ui, segments: &[Segment<'_>]) -> f32 {
         .map(|segment| {
             text_width(ui, segment.label)
                 + icon_block(segment.icon)
-                + metrics::SEGMENT_PAD_X_PX * 2.0
+                + metrics::FITTED_PAD_X_PX * 2.0
         })
         .fold(0.0_f32, f32::max);
     let count = segments.len() as f32;
