@@ -89,7 +89,7 @@ fn window_frames() {
         });
         frame("settings", language, |scene, ctx| {
             egui::Popup::open_id(ctx, super::settings::popup::settings_popup_id());
-            egui::CentralPanel::default().show(ctx, |ui| {
+            egui::Area::new(egui::Id::new("settings-frame-toggle")).show(ctx, |ui| {
                 let response = super::settings::popup::show_settings_toolbar_toggle(
                     ui,
                     true,
