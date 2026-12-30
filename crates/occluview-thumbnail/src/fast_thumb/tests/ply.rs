@@ -434,3 +434,17 @@ end_header
         Err(error) => panic!("unexpected PLY error: {error}"),
     }
 }
+
+#[test]
+fn byte_scaled_float_colors_match_the_full_reader() {
+    let text = "ply\nformat ascii 1.0\nelement vertex 2\n\
+        property float x\nproperty float y\nproperty float z\n\
+        property float red\nproperty float green\nproperty float blue\nend_header\n\
+        0 0 0 1 0 0\n1 0 0 200 100.4 0\n";
+    let fast = fast_ply_thumbnail_mesh(text.as_bytes()).expect("fast PLY");
+    let full = occluview_formats::ply::read(text.as_bytes()).expect("full PLY");
+    assert_eq!(fast.vertices()[1].color, [200, 100, 0, 255]);
+    for (fast, full) in fast.vertices().iter().zip(full.vertices()) {
+        assert_eq!(fast.color, full.color);
+    }
+}

@@ -11,20 +11,40 @@ pub mod binary;
 pub(crate) mod welded;
 
 pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
-    let stripped = crate::strip_utf8_bom(bytes);
-    if binary_layout_matches(bytes) {
-        return Ok(binary::estimate_peak_bytes(bytes));
-    }
+    let content = content(bytes);
     let omitted_bom_bytes =
-        u64::try_from(bytes.len().saturating_sub(stripped.len())).unwrap_or(u64::MAX);
-    if stripped.len() != bytes.len() && binary_layout_matches(stripped) {
-        return Ok(binary::estimate_peak_bytes(stripped).saturating_add(omitted_bom_bytes));
+        u64::try_from(bytes.len().saturating_sub(content.len())).unwrap_or(u64::MAX);
+    let estimate = if is_ascii(content) {
+        ascii::estimate_peak_bytes(content)?
+    } else {
+        binary::estimate_peak_bytes(content)
+    };
+    Ok(estimate.saturating_add(omitted_bom_bytes))
+}
+
+/// The bytes an STL reader starts from. A binary header is arbitrary and may itself begin with the
+/// three bytes of a UTF-8 BOM, so they are dropped only for an exact binary layout behind them,
+/// for ASCII, or when that leaves whole 50-byte records behind the header.
+#[must_use]
+pub fn content(bytes: &[u8]) -> &[u8] {
+    if binary_layout_matches(bytes) {
+        return bytes;
     }
-    if ascii::looks_like_ascii(stripped) {
-        return ascii::estimate_peak_bytes(stripped)
-            .map(|estimate| estimate.saturating_add(omitted_bom_bytes));
+    let stripped = crate::strip_utf8_bom(bytes);
+    let whole_records = stripped
+        .len()
+        .checked_sub(binary::FIRST_TRIANGLE_OFFSET)
+        .is_some_and(|payload| payload % binary::TRIANGLE_SIZE == 0);
+    if binary_layout_matches(stripped) || ascii::looks_like_ascii(stripped) || whole_records {
+        stripped
+    } else {
+        bytes
     }
-    Ok(binary::estimate_peak_bytes(stripped).saturating_add(omitted_bom_bytes))
+}
+
+/// Whether [`content`] is read as ASCII; an exact binary layout wins over a `solid` header.
+fn is_ascii(content: &[u8]) -> bool {
+    !binary_layout_matches(content) && ascii::looks_like_ascii(content)
 }
 
 /// Reads an STL, detecting binary or ASCII layout.
@@ -48,17 +68,11 @@ pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
-    if binary_layout_matches(bytes) {
-        return binary::read_admitted(bytes, shading);
-    }
-    let stripped = crate::strip_utf8_bom(bytes);
-    if stripped.len() != bytes.len() && binary_layout_matches(stripped) {
-        return binary::read_admitted(stripped, shading);
-    }
-    if ascii::looks_like_ascii(stripped) {
-        ascii::read_admitted(stripped, shading)
+    let content = content(bytes);
+    if is_ascii(content) {
+        ascii::read_admitted(content, shading)
     } else {
-        binary::read_admitted(stripped, shading)
+        binary::read_admitted(content, shading)
     }
 }
 

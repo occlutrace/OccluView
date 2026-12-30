@@ -59,6 +59,9 @@ verification in Explorer.
 
 ### Fixed
 
+- A binary STL that begins with a byte-order mark now opens the same way in the viewer and in the file
+  manager preview.
+- PLY files with decimal colors from 0 to 255 no longer open white.
 - Aligning two very large scans no longer runs a 4 GB graphics card out of memory.
 - Choosing meters or millimeters for a model of unknown size now fits the view to it.
 - An OBJ whose material has a color of its own opens. The scan keeps its own colors, and a note

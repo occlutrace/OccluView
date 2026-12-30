@@ -506,3 +506,14 @@ fn skipped_scalar_values_are_validated() {
         "a scalar-only face row must still be numeric"
     );
 }
+
+#[test]
+fn float_colors_written_on_the_byte_scale_are_not_clipped_to_white() {
+    for ty in ["float", "double"] {
+        assert_eq!(
+            point_colors(ty, "0 0 0 1 0 0\n0 0 1 200 100.4 0\n"),
+            [[1, 0, 0, 255], [200, 100, 0, 255]],
+            "{ty}"
+        );
+    }
+}
