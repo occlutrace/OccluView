@@ -79,6 +79,19 @@ fn block_normal_drops_non_finite_and_zero_directions() {
     assert_eq!(contact.tangent(DVec3::X), DVec3::X);
 }
 
+#[test]
+fn audit_sculpt_087_1_block_normal_accepts_finite_scaled_directions() {
+    let mut tiny = FairingContact::free(DVec3::ZERO);
+    tiny.block_normal(DVec3::X * 1.0e-7);
+    assert_eq!(tiny.normal_count, 1);
+    assert!(tiny.tangent(DVec3::X).length() < 1.0e-12);
+
+    let mut huge = FairingContact::free(DVec3::ZERO);
+    huge.block_normal(DVec3::new(1.0e200, 1.0e200, 0.0));
+    assert_eq!(huge.normal_count, 1);
+    assert!(huge.tangent(DVec3::new(1.0, 1.0, 0.0)).length() < 1.0e-12);
+}
+
 struct Segment;
 
 impl FairingSurface for Segment {

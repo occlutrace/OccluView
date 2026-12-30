@@ -341,3 +341,77 @@ fn decoded_journal_refuses_out_of_range_corners_and_slots() {
     journal.rewired[0].tri = 1;
     assert!(TopoJournal::decode(&journal.encode_u32(), &floats).is_none());
 }
+
+#[test]
+fn audit_sculpt_094_1_decoded_header_refuses_live_tris_past_face_slots() {
+    let mut journal = TopoJournal {
+        base_verts: 3,
+        base_tris: 1,
+        base_groups: 3,
+        base_live_tris: 1,
+        live_tris: 1,
+        ..TopoJournal::default()
+    };
+    journal.push_rewire(TopoRewire {
+        tri: 0,
+        before: [0, 1, 2],
+        after: [0, 1, 2],
+    });
+    let mut words = journal.encode_u32();
+    let floats = journal.encode_f32();
+    assert!(TopoJournal::decode(&words, &floats).is_some());
+    words[8] = 2;
+    assert!(
+        TopoJournal::decode(&words, &floats).is_none(),
+        "live_tris 2 exceeds the one face slot in base_tris + n_added_tris"
+    );
+}
+
+#[test]
+fn audit_sculpt_094_2_decoded_header_refuses_base_live_mismatch() {
+    let mut journal = TopoJournal {
+        base_verts: 3,
+        base_tris: 1,
+        base_groups: 3,
+        base_live_tris: 1,
+        live_tris: 1,
+        ..TopoJournal::default()
+    };
+    journal.push_rewire(TopoRewire {
+        tri: 0,
+        before: [0, 1, 2],
+        after: [0, 1, 2],
+    });
+    let mut words = journal.encode_u32();
+    let floats = journal.encode_f32();
+    assert!(TopoJournal::decode(&words, &floats).is_some());
+    words[7] = 0;
+    assert!(
+        TopoJournal::decode(&words, &floats).is_none(),
+        "base_live_tris must equal base_tris in a valid journal"
+    );
+}
+
+#[test]
+fn audit_sculpt_094_3_decoded_collapse_refuses_conflicting_single_slot_corners() {
+    let mut journal = TopoJournal {
+        base_verts: 3,
+        base_tris: 1,
+        base_groups: 3,
+        base_live_tris: 1,
+        live_tris: 0,
+        ..TopoJournal::default()
+    };
+    journal.push_collapse(TopoCollapsedSlot {
+        removed: 0,
+        last: 0,
+        at_removed_corners: [0, 1, 2],
+        at_removed_origin: 0,
+        at_last_corners: [2, 1, 0],
+        at_last_origin: 0,
+    });
+    assert!(
+        TopoJournal::decode(&journal.encode_u32(), &journal.encode_f32()).is_none(),
+        "removed == last names one face slot, so both corner records must agree"
+    );
+}

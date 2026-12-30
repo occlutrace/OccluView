@@ -33,11 +33,12 @@ impl FairingContact {
         if !normal.is_finite() {
             return;
         }
-        let normal_length = normal.length();
-        if !normal_length.is_finite() || normal_length <= 1e-6 {
+        // Only the direction counts; dividing by the largest part first keeps any length.
+        let largest = normal.abs().max_element();
+        if largest <= 0.0 {
             return;
         }
-        let mut normal = normal * (1.0 / normal_length);
+        let mut normal = (normal / largest).normalize();
         for _ in 0..2 {
             normal = self.tangent(normal);
         }

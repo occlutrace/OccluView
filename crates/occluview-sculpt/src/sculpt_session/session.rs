@@ -293,10 +293,19 @@ impl SculptSession {
                 } else {
                     source_normals[vertex as usize]
                 };
-                if normal.length_squared() > f32::EPSILON {
-                    let offset = vertex as usize * 3;
-                    self.display_normals[offset..offset + 3].copy_from_slice(&normal.to_array());
-                }
+                let offset = vertex as usize * 3;
+                // Slivers add nothing to shading, so fall back to the brush normal, which
+                // is zero only where the surface has collapsed.
+                let normal = if normal.length_squared() > f32::EPSILON {
+                    normal
+                } else {
+                    self.brush_normals
+                        .get(offset..offset + 3)
+                        .map_or(Vec3::ZERO, |brush| {
+                            Vec3::from_slice(brush).normalize_or_zero()
+                        })
+                };
+                self.display_normals[offset..offset + 3].copy_from_slice(&normal.to_array());
             }
         }
     }
@@ -387,10 +396,10 @@ impl SculptSession {
     /// Warm the wall-thickness memo for groups within `radius` of `center`, probing
     /// at most `budget` uncached groups.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
-        self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
             return 0;
         }
+        self.ensure_wall_probe();
         let mut candidates = std::mem::take(&mut self.region_candidates);
         candidates.clear();
         self.brush_grid

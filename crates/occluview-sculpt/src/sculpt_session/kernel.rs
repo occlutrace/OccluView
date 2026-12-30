@@ -449,6 +449,7 @@ impl SculptSession {
 
     fn footprint_axis(&self, weighted: &[(u32, f64)]) -> DVec3 {
         let mut sum = DVec3::ZERO;
+        let mut total = 0.0_f64;
         for &(group, weight) in weighted {
             let axis = self.sheet_axis_of(group).normalize_or_zero();
             if axis.length_squared() <= 1e-24 {
@@ -456,10 +457,11 @@ impl SculptSession {
             }
             let weight = weight * self.group_area[group as usize].max(1e-12) as f64;
             sum += axis * weight;
+            total += weight;
         }
-        let normal = sum.normalize_or_zero();
-        if normal.length_squared() > 1e-24 {
-            normal
+        // Axes that cancel leave rounding noise, which names no direction.
+        if sum.length() > total * 1e-12 {
+            sum.normalize()
         } else {
             self.pointer_sheet_axis()
         }

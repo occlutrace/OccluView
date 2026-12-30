@@ -111,3 +111,35 @@ fn restore_topo_refuses_a_stale_position_only_stroke() {
         "a stale revision must be refused"
     );
 }
+
+#[test]
+fn audit_sculpt_089_1_empty_journal_base_mismatch_is_refused() {
+    let mut donor = SculptSession::new(
+        vec![5.0, 0.0, 0.0, 6.0, 0.0, 0.0, 5.0, 1.0, 0.0, 6.0, 1.0, 0.0],
+        vec![0, 1, 2, 1, 3, 2],
+    )
+    .expect("valid donor mesh fixture");
+    donor.start_stroke();
+    donor.write_group_position(0, DVec3::new(5.0, 0.0, 0.25));
+    let record = donor.end_stroke();
+    assert!(
+        record.journal.is_empty(),
+        "a position-only stroke records no topology edits"
+    );
+
+    let mut target = SculptSession::new(
+        vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        vec![0, 1, 2],
+    )
+    .expect("valid target mesh fixture");
+    let before = target.verts.clone();
+    let outcome = target.restore_topo(&record.indices, &record.before, false, &record.journal);
+    assert!(
+        outcome.is_none(),
+        "a journal whose base vertex, triangle, and group counts differ must be refused"
+    );
+    assert_eq!(
+        target.verts, before,
+        "a refused restore must not move any vertex"
+    );
+}

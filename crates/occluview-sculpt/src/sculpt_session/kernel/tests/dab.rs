@@ -341,3 +341,39 @@ fn preserve_skirt_knife_keeps_incremental_normals_current_through_history() {
         "redo cache versus full refresh",
     );
 }
+
+#[test]
+fn audit_sculpt_090_1_footprint_axis_falls_back_to_pointer_below_floor() {
+    let mut session = SculptSession::new(
+        vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh fixture");
+    session.hit_triangle = Some(0);
+    let dab = Dab {
+        center: DVec3::new(0.25, 0.25, 0.0),
+        radius: 2.0,
+        strength: 1.0,
+        view: DVec3::new(0.0, 0.0, -1.0),
+        mode: BrushMode::Flatten,
+    };
+    session.assign_sheet_axes(&dab, &[]);
+    assert_eq!(session.pointer_sheet_axis(), DVec3::Z);
+
+    session.sheet_axis[0] = [1.0, 0.0, 0.0];
+    session.sheet_axis[1] = [-1.0, 0.0, 0.0];
+    let epoch = session.sheet_axis_epoch;
+    session.sheet_axis_mark[0] = epoch;
+    session.sheet_axis_mark[1] = epoch;
+    session.group_area[0] = 1.0;
+    session.group_area[1] = 1.0;
+
+    // 1.0 * X + (1.0 + 1e-13) * (-X) = -1e-13 * X, squared length 1e-26.
+    let axis = session.footprint_axis(&[(0, 1.0), (1, 1.0 + 1e-13)]);
+
+    assert_eq!(
+        axis,
+        DVec3::Z,
+        "a footprint axis sum below the 1e-24 floor must fall back to the pointer axis"
+    );
+}

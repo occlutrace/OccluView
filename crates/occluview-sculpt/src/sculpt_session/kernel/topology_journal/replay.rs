@@ -65,6 +65,10 @@ impl ReplayState<'_> {
                 if slot.last.checked_add(1)? != self.live
                     || slot.removed > slot.last
                     || self.face(slot.last)? != slot.at_last_corners
+                    || slot
+                        .at_removed_corners
+                        .iter()
+                        .any(|&vertex| vertex >= self.vertices)
                     || (slot.removed == slot.last
                         && slot.at_removed_corners != slot.at_last_corners)
                 {
@@ -94,7 +98,9 @@ impl ReplayState<'_> {
             TopoEvent::AddedTri(index) => {
                 let corners = journal.added_tris.get(index as usize)?;
                 let last = self.live.checked_sub(1)?;
-                if self.face(last)? != *corners {
+                if self.face(last)? != *corners
+                    || corners.iter().any(|&vertex| vertex >= self.vertices)
+                {
                     return None;
                 }
                 self.live = last;
@@ -176,6 +182,7 @@ impl SculptSession {
         };
         if (state.vertices, state.groups, state.live) != expected
             || journal.base_live_tris != journal.base_tris
+            || journal.base_groups < self.topology.base_group_count()
             || self.live_tris != state.live
             || self.topology.triangle_len() != state.live
             || self.face_origin.len() != state.live as usize
