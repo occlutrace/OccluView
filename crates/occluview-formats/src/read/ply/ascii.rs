@@ -10,9 +10,8 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 use super::Faces;
-use super::color::BYTE_WHITE;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
-use super::plan::FieldPlan;
+use super::plan::{FieldPlan, WideColors};
 use crate::error::FormatError;
 
 /// Read an ASCII PLY using the requested vertex shading mode.
@@ -96,10 +95,8 @@ where
     I: Iterator<Item = &'a str> + Clone,
 {
     let mut plan = FieldPlan::checked_vertex_plan(element, "PLY (ascii)")?;
-    if super::plan::has_sixteen_bit_color(&plan)
-        && color_exceeds_byte(tokens.clone(), &plan, element.count, data_len)?
-    {
-        super::plan::use_full_sixteen_bits(&mut plan);
+    if let Some(open) = WideColors::open_in(&plan) {
+        wide_colors(tokens.clone(), &plan, element.count, open, data_len)?.apply(&mut plan);
     }
     let has_uvs = super::plan::has_texture_coordinates(&plan);
     if has_uvs {
@@ -139,13 +136,15 @@ where
     Ok(())
 }
 
-/// Whether any 16-bit color of the vertex rows is above 255.
-fn color_exceeds_byte<'a>(
+/// Which color ranges the values of the vertex rows show to be wide, stopping once all `open` are.
+fn wide_colors<'a>(
     mut tokens: impl Iterator<Item = &'a str>,
     plan: &[(FieldPlan, ScalarType)],
     rows: usize,
+    open: WideColors,
     data_len: usize,
-) -> Result<bool, FormatError> {
+) -> Result<WideColors, FormatError> {
+    let mut seen = WideColors::default();
     for _ in 0..rows {
         for (route, ty) in plan {
             if let FieldPlan::List(count_ty) = route {
@@ -155,14 +154,20 @@ fn color_exceeds_byte<'a>(
                 continue;
             }
             let tok = tokens.next().ok_or_else(|| truncated(data_len))?;
-            if super::plan::is_sixteen_bit_color(*route, *ty)
-                && tok.parse::<i64>().is_ok_and(|value| value > BYTE_WHITE)
-            {
-                return Ok(true);
+            // A token that does not parse is refused when the rows are read.
+            if matches!(ty, ScalarType::Float | ScalarType::Double) {
+                if let Ok(value) = tok.parse() {
+                    seen.see_float(*route, value);
+                }
+            } else if let Ok(value) = tok.parse() {
+                seen.see_integer(*route, *ty, value);
             }
         }
+        if seen == open {
+            break;
+        }
     }
-    Ok(false)
+    Ok(seen)
 }
 
 struct VertexFields {
@@ -447,8 +452,8 @@ fn apply_float(value: f32, route: FieldPlan, fields: &mut VertexFields) {
         FieldPlan::Position(i) if i < 3 => fields.position[i] = value,
         FieldPlan::Normal(i) if i < 3 => fields.normal[i] = value,
         FieldPlan::Uv(i) if i < 2 => fields.uv[i] = value,
-        FieldPlan::Color { channel, .. } => {
-            fields.color[channel] = super::color::from_float(value);
+        FieldPlan::Color { channel, white } => {
+            fields.color[channel] = super::color::from_float(value, white);
         }
         _ => {}
     }

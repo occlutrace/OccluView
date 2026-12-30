@@ -33,13 +33,11 @@ pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
     }
     let mut layout = PlyVertexLayout::from_properties(&vertex_element.properties)?;
     let stride = sample_stride(vertex_element.count, FAST_POINT_CLOUD_TARGET);
-    layout.full_sixteen_bits = match parsed.format {
-        PlyFormat::Ascii => ascii_color_exceeds_byte(&parsed, &layout),
-        PlyFormat::BinaryLittleEndian => {
-            binary_color_exceeds_byte(&parsed, &layout, Endian::Little)
-        }
-        PlyFormat::BinaryBigEndian => binary_color_exceeds_byte(&parsed, &layout, Endian::Big),
-    };
+    match parsed.format {
+        PlyFormat::Ascii => see_ascii_colors(&parsed, &mut layout),
+        PlyFormat::BinaryLittleEndian => see_binary_colors(&parsed, &mut layout, Endian::Little),
+        PlyFormat::BinaryBigEndian => see_binary_colors(&parsed, &mut layout, Endian::Big),
+    }
     let mut builder = MeshBuilder::new()
         .with_name("PLY")
         .as_point_cloud()
@@ -69,6 +67,8 @@ struct PlyVertexLayout {
     normal: [Option<PlyScalarField>; 3],
     /// Some 16-bit color of the file is above 255, so these colors use their whole type.
     full_sixteen_bits: bool,
+    /// Some float color of the file is well above 1, so float colors count 0..255.
+    byte_floats: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -145,6 +145,7 @@ impl PlyVertexLayout {
             alpha,
             normal,
             full_sixteen_bits: false,
+            byte_floats: false,
         })
     }
 
@@ -156,55 +157,81 @@ impl PlyVertexLayout {
         self.color_fields().iter().any(Option::is_some)
     }
 
-    fn sixteen_bit_colors(&self) -> Vec<PlyScalarField> {
+    fn open_range_colors(&self) -> Vec<PlyScalarField> {
         let mut fields: Vec<_> = self.color_fields().into_iter().flatten().collect();
-        fields.retain(|field| color::sixteen_bit_white(field.ty).is_some());
+        fields.retain(|field| color::sixteen_bit_white(field.ty).is_some() || is_float(field.ty));
         fields
     }
 
-    /// Integer value of full intensity in a color field of type `ty`.
+    fn see_color(&mut self, ty: ScalarType, value: f32) {
+        if is_float(ty) {
+            self.byte_floats |= value.is_finite() && value > color::FLOAT_BYTE_SCALE_ABOVE;
+        } else {
+            self.full_sixteen_bits |= value > color::BYTE_WHITE as f32;
+        }
+    }
+
+    /// Value of full intensity in a color field of type `ty`.
     fn white(&self, ty: ScalarType) -> i64 {
+        if is_float(ty) {
+            return if self.byte_floats {
+                color::BYTE_WHITE
+            } else {
+                1
+            };
+        }
         color::sixteen_bit_white(ty)
             .filter(|_| self.full_sixteen_bits)
             .unwrap_or(color::BYTE_WHITE)
     }
 }
 
-/// Whether any 16-bit color is above 255. Every row counts, since the sampled ones may all be dark.
-fn ascii_color_exceeds_byte(parsed: &header::ParsedHeader<'_>, layout: &PlyVertexLayout) -> bool {
-    let fields = layout.sixteen_bit_colors();
-    let Ok(text) = std::str::from_utf8(parsed.data) else {
-        return false;
-    };
-    !fields.is_empty()
-        && text.lines().take(parsed.elements[0].count).any(|line| {
-            let tokens: Vec<&str> = line.split_ascii_whitespace().collect();
-            fields.iter().any(|field| {
-                tokens
-                    .get(field.property_index)
-                    .and_then(|token| token.parse::<i64>().ok())
-                    .is_some_and(|value| value > color::BYTE_WHITE)
-            })
-        })
+fn is_float(ty: ScalarType) -> bool {
+    matches!(ty, ScalarType::Float | ScalarType::Double)
 }
 
-fn binary_color_exceeds_byte(
+/// Every row counts for the color range, since the sampled ones may all be dark.
+fn see_ascii_colors(parsed: &header::ParsedHeader<'_>, layout: &mut PlyVertexLayout) {
+    let fields = layout.open_range_colors();
+    let Ok(text) = std::str::from_utf8(parsed.data) else {
+        return;
+    };
+    if fields.is_empty() {
+        return;
+    }
+    for line in text.lines().take(parsed.elements[0].count) {
+        let tokens: Vec<&str> = line.split_ascii_whitespace().collect();
+        for field in &fields {
+            if let Some(value) = tokens
+                .get(field.property_index)
+                .and_then(|token| token.parse().ok())
+            {
+                layout.see_color(field.ty, value);
+            }
+        }
+    }
+}
+
+fn see_binary_colors(
     parsed: &header::ParsedHeader<'_>,
-    layout: &PlyVertexLayout,
+    layout: &mut PlyVertexLayout,
     endian: Endian,
-) -> bool {
-    let fields = layout.sixteen_bit_colors();
-    !fields.is_empty()
-        && parsed
-            .data
-            .chunks_exact(layout.row_size)
-            .take(parsed.elements[0].count)
-            .any(|row| {
-                fields.iter().any(|field| {
-                    read_scalar_f32(row, *field, endian)
-                        .is_ok_and(|value| value > color::BYTE_WHITE as f32)
-                })
-            })
+) {
+    let fields = layout.open_range_colors();
+    if fields.is_empty() {
+        return;
+    }
+    for row in parsed
+        .data
+        .chunks_exact(layout.row_size)
+        .take(parsed.elements[0].count)
+    {
+        for field in &fields {
+            if let Ok(value) = read_scalar_f32(row, *field, endian) {
+                layout.see_color(field.ty, value);
+            }
+        }
+    }
 }
 
 fn fast_ply_ascii_vertices(
@@ -314,7 +341,7 @@ fn parse_color_field(
             .parse::<f32>()
             .ok()
             .filter(|value| value.is_finite())
-            .map(color::from_float)
+            .map(|value| color::from_float(value, layout.white(ty)))
     } else {
         token
             .parse::<i64>()
@@ -444,7 +471,7 @@ fn read_scalar_u8(
     }
     Ok(
         if matches!(field.ty, ScalarType::Float | ScalarType::Double) {
-            color::from_float(value)
+            color::from_float(value, white)
         } else {
             color::from_integer(value as i64, white)
         },

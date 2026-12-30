@@ -21,7 +21,7 @@ use std::path::Path;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_formats::FormatKind;
 use occluview_formats::dispatch::{MAX_IMPORT_BYTES, read_file_bytes_with_limit};
-use occluview_formats::stl::{ascii as stl_ascii, binary_layout_matches};
+use occluview_formats::stl::{ascii as stl_ascii, binary_layout_matches, content as stl_content};
 
 use crate::thumbnail_format::infer_thumbnail_format;
 
@@ -39,19 +39,11 @@ pub fn try_read_fast_thumbnail_mesh(extension: Option<&str>, bytes: &[u8]) -> Op
 pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> Option<Mesh> {
     match kind {
         FormatKind::Stl => {
-            // A binary header is arbitrary bytes and may itself start with BOM bytes.
-            if binary_layout_matches(bytes) {
-                return fast_binary_stl_thumbnail_mesh(bytes).ok();
+            let content = stl_content(bytes);
+            if !binary_layout_matches(content) && stl_ascii::looks_like_ascii(content) {
+                return None;
             }
-            let stripped = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-            if binary_layout_matches(stripped) {
-                fast_binary_stl_thumbnail_mesh(stripped).ok()
-            } else if stl_ascii::looks_like_ascii(stripped) {
-                None
-            } else {
-                // No layout matches, so the leading bytes are the header, BOM and all.
-                fast_binary_stl_thumbnail_mesh(bytes).ok()
-            }
+            fast_binary_stl_thumbnail_mesh(content).ok()
         }
         FormatKind::Obj => fast_obj_thumbnail_mesh(bytes)
             .ok()

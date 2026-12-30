@@ -56,6 +56,7 @@ pub struct TopoJournal {
     pub(crate) base_revision: u32,
     pub(crate) next_revision: u32,
     pub(crate) rewired: Vec<TopoRewire>,
+    /// Appended vertices; one that repeats the previous record's group is its seam twin.
     pub(crate) added_verts: Vec<TopoAddedVert>,
     pub(crate) added_tris: Vec<[u32; 3]>,
     pub(crate) added_origins: Vec<u32>,
@@ -109,6 +110,22 @@ impl TopoJournal {
         let index = self.added_verts.len() as u32;
         self.added_verts.push(added);
         self.events.push(TopoEvent::AddedVert(index));
+    }
+
+    /// Whether added vertex `index` joins the group the record before it opened.
+    pub(crate) fn is_seam_twin(&self, index: usize) -> bool {
+        index
+            .checked_sub(1)
+            .and_then(|previous| self.added_verts.get(previous))
+            .zip(self.added_verts.get(index))
+            .is_some_and(|(previous, added)| previous.group == added.group)
+    }
+
+    /// Group count after the journal; `None` past u32.
+    pub(crate) fn end_groups(&self) -> Option<u32> {
+        self.added_verts
+            .last()
+            .map_or(Some(self.base_groups), |added| added.group.checked_add(1))
     }
 
     pub(crate) fn push_added_tri(&mut self, corners: [u32; 3]) {

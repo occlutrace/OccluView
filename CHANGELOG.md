@@ -59,6 +59,9 @@ verification in Explorer.
 
 ### Fixed
 
+- A binary STL that begins with a byte-order mark now opens the same way in the viewer and in the file
+  manager preview.
+- PLY files with decimal colors from 0 to 255 no longer open white.
 - Aligning two very large scans no longer runs a 4 GB graphics card out of memory.
 - Choosing meters or millimeters for a model of unknown size now fits the view to it.
 - An OBJ whose material has a color of its own opens. The scan keeps its own colors, and a note
@@ -202,6 +205,18 @@ verification in Explorer.
 - GPU error recovery stays available while a dialog is open, Bridge Split slice requests are
   re-armed after a failed render, and interactive Preview waits for the GPU with a deadline.
 - The texture fuzz dictionary parses, so the scheduled fuzz run starts.
+- A file named by a relative path on the command line opens from the folder the command was run
+  in, also when a window is already running. The running window used to look for it in its own
+  folder and could open another file of the same name.
+- The contact map shows penetration of any depth. Places more than 0.6 mm deep were left unpainted
+  and the greatest depth read too small. Gaps are still shown up to 0.6 mm.
+- Undo and Redo of a mesh edit keep the visibility, color and opacity set after the edit.
+- Repair of a GLB layer whose units are not confirmed is refused until the layer menu says
+  millimeters or meters. It used to join points up to 1000 times too far apart.
+- An OFF that states its edge count opens, a binary PLY with an extra element of plain values opens
+  as the ASCII one does, and a GLB with 16-bit vertex colors opens.
+- Close Holes and Sculpt keep texture seams: faces beside a seam no longer show a smear of the
+  texture between two charts.
 
 ### Removed
 

@@ -1,4 +1,4 @@
-//! PLY binary reader for little- and big-endian files; unknown elements are refused.
+//! PLY binary reader for little- and big-endian files; unknown scalar elements are skipped.
 #![expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -10,9 +10,8 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 use super::Faces;
-use super::color::BYTE_WHITE;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
-use super::plan::FieldPlan;
+use super::plan::{FieldPlan, WideColors};
 use crate::error::FormatError;
 
 pub(super) fn read_le_shaded(
@@ -209,13 +208,7 @@ fn read_endian(
         match element.name.as_str() {
             "vertex" => read_vertices(&mut cursor, element, &mut builder, parsed.flip_uv_v)?,
             "face" => read_faces(&mut cursor, element, &mut builder, &mut faces)?,
-            _ => {
-                return Err(FormatError::Malformed {
-                    format: "PLY (binary)",
-                    offset: cursor.pos,
-                    reason: "cannot skip unknown binary element".to_string(),
-                });
-            }
+            _ => skip_element(&mut cursor, element)?,
         }
     }
     faces.finish(&mut builder)?;
@@ -232,6 +225,26 @@ fn read_endian(
     shading.build(builder).map_err(FormatError::Core)
 }
 
+/// Step over the rows of an element this reader does not know. An element with a list is
+/// refused, as in ASCII: it can hold the surface itself, like triangle strips.
+fn skip_element(cursor: &mut Cursor<'_>, element: &Element) -> Result<(), FormatError> {
+    let mut row_bytes = 0;
+    for property in &element.properties {
+        match property {
+            Property::Scalar { ty, .. } => row_bytes += ty.byte_size(),
+            Property::List { .. } => {
+                return Err(FormatError::Malformed {
+                    format: "PLY (binary)",
+                    offset: cursor.pos,
+                    reason: "cannot skip unknown list element".to_string(),
+                });
+            }
+        }
+    }
+    cursor.take(element.count.saturating_mul(row_bytes))?;
+    Ok(())
+}
+
 fn read_vertices(
     cursor: &mut Cursor<'_>,
     element: &Element,
@@ -239,10 +252,8 @@ fn read_vertices(
     flip_v: bool,
 ) -> Result<(), FormatError> {
     let mut plan = FieldPlan::checked_vertex_plan(element, "PLY (binary)")?;
-    if super::plan::has_sixteen_bit_color(&plan)
-        && color_exceeds_byte(cursor.clone(), &plan, element.count)?
-    {
-        super::plan::use_full_sixteen_bits(&mut plan);
+    if let Some(open) = WideColors::open_in(&plan) {
+        wide_colors(cursor.clone(), &plan, element.count, open)?.apply(&mut plan);
     }
     let has_uvs = super::plan::has_texture_coordinates(&plan);
     if has_uvs {
@@ -282,12 +293,14 @@ fn read_vertices(
     Ok(())
 }
 
-/// Whether any 16-bit color of the vertex rows is above 255.
-fn color_exceeds_byte(
+/// Which color ranges the values of the vertex rows show to be wide, stopping once all `open` are.
+fn wide_colors(
     mut cursor: Cursor<'_>,
     plan: &[(FieldPlan, ScalarType)],
     rows: usize,
-) -> Result<bool, FormatError> {
+    open: WideColors,
+) -> Result<WideColors, FormatError> {
+    let mut seen = WideColors::default();
     for _ in 0..rows {
         for (route, ty) in plan {
             if let FieldPlan::List(count_ty) = route {
@@ -296,15 +309,16 @@ fn color_exceeds_byte(
                 }
                 continue;
             }
-            let value = cursor.read_scalar(*ty)?;
-            if super::plan::is_sixteen_bit_color(*route, *ty)
-                && matches!(value, ScalarValue::Int(value) if value > BYTE_WHITE)
-            {
-                return Ok(true);
+            match cursor.read_scalar(*ty)? {
+                ScalarValue::Int(value) => seen.see_integer(*route, *ty, value),
+                ScalarValue::Float(value) => seen.see_float(*route, value),
             }
         }
+        if seen == open {
+            break;
+        }
     }
-    Ok(false)
+    Ok(seen)
 }
 
 struct VertexFields {
@@ -337,8 +351,8 @@ fn route_value(v: ScalarValue, route: FieldPlan, fields: &mut VertexFields) {
         (ScalarValue::Int(n), FieldPlan::Color { channel, white }) => {
             fields.color[channel] = super::color::from_integer(n, white);
         }
-        (ScalarValue::Float(f), FieldPlan::Color { channel, .. }) => {
-            fields.color[channel] = super::color::from_float(f);
+        (ScalarValue::Float(f), FieldPlan::Color { channel, white }) => {
+            fields.color[channel] = super::color::from_float(f, white);
         }
         _ => {}
     }

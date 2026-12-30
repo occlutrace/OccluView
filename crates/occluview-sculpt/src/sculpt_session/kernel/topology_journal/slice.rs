@@ -27,6 +27,7 @@ pub struct TopoSlice {
     /// Integer stream: header, rewires, added corners and origins, collapses, retires, events.
     pub words: Vec<u32>,
     /// Fifteen floats per appended vertex: position, normals, reference, budget, area, component.
+    /// A component of `-1 - c` marks a seam twin welded into the previous vertex's group.
     pub floats: Vec<f32>,
 }
 

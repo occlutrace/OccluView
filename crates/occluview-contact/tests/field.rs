@@ -154,7 +154,7 @@ fn deep_penetration_is_measured_instead_of_vanishing() {
             .subject_signed_mm
             .iter()
             .all(|value| *value == NO_CONTACT_MM),
-        "beyond {SEARCH_RADIUS_MM} mm the probe finds nothing, which is the sentinel's job"
+        "a 0.4 mm speck 0.7 mm away does not put the plate inside anything"
     );
 }
 

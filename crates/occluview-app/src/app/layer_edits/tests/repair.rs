@@ -379,6 +379,65 @@ fn repair_welds_a_seam_in_millimeters_after_confirming_meters() {
     assert_eq!(meter_triangles, mm_triangles);
 }
 
+/// A 30 mm cone in meters whose tip is a flat with 0.02 mm edges.
+fn blunt_cone_in_meters() -> Mesh {
+    let (base, tip) = (0.03, 2.0e-5);
+    Mesh::new(
+        Some("blunt cone".into()),
+        vec![
+            vertex(0.0, 0.0, 0.0),
+            vertex(base, 0.0, 0.0),
+            vertex(0.0, base, 0.0),
+            vertex(0.0, 0.0, base),
+            vertex(tip, 0.0, base),
+            vertex(0.0, tip, base),
+        ],
+        vec![
+            0, 2, 1, 3, 4, 5, 0, 1, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 4,
+        ],
+    )
+    .expect("fixture builds")
+}
+
+#[test]
+fn repair_waits_for_confirmed_units() {
+    let mut scene = Scene::new();
+    scene.add(
+        SceneMesh::new(blunt_cone_in_meters())
+            .with_import_units(UnitInterpretation::ambiguous_gltf()),
+    );
+    let imported = Arc::clone(&scene.meshes()[0].mesh);
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let repair_request = request(&scene, 0, LayerContextAction::RepairMesh);
+
+    // The weld step is 1e-4 mm; read as meters it would merge the 0.02 mm tip.
+    let apply =
+        apply_layer_repair_action_with_status(&mut context, &mut scene, &[], repair_request);
+
+    assert!(!apply.scene_changed);
+    assert!(
+        Arc::ptr_eq(&scene.meshes()[0].mesh, &imported),
+        "a mesh of unknown size went from {} to {} vertices",
+        imported.vertices().len(),
+        scene.meshes()[0].mesh.vertices().len()
+    );
+    assert!(!context.document.has_unsaved_mesh_edits());
+    assert_eq!(context.document.edit_mode.undo_len(), 0);
+    assert!(!context.document.edit_mode.is_busy());
+
+    assert!(scene.meshes_mut()[0].confirm_import_units(SourceUnit::Meters));
+    apply_layer_repair_action_with_status(&mut context, &mut scene, &[], repair_request);
+    assert_eq!(
+        scene.meshes()[0].mesh.vertices().len(),
+        6,
+        "in millimeters the tip is far wider than the weld step"
+    );
+}
+
 /// A domed 20 mm sheet of 100 x 100 quads, two triangles each, textured from an atlas of
 /// three charts: 9 x 9 quads, 5 x 5 quads, and the rest. Seam vertices repeat per chart.
 fn atlas_scan() -> Mesh {

@@ -28,6 +28,8 @@ use super::{
     validate_selection_against_triangle_count,
 };
 use crate::cap::support::{VertexTriangleIncidence, build_vertex_adjacency};
+use crate::topology::seams::Surface;
+use crate::topology::{TopologyWeldPolicy, canonical_topology};
 
 /// Edge-limit floor for selection fills and largest rim the hierarchical min-weight cap accepts.
 pub const CLOSE_HOLES_EDGE_CEILING: usize = 20_000;
@@ -115,7 +117,7 @@ pub(crate) fn fill_holes_with_outcome(
     let filled = match selection {
         Some(selection) => {
             let (region, mark) = MarkedRegion::from_selection(mesh, selection);
-            let mut filled = cap_rims(&region.mesh, Some(mark), options)?;
+            let mut filled = cap_textured_rims(&region.mesh, Some(mark), options)?;
             if filled.stats.filled == 0 && filled.healed_rims == 0 && filled.surface.kept.is_none()
             {
                 return Ok(unchanged_fill(mesh, counts, filled.stats));
@@ -124,7 +126,7 @@ pub(crate) fn fill_holes_with_outcome(
             filled.surface = region.splice(mesh, filled.surface);
             filled
         }
-        None => cap_rims(mesh, None, options)?,
+        None => cap_textured_rims(mesh, None, options)?,
     };
     let stats = filled.stats;
     let kept = filled.surface.kept.clone();
@@ -219,10 +221,57 @@ fn prepare_rim_mesh(
     })
 }
 
+/// The surface of a mesh with texture seams, `None` without them. Repair welds and carries the
+/// seams itself and turns rim healing off.
+fn seam_surface(
+    mesh: &MeshEditBuffers,
+    options: MeshEditOptions,
+) -> Result<Option<Surface>, MeshEditError> {
+    let uv = |index: u32| {
+        mesh.vertices
+            .get(index as usize)
+            .map(|vertex| vertex.uv.map(f32::to_bits))
+    };
+    if !options.heal_boundary_rims {
+        return Ok(None);
+    }
+    let points = canonical_topology(mesh, TopologyWeldPolicy::FullPayload)?;
+    let has_seams = mesh
+        .indices
+        .iter()
+        .zip(points.indices())
+        .any(|(&corner, &point)| corner != point && uv(corner) != uv(point));
+    Ok(has_seams.then(|| Surface::new(mesh.clone(), points.indices().to_vec())))
+}
+
+/// [`cap_rims`] that keeps the UV of every scan corner: the rims are found on the surface
+/// joined across the texture seams, and the seams are put back afterwards.
+fn cap_textured_rims(
+    mesh: &MeshEditBuffers,
+    mark: Option<MarkedFaces>,
+    options: MeshEditOptions,
+) -> Result<FillRun, MeshEditError> {
+    let Some(mut seams) = seam_surface(mesh, options)? else {
+        return cap_rims(mesh, mark, options, None);
+    };
+    let mut run = cap_rims(&seams.mesh, mark, options, Some(&seams))?;
+    let capped = MeshEditBuffers {
+        vertices: run.surface.vertices,
+        indices: run.surface.indices,
+        topology: mesh.topology,
+    };
+    seams.accept_fill(capped, run.surface.kept.as_deref());
+    let textured = seams.into_textured_mesh()?;
+    run.surface.vertices = textured.vertices;
+    run.surface.indices = textured.indices;
+    Ok(run)
+}
+
 fn cap_rims(
     mesh: &MeshEditBuffers,
     mut mark: Option<MarkedFaces>,
     options: MeshEditOptions,
+    seams: Option<&Surface>,
 ) -> Result<FillRun, MeshEditError> {
     let triangles = mesh.triangle_count();
     let PreparedRims {
@@ -276,7 +325,10 @@ fn cap_rims(
         });
     }
 
-    let trimmed = trim_rim_teeth(mesh, &admitted, &walked.owner_by_edge, mark.as_ref());
+    let mut trimmed = trim_rim_teeth(mesh, &admitted, &walked.owner_by_edge, mark.as_ref());
+    if let Some(seams) = seams {
+        carry_seam_uvs(seams, &mut trimmed, surface.kept.clone(), triangles);
+    }
     let CappedRun {
         caps,
         closed_removed_faces,
@@ -288,16 +340,7 @@ fn cap_rims(
         .filter(|parent| parent.is_none_or(|parent| closed_rims.binary_search(&parent).is_err()))
         .count();
     if !closed_removed_faces.is_empty() {
-        let mut next = closed_removed_faces.iter().copied().peekable();
-        surface.indices = mesh
-            .indices
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .enumerate()
-            .filter(|&(index, _)| next.next_if_eq(&index).is_none())
-            .flat_map(|(_, triangle)| *triangle)
-            .collect();
+        surface.indices = indices_without(mesh, &closed_removed_faces);
         drop_triangles(&mut surface.kept, triangles, &closed_removed_faces);
     }
     surface.indices.extend(caps.indices);
@@ -308,6 +351,37 @@ fn cap_rims(
         stats,
         healed_rims,
     })
+}
+
+/// Takes the texture coordinates of the faces that survive trimming onto the trimmed rims.
+fn carry_seam_uvs(
+    seams: &Surface,
+    trimmed: &mut TrimmedRims,
+    mut kept: Option<Vec<bool>>,
+    triangles: usize,
+) {
+    let mut gone: Vec<usize> = trimmed
+        .rims
+        .iter()
+        .flat_map(|rim| rim.removed_faces.iter().copied())
+        .collect();
+    gone.sort_unstable();
+    gone.dedup();
+    drop_triangles(&mut kept, triangles, &gone);
+    seams.carry_rim_uvs_into(&mut trimmed.mesh, kept.as_deref());
+}
+
+/// The mesh indices without the listed faces, which must be sorted.
+fn indices_without(mesh: &MeshEditBuffers, faces: &[usize]) -> Vec<u32> {
+    let mut next = faces.iter().copied().peekable();
+    mesh.indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|&(index, _)| next.next_if_eq(&index).is_none())
+        .flat_map(|(_, triangle)| *triangle)
+        .collect()
 }
 
 struct RimWalk {

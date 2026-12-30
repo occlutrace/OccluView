@@ -40,7 +40,8 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     builder.build().map_err(FormatError::Core)
 }
 
-/// Vertex and face counts, plus whatever follows them on the same line.
+/// Vertex and face counts, plus whatever follows them on the same line. The edge count is only
+/// a statistic: OFF has no edge records, so nothing is read for it.
 fn read_ascii_counts<'a>(
     byte_len: usize,
     lines: &mut std::str::Lines<'a>,
@@ -86,14 +87,9 @@ fn read_ascii_counts<'a>(
         .parse()
         .map_err(|_| malformed_ascii("bad face count"))?;
     if let Some(edge_count) = next_count() {
-        let edge_count: i64 = edge_count
-            .parse()
+        edge_count
+            .parse::<i64>()
             .map_err(|_| malformed_ascii("bad edge count"))?;
-        if edge_count > 0 {
-            return Err(malformed_ascii(
-                "edge records are not supported; expected an edge count of 0",
-            ));
-        }
     }
     Ok((v_count, f_count, rest))
 }

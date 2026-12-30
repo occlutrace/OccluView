@@ -417,6 +417,7 @@ repair-toast-clean-rims = Скан уже чист: { $layer }, { $count ->
 }
 repair-toast-clean = Скан уже чист: { $layer }
 repair-edit-busy = Слой уже редактируется
+repair-units-unconfirmed = Единицы слоя { $layer } не подтверждены, поэтому его размер неизвестен. Подтвердите миллиметры или метры в меню этого слоя и запустите ремонт снова
 repair-edit-failed-title = Не удалось изменить слой
 repair-edit-failed-summary = Не удалось изменить слой: { $detail }
 edit-locked-status = { $status } (без отмены: снимок слишком велик)

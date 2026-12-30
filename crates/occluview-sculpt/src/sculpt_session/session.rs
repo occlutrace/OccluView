@@ -92,6 +92,34 @@ impl SculptSession {
         Ok(s)
     }
 
+    /// Keep the seams between welded vertices whose attributes differ: a split across one
+    /// adds a vertex per side. `same` compares two vertices the caller owns the attributes of.
+    pub fn keep_attribute_seams(&mut self, same: impl Fn(u32, u32) -> bool) {
+        let mut class: Vec<u32> = (0..(self.verts.len() / 3) as u32).collect();
+        let mut mixed = false;
+        for group in 0..self.topology.group_count() as u32 {
+            let members = self.topology.members(group);
+            for (at, &vertex) in members.iter().enumerate().skip(1) {
+                match members[..at].iter().find(|&&other| same(other, vertex)) {
+                    Some(&other) => class[vertex as usize] = class[other as usize],
+                    None => mixed = true,
+                }
+            }
+        }
+        self.attribute_class = if mixed { class } else { Vec::new() };
+    }
+
+    /// Whether two vertices carry one attribute value; a vertex minted by a split only
+    /// matches itself.
+    pub(super) fn shares_attributes(&self, left: u32, right: u32) -> bool {
+        left == right
+            || self
+                .attribute_class
+                .get(left as usize)
+                .zip(self.attribute_class.get(right as usize))
+                .is_some_and(|(left, right)| left == right)
+    }
+
     fn reserve_session_growth(&mut self) {
         let groups = RemeshPolicy::standard().max_added_groups_per_session;
         let faces = 2 * groups;

@@ -1,4 +1,4 @@
-//! Startup argument parsing and single-instance open-state helpers; no windowing or file I/O.
+//! Startup argument parsing and single-instance open-state helpers; no windowing or file reads.
 
 use std::ffi::OsStr;
 use std::ops::{Deref, DerefMut};
@@ -8,7 +8,7 @@ use std::path::PathBuf;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct StartupArgs {
     flags: StartupRequestFlags,
-    /// Candidate file paths in argument order.
+    /// Candidate file paths in argument order, absolute.
     pub(crate) files: Vec<PathBuf>,
 }
 
@@ -60,6 +60,8 @@ impl DerefMut for StartupArgs {
 }
 
 /// Parse launcher flags and file paths from argument values after the executable name.
+/// A relative path is tied to the current directory here, because a running window that takes
+/// the request over has another one.
 fn parse_args_from<I, S>(args: I) -> StartupArgs
 where
     I: IntoIterator<Item = S>,
@@ -74,7 +76,12 @@ where
             "--shell-refresh" => parsed.shell_refresh = true,
             "--version" | "-V" => parsed.version = true,
             "--diagnostics" => parsed.diagnostics = true,
-            _ => parsed.files.push(PathBuf::from(os)),
+            _ => {
+                let path = PathBuf::from(os);
+                parsed
+                    .files
+                    .push(std::path::absolute(&path).unwrap_or(path));
+            }
         }
     }
     parsed

@@ -1,8 +1,8 @@
 //! Drop small disconnected components, always keeping the largest.
 
+use crate::topology::seams::Surface;
 use glam::DVec3;
 
-use super::seams::Surface;
 use super::{Components, RepairOptions, RepairReport};
 use crate::MeshEditBuffers;
 

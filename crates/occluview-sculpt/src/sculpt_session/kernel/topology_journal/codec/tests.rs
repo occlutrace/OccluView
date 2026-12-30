@@ -417,3 +417,46 @@ fn decoded_collapse_refuses_conflicting_single_slot_corners() {
         "removed == last names one face slot, so both corner records must agree"
     );
 }
+
+#[test]
+fn a_seam_twin_keeps_its_group_through_the_codec() {
+    let mut journal = TopoJournal {
+        base_verts: 4,
+        base_tris: 2,
+        base_groups: 4,
+        base_live_tris: 2,
+        live_tris: 2,
+        ..TopoJournal::default()
+    };
+    // Vertices 5 and 6 share group 5; vertices 4 and 7 stand alone.
+    for (vertex, group, component) in [(4, 4, 0), (5, 5, 0), (6, 5, 0), (7, 6, 2)] {
+        journal.push_added_vert(TopoAddedVert {
+            vertex,
+            group,
+            component,
+            pos: [0.5, 0.0, 0.0],
+            nrm: [0.0, 0.0, 1.0],
+            ref_nrm: [0.0, 0.0, 1.0],
+            reference: [0.5, 0.0, 0.0],
+            budget: 1.0,
+            area: 1.0,
+        });
+    }
+    assert_eq!(journal.end_groups(), Some(7));
+
+    let words = journal.encode_u32();
+    let mut floats = journal.encode_f32();
+    let decoded = TopoJournal::decode(&words, &floats).expect("a twin round-trips");
+    let rows: Vec<_> = decoded
+        .added_verts
+        .iter()
+        .map(|added| (added.vertex, added.group, added.component))
+        .collect();
+    assert_eq!(rows, [(4, 4, 0), (5, 5, 0), (6, 5, 0), (7, 6, 2)]);
+
+    floats[14] = -1.0;
+    assert!(
+        TopoJournal::decode(&words, &floats).is_none(),
+        "the first vertex has no group to join"
+    );
+}

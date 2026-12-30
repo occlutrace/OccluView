@@ -331,9 +331,41 @@ fn color_accessor_rejects_a_non_vec3_or_vec4_type() {
 
 #[test]
 fn color_accessor_rejects_an_unsupported_component_type() {
-    let doc = single_accessor_document("VEC3", 5123);
-    let error = read_color(&doc, 0, &[]).expect_err("USHORT colors are unsupported");
+    let doc = single_accessor_document("VEC3", 5125);
+    let error = read_color(&doc, 0, &[]).expect_err("UINT colors are not valid glTF");
     assert!(error.to_string().contains("not supported"), "{error}");
+}
+
+#[test]
+fn normalized_ushort_colors_round_to_bytes() {
+    // 65535 = 255 * 257, so a byte b is stored as b * 257 and must come back as b;
+    // 128 is 0.498 of a byte step and rounds down, 129 is 0.502 and rounds up.
+    let doc: schema::Document = serde_json::from_str(
+        r#"{"accessors":[{"bufferView":0,"count":2,"type":"VEC4","componentType":5123,"normalized":true},
+                         {"bufferView":0,"count":2,"type":"VEC3","componentType":5123,"normalized":true}],
+            "bufferViews":[{"buffer":0,"byteLength":16,"byteStride":8}],
+            "buffers":[{"byteLength":16}]}"#,
+    )
+    .expect("document");
+    let bin: Vec<u8> = [0_u16, 65535, 200 * 257, 77 * 257, 128, 129, 32768, 0]
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    assert_eq!(
+        read_color(&doc, 0, &bin).expect("ushort RGBA colors"),
+        vec![[0, 255, 200, 77], [0, 1, 128, 0]]
+    );
+    assert_eq!(
+        read_color(&doc, 1, &bin).expect("ushort RGB colors"),
+        vec![[0, 255, 200, 255], [0, 1, 128, 255]]
+    );
+}
+
+#[test]
+fn unnormalized_ushort_colors_are_refused() {
+    let doc = single_accessor_document("VEC3", 5123);
+    let error = read_color(&doc, 0, &[]).expect_err("the scale of these colors is unknown");
+    assert!(error.to_string().contains("normalized"), "{error}");
 }
 
 #[test]
