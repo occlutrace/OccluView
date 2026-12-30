@@ -343,14 +343,30 @@ fn information_and_error_dialog_controls_have_accessible_roles_and_names() {
         details: "GPU adapter unavailable".to_owned(),
         action: AppErrorAction::RetryGraphics,
     });
-    let mut error = ctx.run_ui(input(), |ui| {
-        let render_ctx = ui.ctx().clone();
-        app.active_context()
-            .expect("live test scene")
-            .show_error_dialog(&render_ctx);
+    let mut frame = |surface: &str| {
+        let mut error = ctx.run_ui(input(), |ui| {
+            let render_ctx = ui.ctx().clone();
+            app.active_context()
+                .expect("live test scene")
+                .show_error_dialog(&render_ctx);
+        });
+        error.textures_delta.clear();
+        controls(&error, surface)
+    };
+    assert_role(
+        &frame("folded error dialog"),
+        "Error details",
+        egui::accesskit::Role::Button,
+    );
+    ctx.data_mut(|data| {
+        data.insert_temp(egui::Id::new("occluview-error-details-open"), true);
     });
-    error.textures_delta.clear();
-    let error_controls = controls(&error, "graphics error dialog");
+    let error_controls: Vec<_> = frame("graphics error dialog")
+        .into_iter()
+        .filter(|control| {
+            control.name != "Error details" || control.role != egui::accesskit::Role::Button
+        })
+        .collect();
     assert_role(
         &error_controls,
         "Error details",

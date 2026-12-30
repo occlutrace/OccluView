@@ -553,6 +553,34 @@ fn show_remove_control(
     attach_row_menu(remove_response, visible, params, sink, Some(ui.max_rect()));
 }
 
+/// Swatches in one palette row.
+const TINT_COLUMNS: usize = 5;
+
+/// One palette swatch; its name is the tooltip and the accessible label.
+fn tint_cell(
+    ui: &mut egui::Ui,
+    color: [f32; RGBA_CHANNELS],
+    name: &str,
+    current: bool,
+) -> egui::Response {
+    let tokens = ThemeTokens::from_ui(ui);
+    let stroke = if current {
+        egui::Stroke::new(2.5_f32, tokens.text())
+    } else {
+        egui::Stroke::new(1.0_f32, tokens.hairline())
+    };
+    let cell = egui::Button::new("")
+        .fill(color32_from_tint(color))
+        .stroke(stroke)
+        .corner_radius(metrics::TINT_SWATCH_RADIUS_PX);
+    let response = ui.add_sized(
+        egui::Vec2::splat(metrics::TINT_SWATCH_SIZE_PX),
+        theme::RingedButton::around(cell),
+    );
+    accessibility::button(&response, name, true, Some(current));
+    response.on_hover_text(name)
+}
+
 /// A color swatch opening a named palette popup. Returns whether a preset was
 /// picked plus the swatch response, so the caller can attach the context menu.
 fn tint_swatch(
@@ -592,6 +620,8 @@ fn tint_swatch(
             // Bounded and scrolling, so a row near the window edge stays usable.
             egui::ScrollArea::vertical()
                 .max_height(metrics::TINT_PALETTE_MAX_HEIGHT_PX)
+                // The popup remembers its first height; without this the last row is cut.
+                .min_scrolled_height(metrics::TINT_PALETTE_MAX_HEIGHT_PX)
                 .show(ui, |ui| {
                     // Two groups: the model shades are close neighbors.
                     for (heading_key, presets) in [
@@ -609,34 +639,20 @@ fn tint_swatch(
                                 .color(tokens.text_weak())
                                 .size(metrics::FONT_CAPTION_PX),
                         );
-                        for &(color, label_key) in presets {
-                            // The apply side's own comparison, so they cannot disagree.
-                            let is_current = tint_matches(color, *tint);
-                            let label = locale.tr(label_key);
-                            let entry = ui
-                                .horizontal(|ui| {
-                                    let (swatch_rect, _) = ui.allocate_exact_size(
-                                        egui::Vec2::splat(metrics::TINT_SWATCH_SIZE_PX),
-                                        egui::Sense::hover(),
-                                    );
-                                    ui.painter().rect_filled(
-                                        swatch_rect,
-                                        metrics::TINT_SWATCH_RADIUS_PX,
-                                        color32_from_tint(color),
-                                    );
-                                    ui.painter().rect_stroke(
-                                        swatch_rect,
-                                        metrics::TINT_SWATCH_RADIUS_PX,
-                                        egui::Stroke::new(1.0_f32, tokens.hairline()),
-                                        egui::StrokeKind::Middle,
-                                    );
-                                    ui.selectable_label(is_current, label)
-                                })
-                                .inner;
-                            if entry.clicked() {
-                                *tint = color;
-                                changed = true;
-                            }
+                        for row in presets.chunks(TINT_COLUMNS) {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = metrics::SPACE_XS;
+                                for &(color, label_key) in row {
+                                    // The apply side's own comparison, so they cannot disagree.
+                                    let is_current = tint_matches(color, *tint);
+                                    if tint_cell(ui, color, &locale.tr(label_key), is_current)
+                                        .clicked()
+                                    {
+                                        *tint = color;
+                                        changed = true;
+                                    }
+                                }
+                            });
                         }
                     }
                 });

@@ -17,6 +17,14 @@ fn russian() -> LocaleManager {
     manager
 }
 
+/// Each row as "label: count", the way the card reads it.
+fn rows(lines: &[ReportLine]) -> Vec<String> {
+    lines
+        .iter()
+        .map(|line| format!("{}: {}", line.label, line.count))
+        .collect()
+}
+
 #[test]
 fn repair_card_wireframes_for_visual_review() {
     #![allow(
@@ -89,16 +97,16 @@ fn multi_report() -> RepairReport {
 #[test]
 fn report_lines_suppress_zeros_and_group_digits() {
     let lines = report_lines(&multi_report(), &english());
-    let text: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+    let text = rows(&lines);
     assert_eq!(
         text,
         vec![
-            "Welded \u{2068}1,240\u{2069} duplicate vertices",
-            "Removed \u{2068}86\u{2069} sliver faces",
-            "Removed \u{2068}12\u{2069} duplicate faces",
-            "Fixed \u{2068}3\u{2069} non-manifold edges",
-            "Removed \u{2068}4\u{2069} debris parts",
-            "Closed \u{2068}12\u{2069} pinholes",
+            "Welded duplicate vertices: 1,240",
+            "Removed sliver faces: 86",
+            "Removed duplicate faces: 12",
+            "Fixed non-manifold edges: 3",
+            "Removed debris parts: 4",
+            "Closed pinholes: 12",
         ]
     );
     assert_eq!(lines[0].icon, LineIcon::Fixed);
@@ -107,7 +115,7 @@ fn report_lines_suppress_zeros_and_group_digits() {
 }
 
 #[test]
-fn report_lines_use_singular_nouns_for_a_count_of_one() {
+fn report_lines_keep_one_row_per_pass_at_a_count_of_one() {
     let report = RepairReport {
         welded_vertices: 1,
         split_nonmanifold_edges: 1,
@@ -116,14 +124,14 @@ fn report_lines_use_singular_nouns_for_a_count_of_one() {
         ..RepairReport::default()
     };
     let lines = report_lines(&report, &english());
-    let text: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+    let text = rows(&lines);
     assert_eq!(
         text,
         vec![
-            "Welded \u{2068}1\u{2069} duplicate vertex",
-            "Fixed \u{2068}1\u{2069} non-manifold edge",
-            "Closed \u{2068}1\u{2069} pinhole",
-            "Removed \u{2068}1\u{2069} unused vertex",
+            "Welded duplicate vertices: 1",
+            "Fixed non-manifold edges: 1",
+            "Closed pinholes: 1",
+            "Removed unused vertices: 1",
         ]
     );
 }
@@ -134,69 +142,44 @@ fn a_clean_report_produces_no_lines() {
 }
 
 #[test]
-fn russian_lines_use_paucal_and_plural_forms() {
+fn rims_left_alone_are_listed_apart_from_the_passes() {
     let report = RepairReport {
         welded_vertices: 1,
-        removed_degenerate_triangles: 3,
-        filled_holes: 5,
         open_rims_left: 2,
         ..RepairReport::default()
     };
-    let lines = report_lines(&report, &russian());
-    let text: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
     assert_eq!(
-        text,
-        vec![
-            "Сварена \u{2068}1\u{2069} дублирующаяся вершина",
-            "Удалены \u{2068}3\u{2069} тонкие грани",
-            "Закрыто \u{2068}5\u{2069} точечных отверстий",
-        ]
+        rows(&report_lines(&report, &english())),
+        vec!["Welded duplicate vertices: 1"]
     );
     assert_eq!(
-        open_rims_line(&report, &russian()).as_deref(),
-        Some("Остались \u{2068}2\u{2069} открытые кромки (граница скана)")
+        rows(&rim_lines(&report, &english())),
+        vec!["Open rims left (scan boundary): 2"]
     );
 }
 
 #[test]
-fn open_and_skipped_rim_lines_handle_plurality_and_absence() {
-    assert_eq!(open_rims_line(&RepairReport::default(), &english()), None);
-    let one = RepairReport {
-        open_rims_left: 1,
-        ..RepairReport::default()
-    };
-    assert_eq!(
-        open_rims_line(&one, &english()).as_deref(),
-        Some("\u{2068}1\u{2069} open rim left (scan boundary)")
-    );
-    let many = RepairReport {
+fn open_and_skipped_rim_rows_appear_only_when_there_is_one() {
+    assert!(rim_lines(&RepairReport::default(), &english()).is_empty());
+    let both = RepairReport {
         open_rims_left: 2,
-        ..RepairReport::default()
-    };
-    assert_eq!(
-        open_rims_line(&many, &english()).as_deref(),
-        Some("\u{2068}2\u{2069} open rims left (scan boundary)")
-    );
-
-    assert_eq!(
-        skipped_rims_line(&RepairReport::default(), &english()),
-        None
-    );
-    let warned = RepairReport {
         warnings: vec![MeshEditWarning::DegenerateGeometry],
         ..RepairReport::default()
     };
     assert_eq!(
-        skipped_rims_line(&warned, &english()).as_deref(),
-        Some("\u{2068}1\u{2069} rim could not be filled (non-simple)")
+        rows(&rim_lines(&both, &english())),
+        vec![
+            "Open rims left (scan boundary): 2",
+            "Rims skipped (non-simple): 1",
+        ]
     );
 }
 
 #[test]
 fn repair_body_height_is_compact_for_short_reports_and_capped_for_long_ones() {
-    let clean_height = repair_body_height(false, 0, false, false);
-    let short_height = repair_body_height(true, 2, false, false);
-    let long_height = repair_body_height(true, 100, true, true);
+    let clean_height = repair_body_height(false, 0, 0);
+    let short_height = repair_body_height(true, 2, 0);
+    let long_height = repair_body_height(true, 100, 2);
 
     assert!((clean_height - REPAIR_MODAL_BODY_MIN_HEIGHT).abs() < f32::EPSILON);
     assert!(short_height < REPAIR_MODAL_BODY_MAX_HEIGHT);
@@ -405,7 +388,7 @@ fn repair_body_height_covers_row_spacing() {
     // therefore span at least 6 * 16 + 5 * 8 = 136 points, which still fits
     // inside the 230 pt body maximum.
     let required = 6.0 * metrics::REPAIR_GUTTER_ICON_PX + 5.0 * metrics::SPACE_M;
-    let height = repair_body_height(true, 6, false, false);
+    let height = repair_body_height(true, 6, 0);
     assert!(
         height >= required,
         "six report rows span {required} pt but repair_body_height gave {height} pt"
