@@ -4,9 +4,9 @@ use glam::{DAffine3, DVec3};
 
 use occluview_align::{
     AlignmentInput, CancelFlag, DeviationMap, DeviationStats, FitBounds, FitRejection, MAX_PAIRS,
-    MeshInput, Observability, Orientation, SearchControl, Soup, SurfaceIndex, bounds_of, deviation,
-    deviation_colors, deviation_stats, deviation_stats_by_corner, display_map_cancellable,
-    fit_pairs, observability, observability_by_corner, search_alignment,
+    MeshInput, Observability, Orientation, SearchControl, Soup, SurfaceIndex, bounds_of,
+    deviation_colors, deviation_stats, deviation_stats_by_corner, deviation_with_points,
+    display_map_from_points, fit_pairs, observability, observability_by_corner, search_alignment,
 };
 use occluview_geometry::surface::{BuildOutcome, GeometryControl};
 
@@ -21,6 +21,13 @@ pub(super) struct WorkerCache {
     seen: Option<(MeasureKey, Option<Observability>)>,
 }
 
+#[cfg(test)]
+impl WorkerCache {
+    pub(super) fn holds_surface(&self, key: SurfaceKey) -> bool {
+        self.surface.as_ref().is_some_and(|(held, _)| *held == key)
+    }
+}
+
 pub(super) fn run_job(
     job: &AlignJob,
     cancel: &CancelFlag,
@@ -29,7 +36,7 @@ pub(super) fn run_job(
     let started = std::time::Instant::now();
     let outcome = match job.kind {
         AlignJobKind::Align => align_from_pairs(job),
-        AlignJobKind::Refine => execute_search(job, cancel),
+        AlignJobKind::Refine => search_and_index(job, cancel, &mut cached.surface),
         AlignJobKind::Measure => measure(job, cancel, cached),
     };
     let elapsed_ms = started.elapsed().as_millis();
@@ -69,7 +76,8 @@ fn measure(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
         Err(rejection) => return AlignOutcome::Failed { rejection },
     };
 
-    let map = deviation(moving, index, job.pose, &job.settings.deviation(), cancel);
+    let (map, points) =
+        deviation_with_points(moving, index, job.pose, &job.settings.deviation(), cancel);
     if cancel.is_cancelled() {
         return AlignOutcome::Failed {
             rejection: AlignFailure::MeasurementUnavailable,
@@ -80,13 +88,17 @@ fn measure(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
     } else {
         observability
     };
-    let seen = observe(moving, index, job.pose, &job.settings.deviation(), cancel);
-    if cancel.is_cancelled() {
-        return AlignOutcome::Failed {
-            rejection: AlignFailure::MeasurementUnavailable,
-        };
-    }
-    let Some(shown) = display_map_cancellable(&map, moving, cancel) else {
+    // Each of the three only reads the raw map, so they run at once.
+    let (seen, (shown, stats)) = rayon::join(
+        || observe(moving, index, job.pose, &job.settings.deviation(), cancel),
+        || {
+            rayon::join(
+                || display_map_from_points(&map, moving, points.as_ref(), cancel),
+                || summarize(job, &map),
+            )
+        },
+    );
+    let Some(shown) = shown else {
         return AlignOutcome::Failed {
             rejection: AlignFailure::MeasurementUnavailable,
         };
@@ -98,9 +110,17 @@ fn measure(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
     }
     cached.shown = Some((job.measure_key, shown));
     cached.measured = Some((job.measure_key, map));
-    cached.summary = None;
+    cached.summary = Some((job.measure_key, job.settings.tolerance_mm.to_bits(), stats));
     cached.seen = Some((job.measure_key, seen));
     recolor(job, cached)
+}
+
+fn summarize(job: &AlignJob, map: &DeviationMap) -> DeviationStats {
+    if job.moving_welded {
+        deviation_stats_by_corner(map, &job.moving_indices, job.settings.tolerance_mm)
+    } else {
+        deviation_stats(map, job.settings.tolerance_mm)
+    }
 }
 
 fn recolor(job: &AlignJob, cached: &mut WorkerCache) -> AlignOutcome {
@@ -113,11 +133,7 @@ fn recolor(job: &AlignJob, cached: &mut WorkerCache) -> AlignOutcome {
     let stats = match cached.summary {
         Some((key, at, stats)) if key == job.measure_key && at == tolerance => stats,
         _ => {
-            let stats = if job.moving_welded {
-                deviation_stats_by_corner(map, &job.moving_indices, job.settings.tolerance_mm)
-            } else {
-                deviation_stats(map, job.settings.tolerance_mm)
-            };
+            let stats = summarize(job, map);
             cached.summary = Some((job.measure_key, tolerance, stats));
             stats
         }
@@ -266,6 +282,20 @@ fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
     }
 }
 
+/// A map follows every fit, and the fixed surface it reads does not depend on the pose, so that
+/// surface is indexed while the search runs. A failure here is reported by the measurement.
+fn search_and_index(
+    job: &AlignJob,
+    cancel: &CancelFlag,
+    surface: &mut Option<(SurfaceKey, SurfaceIndex)>,
+) -> AlignOutcome {
+    rayon::join(
+        || execute_search(job, cancel),
+        || surface_index(surface, job, cancel).is_ok(),
+    )
+    .0
+}
+
 /// Search the full surface from the authored placement. Clicked pairs are not used.
 fn execute_search(job: &AlignJob, cancel: &CancelFlag) -> AlignOutcome {
     let input = AlignmentInput {
@@ -282,7 +312,9 @@ fn execute_search(job: &AlignJob, cancel: &CancelFlag) -> AlignOutcome {
         landmarks: &[],
         seeds: &[],
     };
-    let settings = job.settings.search();
+    let mut settings = job.settings.search();
+    // The surface indexed beside the search takes some of its cores; the deadline allows for it.
+    settings.wall_limit += settings.wall_limit / 2;
     match search_alignment(
         &input,
         &settings,

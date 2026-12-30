@@ -303,3 +303,16 @@ fn a_weakly_observable_surface_still_produces_its_map() {
         }
     }
 }
+
+#[test]
+fn a_fit_indexes_the_fixed_surface_for_the_map_that_follows() {
+    let job = AlignJob {
+        kind: AlignJobKind::Refine,
+        ..observable_measure_job(0)
+    };
+    let mut cached = WorkerCache::default();
+
+    let _fit = run_job(&job, &CancelFlag::new(), &mut cached);
+
+    assert!(cached.holds_surface(job.measure_key.fixed));
+}
