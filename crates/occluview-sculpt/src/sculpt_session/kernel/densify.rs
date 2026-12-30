@@ -502,6 +502,15 @@ impl SculptSession {
         true
     }
 
+    /// No group may be added under the stroke or session cap.
+    fn split_budget_spent(&self, policy: &RemeshPolicy, stroke_base: u32) -> bool {
+        policy.remaining_group_growth(
+            self.live_group_count(),
+            stroke_base,
+            self.session_base_groups,
+        ) == 0
+    }
+
     /// Split footprint edges past the policy threshold, longest first, within budget.
     pub(super) fn split_footprint_edges(
         &mut self,
@@ -518,12 +527,7 @@ impl SculptSession {
         }
         // Offset retired groups so growth counts only live groups added this stroke.
         let stroke_base = journal.base_groups.saturating_sub(self.stroke_retired_base);
-        if policy.remaining_group_growth(
-            self.live_group_count(),
-            stroke_base,
-            self.session_base_groups,
-        ) == 0
-        {
+        if self.split_budget_spent(policy, stroke_base) {
             return;
         }
         let mut region_set: HashSet<u32> = HashSet::default();
@@ -554,14 +558,8 @@ impl SculptSession {
             rewired_mark,
         };
         for _ in 0..policy.max_densify_sweeps {
-            if !self.topology_operation_open(policy, journal) {
-                break;
-            }
-            if policy.remaining_group_growth(
-                self.live_group_count(),
-                stroke_base,
-                self.session_base_groups,
-            ) == 0
+            if !self.topology_operation_open(policy, journal)
+                || self.split_budget_spent(policy, stroke_base)
             {
                 break;
             }
@@ -571,7 +569,9 @@ impl SculptSession {
             }
             let mut progressed = false;
             for (_, (a, b)) in candidates {
-                if !self.topology_operation_open(policy, journal) {
+                if !self.topology_operation_open(policy, journal)
+                    || self.split_budget_spent(policy, stroke_base)
+                {
                     break;
                 }
                 if !self.topology.neighbors(a).contains(&b) {

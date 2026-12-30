@@ -352,3 +352,64 @@ fn collapse_interpolates_the_opening_normal() {
         "collapse must interpolate the opening normal: got {actual:?}, expected {expected:?}"
     );
 }
+
+#[test]
+fn respacing_uses_the_current_surface_normals() {
+    // Fan on the XY plane. The ring centroid is 0.3 mm from the center on +X.
+    let verts = vec![
+        0.0, 0.0, 0.0, 1.3, 0.0, 0.0, 0.3, 1.0, 0.0, -0.7, 0.0, 0.0, 0.3, -1.0, 0.0,
+    ];
+    let tris = vec![0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1];
+    let mut session = SculptSession::new(verts, tris).expect("valid fan fixture");
+    session.start_stroke();
+    select_all(&mut session);
+    // Rotate the fan onto x = 0 (local +X becomes -Z) without refreshing
+    // normals, as a brush commit leaves the stored brush normals stale.
+    let rotated = [
+        (0_u32, DVec3::new(0.0, 0.0, 0.0)),
+        (1_u32, DVec3::new(0.0, 0.0, -1.3)),
+        (2_u32, DVec3::new(0.0, 1.0, -0.3)),
+        (3_u32, DVec3::new(0.0, 0.0, 0.7)),
+        (4_u32, DVec3::new(0.0, -1.0, -0.3)),
+    ];
+    for (raw, position) in rotated {
+        let group = session.topology.group_of(raw);
+        session.write_group_position(group, position);
+    }
+    let center = session.topology.group_of(0);
+    let mut policy = RemeshPolicy::standard();
+    policy.split_hysteresis = 1.0e9;
+    policy.collapse_hysteresis = 0.0;
+    policy.max_candidates_per_dab = 0;
+    let dab = centered_dab(2.4, BrushMode::Smooth, 0.0);
+    session.isotropic_cycle(&dab, &policy, 0.4);
+    let z = session.group_v(center).z;
+    // The current normal is +X. Each pass removes the centroid offset along
+    // it by RESPACE_GAIN 0.5: 0.15 mm then 0.075 mm, total 0.225 mm toward -Z.
+    assert!(
+        (z + 0.225).abs() < 1e-4,
+        "center z={z}, expected -0.225 mm over two tangential passes"
+    );
+}
+
+#[test]
+fn splitting_stops_at_the_group_growth_budget() {
+    let (verts, tris) = four_by_four_grid_mesh();
+    let mut session = SculptSession::new(verts, tris).expect("valid grid fixture");
+    let base_groups = session.topology.base_group_count() as usize;
+    session.start_stroke();
+    select_all(&mut session);
+    let mut policy = RemeshPolicy::standard();
+    policy.max_added_groups_per_stroke = 1;
+    policy.max_added_groups_per_session = 1;
+    policy.max_operations_per_dab = 16;
+    let dab = centered_dab(2.4, BrushMode::Smooth, 0.0);
+    let mut journal = std::mem::take(&mut session.topo_journal);
+    session.split_footprint_edges(&dab, &policy, &mut journal);
+    let added = session.topology.group_count() - base_groups;
+    assert!(
+        added <= policy.max_added_groups_per_stroke,
+        "split stage added {added} groups when the stroke cap is {}",
+        policy.max_added_groups_per_stroke
+    );
+}

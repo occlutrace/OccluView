@@ -43,7 +43,8 @@ impl SculptSession {
         self.topo_journal.base_revision = self.topo_revision.0;
         self.stroke_retired_base = self.retired_groups;
         self.stroke_epoch = self.stroke_epoch.wrapping_add(1);
-        if self.stroke_epoch == 0 {
+        // u32::MAX marks an untouched group, so it is never an epoch.
+        if matches!(self.stroke_epoch, 0 | u32::MAX) {
             self.stroke_mark.iter_mut().for_each(|s| *s = 0);
             self.material_mark.iter_mut().for_each(|s| *s = 0);
             self.stroke_normal_mark.fill(u32::MAX);

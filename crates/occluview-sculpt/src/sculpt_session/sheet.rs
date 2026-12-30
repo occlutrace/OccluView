@@ -27,7 +27,8 @@ pub(super) fn smoothstep(edge: f64, t: f64) -> f64 {
 impl SculptSession {
     pub(super) fn assign_sheet_axes(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         self.sheet_axis_epoch = self.sheet_axis_epoch.wrapping_add(1);
-        if self.sheet_axis_epoch == 0 {
+        // u32::MAX marks an untouched group, so it is never an epoch.
+        if matches!(self.sheet_axis_epoch, 0 | u32::MAX) {
             self.sheet_axis_mark.fill(u32::MAX);
             self.sheet_axis_epoch = 1;
         }
@@ -150,7 +151,8 @@ impl SculptSession {
 
     pub(super) fn invalidate_sheet_state(&mut self, invalidate_stroke_normals: bool) {
         self.sheet_axis_epoch = self.sheet_axis_epoch.wrapping_add(1);
-        if self.sheet_axis_epoch == 0 {
+        // u32::MAX marks an untouched group, so it is never an epoch.
+        if matches!(self.sheet_axis_epoch, 0 | u32::MAX) {
             self.sheet_axis_mark.fill(u32::MAX);
             self.sheet_axis_epoch = 1;
         }
@@ -233,3 +235,6 @@ fn spine_axis_at(spine: &[SpineSample], position: DVec3) -> DVec3 {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
