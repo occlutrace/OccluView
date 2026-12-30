@@ -136,6 +136,14 @@ impl SculptSession {
         if self.topo_revision.0 != expected {
             return None;
         }
+        // A stroke that changed no topology still names the mesh it was recorded on.
+        if journal.is_empty()
+            && (journal.base_verts != self.vertex_count()
+                || journal.base_tris != self.tris.len() / 3
+                || journal.base_groups as usize != self.topology.group_count())
+        {
+            return None;
+        }
         if !journal.is_empty() && !self.topology_history_is_valid(journal, redo) {
             return None;
         }

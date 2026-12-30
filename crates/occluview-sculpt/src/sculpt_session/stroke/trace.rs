@@ -232,6 +232,12 @@ impl SculptSession {
         let spacing = tip_dab_spacing_mm(self.brush_tip.stamp(), step.radius);
         let (mut moved, hit, applied) = self.stroke_step(step, spacing, constraints, cancel)?;
         ensure_not_cancelled(cancel, CancelCheckpoint::AfterDab)?;
+        // Arguments that may not move the surface applied nothing, whatever the sweep did.
+        let applied = applied
+            && step.radius.is_finite()
+            && step.radius > 0.0
+            && step.strength.is_finite()
+            && step.strength > 0.0;
         moved.sort_unstable();
         moved.dedup();
         ensure_not_cancelled(cancel, CancelCheckpoint::Finish)?;

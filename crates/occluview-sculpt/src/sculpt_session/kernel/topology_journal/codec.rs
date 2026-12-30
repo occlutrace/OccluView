@@ -210,7 +210,7 @@ impl TopoJournal {
         decode_collapsed(&mut cursor, &mut journal)?;
         let n_collapsed = journal.collapsed.len();
         let n_retired = decode_retired(&mut cursor, &mut journal)?;
-        decode_events(&mut cursor, &header, n_collapsed, n_retired, &mut journal)?;
+        decode_events(&mut cursor, &mut journal)?;
         let material_vertices = decode_material_vertices(&mut cursor)?;
         if !cursor.is_exhausted()
             || floats.len() != header.n_added_verts * 15 + material_vertices.len() * 6
@@ -257,6 +257,12 @@ impl DecodeHeader {
         );
         let (base_live_tris, live_tris) = (words[7] as usize, words[8]);
         let (base_revision, next_revision) = (words[9], words[10]);
+        // Faces are dense: a stroke opens on `base_tris` live ones and appends the rest.
+        if base_live_tris != base_tris
+            || live_tris as usize > base_tris.checked_add(n_added_tris)?
+        {
+            return None;
+        }
         Some(Self {
             base_verts,
             base_tris,
@@ -354,7 +360,8 @@ fn decode_collapsed(cursor: &mut WordCursor<'_>, journal: &mut TopoJournal) -> O
     let n_collapsed = cursor.take(1)?[0] as usize;
     for _ in 0..n_collapsed {
         let head = cursor.take(10)?;
-        if head[0] > head[1] {
+        // One slot holds one face, so both of its descriptions agree.
+        if head[0] > head[1] || (head[0] == head[1] && head[2..5] != head[6..9]) {
             return None;
         }
         journal.collapsed.push(TopoCollapsedSlot {
@@ -375,26 +382,11 @@ fn decode_retired(cursor: &mut WordCursor<'_>, journal: &mut TopoJournal) -> Opt
     Some(n_retired)
 }
 
-fn decode_events(
-    cursor: &mut WordCursor<'_>,
-    header: &DecodeHeader,
-    n_collapsed: usize,
-    n_retired: usize,
-    journal: &mut TopoJournal,
-) -> Option<()> {
-    if cursor.position < cursor.words.len() {
-        let n_events = cursor.take(1)?[0] as usize;
-        for _ in 0..n_events {
-            let head = cursor.take(2)?;
-            journal.events.push(TopoEvent::decode(head[0], head[1])?);
-        }
-    } else if header.n_rewired > 0
-        || header.n_added_verts > 0
-        || header.n_added_tris > 0
-        || n_collapsed > 0
-        || n_retired > 0
-    {
-        return None;
+fn decode_events(cursor: &mut WordCursor<'_>, journal: &mut TopoJournal) -> Option<()> {
+    let n_events = cursor.take(1)?[0] as usize;
+    for _ in 0..n_events {
+        let head = cursor.take(2)?;
+        journal.events.push(TopoEvent::decode(head[0], head[1])?);
     }
     Some(())
 }

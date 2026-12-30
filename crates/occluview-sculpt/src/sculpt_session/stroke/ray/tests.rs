@@ -343,3 +343,33 @@ fn a_hit_beyond_the_f64_range_is_not_reported() {
         None
     );
 }
+
+#[test]
+fn audit_sculpt_098_1_ray_with_tiny_transverse_component_hits_surface() {
+    let mut session = SculptSession::new(
+        vec![
+            0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 0.0, 4.0, 0.0, 0.0, 2.0, 2.0,
+            0.0,
+        ],
+        vec![0, 1, 2, 3, 4, 5],
+    )
+    .expect("valid mesh fixture");
+    let direction = DVec3::new(5e-13, 0.0, -1.0);
+    // Starts in cell x=0 and crosses into cell x=1 before z=0.
+    let (hit, normal) = session
+        .raycast(DVec3::new(2.0 - 3e-13, 1.0, 1.0), direction)
+        .expect("the offset ray must hit the second triangle");
+    assert!(
+        (hit - DVec3::new(2.0 + 2e-13, 1.0, 0.0)).length() < 1e-11,
+        "hit was {hit:?}"
+    );
+    assert!(normal.z > 0.99, "normal was {normal:?}");
+    // Starts just outside the x=0 box border and enters through the slab.
+    let (hit, _) = session
+        .raycast(DVec3::new(-2e-13, 0.25, 1.0), direction)
+        .expect("the border ray must hit the first triangle");
+    assert!(
+        (hit - DVec3::new(3e-13, 0.25, 0.0)).length() < 1e-11,
+        "hit was {hit:?}"
+    );
+}
