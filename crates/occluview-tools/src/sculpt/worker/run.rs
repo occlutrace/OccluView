@@ -2,16 +2,17 @@
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::Instant;
 
+use occluview_core::MeshDelta;
 use rayon::prelude::*;
 
 use crate::sculpt::kernel::vertex_from_edit_vertex;
 use crate::sculpt::tool::{DabFailure, DabOutcome, SculptSession};
 
 use super::queue::SculptCommandQueue;
+use super::resample::{Dab, StrokeResampler};
 use super::state::WorkerState;
-use super::{DabDispatchClock, SculptCommand, SculptCompletion, SculptFailure};
+use super::{SculptCommand, SculptCompletion, SculptFailure};
 
 /// Run queued commands until the queue closes, the worker stops or a command latches a failure.
 pub(super) fn run_worker(
@@ -43,25 +44,37 @@ pub(super) fn run_worker_with(
     mut next_command: impl FnMut(&SculptCommandQueue) -> Option<SculptCommand>,
     mut on_geometry_update: impl FnMut(),
 ) {
-    let mut dose_clock = DabDispatchClock::default();
+    let mut path = StrokeResampler::default();
+    let mut dabs: Vec<Dab> = Vec::new();
     session.standby.arm(&session.base_mesh);
-    while let Some(command) = next_command(&queue) {
+    'commands: while let Some(command) = next_command(&queue) {
         if state.stopping.load(Ordering::Acquire) {
             queue.mark_idle();
             break;
         }
-        match command {
-            SculptCommand::RayStep { step, .. } => {
-                state.begin_geometry_update();
-                on_geometry_update();
-                let elapsed_ms = dose_clock.next_elapsed_ms(Instant::now());
-                let outcome = pool.install(|| {
-                    session.apply_ray_step_cancellable(&step, elapsed_ms, &state.stopping)
-                });
-                if !publish_outcome(outcome, &state, &queue) {
-                    break;
+        // The dabs a command completes come before what the command itself does.
+        match &command {
+            SculptCommand::RayStep { step, first, .. } => {
+                if *first {
+                    path.begin();
                 }
+                path.push(step, &mut dabs);
             }
+            SculptCommand::BreakPath { .. } | SculptCommand::Finish => path.flush(&mut dabs),
+            SculptCommand::PrimeWallRegion { .. } => {}
+        }
+        for dab in dabs.drain(..) {
+            state.begin_geometry_update();
+            on_geometry_update();
+            let outcome = pool.install(|| {
+                session.apply_ray_step_cancellable(&dab.step, dab.elapsed_ms, &state.stopping)
+            });
+            if !publish_outcome(outcome, &state, &queue) {
+                break 'commands;
+            }
+        }
+        match command {
+            SculptCommand::RayStep { .. } => {}
             SculptCommand::BreakPath { .. } => {
                 session.session.break_ray_path();
             }
@@ -161,6 +174,7 @@ fn finish_stroke(
     mesh.warm_bvh();
     // Read here so that the frame thread does not.
     let _ = mesh.bbox();
+    let undo = MeshDelta::between(&mesh, &before);
     if state.has_error() {
         return finish_geometry_and_stop(state, queue);
     }
@@ -169,6 +183,7 @@ fn finish_stroke(
     if !state.push_completion(SculptCompletion {
         before,
         mesh,
+        undo,
         geometry_revision,
     }) {
         queue.mark_idle();

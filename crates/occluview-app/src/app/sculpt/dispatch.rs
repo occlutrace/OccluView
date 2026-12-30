@@ -17,6 +17,9 @@ use super::input::{
 
 /// Maximum accumulated hold time before a held dab is admitted in seconds.
 const SCULPT_HOLD_DAB_MAX_SEC: f32 = 0.12;
+/// The longest stretch of time the pointer events of one frame are spread over.
+const MAX_FRAME_INPUT_MS: f64 = 250.0;
+const MILLIS_PER_SECOND: f64 = 1000.0;
 
 impl SceneContext<'_> {
     /// Returns `true` when the sculpt brush owns this frame's viewport input.
@@ -46,7 +49,7 @@ impl SceneContext<'_> {
         }
 
         let previous_modifiers = self.tools.sculpt.pointer_modifiers;
-        let (pointer_events, down, pointer, dt, frame_modifiers) = ctx.input(|input| {
+        let (pointer_events, down, pointer, dt, frame_modifiers, now_ms) = ctx.input(|input| {
             let mut pointer_events = collect_sculpt_pointer_events(
                 &input.raw.events,
                 previous_modifiers,
@@ -78,18 +81,29 @@ impl SceneContext<'_> {
                 input.pointer.interact_pos(),
                 input.stable_dt,
                 input.modifiers,
+                input.time * MILLIS_PER_SECOND,
             )
         });
         self.tools.sculpt.pointer_modifiers = frame_modifiers;
         let viewport_pointer =
             pointer.filter(|point| self.viewport_press_owned(ctx, response, *point));
+        // The events of a frame arrived over the time since the last one, however long it was.
+        let since_ms = self
+            .tools
+            .sculpt
+            .input_at_ms
+            .max(now_ms - MAX_FRAME_INPUT_MS)
+            .min(now_ms);
         let dispatch = self.dispatch_pointer_events(SculptPointerInput {
             ctx,
             response,
             kind,
             primary_down: down,
             events: pointer_events,
+            since_ms,
+            now_ms,
         });
+        self.tools.sculpt.input_at_ms = now_ms;
         let frame = SculptFrameState {
             kind,
             down,
@@ -265,7 +279,11 @@ impl SceneContext<'_> {
             active_drag_sampling: self.tools.sculpt.stroke.is_some(),
             progress: SculptDispatchResult::default(),
         };
+        let step_ms = (input.now_ms - input.since_ms) / input.events.len().max(1) as f64;
+        let mut at_ms = input.since_ms;
         for event in input.events.iter().copied() {
+            at_ms += step_ms;
+            self.tools.sculpt.input_at_ms = at_ms;
             self.dispatch_pointer_event(&input, event, &mut state);
         }
         state.progress

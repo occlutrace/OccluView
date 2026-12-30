@@ -101,6 +101,24 @@ impl SculptCommandQueue {
     pub(crate) fn new() -> Self {
         Self::with_error(Arc::new(Mutex::new(None)))
     }
+
+    /// Test-only queue that fills after a few samples.
+    #[cfg(test)]
+    pub(crate) fn with_limits(ray_limit: usize, command_limit: usize) -> Self {
+        let queue = Self::new();
+        queue.set_limits(ray_limit, command_limit);
+        queue
+    }
+
+    /// Test-only: bounds small enough for a test to reach.
+    fn set_limits(&self, ray_limit: usize, command_limit: usize) {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.ray_limit = ray_limit;
+        state.command_limit = command_limit;
+    }
 }
 
 impl SculptWorker {
@@ -202,7 +220,13 @@ impl SculptWorker {
             axis: None,
             hold: true,
             preserve_skirt: false,
+            at_ms: wall_input_ms(),
         })
+    }
+
+    /// Lets `ray_limit` samples of one stroke wait, so that a test can fill the queue.
+    pub fn limit_stroke_backlog_for_tests(&self, ray_limit: usize) {
+        self.queue.set_limits(ray_limit, super::MAX_QUEUED_COMMANDS);
     }
 
     /// Pauses or resumes command popping for deterministic frame tests.
@@ -477,4 +501,19 @@ fn spawn_worker_thread_for_tests(
             None
         }
     }
+}
+
+/// Input time of a test pointer sample: each a second after the one before it, so none joins
+/// another into one path.
+pub(crate) fn next_test_input_ms() -> f64 {
+    static SAMPLES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let sample = SAMPLES.fetch_add(1, Ordering::Relaxed);
+    f64::from(sample) * 1000.0
+}
+
+/// Input time of a held test dab: the clock of the test run, so that dabs sent back to back
+/// carry the little dose a real hold that short would.
+fn wall_input_ms() -> f64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0
 }

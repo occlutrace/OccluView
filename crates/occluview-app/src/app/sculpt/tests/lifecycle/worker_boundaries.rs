@@ -84,6 +84,7 @@ fn queue_pressure_rays_to_capacity(app: &mut OccluViewApp) {
         axis: None,
         hold: false,
         preserve_skirt: false,
+        at_ms: 0.0,
     };
     // Each ray stroke queues two commands; 31 strokes fill 62 slots.
     for _ in 0..31 {

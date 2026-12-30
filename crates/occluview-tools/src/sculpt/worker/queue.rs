@@ -9,8 +9,7 @@ use glam::DVec3;
 use crate::sculpt::kernel::BrushRayStep;
 
 use super::{
-    MAX_QUEUED_COMMANDS, MAX_RAY_STEPS_PER_STROKE, SculptCommand, SculptFailure,
-    ray_samples_coalesce, record_failure,
+    MAX_QUEUED_COMMANDS, MAX_RAY_STEPS_PER_STROKE, SculptCommand, SculptFailure, record_failure,
 };
 
 pub(super) struct QueueState {
@@ -18,6 +17,9 @@ pub(super) struct QueueState {
     pub(super) shutdown: bool,
     pub(super) next_stroke_id: u64,
     pub(super) open_stroke: Option<u64>,
+    /// Most samples of one stroke, and most commands, that may wait.
+    pub(super) ray_limit: usize,
+    pub(super) command_limit: usize,
 }
 
 pub(super) struct SculptCommandQueue {
@@ -35,6 +37,8 @@ impl SculptCommandQueue {
                 shutdown: false,
                 next_stroke_id: 0,
                 open_stroke: None,
+                ray_limit: MAX_RAY_STEPS_PER_STROKE,
+                command_limit: MAX_QUEUED_COMMANDS,
             }),
             wake: Condvar::new(),
             active: AtomicBool::new(false),
@@ -55,9 +59,8 @@ impl SculptCommandQueue {
         }
     }
 
-    /// Submit a sample; a matching sample replaces the newest queued ray unless that ray is
-    /// first or is not the last queued command. `false` when shut down, full, or the lock is
-    /// poisoned.
+    /// Submit a sample; every one is kept, as the dabs are spaced along all of them. `false`
+    /// when shut down, full, or the lock is poisoned.
     pub(super) fn push_ray_step(&self, step: BrushRayStep) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
@@ -66,7 +69,7 @@ impl SculptCommandQueue {
             return false;
         }
         let Some(stroke_id) = state.open_stroke else {
-            if state.commands.len() >= MAX_QUEUED_COMMANDS - 1 {
+            if state.commands.len() >= state.command_limit - 1 {
                 return false;
             }
             state.next_stroke_id = state.next_stroke_id.wrapping_add(1);
@@ -81,31 +84,6 @@ impl SculptCommandQueue {
             return true;
         };
 
-        let last_for_stroke = state.commands.iter().rposition(|command| match command {
-            SculptCommand::RayStep {
-                stroke_id: queued_id,
-                ..
-            }
-            | SculptCommand::BreakPath {
-                stroke_id: queued_id,
-            } => *queued_id == stroke_id,
-            _ => false,
-        });
-        let last_command_is_ray =
-            last_for_stroke.is_some_and(|position| position + 1 == state.commands.len());
-        if let Some(position) = last_for_stroke.filter(|_| last_command_is_ray)
-            && let Some(SculptCommand::RayStep {
-                step: previous,
-                first,
-                ..
-            }) = state.commands.get_mut(position)
-            && !*first
-            && ray_samples_coalesce(previous, &step)
-        {
-            *previous = step;
-            self.wake.notify_one();
-            return true;
-        }
         let queued = state
             .commands
             .iter()
@@ -113,7 +91,7 @@ impl SculptCommandQueue {
                 matches!(command, SculptCommand::RayStep { stroke_id: queued_id, .. } if *queued_id == stroke_id)
             })
             .count();
-        if queued >= MAX_RAY_STEPS_PER_STROKE || state.commands.len() >= MAX_QUEUED_COMMANDS - 1 {
+        if queued >= state.ray_limit || state.commands.len() >= state.command_limit - 1 {
             return false;
         }
         state.commands.push_back(SculptCommand::RayStep {
@@ -144,7 +122,7 @@ impl SculptCommandQueue {
         ) {
             return true;
         }
-        if state.commands.len() >= MAX_QUEUED_COMMANDS - 1 {
+        if state.commands.len() >= state.command_limit - 1 {
             return false;
         }
         state
@@ -184,7 +162,7 @@ impl SculptCommandQueue {
             return true;
         }
         // No stroke is open, so no slot has to stay reserved for a Finish marker.
-        if state.commands.len() >= MAX_QUEUED_COMMANDS {
+        if state.commands.len() >= state.command_limit {
             return false;
         }
         state.commands.push_back(SculptCommand::PrimeWallRegion {
@@ -209,7 +187,7 @@ impl SculptCommandQueue {
         if state.open_stroke.is_none() {
             return true;
         }
-        if state.commands.len() >= MAX_QUEUED_COMMANDS {
+        if state.commands.len() >= state.command_limit {
             return false;
         }
         state.open_stroke = None;

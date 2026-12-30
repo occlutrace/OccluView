@@ -244,6 +244,7 @@ fn ray_dab_preserves_the_shadow_shape_failure_reason() {
         axis: None,
         hold: false,
         preserve_skirt: false,
+        at_ms: 0.0,
     };
     let outcome = session
         .apply_ray_step_cancellable(

@@ -4,6 +4,14 @@ use super::ray_step;
 use super::*;
 use crate::sculpt::kernel::test_support::DabDose;
 
+/// Bounds small enough to reach; the queue of a session holds far more.
+const MAX_RAY_STEPS_PER_STROKE: usize = 4;
+const MAX_QUEUED_COMMANDS: usize = 64;
+
+fn bounded_queue() -> SculptCommandQueue {
+    SculptCommandQueue::with_limits(MAX_RAY_STEPS_PER_STROKE, MAX_QUEUED_COMMANDS)
+}
+
 fn push_ray_stroke(queue: &SculptCommandQueue) -> bool {
     [0.0, 1.0, 2.0, 3.0]
         .into_iter()
@@ -35,7 +43,7 @@ fn a_paused_test_worker_holds_commands_and_resumes_after_unpause() {
 
 #[test]
 fn a_full_stroke_backlog_refuses_the_new_dab_and_keeps_the_earlier_ones() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     for x in [0.0, 1.0, 2.0, 3.0] {
         assert!(queue.push_ray_step(ray_step(x, BrushMode::Add, 1.0, DabDose::dwell(0.0),)));
     }
@@ -57,7 +65,7 @@ fn a_full_stroke_backlog_refuses_the_new_dab_and_keeps_the_earlier_ones() {
 
 #[test]
 fn ray_queue_preserves_parameters_and_a_path_break_between_samples() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
     assert!(queue.push_ray_step(ray_step(1.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
     assert!(queue.push_break_path());
@@ -87,8 +95,8 @@ fn ray_queue_preserves_parameters_and_a_path_break_between_samples() {
 }
 
 #[test]
-fn preserve_skirt_is_a_captured_parameter_and_prevents_cross_modifier_coalescing() {
-    let queue = SculptCommandQueue::new();
+fn preserve_skirt_is_a_captured_parameter_of_every_sample() {
+    let queue = bounded_queue();
     let first = ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE);
     let plain_add = ray_step(1.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE);
     let mut add = ray_step(2.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE);
@@ -109,12 +117,15 @@ fn preserve_skirt_is_a_captured_parameter_and_prevents_cross_modifier_coalescing
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(samples, vec![(0.0, false), (1.0, false), (3.0, true)]);
+    assert_eq!(
+        samples,
+        vec![(0.0, false), (1.0, false), (2.0, true), (3.0, true)]
+    );
 }
 
 #[test]
-fn repeated_held_samples_at_one_ray_coalesce_without_preadding_dose() {
-    let queue = SculptCommandQueue::new();
+fn every_held_sample_waits_for_the_worker_to_dose_it() {
+    let queue = bounded_queue();
     let first = ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE);
     let held = ray_step(0.0, BrushMode::Add, 1.0, DabDose::dwell(30.0));
     let mut latest_held = held.clone();
@@ -122,10 +133,10 @@ fn repeated_held_samples_at_one_ray_coalesce_without_preadding_dose() {
 
     assert!(queue.push_ray_step(first));
     assert!(queue.push_ray_step(held));
-    assert!(queue.push_ray_step(latest_held.clone()));
+    assert!(queue.push_ray_step(latest_held));
 
     let state = queue.state.lock().expect("queue state");
-    assert_eq!(state.commands.len(), 2);
+    assert_eq!(state.commands.len(), 3);
     assert!(matches!(
         state.commands.back(),
         Some(SculptCommand::RayStep { step, first: false, .. })
@@ -134,8 +145,31 @@ fn repeated_held_samples_at_one_ray_coalesce_without_preadding_dose() {
 }
 
 #[test]
-fn full_ray_backlog_refuses_a_changed_sample_without_replacing_the_tail() {
+fn a_whole_path_waits_for_a_busy_worker() {
     let queue = SculptCommandQueue::new();
+    for x in 0..1000_u16 {
+        assert!(queue.push_ray_step(ray_step(
+            f32::from(x),
+            BrushMode::Add,
+            1.0,
+            DabDose::FULL_DOSE
+        )));
+    }
+    let state = queue.state.lock().expect("queue state");
+    let kept: Vec<f32> = state
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            SculptCommand::RayStep { step, .. } => Some(step.origin[0]),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(kept, (0..1000_u16).map(f32::from).collect::<Vec<_>>());
+}
+
+#[test]
+fn full_ray_backlog_refuses_a_changed_sample_without_replacing_the_tail() {
+    let queue = bounded_queue();
     for (x, mode) in [
         (0.0, BrushMode::Add),
         (1.0, BrushMode::Remove),
@@ -172,7 +206,7 @@ fn full_ray_backlog_refuses_a_changed_sample_without_replacing_the_tail() {
 
 #[test]
 fn a_path_break_refused_by_queue_pressure_can_be_retried_after_one_command_drains() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     for _ in 0..31 {
         assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::dwell(0.0),)));
         assert!(queue.push_finish());
@@ -204,7 +238,7 @@ fn a_path_break_refused_by_queue_pressure_can_be_retried_after_one_command_drain
 
 #[test]
 fn queued_samples_with_changed_brush_mode_or_radius_are_not_coalesced() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
     assert!(queue.push_ray_step(ray_step(1.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
     assert!(queue.push_ray_step(ray_step(2.0, BrushMode::Remove, 1.0, DabDose::FULL_DOSE)));
@@ -233,8 +267,8 @@ fn queued_samples_with_changed_brush_mode_or_radius_are_not_coalesced() {
 }
 
 #[test]
-fn full_queue_still_coalesces_a_compatible_latest_travel_sample() {
-    let queue = SculptCommandQueue::new();
+fn a_full_queue_refuses_a_travel_sample_and_keeps_the_path() {
+    let queue = bounded_queue();
     assert!(queue.push_prime_wall_region(DVec3::ZERO, 1.0, 1));
     for _ in 0..12 {
         assert!(push_ray_stroke(&queue));
@@ -246,19 +280,19 @@ fn full_queue_still_coalesces_a_compatible_latest_travel_sample() {
         let state = queue.state.lock().expect("queue state");
         assert_eq!(state.commands.len(), MAX_QUEUED_COMMANDS - 1);
     }
-    assert!(queue.push_ray_step(ray_step(2.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
+    assert!(!queue.push_ray_step(ray_step(2.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
 
     let state = queue.state.lock().expect("queue state");
     assert_eq!(state.commands.len(), MAX_QUEUED_COMMANDS - 1);
     assert!(matches!(
         state.commands.back(),
-        Some(SculptCommand::RayStep { step, first: false, .. }) if step.origin[0] == 2.0
+        Some(SculptCommand::RayStep { step, first: false, .. }) if step.origin[0] == 1.0
     ));
 }
 
 #[test]
 fn a_queued_wall_prime_is_replaced_in_place_and_an_open_stroke_refuses_a_new_one() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     assert!(queue.push_prime_wall_region(DVec3::ZERO, 1.0, 8));
     assert!(queue.push_prime_wall_region(DVec3::new(2.0, 0.0, 0.0), 2.0, 16));
     {
@@ -280,7 +314,7 @@ fn a_queued_wall_prime_is_replaced_in_place_and_an_open_stroke_refuses_a_new_one
 
 #[test]
 fn a_full_queue_retires_only_the_finishing_strokes_own_dab() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     for _ in 0..13 {
         let _ = push_ray_stroke(&queue);
         assert!(
@@ -306,7 +340,7 @@ fn a_full_queue_retires_only_the_finishing_strokes_own_dab() {
 
 #[test]
 fn the_command_queue_stays_bounded_under_sustained_strokes() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     for _ in 0..32 {
         let _ = push_ray_stroke(&queue);
         let admitted = queue.push_finish();
@@ -324,7 +358,7 @@ fn the_command_queue_stays_bounded_under_sustained_strokes() {
 
 #[test]
 fn a_rejected_new_ray_stroke_does_not_leave_a_phantom_open_stroke() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     let step = ray_step(1000.0, BrushMode::Add, 0.75, DabDose::FULL_DOSE);
     for _ in 0..(MAX_QUEUED_COMMANDS / 2) {
         assert!(
@@ -348,7 +382,7 @@ fn a_rejected_new_ray_stroke_does_not_leave_a_phantom_open_stroke() {
 
 #[test]
 fn shutdown_drops_queued_samples_and_refuses_new_pushes() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
     queue.shutdown();
 
@@ -363,7 +397,7 @@ fn shutdown_drops_queued_samples_and_refuses_new_pushes() {
 
 #[test]
 fn a_break_or_finish_with_no_open_stroke_is_accepted_without_queuing() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     assert!(queue.push_break_path());
     assert!(queue.push_finish());
     assert!(queue.is_idle());
@@ -371,7 +405,7 @@ fn a_break_or_finish_with_no_open_stroke_is_accepted_without_queuing() {
 
 #[test]
 fn shutdown_refuses_break_and_warmup_push_requests() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     queue.shutdown();
     assert!(!queue.push_break_path());
     assert!(!queue.push_prime_wall_region(DVec3::ZERO, 1.0, 1));
@@ -379,7 +413,7 @@ fn shutdown_refuses_break_and_warmup_push_requests() {
 
 #[test]
 fn wall_warm_up_takes_the_last_free_queue_slot() {
-    let queue = SculptCommandQueue::new();
+    let queue = bounded_queue();
     for _ in 0..12 {
         assert!(push_ray_stroke(&queue));
         assert!(queue.push_finish());

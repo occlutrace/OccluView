@@ -58,6 +58,9 @@ pub(super) struct SculptTargetRaySample {
 }
 
 pub(super) struct SculptPointerInput<'a> {
+    /// Frame clock at the previous frame's input and at this one, in milliseconds.
+    pub(super) since_ms: f64,
+    pub(super) now_ms: f64,
     pub(super) ctx: &'a egui::Context,
     pub(super) response: &'a egui::Response,
     pub(super) kind: SculptToolKind,

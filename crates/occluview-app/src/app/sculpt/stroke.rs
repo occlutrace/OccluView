@@ -112,6 +112,8 @@ pub(super) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<Brus
             .then_some(local_axis.to_array()),
         hold,
         preserve_skirt: command && mode != crate::sculpt::kernel::BrushMode::Relax,
+        // The caller stamps the time of the input the ray comes from.
+        at_ms: 0.0,
     })
 }
 

@@ -5,11 +5,10 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock, TryLockError};
 use std::thread::{self, JoinHandle};
-use std::time::Instant;
 
 use glam::{Affine3A, DVec3, Vec3};
 
-use occluview_core::{Mesh, SceneMeshId, Vertex};
+use occluview_core::{Mesh, MeshDelta, SceneMeshId, Vertex};
 use occluview_render::PreparedSceneTopology;
 
 use crate::sculpt::kernel::BrushRayStep;
@@ -17,13 +16,8 @@ use crate::sculpt::tool::SculptSession;
 
 mod queue;
 
+mod resample;
 mod run;
-
-/// Squared-distance and direction tolerance for coalescing ray samples.
-const RAY_COALESCE_EPSILON: f32 = 1e-6;
-
-/// Milliseconds per second for dwell timing.
-const MILLIS_PER_SECOND: f64 = 1000.0;
 
 /// Maximum worker threads allocated to the sculpt kernel pool.
 const MAX_KERNEL_POOL_THREADS: usize = 4;
@@ -44,9 +38,11 @@ use state::{SculptPickState, WorkerState};
 #[cfg(any(test, feature = "test-support"))]
 mod test_support;
 
-const MAX_RAY_STEPS_PER_STROKE: usize = 4;
+/// Pointer samples of one stroke that may wait for the worker: the whole path is kept, so
+/// that its shape does not depend on how fast the dabs are computed.
+const MAX_RAY_STEPS_PER_STROKE: usize = 8192;
 
-const MAX_QUEUED_COMMANDS: usize = 64;
+const MAX_QUEUED_COMMANDS: usize = 16_384;
 
 const MAX_PENDING_COMPLETIONS: usize = 2;
 
@@ -93,27 +89,7 @@ fn same_brush_and_clip(a: &BrushRayStep, b: &BrushRayStep) -> bool {
         && a.strength == b.strength
         && a.axis == b.axis
         && a.preserve_skirt == b.preserve_skirt
-        && a.near_mm == b.near_mm
-        && a.far_mm == b.far_mm
         && a.clip_plane == b.clip_plane
-}
-
-fn same_ray(a: &BrushRayStep, b: &BrushRayStep) -> bool {
-    let a_origin = Vec3::from_array(a.origin);
-    let b_origin = Vec3::from_array(b.origin);
-    let a_direction = Vec3::from_array(a.direction).normalize_or_zero();
-    let b_direction = Vec3::from_array(b.direction).normalize_or_zero();
-    a_origin.distance_squared(b_origin) <= RAY_COALESCE_EPSILON
-        && a_direction.dot(b_direction) >= 1.0 - RAY_COALESCE_EPSILON
-}
-
-pub(in crate::sculpt) fn ray_samples_coalesce(
-    previous: &BrushRayStep,
-    next: &BrushRayStep,
-) -> bool {
-    let both_travel = !previous.hold && !next.hold;
-    let same_held_ray = previous.hold && next.hold && same_ray(previous, next);
-    same_brush_and_clip(previous, next) && (both_travel || same_held_ray)
 }
 
 enum SculptCommand {
@@ -131,25 +107,6 @@ enum SculptCommand {
         budget: usize,
     },
     Finish,
-}
-
-#[derive(Default)]
-struct DabDispatchClock {
-    last_dispatch_started_at: Option<Instant>,
-}
-
-impl DabDispatchClock {
-    /// Milliseconds since the previous dispatch, capped at the full-dose window; the first
-    /// reports the full window.
-    fn next_elapsed_ms(&mut self, now: Instant) -> f64 {
-        let elapsed_ms = self
-            .last_dispatch_started_at
-            .map_or(occluview_sculpt::DWELL_FULL_DOSE_MS, |last| {
-                now.saturating_duration_since(last).as_secs_f64() * MILLIS_PER_SECOND
-            });
-        self.last_dispatch_started_at = Some(now);
-        elapsed_ms.min(occluview_sculpt::DWELL_FULL_DOSE_MS)
-    }
 }
 
 /// Why a sculpt worker or stroke failed.
@@ -201,10 +158,12 @@ fn record_failure(error: &Mutex<Option<SculptFailure>>, failure: SculptFailure) 
 
 /// A completed stroke that is ready to become one undoable scene edit.
 pub struct SculptCompletion {
-    /// Mesh before the stroke; the undo target.
+    /// Mesh before the stroke.
     pub before: Arc<Mesh>,
     /// Mesh after the stroke.
     pub mesh: Arc<Mesh>,
+    /// What turns `mesh` back into `before`: the rows the undo history keeps.
+    pub undo: MeshDelta,
     /// Content revision of this stroke's commit; the uncommitted flag clears only while current.
     pub geometry_revision: u64,
 }

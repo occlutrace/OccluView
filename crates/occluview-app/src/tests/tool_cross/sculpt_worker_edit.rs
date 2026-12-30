@@ -56,7 +56,7 @@ fn repeated_completions_survive_scene_and_edit_state_commit() {
     for _ in 0..4 {
         assert!(worker.try_apply(stroke, BrushMode::Add));
         assert!(worker.finish_stroke());
-        let SculptCompletion { before, mesh, .. } = worker
+        let SculptCompletion { mesh, undo, .. } = worker
             .wait_take_completion(Duration::from_secs(2))
             .expect("sculpt worker did not complete the stroke");
         let current = scene
@@ -66,7 +66,7 @@ fn repeated_completions_survive_scene_and_edit_state_commit() {
             .expect("scene layer")
             .clone();
         let token = edit_mode
-            .begin_layer_edit_with_snapshot(&current, before, EditModeCommand::Sculpt)
+            .begin_sculpt_edit(&current, undo, EditModeCommand::Sculpt)
             .expect("edit state accepts the next completion");
         scene
             .meshes_mut()

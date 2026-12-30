@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::mem::size_of;
 use std::sync::Arc;
 
-use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
+use occluview_core::{Mesh, MeshDelta, Scene, SceneMesh, SceneMeshId};
 
 use super::journal::{EditCheckpoint, SceneTimeline};
 use super::{HistoryCommandId, HistoryPayload, WorkspaceHistory};
@@ -185,6 +185,19 @@ impl MemoryContribution {
     pub(crate) fn layer(layer: &SceneMesh) -> Self {
         let mut memory = Self::from_exclusive(size_of::<SceneMesh>());
         scene_mesh_allocations(layer, &mut memory);
+        memory
+    }
+
+    /// Estimate for one sculpt step: its entry, the changed rows and the shared texture. The
+    /// mesh itself is the live one and is not held.
+    pub(crate) fn layer_delta(delta: &MeshDelta) -> Self {
+        let mut memory = Self::from_exclusive(size_of::<SceneMesh>().saturating_add(delta.bytes()));
+        if let Some(texture) = delta.texture() {
+            memory.shared_allocations.push((
+                SharedAllocation::Texture(texture.rgba().as_ptr() as usize),
+                texture.allocation_bytes(),
+            ));
+        }
         memory
     }
 
