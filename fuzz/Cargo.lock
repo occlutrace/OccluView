@@ -412,6 +412,7 @@ dependencies = [
  "earcutr",
  "glam",
  "image",
+ "libc",
  "occluview-core",
  "rayon",
  "serde",
@@ -435,6 +436,7 @@ name = "occluview-geometry"
 version = "1.2.4"
 dependencies = [
  "glam",
+ "rayon",
 ]
 
 [[package]]

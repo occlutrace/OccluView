@@ -220,6 +220,14 @@ verification in Explorer.
   as the ASCII one does, and a GLB with 16-bit vertex colors opens.
 - Close Holes and Sculpt keep texture seams: faces beside a seam no longer show a smear of the
   texture between two charts.
+- Large files picked together that do not fit in memory at once are read one after another, as
+  separate opens would, instead of being refused.
+- On macOS the memory size is read, so the scene memory limit follows it and no longer stays at
+  2 GiB.
+- Close Holes refuses a layer whose units are not confirmed, as Repair does, instead of reading
+  its hole limit in an unknown unit.
+- The Explorer preview no longer hangs while retiring a failed renderer as another is being
+  created.
 
 ### Removed
 
