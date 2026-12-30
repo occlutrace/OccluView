@@ -1,4 +1,8 @@
 //! Sculpt strokes keep only their changed rows, so a dense scan keeps a long undo history.
+#![allow(
+    clippy::cast_precision_loss,
+    reason = "Test coordinates are made from small counts."
+)]
 
 use bytemuck::cast_slice;
 

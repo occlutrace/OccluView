@@ -20,7 +20,7 @@ struct Rows<T> {
     /// Row count of the array this restores.
     len: usize,
     /// First row and row count of each changed run, in row order.
-    runs: Vec<(u32, u32)>,
+    runs: Vec<(usize, usize)>,
     /// The rows of all runs, back to back.
     values: Vec<T>,
 }
@@ -29,18 +29,18 @@ impl<T: Pod + Send + Sync> Rows<T> {
     /// What turns `from` into `to`, compared bit for bit.
     fn between(from: &[T], to: &[T]) -> Self {
         let common = from.len().min(to.len());
-        let blocks: Vec<Vec<(u32, u32)>> = from[..common]
+        let blocks: Vec<Vec<(usize, usize)>> = from[..common]
             .par_chunks(BLOCK_ROWS)
             .zip(to[..common].par_chunks(BLOCK_ROWS))
             .enumerate()
             .map(|(block, (old, new))| {
-                let mut runs: Vec<(u32, u32)> = Vec::new();
+                let mut runs: Vec<(usize, usize)> = Vec::new();
                 if cast_slice::<T, u8>(old) == cast_slice::<T, u8>(new) {
                     return runs;
                 }
                 for (row, (old, new)) in old.iter().zip(new).enumerate() {
                     if bytes_of(old) != bytes_of(new) {
-                        push_row(&mut runs, (block * BLOCK_ROWS + row) as u32);
+                        push_row(&mut runs, block * BLOCK_ROWS + row);
                     }
                 }
                 runs
@@ -48,16 +48,16 @@ impl<T: Pod + Send + Sync> Rows<T> {
             .collect();
         let mut runs = blocks.concat();
         if to.len() > common {
-            runs.push((common as u32, (to.len() - common) as u32));
+            runs.push((common, to.len() - common));
         }
         Self::take(to, runs)
     }
 
     /// The `runs` of `source`, which restore an array of its length.
-    fn take(source: &[T], runs: Vec<(u32, u32)>) -> Self {
-        let mut values = Vec::with_capacity(runs.iter().map(|&(_, count)| count as usize).sum());
+    fn take(source: &[T], runs: Vec<(usize, usize)>) -> Self {
+        let mut values = Vec::with_capacity(runs.iter().map(|&(_, count)| count).sum());
         for &(first, count) in &runs {
-            values.extend_from_slice(&source[first as usize..(first + count) as usize]);
+            values.extend_from_slice(&source[first..first + count]);
         }
         Self {
             len: source.len(),
@@ -72,8 +72,8 @@ impl<T: Pod + Send + Sync> Rows<T> {
         out.resize(self.len, T::zeroed());
         let mut values = self.values.as_slice();
         for &(first, count) in &self.runs {
-            let (run, rest) = values.split_at(count as usize);
-            out[first as usize..(first + count) as usize].copy_from_slice(run);
+            let (run, rest) = values.split_at(count);
+            out[first..first + count].copy_from_slice(run);
             values = rest;
         }
         out
@@ -81,16 +81,16 @@ impl<T: Pod + Send + Sync> Rows<T> {
 
     /// What turns the array [`Self::apply`] makes out of `from` back into `from`.
     fn inverse(&self, from: &[T]) -> Self {
-        let mut runs: Vec<(u32, u32)> = self
+        let mut runs: Vec<(usize, usize)> = self
             .runs
             .iter()
             .filter_map(|&(first, count)| {
-                let end = ((first + count) as usize).min(from.len()) as u32;
+                let end = (first + count).min(from.len());
                 (end > first).then(|| (first, end - first))
             })
             .collect();
         if from.len() > self.len {
-            runs.push((self.len as u32, (from.len() - self.len) as u32));
+            runs.push((self.len, from.len() - self.len));
         }
         Self::take(from, runs)
     }
@@ -100,11 +100,11 @@ impl<T: Pod + Send + Sync> Rows<T> {
     }
 
     fn bytes(&self) -> usize {
-        self.runs.capacity() * size_of::<(u32, u32)>() + self.values.capacity() * size_of::<T>()
+        self.runs.capacity() * size_of::<(usize, usize)>() + self.values.capacity() * size_of::<T>()
     }
 }
 
-fn push_row(runs: &mut Vec<(u32, u32)>, row: u32) {
+fn push_row(runs: &mut Vec<(usize, usize)>, row: usize) {
     match runs.last_mut() {
         Some((first, count)) if *first + *count == row => *count += 1,
         _ => runs.push((row, 1)),

@@ -1,5 +1,9 @@
 //! Dabs along the pointer path, spaced by the brush size and by the time of the input, so that
 //! the same pointer motion gives the same shape however many frames or dabs it was cut into.
+#![allow(
+    clippy::cast_possible_truncation,
+    reason = "Fractions of a path narrow to the f32 of a ray."
+)]
 
 use glam::Vec3;
 
