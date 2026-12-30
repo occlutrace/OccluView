@@ -268,13 +268,16 @@ impl GeometryControl {
     /// enclosing allowance; charges count against every enclosing allowance and the shared total.
     #[must_use]
     pub fn with_point_pair_allowance(&self, count: u64) -> Self {
-        let count = self.1.as_ref().map_or(count, |local| {
-            count.min(
+        let mut count = count;
+        let mut enclosing = self.1.as_ref();
+        while let Some(local) = enclosing {
+            count = count.min(
                 local
                     .limit
                     .saturating_sub(local.used.load(Ordering::Relaxed)),
-            )
-        });
+            );
+            enclosing = local.parent.as_ref();
+        }
         Self(
             self.0.clone(),
             Some(Arc::new(PointPairAllowance {

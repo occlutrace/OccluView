@@ -270,7 +270,6 @@ pub fn triangle_barycentric_weights(point: DVec3, triangle: [DVec3; 3]) -> Optio
     let (next, last) = ((anchor + 1) % 3, (anchor + 2) % 3);
     let v0 = (triangle[next] - triangle[anchor]) / scale;
     let v1 = (triangle[last] - triangle[anchor]) / scale;
-    let v2 = (point - triangle[anchor]) / scale;
     // The rounding error of a cross product grows with one over the sine of the angle; the Gram
     // determinant `d00 * d11 - d01 * d01` loses digits with the sine squared.
     let normal = v0.cross(v1);
@@ -280,9 +279,12 @@ pub fn triangle_barycentric_weights(point: DVec3, triangle: [DVec3; 3]) -> Optio
     {
         return None;
     }
+    // The offset is dotted before it is scaled: a probe far along the plane normal would
+    // overflow as a scaled vector although its part in the plane is small.
+    let offset = point - triangle[anchor];
     let mut weights = [0.0; 3];
-    weights[next] = v2.cross(v1).dot(normal) / area_sq;
-    weights[last] = v0.cross(v2).dot(normal) / area_sq;
+    weights[next] = offset.dot(v1.cross(normal)) / area_sq / scale;
+    weights[last] = offset.dot(normal.cross(v0)) / area_sq / scale;
     weights[anchor] = 1.0 - weights[next] - weights[last];
     weights
         .iter()
@@ -325,11 +327,14 @@ pub fn closest_feature_on_triangle(
     if d1 <= 0.0 && d2 <= 0.0 {
         return (a, Corner(0));
     }
-    let bp = (point - b) / scale;
-    let d3 = ab.dot(bp);
-    let d4 = ac.dot(bp);
-    let vc = d1 * d4 - d3 * d2;
-    if d3 >= 0.0 && d4 <= d3 {
+    // Every later dot and cross product starts from `ap`: subtracting a corner from a far
+    // point rounds the triangle away, subtracting two products of its edges does not.
+    let bc = (c - b) / scale;
+    let normal = ab.cross(ac);
+    let d3 = d1 - ab.length_squared();
+    let past_b = bc.dot(ap) - bc.dot(ab);
+    let vc = normal.dot(ab.cross(ap));
+    if d3 >= 0.0 && past_b <= 0.0 {
         return (b, Corner(1));
     }
     if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
@@ -339,13 +344,12 @@ pub fn closest_feature_on_triangle(
         }
         return (a, Corner(0));
     }
-    let cp = (point - c) / scale;
-    let d5 = ab.dot(cp);
-    let d6 = ac.dot(cp);
-    if d6 >= 0.0 && d5 <= d6 {
+    let d6 = d2 - ac.length_squared();
+    let past_c = bc.dot(ac) - bc.dot(ap);
+    if d6 >= 0.0 && past_c <= 0.0 {
         return (c, Corner(2));
     }
-    let vb = d5 * d2 - d1 * d6;
+    let vb = normal.dot(ap.cross(ac));
     if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
         let denominator = d2 - d6;
         if denominator > 0.0 {
@@ -353,11 +357,11 @@ pub fn closest_feature_on_triangle(
         }
         return (a, Corner(0));
     }
-    let va = d3 * d6 - d5 * d4;
-    if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
-        let denominator = (d4 - d3) + (d5 - d6);
+    let va = normal.dot(bc.cross(ap) - bc.cross(ab));
+    if va <= 0.0 && past_b >= 0.0 && past_c >= 0.0 {
+        let denominator = past_b + past_c;
         if denominator > 0.0 {
-            return (b + (c - b) * ((d4 - d3) / denominator), Edge(1));
+            return (b + (c - b) * (past_b / denominator), Edge(1));
         }
         return (b, Corner(1));
     }
