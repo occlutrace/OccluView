@@ -327,16 +327,7 @@ fn cap_rims(
 
     let mut trimmed = trim_rim_teeth(mesh, &admitted, &walked.owner_by_edge, mark.as_ref());
     if let Some(seams) = seams {
-        let mut gone: Vec<usize> = trimmed
-            .rims
-            .iter()
-            .flat_map(|rim| rim.removed_faces.iter().copied())
-            .collect();
-        gone.sort_unstable();
-        gone.dedup();
-        let mut left = surface.kept.clone();
-        drop_triangles(&mut left, triangles, &gone);
-        seams.carry_rim_uvs_into(&mut trimmed.mesh, left.as_deref());
+        carry_seam_uvs(seams, &mut trimmed, surface.kept.clone(), triangles);
     }
     let CappedRun {
         caps,
@@ -349,16 +340,7 @@ fn cap_rims(
         .filter(|parent| parent.is_none_or(|parent| closed_rims.binary_search(&parent).is_err()))
         .count();
     if !closed_removed_faces.is_empty() {
-        let mut next = closed_removed_faces.iter().copied().peekable();
-        surface.indices = mesh
-            .indices
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .enumerate()
-            .filter(|&(index, _)| next.next_if_eq(&index).is_none())
-            .flat_map(|(_, triangle)| *triangle)
-            .collect();
+        surface.indices = indices_without(mesh, &closed_removed_faces);
         drop_triangles(&mut surface.kept, triangles, &closed_removed_faces);
     }
     surface.indices.extend(caps.indices);
@@ -369,6 +351,37 @@ fn cap_rims(
         stats,
         healed_rims,
     })
+}
+
+/// Takes the texture coordinates of the faces that survive trimming onto the trimmed rims.
+fn carry_seam_uvs(
+    seams: &Surface,
+    trimmed: &mut TrimmedRims,
+    mut kept: Option<Vec<bool>>,
+    triangles: usize,
+) {
+    let mut gone: Vec<usize> = trimmed
+        .rims
+        .iter()
+        .flat_map(|rim| rim.removed_faces.iter().copied())
+        .collect();
+    gone.sort_unstable();
+    gone.dedup();
+    drop_triangles(&mut kept, triangles, &gone);
+    seams.carry_rim_uvs_into(&mut trimmed.mesh, kept.as_deref());
+}
+
+/// The mesh indices without the listed faces, which must be sorted.
+fn indices_without(mesh: &MeshEditBuffers, faces: &[usize]) -> Vec<u32> {
+    let mut next = faces.iter().copied().peekable();
+    mesh.indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|&(index, _)| next.next_if_eq(&index).is_none())
+        .flat_map(|(_, triangle)| *triangle)
+        .collect()
 }
 
 struct RimWalk {

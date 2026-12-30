@@ -2,6 +2,8 @@
 //! UV act as one, so a texture seam is neither a rim nor a component border, and every corner
 //! keeps its UV.
 
+use glam::Vec3;
+
 use crate::topology::analysis::edge_incidence;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError};
 
@@ -129,7 +131,8 @@ impl Surface {
             let own_point = point_of
                 .get(corner as usize)
                 .map(|&own| mesh.vertices[own as usize].position);
-            let joined = own_point.is_some_and(|own| own != point.position);
+            let joined = own_point
+                .is_some_and(|own| Vec3::from_array(own) != Vec3::from_array(point.position));
             // A seam twin that only the split fan uses already is a vertex of its own.
             if !joined
                 && let Some(used) = used.get_mut(corner as usize)
