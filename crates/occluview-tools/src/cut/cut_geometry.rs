@@ -85,7 +85,7 @@ pub fn camera_keep_side(pose: &DiscPose, eye: Vec3) -> bool {
 
 pub(super) fn scale_radius(radius: f32, notches: f32) -> f32 {
     if !notches.is_finite() {
-        return radius.clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM);
+        return radius;
     }
     (radius * RADIUS_WHEEL_STEP.powf(notches)).clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM)
 }
@@ -158,7 +158,6 @@ pub(super) fn apply_drag(pose: &mut DiscPose, drag: DiscDrag, input: &CutFrameIn
             }
             if let (Some(pointer), Some(center)) = (input.pointer, input.disc_center_screen)
                 && pointer.is_finite()
-                && pointer != pointer0
             {
                 let rotation = arcball_rotation(
                     center,

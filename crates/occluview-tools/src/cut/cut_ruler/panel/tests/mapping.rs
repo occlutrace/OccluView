@@ -404,3 +404,35 @@ fn invalid_points_or_cameras_cannot_corrupt_the_ruler() {
     assert!(ruler.thickness_probe().is_none());
     assert!(ruler.anchors().is_empty());
 }
+
+#[test]
+fn audit_tools_118_1_zoom_clamps_the_returned_half_extent_to_the_map_minimum() {
+    let c = cam(Vec3::new(1.0, 0.3, -0.2), 0.1);
+    let rect = image_rect();
+    let map0 = SlicePlaneMap::new(c, rect);
+    let cursor = egui::pos2(rect.left() + 210.0, rect.top() + 90.0);
+    let world_under_cursor = map0.panel_to_world(cursor);
+    let (new_focus, new_half) =
+        SlicePlaneMap::zoom_focus_at_cursor_with_basis(crate::cut::cut_ruler::CursorZoom {
+            focus: c.focus,
+            half_extent: c.half_extent,
+            image_rect: rect,
+            cursor,
+            half_ratio: 0.5,
+            basis: SliceBasis::from_normal(c.normal),
+        });
+    assert!(
+        new_half >= 0.1_f32,
+        "zoom returned half {new_half} mm below the 0.1 mm map minimum"
+    );
+    let zoomed = SliceCam {
+        focus: new_focus,
+        half_extent: new_half,
+        ..c
+    };
+    let back = SlicePlaneMap::new(zoomed, rect).world_to_panel(world_under_cursor);
+    assert!(
+        (back - cursor).length() < 1e-1,
+        "point under cursor drifted: {cursor:?} -> {back:?}"
+    );
+}

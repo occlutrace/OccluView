@@ -792,7 +792,9 @@ fn progress_fraction(received: u64, total: Option<u64>) -> f32 {
     let Some(total) = total.filter(|&total| total > 0) else {
         return 0.0;
     };
-    let permille = received.saturating_mul(PROGRESS_PERMILLE) / total;
+    // In u128, so a large announced total cannot saturate the product.
+    let permille = u128::from(received) * u128::from(PROGRESS_PERMILLE) / u128::from(total);
+    let permille = u64::try_from(permille).unwrap_or(PROGRESS_PERMILLE);
     f32::from(u16::try_from(permille.min(PROGRESS_PERMILLE)).unwrap_or(PROGRESS_PERMILLE_LIMIT))
         / PROGRESS_PERMILLE_F32
 }

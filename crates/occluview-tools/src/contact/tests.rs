@@ -4,9 +4,14 @@ use occluview_contact::{ContactScale, TIGHTNESS};
 
 #[test]
 fn the_field_sentinel_is_one_number_in_both_crates() {
+    let packed = occluview_contact::pack_field_texels(&[], 16);
+    let field = occluview_render::ContactFieldTexels::new(packed.rgba, packed.width, packed.height)
+        .unwrap();
     assert_eq!(
-        occluview_contact::FIELD_FAR_SENTINEL_MM,
-        occluview_render::FIELD_FAR_SENTINEL_MM
+        field.rgba,
+        occluview_contact::FIELD_FAR_SENTINEL_MM
+            .to_le_bytes()
+            .to_vec()
     );
 }
 

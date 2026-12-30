@@ -317,7 +317,10 @@ fn take_open_request(path: &Path, name: &str) -> Option<QueuedOpenRequest> {
     if is_native_request(&bytes) {
         return claim_native_open_request(path, request, name);
     }
-    remove_open_request_file(path, name);
+    // A file that stays would be read again, so it is delivered only once it is gone.
+    if !remove_open_request_file(path, name) {
+        return None;
+    }
     Some(QueuedOpenRequest {
         request,
         native_delivery: None,
@@ -353,10 +356,12 @@ fn claim_native_open_request(
     })
 }
 
-fn remove_open_request_file(path: &Path, name: &str) {
-    if let Err(error) = std::fs::remove_file(path) {
+fn remove_open_request_file(path: &Path, name: &str) -> bool {
+    let removed = std::fs::remove_file(path);
+    if let Err(error) = &removed {
         tracing::warn!(?error, request = %name, "open request cleanup failed");
     }
+    removed.is_ok()
 }
 
 fn process_native_probes_in(dir: &Path) {
