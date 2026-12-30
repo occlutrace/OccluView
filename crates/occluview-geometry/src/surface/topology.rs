@@ -1,7 +1,6 @@
 //! Edge and vertex pseudonormals, open-border flags and winding coherence for an
 //! indexed triangle set.
 
-
 use glam::{DVec3, Vec3};
 
 use crate::ClosestTriangleFeature;

@@ -1,7 +1,6 @@
 //! Builds `SurfaceIndex`: frame mapping, welding, facet filtering, component grouping
 //! and allocation.
 
-
 use glam::{DAffine3, DMat3, DVec3};
 use rayon::prelude::*;
 
@@ -260,34 +259,32 @@ fn weld_corners(
         return Err(control.stop(GeometryStop::ResourceLimit));
     }
     let mut named: Vec<([u32; 3], u32)> = allocated_vec(corners, control)?;
-    named.par_extend(
-        soup.indices
-            .par_chunks_exact(3)
-            .enumerate()
-            .flat_map_iter(|(source, ids)| {
-                let included = !ids.iter().any(|&id| soup.is_excluded(id as usize));
-                let local = included
-                    .then(|| read_triangle(soup.positions, vertices, ids))
-                    .flatten();
-                local.into_iter().flat_map(move |local| {
-                    (0..3).map(move |corner| {
-                        #[allow(
-                            clippy::cast_possible_truncation,
-                            reason = "the coordinate was widened from f32"
-                        )]
-                        let key = local[corner]
-                            .to_array()
-                            .map(|value| if value == 0.0 { 0 } else { (value as f32).to_bits() });
-                        #[allow(
-                            clippy::cast_possible_truncation,
-                            reason = "the corner count fits u32"
-                        )]
-                        let ordinal = (source * 3 + corner) as u32;
-                        (key, ordinal)
-                    })
+    named.par_extend(soup.indices.par_chunks_exact(3).enumerate().flat_map_iter(
+        |(source, ids)| {
+            let included = !ids.iter().any(|&id| soup.is_excluded(id as usize));
+            let local = included
+                .then(|| read_triangle(soup.positions, vertices, ids))
+                .flatten();
+            local.into_iter().flat_map(move |local| {
+                (0..3).map(move |corner| {
+                    #[allow(
+                        clippy::cast_possible_truncation,
+                        reason = "the coordinate was widened from f32"
+                    )]
+                    let key = local[corner].to_array().map(|value| {
+                        if value == 0.0 {
+                            0
+                        } else {
+                            (value as f32).to_bits()
+                        }
+                    });
+                    #[allow(clippy::cast_possible_truncation, reason = "the corner count fits u32")]
+                    let ordinal = (source * 3 + corner) as u32;
+                    (key, ordinal)
                 })
-            }),
-    );
+            })
+        },
+    ));
     if let Some(stop) = control.checkpoint() {
         return Err(stop);
     }
