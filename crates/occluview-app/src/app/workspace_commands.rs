@@ -564,10 +564,13 @@ impl SceneContext<'_> {
             )))
             .show(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
-                if theme::menu_item(ui, Some(AppIcon::Add), &new_scene, can_create, None).clicked() {
+                if theme::menu_item(ui, Some(AppIcon::Add), &new_scene, can_create, None).clicked()
+                {
                     create = true;
                 }
-                if theme::menu_item(ui, Some(AppIcon::Close), &close_scene, can_close, None).clicked() {
+                if theme::menu_item(ui, Some(AppIcon::Close), &close_scene, can_close, None)
+                    .clicked()
+                {
                     close = true;
                 }
             });
