@@ -12,11 +12,10 @@ mod floating;
 pub use controls::{
     ButtonKind, CheckboxRowResponse, CheckboxRowSpec, EditableSliderRow, MENU_HOVER_FILL_OPACITY,
     Segment, SliderChange, SliderRow, SliderTrack, button_width, checkbox_row, disclosure,
-    editable_slider_row,
-    menu_frame, menu_gap, menu_item, picture_choice, primary_action_button, primary_icon_button,
-    quiet_button, quiet_icon_button, section, segment_cell, segmented, segmented_measure,
-    segmented_row, short_label, slider_row, slider_track, toggle_cell, window_button,
-    window_button_sized,
+    editable_slider_row, menu_frame, menu_gap, menu_item, picture_choice, primary_action_button,
+    primary_icon_button, quiet_button, quiet_icon_button, section, segment_cell, segmented,
+    segmented_measure, segmented_row, short_label, slider_row, slider_track, toggle_cell,
+    window_button, window_button_sized,
 };
 pub use floating::{FloatingWindow, TitleBar, close_cross, style_window_body, title_bar};
 

@@ -46,9 +46,15 @@ pub(super) fn show_recent_files_popup(
         .show(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for entry in recent_files.entries() {
-                if theme::menu_item(ui, Some(AppIcon::Open), &recent_scene_label(entry), true, None)
-                    .on_hover_text(recent_scene_hover(entry))
-                    .clicked()
+                if theme::menu_item(
+                    ui,
+                    Some(AppIcon::Open),
+                    &recent_scene_label(entry),
+                    true,
+                    None,
+                )
+                .on_hover_text(recent_scene_hover(entry))
+                .clicked()
                 {
                     return Some(RecentFilesAction::Open(entry.paths().to_vec()));
                 }
