@@ -47,6 +47,7 @@ struct AlignJobRoles {
 struct AlignJobSurfaces {
     moving_positions: Arc<Vec<f32>>,
     moving_indices: Arc<Vec<u32>>,
+    moving_welded: bool,
     fixed_world_positions: Arc<Vec<f32>>,
     fixed_indices: Arc<Vec<u32>>,
     measure_key: MeasureKey,
@@ -409,6 +410,7 @@ impl SceneContext<'_> {
         let AlignJobSurfaces {
             moving_positions,
             moving_indices,
+            moving_welded,
             fixed_world_positions,
             fixed_indices,
             measure_key,
@@ -426,6 +428,7 @@ impl SceneContext<'_> {
             kind,
             moving_positions,
             moving_indices,
+            moving_welded,
             fixed_world_positions,
             fixed_indices,
             measure_key,
@@ -531,7 +534,7 @@ impl SceneContext<'_> {
         let fixed_key = SurfaceKey {
             geometry: fixed.mesh.geometry_id(),
             pose: transform_key(fixed.transform),
-            markings: mask_revision,
+            markings: markings.revision_of(AlignSide::Fixed),
         };
         let moving_positions = geometry.local_positions(moving);
         let moving_indices = geometry.indices(moving);
@@ -551,6 +554,7 @@ impl SceneContext<'_> {
         Some(AlignJobSurfaces {
             moving_positions,
             moving_indices,
+            moving_welded: moving.mesh.corners_are_samples(),
             fixed_world_positions,
             fixed_indices,
             measure_key: MeasureKey {
@@ -588,6 +592,10 @@ impl SceneContext<'_> {
 
 pub(super) fn layer_of(scene: &Scene, id: SceneMeshId) -> Option<&SceneMesh> {
     scene.meshes().iter().find(|entry| entry.id() == id)
+}
+
+pub(super) fn layer_of_mut(scene: &mut Scene, id: SceneMeshId) -> Option<&mut SceneMesh> {
+    scene.meshes_mut().iter_mut().find(|entry| entry.id() == id)
 }
 
 fn mask_identity(entry: &SceneMesh) -> MaskIdentity {

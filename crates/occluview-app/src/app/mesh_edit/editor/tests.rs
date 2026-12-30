@@ -480,6 +480,10 @@ fn cancel_session_restores_the_scene_and_the_pre_session_metadata() {
     );
 }
 
+mod selection_gestures;
+
 mod shortcut_status;
 
 mod shortcuts;
+
+mod queued_press;

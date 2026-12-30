@@ -337,3 +337,29 @@ fn a_poisoned_queue_lock_is_not_reported_as_idle() {
         Some(SculptFailure::WorkerStatePoisoned)
     );
 }
+
+#[test]
+fn a_no_op_finish_does_not_strand_the_uncommitted_flag() {
+    let mesh = quad_mesh(Some("no-op-finish")).expect("test mesh");
+    let worker = SculptWorker::spawn_for_tests(session_for(&mesh));
+    worker.set_queue_paused_for_tests(true);
+    assert!(
+        worker.wait_until_paused_for_tests(Duration::from_secs(2)),
+        "the test worker must hold commands while paused"
+    );
+    assert!(worker.try_apply(dab(), BrushMode::Add));
+    assert!(worker.finish_stroke());
+    assert!(worker.try_apply_ray_step(ray_step(1000.0, BrushMode::Add, 1.0, DabDose::dwell(0.0))));
+    assert!(worker.finish_stroke());
+    worker.set_queue_paused_for_tests(false);
+    assert!(
+        worker.wait_until_idle(Duration::from_secs(2)),
+        "both queued strokes must drain"
+    );
+    let completion = wait_for_completion(&worker);
+    worker.mark_geometry_committed(completion.geometry_revision);
+    assert!(
+        !worker.has_uncommitted_geometry(),
+        "a no-op stroke must not prevent the completed stroke's commit from clearing the flag"
+    );
+}

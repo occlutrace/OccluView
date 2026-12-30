@@ -6,9 +6,12 @@
     reason = "test grid coordinates, triangle indices, and counts are small integers"
 )]
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use occluview_geometry::coincident_position_key;
 use occluview_geometry::surface::{CancelFlag, Soup};
 
-use super::{display_map, display_map_cancellable};
+use super::{DISPLAY_PASSES, display_map, display_map_cancellable};
 use crate::{DeviationMap, NO_DATA_COLOR, RampSettings, Validity, deviation_colors};
 
 const SIDE: usize = 24;
@@ -189,4 +192,82 @@ fn a_cancelled_display_pass_returns_none() {
     let cancel = CancelFlag::new();
     cancel.cancel();
     assert!(display_map_cancellable(&raw, soup(&positions, &indices), &cancel).is_none());
+}
+
+/// Value of a site and the positions it shares an edge with.
+type Site = (Option<f32>, BTreeSet<[i32; 3]>);
+
+/// The averages of one pass over sites sorted by position, the order the sums are defined in.
+fn averaged_in_position_order(raw: &DeviationMap, moving: Soup<'_>) -> Vec<f32> {
+    let points = moving.positions.as_chunks::<3>().0;
+    let mut sites: BTreeMap<[i32; 3], Site> = BTreeMap::new();
+    for (vertex, &point) in points.iter().enumerate() {
+        let site = sites.entry(coincident_position_key(point)).or_default();
+        let value = raw.signed_mm[vertex];
+        if site.0.is_none() && raw.validity[vertex] == Validity::Measured && value.is_finite() {
+            site.0 = Some(value);
+        }
+    }
+    for triangle in moving.indices.as_chunks::<3>().0 {
+        let keys = triangle.map(|vertex| coincident_position_key(points[vertex as usize]));
+        for (from, to) in [(0, 1), (1, 2), (2, 0)] {
+            if keys[from] != keys[to] {
+                sites.get_mut(&keys[from]).unwrap().1.insert(keys[to]);
+                sites.get_mut(&keys[to]).unwrap().1.insert(keys[from]);
+            }
+        }
+    }
+    let mut shown: BTreeMap<_, _> = sites.iter().map(|(key, site)| (*key, site.0)).collect();
+    for _ in 0..DISPLAY_PASSES {
+        let average = |(key, (_, neighbours)): (&[i32; 3], &Site)| {
+            let own = shown[key]?;
+            let around = neighbours.iter().filter_map(|other| shown[other]);
+            let (sum, members) = around.fold((f64::from(own), 1.0), |(sum, members), value| {
+                (sum + f64::from(value), members + 1.0)
+            });
+            Some((sum / members) as f32)
+        };
+        shown = sites.iter().map(|site| (*site.0, average(site))).collect();
+    }
+    points
+        .iter()
+        .zip(raw.signed_mm.iter().zip(&raw.validity))
+        .map(|(&point, (&value, &state))| {
+            let site = shown[&coincident_position_key(point)];
+            if state == Validity::Measured && value.is_finite() {
+                site.unwrap()
+            } else {
+                value
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn the_averages_have_the_bits_of_summing_in_position_order() {
+    let (positions, mut indices) = grid();
+    // Triangles out of order, one with a repeated corner, so ids and positions disagree.
+    let triangles = indices.len() / 3;
+    for triangle in 0..triangles {
+        let other = triangle * 367 % triangles;
+        for corner in 0..3 {
+            indices.swap(triangle * 3 + corner, other * 3 + (corner + 1) % 3);
+        }
+    }
+    indices.extend_from_slice(&[5, 90, 5]);
+    let (corner_positions, corner_indices) = soup_of(&positions, &indices);
+    for (positions, indices) in [(positions, indices), (corner_positions, corner_indices)] {
+        let mut raw = measured((0..positions.len() / 3).map(jitter).collect());
+        for vertex in (0..raw.validity.len()).step_by(13) {
+            raw.validity[vertex] = Validity::OutOfReach;
+        }
+        raw.signed_mm[1] = f32::NAN;
+        let moving = soup(&positions, &indices);
+        let bits =
+            |values: Vec<f32>| -> Vec<u32> { values.into_iter().map(f32::to_bits).collect() };
+        assert_eq!(
+            bits(display_map(&raw, moving).signed_mm),
+            bits(averaged_in_position_order(&raw, moving))
+        );
+    }
 }

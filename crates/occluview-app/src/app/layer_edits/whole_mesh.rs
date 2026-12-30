@@ -276,18 +276,16 @@ fn close_holes_segments(
     }
     if oversize > 0 {
         segments.push(match close_holes_limit_mm {
-            Some(limit_mm) => locale.tr_with(
-                message_id!("holes-seg-oversize-limit"),
-                &[
-                    ("n", &oversize.to_string()),
-                    (
-                        "limit",
-                        &locale
-                            .number_format()
-                            .decimal(f64::from(limit_mm), limit_decimals(limit_mm)),
-                    ),
-                ],
-            ),
+            Some(limit_mm) => {
+                let limit_text = locale
+                    .number_format()
+                    .decimal(f64::from(limit_mm), limit_decimals(limit_mm));
+                locale.tr_plural(
+                    message_id!("holes-seg-oversize-limit"),
+                    &[("limit", &limit_text)],
+                    &[("n", oversize)],
+                )
+            }
             None => locale.tr_plural(message_id!("holes-seg-oversize"), &[], &[("n", oversize)]),
         });
     }
@@ -309,10 +307,11 @@ fn limit_decimals(limit_mm: f32) -> usize {
     let value = f64::from(limit_mm);
     if (value - value.round()).abs() < LIMIT_DECIMAL_TOLERANCE {
         0
-    } else if (value * TENTH_SCALE - (value * TENTH_SCALE).round()).abs() < LIMIT_DECIMAL_TOLERANCE
+    } else if (value * TENTH_SCALE - (value * TENTH_SCALE).round()).abs() / TENTH_SCALE
+        < LIMIT_DECIMAL_TOLERANCE
     {
         1
-    } else if (value * HUNDREDTH_SCALE - (value * HUNDREDTH_SCALE).round()).abs()
+    } else if (value * HUNDREDTH_SCALE - (value * HUNDREDTH_SCALE).round()).abs() / HUNDREDTH_SCALE
         < LIMIT_DECIMAL_TOLERANCE
     {
         2

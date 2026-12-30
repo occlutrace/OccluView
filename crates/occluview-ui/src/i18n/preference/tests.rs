@@ -197,3 +197,18 @@ fn save_creates_missing_state_directory() {
     assert_eq!(load(&dir), (UiLanguagePreference::Explicit("ru"), None));
     drop(std::fs::remove_dir_all(&root));
 }
+
+#[test]
+fn newer_preference_schema_stays_in_place() {
+    let dir = unique_dir("unknown-version-schema");
+    let body = r#"{"version":2,"locale":"ru"}"#;
+    std::fs::write(dir.join(SIDECAR_FILE), body).expect("write");
+    let (preference, diagnostic) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Auto);
+    assert_eq!(diagnostic, Some(SidecarDiagnostic::UnsupportedVersion));
+    assert!(
+        dir.join(SIDECAR_FILE).is_file(),
+        "an unknown schema version must stay in place"
+    );
+    drop(std::fs::remove_dir_all(&dir));
+}

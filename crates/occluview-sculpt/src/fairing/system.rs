@@ -1,4 +1,4 @@
-//! Fairing system assembly, selection validation, scratch reuse, and bounded solves.
+//! Fairing system assembly, selection validation, scratch reuse, and ordered solves.
 
 use glam::DVec3;
 
@@ -21,6 +21,10 @@ pub trait FairingSurface {
     fn vertex_area(&self, vertex: u32) -> f64;
     /// One-ring neighbor indices of `vertex`, each below `vertex_count`, unique and reciprocal.
     fn neighbors(&self, vertex: u32) -> &[u32];
+    /// Weight of the edge from `vertex` to `neighbors(vertex)[slot]`; symmetric and non-negative.
+    fn neighbor_weight(&self, _vertex: u32, _slot: usize) -> f64 {
+        1.0
+    }
 }
 
 /// Reusable buffers for repeated fairing solves; a full solve warm-starts when
@@ -34,6 +38,14 @@ pub struct FairingScratch {
     pub(super) recycled: Option<FairingSystem>,
 }
 
+impl FairingScratch {
+    /// Drop the previous solve's guess before a fresh geometric problem.
+    pub(crate) fn clear_warm_start(&mut self) {
+        self.warm_feature_size_mm = None;
+        self.warm_start.clear();
+    }
+}
+
 #[derive(Default)]
 pub(super) struct FairingSystem {
     row_start: Vec<u32>,
@@ -43,12 +55,6 @@ pub(super) struct FairingSystem {
     pub(super) free: Vec<bool>,
     mass: Vec<f64>,
     pub(super) free_row: Vec<u32>,
-}
-
-#[derive(Clone, Copy)]
-pub(super) enum FairingSolvePolicy {
-    General,
-    Brush,
 }
 
 pub(super) struct FreeOperator {
@@ -151,38 +157,6 @@ pub fn fair_selection<S: FairingSurface + ?Sized>(
     job.advance(MAX_SOLVE_STEPS);
     job.targets(out);
     job.recycle(scratch);
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct FairingSolveBounds {
-    pub(super) tolerance: f64,
-    pub(super) steps: usize,
-}
-
-/// Bounded brush solve in selection row order without a warm start; stops at
-/// relative residual `bounds.tolerance` after at most `bounds.steps` iterations.
-pub(super) fn fair_selection_bounded<S: FairingSurface + ?Sized>(
-    surface: &S,
-    selection: &[(u32, f64)],
-    feature_size_mm: f64,
-    scratch: &mut FairingScratch,
-    bounds: FairingSolveBounds,
-) -> Vec<(u32, DVec3)> {
-    let mut out = Vec::new();
-    let Some(mut job) = FairingJob::new_with_policy(
-        surface,
-        selection,
-        feature_size_mm,
-        scratch,
-        FairingSolvePolicy::Brush,
-    ) else {
-        return out;
-    };
-    job.target = dot(&job.r, &job.r) * bounds.tolerance * bounds.tolerance;
-    job.advance(bounds.steps.min(MAX_SOLVE_STEPS));
-    job.targets(&mut out);
-    job.recycle(scratch);
-    out
 }
 
 /// True when `selection` is non-empty, weights are finite in `0..=1`, ids are
@@ -344,14 +318,13 @@ pub(super) fn build_system<S: FairingSurface + ?Sized>(
         let here = surface.position(vertex);
         position.push(here);
         mass.push(surface.vertex_area(vertex).max(MIN_VERTEX_AREA_MM2));
-        for &neighbor in surface.neighbors(vertex) {
+        for (neighbor_slot, &neighbor) in surface.neighbors(vertex).iter().enumerate() {
             let slot = scratch.slot_of[neighbor as usize];
             if slot == u32::MAX {
                 continue;
             }
             column.push(slot);
-            // Unit weights keep adjacency symmetric; area mass carries the physical scale.
-            weight.push(1.0);
+            weight.push(surface.neighbor_weight(vertex, neighbor_slot));
         }
         row_start.push(column.len() as u32);
     }

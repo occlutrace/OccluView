@@ -86,12 +86,12 @@ fn prepared_viewport_can_draw_selection_overlay_after_base_scene() {
     let overlay_scene = offscreen.prepare_scene(&[PreparedSceneSource {
         mesh: &overlay,
         uniform: GpuMeshUniform {
-            tint: [1.0, 0.58, 0.06, 1.0],
-            opacity: 0.45,
+            tint: [1.0, 1.0, 0.0, 1.0],
+            opacity: 0.34,
             ..identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0)
         },
         visible: true,
-        wireframe: true,
+        wireframe: false,
         contact: None,
     }]);
     let spec = ViewportSpec {

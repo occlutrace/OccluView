@@ -52,7 +52,6 @@ impl SculptSession {
             selection_stamp: vec![0; group_count],
             pre_pos: vec![[0.0; 3]; group_count],
             snapshot_stamp: vec![0; group_count],
-            smooth_stroke_travel: vec![0.0; group_count],
             stroke_mark: vec![0; nv],
             material_mark: vec![0; nv],
             sheet_axis: vec![[0.0; 3]; group_count],
@@ -93,6 +92,34 @@ impl SculptSession {
         Ok(s)
     }
 
+    /// Keep the seams between welded vertices whose attributes differ: a split across one
+    /// adds a vertex per side. `same` compares two vertices the caller owns the attributes of.
+    pub fn keep_attribute_seams(&mut self, same: impl Fn(u32, u32) -> bool) {
+        let mut class: Vec<u32> = (0..(self.verts.len() / 3) as u32).collect();
+        let mut mixed = false;
+        for group in 0..self.topology.group_count() as u32 {
+            let members = self.topology.members(group);
+            for (at, &vertex) in members.iter().enumerate().skip(1) {
+                match members[..at].iter().find(|&&other| same(other, vertex)) {
+                    Some(&other) => class[vertex as usize] = class[other as usize],
+                    None => mixed = true,
+                }
+            }
+        }
+        self.attribute_class = if mixed { class } else { Vec::new() };
+    }
+
+    /// Whether two vertices carry one attribute value; a vertex minted by a split only
+    /// matches itself.
+    pub(super) fn shares_attributes(&self, left: u32, right: u32) -> bool {
+        left == right
+            || self
+                .attribute_class
+                .get(left as usize)
+                .zip(self.attribute_class.get(right as usize))
+                .is_some_and(|(left, right)| left == right)
+    }
+
     fn reserve_session_growth(&mut self) {
         let groups = RemeshPolicy::standard().max_added_groups_per_session;
         let faces = 2 * groups;
@@ -119,7 +146,6 @@ impl SculptSession {
         self.selection_stamp.reserve(groups);
         self.pre_pos.reserve(groups);
         self.step_budget.reserve(groups);
-        self.smooth_stroke_travel.reserve(groups);
         self.region_distance.reserve(groups);
         self.region_normal.reserve(groups);
         self.rollback_marks.reserve(groups);
@@ -295,10 +321,19 @@ impl SculptSession {
                 } else {
                     source_normals[vertex as usize]
                 };
-                if normal.length_squared() > f32::EPSILON {
-                    let offset = vertex as usize * 3;
-                    self.display_normals[offset..offset + 3].copy_from_slice(&normal.to_array());
-                }
+                let offset = vertex as usize * 3;
+                // Slivers add nothing to shading, so fall back to the brush normal, which
+                // is zero only where the surface has collapsed.
+                let normal = if normal.length_squared() > f32::EPSILON {
+                    normal
+                } else {
+                    self.brush_normals
+                        .get(offset..offset + 3)
+                        .map_or(Vec3::ZERO, |brush| {
+                            Vec3::from_slice(brush).normalize_or_zero()
+                        })
+                };
+                self.display_normals[offset..offset + 3].copy_from_slice(&normal.to_array());
             }
         }
     }
@@ -389,10 +424,10 @@ impl SculptSession {
     /// Warm the wall-thickness memo for groups within `radius` of `center`, probing
     /// at most `budget` uncached groups.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
-        self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
             return 0;
         }
+        self.ensure_wall_probe();
         let mut candidates = std::mem::take(&mut self.region_candidates);
         candidates.clear();
         self.brush_grid

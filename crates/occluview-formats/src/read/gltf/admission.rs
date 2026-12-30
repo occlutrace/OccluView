@@ -42,6 +42,7 @@ fn packed_element_bytes(channel: DecodedChannel, accessor: &schema::Accessor) ->
             match accessor.component_type {
                 5126 => width * size_of::<f32>(),
                 5121 => width * size_of::<u8>(),
+                5123 if accessor.normalized == Some(true) => width * size_of::<u16>(),
                 _ => 0,
             }
         }
@@ -115,7 +116,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8], reserved_bytes: u64) -> Result<u
     estimate_peak_bytes_with_limit(
         bytes,
         reserved_bytes,
-        crate::support::memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+        crate::support::memory::scene_import_memory_budget_bytes(),
     )
 }
 

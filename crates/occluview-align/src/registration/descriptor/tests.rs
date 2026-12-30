@@ -178,3 +178,49 @@ fn a_boundary_deposit_splits_between_the_joining_bins() {
     assert!((edge[0] - 1.).abs() < 1e-12);
     assert!(edge[1..].iter().all(|&bin| bin.abs() < 1e-12));
 }
+
+#[test]
+fn pair_angles_stay_rotation_invariant_when_normals_tie() {
+    let p = DVec3::ZERO;
+    let q = DVec3::X;
+    let turn = DQuat::from_rotation_z(std::f64::consts::PI);
+    let inv_sqrt2 = 1.0 / 2.0_f64.sqrt();
+    let first = DVec3::new(1., 0., 1.).normalize();
+    let second = DVec3::new(1., 1., 0.).normalize();
+    let tied = [
+        5.0 / 8.0,
+        f64::midpoint(1.0, -inv_sqrt2),
+        f64::midpoint(1.0, inv_sqrt2),
+    ];
+    let same = [0.5, 0.5, f64::midpoint(1.0, inv_sqrt2)];
+    let cases = [
+        (
+            pair_angles(p, first, q, second).unwrap(),
+            tied,
+            "tied normals",
+        ),
+        (
+            pair_angles(turn * p, turn * first, turn * q, turn * second).unwrap(),
+            tied,
+            "tied normals after a half turn",
+        ),
+        (
+            pair_angles(p, first, q, first).unwrap(),
+            same,
+            "equal normals",
+        ),
+        (
+            pair_angles(turn * p, turn * first, turn * q, turn * first).unwrap(),
+            same,
+            "equal normals after a half turn",
+        ),
+    ];
+    for (found, wanted, case) in cases {
+        for (slot, (value, expected)) in found.into_iter().zip(wanted).enumerate() {
+            assert!(
+                (value - expected).abs() < 1e-12,
+                "{case} slot {slot}: {value} != {expected}"
+            );
+        }
+    }
+}

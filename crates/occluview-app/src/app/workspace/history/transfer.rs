@@ -25,20 +25,17 @@ impl WorkspaceHistory {
                 return Err(HistoryRecordError::EditSessionActive(scope));
             }
         }
-        let eviction_plan = self
-            .evict_for(bytes, 1, None)
-            .ok_or(HistoryRecordError::BudgetExceeded)?;
+        if self.evict_for(bytes, 1, None).is_none() {
+            return Err(HistoryRecordError::BudgetExceeded);
+        }
         let id = self
-            .reserve_pending(
-                PendingReservation {
-                    participants: vec![record.source, record.destination],
-                    owner: EntryOwner::Transfer,
-                    kind: HistoryStepKind::Transfer,
-                    payload: record,
-                    bytes,
-                },
-                eviction_plan,
-            )
+            .reserve_pending(PendingReservation {
+                participants: vec![record.source, record.destination],
+                owner: EntryOwner::Transfer,
+                kind: HistoryStepKind::Transfer,
+                payload: record,
+                bytes,
+            })
             .ok_or(HistoryRecordError::BudgetExceeded)?;
         Ok(id)
     }
@@ -56,28 +53,26 @@ impl WorkspaceHistory {
             return Err(HistoryRecordError::UnknownCommand(id));
         }
         let scopes = pending.participants.clone();
-        let prepared_evictions = pending.eviction_plan.clone();
         for scope in &scopes {
             if self.has_active_edit_checkpoint(*scope) {
                 return Err(HistoryRecordError::EditSessionActive(*scope));
             }
         }
-        let current_evictions = self
+        // Refuse before the redo branches are dropped, then plan without them.
+        if self.evict_for(0, 0, None).is_none() {
+            return Err(HistoryRecordError::BudgetExceeded);
+        }
+        for scope in &scopes {
+            self.invalidate_redo_branch(Some(*scope));
+        }
+        let evictions = self
             .evict_for(0, 0, None)
             .ok_or(HistoryRecordError::BudgetExceeded)?;
-        let evictions = if current_evictions == prepared_evictions {
-            prepared_evictions
-        } else {
-            current_evictions
-        };
         self.remove_commands_with_linked_prefixes(evictions.into_iter().collect());
         let pending = self
             .pending
             .remove(&id)
             .ok_or(HistoryRecordError::UnknownCommand(id))?;
-        for scope in &scopes {
-            self.invalidate_redo_branch(Some(*scope));
-        }
         self.record_committed(HistoryEntry {
             id,
             participants: scopes.clone(),

@@ -29,14 +29,25 @@ pub(crate) fn min_weight_triangulation_hierarchical(
     if !(3..=MAX_RIM_EDGES_HIERARCHICAL).contains(&n) {
         return None;
     }
+    // An edge with no hinge takes the side of the rim as a whole, so a reflex corner is not
+    // clipped as an ear over its neighbours. Newell normal, negated: a cap winds against it.
+    let rim_side = (0..n)
+        .map(|index| (points[index] - points[0]).cross(points[(index + 1) % n] - points[0]))
+        .sum::<Vec3>()
+        .normalize_or_zero();
     let scan: Vec<Vec3> = (0..n)
         .map(|index| {
             let conormal = support
                 .get(index)
                 .map_or(Vec3::ZERO, |support| support.conormal);
-            (points[(index + 1) % n] - points[index])
+            let hinge = (points[(index + 1) % n] - points[index])
                 .cross(conormal)
-                .normalize_or_zero()
+                .normalize_or_zero();
+            if hinge == Vec3::ZERO {
+                -rim_side
+            } else {
+                hinge
+            }
         })
         .collect();
     let mut triangles: Vec<[usize; 3]> = Vec::with_capacity(n - 2);

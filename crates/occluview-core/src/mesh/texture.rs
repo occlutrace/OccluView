@@ -75,7 +75,7 @@ impl MeshTexture {
     }
 
     /// Bytes reserved for the pixel buffer, including spare capacity.
-    pub(super) fn allocation_bytes(&self) -> usize {
+    pub fn allocation_bytes(&self) -> usize {
         self.rgba.capacity()
     }
 }

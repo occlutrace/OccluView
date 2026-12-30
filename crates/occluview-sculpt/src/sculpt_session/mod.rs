@@ -215,6 +215,7 @@ impl SessionFlags {
     const PRESERVE_SKIRT: Self = Self(1 << 1);
     const TOPO_BUDGET_OPEN: Self = Self(1 << 2);
     const REMESH_ARMED: Self = Self(1 << 3);
+    const KEEP_EDGES: Self = Self(1 << 4);
 
     const fn contains(self, flag: Self) -> bool {
         self.0 & flag.0 != 0
@@ -247,6 +248,8 @@ pub struct SculptSession {
     reference_normals: Vec<f32>,
     tris: Vec<u32>,
     topology: SurfaceTopology,
+    /// Attribute class of each opening vertex; empty while no welded group mixes attributes.
+    attribute_class: Vec<u32>,
     rays: TriBuckets,
     ray_test_marks: Vec<u32>,
     ray_test_epoch: u32,
@@ -269,7 +272,6 @@ pub struct SculptSession {
     pre_pos: Vec<[f32; 3]>,
     snapshot_generation: u32,
     step_budget: Vec<f32>,
-    smooth_stroke_travel: Vec<f32>,
     flags: SessionFlags,
     stroke_mark: Vec<u32>,
     stroke_epoch: u32,
@@ -322,7 +324,7 @@ pub struct SculptSession {
     dab_axis_memory: Option<DVec3>,
     normal_scope: Vec<u32>,
     group_area: Vec<f32>,
-    fairing_scratch: crate::FairingScratch,
+    height_fairing: crate::HeightFairingScratch,
     denoise_amount: Vec<f64>,
     denoise_pass: Vec<(u32, f64)>,
     /// This stroke's topology journal; it is the undo record for the whole stroke.
@@ -346,10 +348,6 @@ pub struct SculptSession {
 }
 
 impl SculptSession {
-    pub(super) fn stroke_is_open(&self) -> bool {
-        self.flags.contains(SessionFlags::STROKE_OPEN)
-    }
-
     pub(super) fn set_stroke_open(&mut self, on: bool) {
         self.flags.set(SessionFlags::STROKE_OPEN, on);
     }
@@ -376,6 +374,16 @@ impl SculptSession {
 
     pub(super) fn set_remesh_armed(&mut self, on: bool) {
         self.flags.set(SessionFlags::REMESH_ARMED, on);
+    }
+
+    pub(super) fn keeps_edges(&self) -> bool {
+        self.flags.contains(SessionFlags::KEEP_EDGES)
+    }
+
+    /// Refine by splitting only, never collapsing or flipping an edge: what a triangle soup
+    /// allows, for a mesh welded on load from such a file.
+    pub fn keep_edges(&mut self) {
+        self.flags.set(SessionFlags::KEEP_EDGES, true);
     }
 }
 

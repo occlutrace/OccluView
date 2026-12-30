@@ -52,6 +52,25 @@ end_header
 }
 
 #[test]
+fn sixteen_bit_colors_match_the_full_reader() {
+    let header = "ply\nformat ascii 1.0\nelement vertex 2\n\
+        property float x\nproperty float y\nproperty float z\n\
+        property ushort red\nproperty ushort green\nproperty ushort blue\nend_header\n";
+    for (rows, expected) in [
+        ("0 0 0 0 255 0\n1 0 0 65535 32896 257\n", [255, 128, 1, 255]),
+        ("0 0 0 0 255 0\n1 0 0 255 128 7\n", [255, 128, 7, 255]),
+    ] {
+        let text = format!("{header}{rows}");
+        let fast = fast_ply_thumbnail_mesh(text.as_bytes()).expect("fast PLY");
+        let full = occluview_formats::ply::read(text.as_bytes()).expect("full PLY");
+        assert_eq!(fast.vertices()[1].color, expected);
+        for (fast, full) in fast.vertices().iter().zip(full.vertices()) {
+            assert_eq!(fast.color, full.color);
+        }
+    }
+}
+
+#[test]
 fn ply_ascii_fast_path_refuses_rows_with_wrong_field_counts() {
     for (properties, vertex_row) in [
         (
@@ -357,4 +376,75 @@ property uchar red\nproperty uchar blue\nend_header\n"
     binary.extend_from_slice(&[7, 9]);
     let mesh = fast_ply_thumbnail_mesh(&binary).expect("binary partial colors");
     assert_eq!(mesh.vertices()[0].color, [7, 255, 9, 255]);
+}
+
+#[test]
+fn ply_fast_path_keeps_authored_vertex_normals() {
+    let bytes = br"ply
+format ascii 1.0
+element vertex 1
+property float x
+property float y
+property float z
+property float nx
+property float ny
+property float nz
+end_header
+0 0 0 1 0 0
+";
+    match fast_ply_thumbnail_mesh(bytes) {
+        Ok(mesh) => {
+            assert_eq!(mesh.vertices().len(), 1);
+            assert_eq!(
+                mesh.vertices()[0].normal,
+                [1.0, 0.0, 0.0],
+                "the PLY nx ny nz properties must reach the fast point-cloud mesh"
+            );
+        }
+        Err(FormatError::Deferred { .. }) => {}
+        Err(error) => panic!("unexpected PLY error: {error}"),
+    }
+}
+
+#[test]
+fn ply_fast_path_keeps_vertex_alpha() {
+    let bytes = br"ply
+format ascii 1.0
+element vertex 1
+property float x
+property float y
+property float z
+property uchar red
+property uchar green
+property uchar blue
+property uchar alpha
+end_header
+0 0 0 10 20 30 128
+";
+    match fast_ply_thumbnail_mesh(bytes) {
+        Ok(mesh) => {
+            assert_eq!(mesh.vertices().len(), 1);
+            assert_eq!(
+                mesh.vertices()[0].color,
+                [10, 20, 30, 128],
+                "the PLY alpha property must not be replaced with opaque 255"
+            );
+        }
+        Err(FormatError::Deferred { .. }) => {}
+        Err(error) => panic!("unexpected PLY error: {error}"),
+    }
+}
+
+#[test]
+fn byte_scaled_float_colors_match_the_full_reader() {
+    let text = "ply\nformat ascii 1.0\nelement vertex 2\n\
+        property float x\nproperty float y\nproperty float z\n\
+        property float red\nproperty float green\nproperty float blue\nend_header\n\
+        0 0 0 1 0 0\n1 0 0 200 100.4 0\n";
+    let fast = fast_ply_thumbnail_mesh(text.as_bytes()).expect("fast PLY");
+    let full = occluview_formats::ply::read(text.as_bytes()).expect("full PLY");
+    assert_eq!(fast.vertices()[1].color, [200, 100, 0, 255]);
+    for (fast, full) in fast.vertices().iter().zip(full.vertices()) {
+        assert_eq!(fast.color, full.color);
+    }
 }

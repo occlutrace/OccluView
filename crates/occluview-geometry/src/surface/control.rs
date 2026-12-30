@@ -5,6 +5,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use super::meter::HeldWork;
+
 /// Reason a geometry operation stopped before finishing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GeometryStop {
@@ -216,7 +218,8 @@ impl GeometryControl {
     }
 
     /// Return the counters; each field is loaded separately, so the values need not
-    /// come from one instant.
+    /// come from one instant. Without work ceilings a live [`super::SurfaceQueryScratch`] may
+    /// hold back its latest work until it is dropped.
     pub fn counters(&self) -> GeometryCounters {
         GeometryCounters {
             query_calls: self.0.queries.load(Ordering::Relaxed),
@@ -268,13 +271,16 @@ impl GeometryControl {
     /// enclosing allowance; charges count against every enclosing allowance and the shared total.
     #[must_use]
     pub fn with_point_pair_allowance(&self, count: u64) -> Self {
-        let count = self.1.as_ref().map_or(count, |local| {
-            count.min(
+        let mut count = count;
+        let mut enclosing = self.1.as_ref();
+        while let Some(local) = enclosing {
+            count = count.min(
                 local
                     .limit
                     .saturating_sub(local.used.load(Ordering::Relaxed)),
-            )
-        });
+            );
+            enclosing = local.parent.as_ref();
+        }
         Self(
             self.0.clone(),
             Some(Arc::new(PointPairAllowance {
@@ -336,6 +342,41 @@ impl GeometryControl {
                 Err(stop)
             }
         }
+    }
+
+    /// Whether no work ceiling or allowance can refuse a charge; the wall clock and the memory
+    /// ceiling may still stop the work.
+    pub(super) fn has_no_work_ceiling(&self) -> bool {
+        let limits = &self.0.limits;
+        let ceilings = [
+            limits.query_calls,
+            limits.triangle_tests,
+            limits.single_query_tests,
+            limits.operations,
+        ];
+        self.1.is_none() && self.2.is_none() && ceilings.iter().all(|&ceiling| ceiling == u64::MAX)
+    }
+
+    /// Cancellation or a recorded stop, without the clock.
+    pub(super) fn stopped(&self) -> Option<GeometryStop> {
+        #[cfg(test)]
+        test_support::note_checkpoint(self);
+        if self.0.cancel.is_cancelled() {
+            return Some(GeometryStop::Cancelled);
+        }
+        self.recorded_stop()
+    }
+
+    /// Add work that was done under a control without work ceilings.
+    pub(super) fn report(&self, work: HeldWork) {
+        let state = &self.0;
+        state.queries.fetch_add(work.queries, Ordering::Relaxed);
+        state
+            .triangles
+            .fetch_add(work.triangle_tests, Ordering::Relaxed);
+        state
+            .operations
+            .fetch_add(work.operations, Ordering::Relaxed);
     }
 
     pub(super) fn begin_query(&self) -> Result<(), GeometryStop> {

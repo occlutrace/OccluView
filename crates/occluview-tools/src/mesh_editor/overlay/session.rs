@@ -1,37 +1,15 @@
-//! Status line and session commit bar of the mesh editor window. Both read the
-//! panel state and leave it untouched; only [`commit_bar`] returns an action.
+//! Status line and session commit bar of the mesh editor window.
 
 use eframe::egui;
 
 use crate::i18n::{LocaleManager, message_id};
 use crate::ui::icons::{AppIcon, paint};
-use crate::ui::theme::{self, metrics};
+use crate::ui::theme::{self, ThemeTokens, button_width, metrics};
 
-use super::controls::{ToolCell, text_button, tool_cell};
 use super::{MeshEditorAction, MeshEditorPanelState};
 
-pub(super) fn status_line(ui: &mut egui::Ui, state: &MeshEditorPanelState, locale: &LocaleManager) {
-    let tokens = theme::ThemeTokens::from_ui(ui);
-    ui.add_space(metrics::SPACE_2XS);
-    if state.status.busy || state.status.sculpt_pending {
-        ui.spinner();
-    } else if state.status.dirty {
-        ui.horizontal(|ui| {
-            let (icon_rect, _) = ui.allocate_exact_size(
-                egui::Vec2::splat(metrics::MESH_EDITOR_STATUS_ICON_PX),
-                egui::Sense::hover(),
-            );
-            paint(ui.painter(), icon_rect, AppIcon::Warn, tokens.warning());
-            ui.label(
-                egui::RichText::new(locale.tr(message_id!("meshedit-status-unsaved")))
-                    .color(tokens.warning())
-                    .size(metrics::FONT_SMALL_PX),
-            );
-        })
-        .response
-        .on_hover_text(locale.tr(message_id!("meshedit-status-unsaved-hint")));
-    }
-    let hint = if state.sculpt_armed.is_some() {
+pub(super) fn status_hint(state: &MeshEditorPanelState, locale: &LocaleManager) -> String {
+    if state.sculpt_armed.is_some() {
         locale.tr(message_id!("meshedit-status-hint-sculpt"))
     } else if state.selection.object {
         locale.tr(message_id!("meshedit-status-hint-object"))
@@ -39,82 +17,125 @@ pub(super) fn status_line(ui: &mut egui::Ui, state: &MeshEditorPanelState, local
         locale.tr(message_id!("meshedit-status-hint-lasso"))
     } else {
         locale.tr(message_id!("meshedit-status-hint-default"))
-    };
-    ui.label(
-        egui::RichText::new(hint)
-            .weak()
-            .size(metrics::FONT_MICRO_PX),
-    );
+    }
 }
 
-/// Undo/Redo, then Cancel (back to the session baseline) and Done.
+pub(super) fn status_line(ui: &mut egui::Ui, state: &MeshEditorPanelState, locale: &LocaleManager) {
+    let tokens = ThemeTokens::from_ui(ui);
+    if state.status.busy || state.status.sculpt_pending {
+        ui.spinner();
+    } else if state.status.dirty {
+        let response = ui
+            .horizontal(|ui| {
+                let (icon_rect, _) = ui.allocate_exact_size(
+                    egui::Vec2::splat(metrics::MESH_EDITOR_STATUS_ICON_PX),
+                    egui::Sense::hover(),
+                );
+                paint(ui.painter(), icon_rect, AppIcon::Warn, tokens.warning());
+                ui.label(
+                    egui::RichText::new(locale.tr(message_id!("meshedit-status-unsaved")))
+                        .color(tokens.warning())
+                        .size(metrics::WINDOW_SECONDARY_PX),
+                );
+            })
+            .response;
+        response.on_hover_text(locale.tr(message_id!("meshedit-status-unsaved-hint")));
+    }
+}
+
+/// Undo/Redo quiet buttons at the left, Cancel and Done at the right.
 pub(super) fn commit_bar(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
     enabled: bool,
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
+    let undo = locale.tr(message_id!("meshedit-session-undo"));
+    let redo = locale.tr(message_id!("meshedit-session-redo"));
+    let cancel = locale.tr(message_id!("meshedit-session-cancel"));
+    let done = locale.tr(message_id!("meshedit-session-done"));
+    let undo_enabled = state.history.undo && enabled && !state.status.sculpt_pending;
+    let redo_enabled = state.history.redo && enabled && !state.status.sculpt_pending;
+    let available = ui.available_width().max(1.0);
+    let width_sum = button_width(ui, Some(AppIcon::Undo), &undo)
+        + button_width(ui, Some(AppIcon::Redo), &redo)
+        + button_width(ui, None, &cancel)
+        + button_width(ui, None, &done)
+        + metrics::SPACE_XL;
     let mut action = None;
-    ui.add_space(metrics::SPACE_S);
-    ui.horizontal(|ui| {
-        let spacing = ui.spacing().item_spacing.x;
-        let history_button_width = metrics::MESH_EDITOR_HISTORY_BUTTON_WIDTH_PX;
-        if tool_cell(
-            ui,
-            ToolCell {
-                width: history_button_width,
-                icon: AppIcon::Undo,
-                label: &locale.tr(message_id!("meshedit-session-undo")),
-                tooltip: &locale.tr(message_id!("meshedit-session-undo-hint")),
-                enabled: state.history.undo && enabled && !state.status.sculpt_pending,
-                active: false,
+    if width_sum <= available {
+        ui.allocate_ui_with_layout(
+            egui::vec2(available, metrics::WINDOW_CONTROL_HEIGHT_PX),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                undo_redo_buttons(ui, state, undo_enabled, redo_enabled, locale, &mut action);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    cancel_done_buttons(ui, enabled, locale, &mut action);
+                });
             },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::Undo);
-        }
-        if tool_cell(
-            ui,
-            ToolCell {
-                width: history_button_width,
-                icon: AppIcon::Redo,
-                label: &locale.tr(message_id!("meshedit-session-redo")),
-                tooltip: &locale.tr(message_id!("meshedit-session-redo-hint")),
-                enabled: state.history.redo && enabled && !state.status.sculpt_pending,
-                active: false,
+        );
+    } else {
+        ui.allocate_ui_with_layout(
+            egui::vec2(available, metrics::WINDOW_CONTROL_HEIGHT_PX),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                undo_redo_buttons(ui, state, undo_enabled, redo_enabled, locale, &mut action);
             },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::Redo);
-        }
-        let commit_button_width =
-            ((ui.available_width() - spacing) / 2.0).max(metrics::MESH_EDITOR_COMMIT_MIN_WIDTH_PX);
-        if text_button(
-            ui,
-            commit_button_width,
-            &locale.tr(message_id!("meshedit-session-cancel")),
-            enabled,
-            false,
-        )
-        .on_hover_text(locale.tr(message_id!("meshedit-session-cancel-hint")))
-        .clicked()
-        {
-            action = Some(MeshEditorAction::Cancel);
-        }
-        if text_button(
-            ui,
-            commit_button_width,
-            &locale.tr(message_id!("meshedit-session-done")),
-            enabled,
-            true,
-        )
-        .on_hover_text(locale.tr(message_id!("meshedit-session-done-hint")))
-        .clicked()
-        {
-            action = Some(MeshEditorAction::Done);
-        }
-    });
+        );
+        ui.allocate_ui_with_layout(
+            egui::vec2(available, metrics::WINDOW_CONTROL_HEIGHT_PX),
+            egui::Layout::right_to_left(egui::Align::Center),
+            |ui| {
+                cancel_done_buttons(ui, enabled, locale, &mut action);
+            },
+        );
+    }
     action
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one call site; a struct would only rename these values"
+)]
+fn undo_redo_buttons(
+    ui: &mut egui::Ui,
+    state: &MeshEditorPanelState,
+    undo_enabled: bool,
+    redo_enabled: bool,
+    locale: &LocaleManager,
+    action: &mut Option<MeshEditorAction>,
+) {
+    let undo = locale.tr(message_id!("meshedit-session-undo"));
+    let redo = locale.tr(message_id!("meshedit-session-redo"));
+    let undo = theme::quiet_icon_button(ui, AppIcon::Undo, &undo, undo_enabled)
+        .on_hover_text(locale.tr(message_id!("meshedit-session-undo-hint")));
+    if undo.clicked() {
+        *action = Some(MeshEditorAction::Undo);
+    }
+    let redo = theme::quiet_icon_button(ui, AppIcon::Redo, &redo, redo_enabled)
+        .on_hover_text(locale.tr(message_id!("meshedit-session-redo-hint")));
+    if redo.clicked() {
+        *action = Some(MeshEditorAction::Redo);
+    }
+    let _ = state;
+}
+
+fn cancel_done_buttons(
+    ui: &mut egui::Ui,
+    enabled: bool,
+    locale: &LocaleManager,
+    action: &mut Option<MeshEditorAction>,
+) {
+    let cancel = locale.tr(message_id!("meshedit-session-cancel"));
+    let done = locale.tr(message_id!("meshedit-session-done"));
+    let done = theme::primary_action_button(ui, &done, enabled)
+        .on_hover_text(locale.tr(message_id!("meshedit-session-done-hint")));
+    if done.clicked() {
+        *action = Some(MeshEditorAction::Done);
+    }
+    let cancel = theme::quiet_button(ui, &cancel, enabled)
+        .on_hover_text(locale.tr(message_id!("meshedit-session-cancel-hint")));
+    if cancel.clicked() {
+        *action = Some(MeshEditorAction::Cancel);
+    }
 }

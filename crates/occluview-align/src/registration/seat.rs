@@ -6,7 +6,7 @@ use rayon::prelude::*;
 use occluview_geometry::surface::{GeometryControl, QueryOutcome, SurfaceQueryScratch};
 
 use super::cloud::Cloud;
-use super::solve::PlaneSystem;
+use super::solve::{PlaneSystem, WeightedCentroid};
 use crate::{RefinementTermination, Rigid, SurfaceIndex};
 
 const SETTLED_MM: f64 = 2e-4;
@@ -162,23 +162,26 @@ struct Round {
 
 impl Round {
     fn from_pairs(found: &[Option<Pair>]) -> Self {
-        let (mut pivot, mut total, mut pairs) = (DVec3::ZERO, 0., 0usize);
+        let (mut centroid, mut pairs) = (WeightedCentroid::default(), 0usize);
         for (at, _, _, weight) in found.iter().flatten() {
-            total += weight;
-            pivot += (*at - pivot) * (weight / total);
+            centroid.add(*weight, *at);
             pairs += 1;
         }
-        let mut system = PlaneSystem::new(pivot);
+        let mut system = PlaneSystem::new(centroid.point);
         let mut spread = 0.;
         for (at, normal, offset, weight) in found.iter().flatten() {
             system.add(*at, *normal, *offset, *weight);
-            spread += weight * at.distance_squared(pivot);
+            spread += weight * at.distance_squared(centroid.point);
         }
         Self {
             system,
             pairs,
-            pivot,
-            spread: if total > 0. { spread / total } else { 0. },
+            pivot: centroid.point,
+            spread: if centroid.total > 0. {
+                spread / centroid.total
+            } else {
+                0.
+            },
         }
     }
 }

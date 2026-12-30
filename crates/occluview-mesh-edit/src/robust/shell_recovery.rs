@@ -7,7 +7,7 @@ use manifold_csg::Manifold;
 
 use super::fan_pairing::{EdgeUse, pair_edge, pair_edge_fan};
 use super::native_mesh::manifold_from_closed_shell;
-use super::solid_compose::{subtract_contained_voids, union_overlapping_clusters};
+use super::solid_compose::compose_nested;
 use super::{RobustCsgError, RobustMesh, invalid_input, position_bounds};
 use crate::model::disjoint_set::DisjointSet;
 
@@ -252,20 +252,21 @@ pub(super) fn build_oriented_solids(shells: &[Shell]) -> Result<Vec<Manifold>, R
         return Err(invalid_input("mesh contains no outward additive shell"));
     }
 
-    let additive_manifolds = additives
-        .iter()
-        .map(|shell| shell.manifold())
-        .collect::<Result<Vec<_>, _>>()?;
-    let additive_bounds = additives
-        .iter()
-        .map(|shell| (shell.minimum, shell.maximum))
-        .collect::<Vec<_>>();
-    let additive_solids = union_overlapping_clusters(&additive_manifolds, &additive_bounds)?;
+    let additives = additives
+        .into_iter()
+        .map(|shell| Ok((shell.manifold()?, (shell.minimum, shell.maximum))))
+        .collect::<Result<Vec<_>, RobustCsgError>>()?;
     let voids = voids
         .into_iter()
-        .map(|(shell_index, shell)| Ok((shell_index, shell.reversed().manifold()?)))
+        .map(|(shell_index, shell)| {
+            Ok((
+                shell_index,
+                shell.reversed().manifold()?,
+                (shell.minimum, shell.maximum),
+            ))
+        })
         .collect::<Result<Vec<_>, RobustCsgError>>()?;
-    subtract_contained_voids(additive_solids, voids)
+    compose_nested(additives, voids)
 }
 
 fn validate_shell_topology(indices: &[u64]) -> Result<(), RobustCsgError> {

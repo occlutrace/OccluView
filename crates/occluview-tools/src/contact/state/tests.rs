@@ -10,6 +10,8 @@ use crate::contact::contact_job_keys;
 use crate::contact::test_fixtures::{field, request, scene_of, slab};
 use crate::contact::worker::ContactFailure;
 
+mod after_a_change;
+
 #[test]
 fn choosing_another_antagonist_drops_the_measurement_it_replaces() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0), slab(9.0, 0.0)]);

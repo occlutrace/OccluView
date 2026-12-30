@@ -190,6 +190,8 @@ fn build_journal_with_every_record_kind() -> TopoJournal {
         vertex: 1,
         before: [0.0, 0.0, 0.0],
         after: [0.1, 0.2, 0.3],
+        normal_before: [0.0, 0.0, 1.0],
+        normal_after: [0.0, 0.6, 0.8],
     });
     journal
 }
@@ -340,4 +342,121 @@ fn decoded_journal_refuses_out_of_range_corners_and_slots() {
     journal.rewired[0].after[0] = 0;
     journal.rewired[0].tri = 1;
     assert!(TopoJournal::decode(&journal.encode_u32(), &floats).is_none());
+}
+
+#[test]
+fn decoded_header_refuses_live_tris_past_face_slots() {
+    let mut journal = TopoJournal {
+        base_verts: 3,
+        base_tris: 1,
+        base_groups: 3,
+        base_live_tris: 1,
+        live_tris: 1,
+        ..TopoJournal::default()
+    };
+    journal.push_rewire(TopoRewire {
+        tri: 0,
+        before: [0, 1, 2],
+        after: [0, 1, 2],
+    });
+    let mut words = journal.encode_u32();
+    let floats = journal.encode_f32();
+    assert!(TopoJournal::decode(&words, &floats).is_some());
+    words[8] = 2;
+    assert!(
+        TopoJournal::decode(&words, &floats).is_none(),
+        "live_tris 2 exceeds the one face slot in base_tris + n_added_tris"
+    );
+}
+
+#[test]
+fn decoded_header_refuses_base_live_mismatch() {
+    let mut journal = TopoJournal {
+        base_verts: 3,
+        base_tris: 1,
+        base_groups: 3,
+        base_live_tris: 1,
+        live_tris: 1,
+        ..TopoJournal::default()
+    };
+    journal.push_rewire(TopoRewire {
+        tri: 0,
+        before: [0, 1, 2],
+        after: [0, 1, 2],
+    });
+    let mut words = journal.encode_u32();
+    let floats = journal.encode_f32();
+    assert!(TopoJournal::decode(&words, &floats).is_some());
+    words[7] = 0;
+    assert!(
+        TopoJournal::decode(&words, &floats).is_none(),
+        "base_live_tris must equal base_tris in a valid journal"
+    );
+}
+
+#[test]
+fn decoded_collapse_refuses_conflicting_single_slot_corners() {
+    let mut journal = TopoJournal {
+        base_verts: 3,
+        base_tris: 1,
+        base_groups: 3,
+        base_live_tris: 1,
+        live_tris: 0,
+        ..TopoJournal::default()
+    };
+    journal.push_collapse(TopoCollapsedSlot {
+        removed: 0,
+        last: 0,
+        at_removed_corners: [0, 1, 2],
+        at_removed_origin: 0,
+        at_last_corners: [2, 1, 0],
+        at_last_origin: 0,
+    });
+    assert!(
+        TopoJournal::decode(&journal.encode_u32(), &journal.encode_f32()).is_none(),
+        "removed == last names one face slot, so both corner records must agree"
+    );
+}
+
+#[test]
+fn a_seam_twin_keeps_its_group_through_the_codec() {
+    let mut journal = TopoJournal {
+        base_verts: 4,
+        base_tris: 2,
+        base_groups: 4,
+        base_live_tris: 2,
+        live_tris: 2,
+        ..TopoJournal::default()
+    };
+    // Vertices 5 and 6 share group 5; vertices 4 and 7 stand alone.
+    for (vertex, group, component) in [(4, 4, 0), (5, 5, 0), (6, 5, 0), (7, 6, 2)] {
+        journal.push_added_vert(TopoAddedVert {
+            vertex,
+            group,
+            component,
+            pos: [0.5, 0.0, 0.0],
+            nrm: [0.0, 0.0, 1.0],
+            ref_nrm: [0.0, 0.0, 1.0],
+            reference: [0.5, 0.0, 0.0],
+            budget: 1.0,
+            area: 1.0,
+        });
+    }
+    assert_eq!(journal.end_groups(), Some(7));
+
+    let words = journal.encode_u32();
+    let mut floats = journal.encode_f32();
+    let decoded = TopoJournal::decode(&words, &floats).expect("a twin round-trips");
+    let rows: Vec<_> = decoded
+        .added_verts
+        .iter()
+        .map(|added| (added.vertex, added.group, added.component))
+        .collect();
+    assert_eq!(rows, [(4, 4, 0), (5, 5, 0), (6, 5, 0), (7, 6, 2)]);
+
+    floats[14] = -1.0;
+    assert!(
+        TopoJournal::decode(&words, &floats).is_none(),
+        "the first vertex has no group to join"
+    );
 }

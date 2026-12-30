@@ -344,3 +344,45 @@ fn an_older_replace_does_not_retire_a_later_queued_replace() {
         "the later Replace is not earlier work and stays queued behind the older one"
     );
 }
+
+/// `enqueue` retires only earlier work for a scene, and the existing queued-Replace
+/// test keeps a later Replace behind the older one. When the older Replace commits,
+/// the scene moves to a new key, so the later queued Replace must move with that
+/// lifetime instead of being discarded with the retired key.
+#[test]
+fn later_replace_follows_the_new_scene_lifetime() {
+    let old_key = SceneKey::from_raw_for_test(1, 1).expect("old scene key");
+    let new_key = SceneKey::from_raw_for_test(1, 2).expect("new scene epoch");
+    let requested_at = Instant::now();
+    let mut coordinator = LoadCoordinator::default();
+    for (path, at) in [
+        ("newer.stl", requested_at + Duration::from_millis(5)),
+        ("older.stl", requested_at),
+    ] {
+        coordinator.enqueue(SceneLoadRequest {
+            scene_key: old_key,
+            paths: vec![PathBuf::from(path)],
+            source: "test",
+            mode: SceneLoadMode::Replace,
+            content_revision_at_request: 0,
+            dirty_at_request: false,
+            requested_at: at,
+        });
+    }
+
+    let older = coordinator
+        .take_next_for(old_key, &[])
+        .expect("the older Replace is the earliest queued request");
+    assert_eq!(older.paths, vec![PathBuf::from("older.stl")]);
+    coordinator.advance_scene_lifetime_after_replace(old_key, new_key, older.requested_at);
+
+    assert_eq!(
+        coordinator
+            .queued
+            .iter()
+            .map(|request| (request.scene_key, request.paths[0].clone()))
+            .collect::<Vec<_>>(),
+        vec![(new_key, PathBuf::from("newer.stl"))],
+        "the later Replace must follow the new lifetime rather than be dropped"
+    );
+}

@@ -9,7 +9,7 @@ use crate::i18n::catalog::args;
 use crate::i18n::{LocaleManager, message_id};
 use crate::ui::accessibility::link;
 use crate::ui::icons::{AppIcon, paint};
-use crate::ui::modal_surface::show_information_modal;
+use crate::ui::modal_surface::{DialogSpec, show_dialog};
 use crate::ui::theme::{ThemeTokens, metrics};
 
 /// Egui area id of the About card, also used by its layout test.
@@ -23,28 +23,35 @@ impl SceneContext<'_> {
         }
 
         let tokens = ThemeTokens::from_context(ctx);
-        let mut close = false;
         let mut open_third_party = false;
         let mut open_url = None;
         let logo = self.app_logo_texture(ctx).cloned();
         let graphics = graphics_info::graphics();
+        let close_label = self.ui.locale.tr(message_id!("help-close"));
+        let title = self.ui.locale.tr(message_id!("about-title"));
 
-        let modal_response = show_information_modal(
+        let modal_response = show_dialog(
             ctx,
             egui::Id::new(ABOUT_DIALOG_ID),
             egui::vec2(ABOUT_DIALOG_WIDTH_PX, ABOUT_DIALOG_HEIGHT_PX),
-            &self.ui.locale.tr(message_id!("help-close")),
+            DialogSpec {
+                title: &title,
+                icon: None,
+                close_label: &close_label,
+            },
             |ui| {
                 about_header(ui, &self.ui.locale, logo.as_ref(), graphics);
 
-                ui.add_space(metrics::SPACE_S);
-                ui.separator();
-                ui.add_space(metrics::SPACE_XS);
-                centered_about_row(ui, ABOUT_ACTION_WIDTH * 2.0 + metrics::SPACE_S, |ui| {
+                ui.add_space(metrics::WINDOW_ROW_GAP_PX);
+                // A narrow window shrinks the links instead of widening the card.
+                let action_width = ((ui.available_width() - metrics::SPACE_S) * 0.5)
+                    .clamp(0.0, ABOUT_ACTION_WIDTH);
+                let row_width = action_width * 2.0 + metrics::SPACE_S;
+                centered_about_row(ui, row_width, |ui| {
                     ui.spacing_mut().item_spacing.x = metrics::SPACE_S;
                     if about_link_clicked(
                         ui,
-                        ABOUT_ACTION_WIDTH,
+                        action_width,
                         AppIcon::Globe,
                         &self.ui.locale.tr(message_id!("about-website")),
                     ) {
@@ -52,7 +59,7 @@ impl SceneContext<'_> {
                     }
                     if about_link_clicked(
                         ui,
-                        ABOUT_ACTION_WIDTH,
+                        action_width,
                         AppIcon::Github,
                         &self.ui.locale.tr(message_id!("about-source")),
                     ) {
@@ -60,10 +67,10 @@ impl SceneContext<'_> {
                     }
                 });
                 ui.add_space(metrics::SPACE_2XS);
-                centered_about_row(ui, ABOUT_ACTION_WIDTH * 2.0 + metrics::SPACE_S, |ui| {
+                centered_about_row(ui, row_width, |ui| {
                     if about_link_clicked(
                         ui,
-                        ABOUT_ACTION_WIDTH * 2.0 + metrics::SPACE_S,
+                        row_width,
                         AppIcon::Licenses,
                         &self.ui.locale.tr(message_id!("about-licenses")),
                     ) {
@@ -72,19 +79,12 @@ impl SceneContext<'_> {
                 });
                 ui.add_space(metrics::SPACE_2XS);
                 ui.add_space(metrics::SPACE_2XS);
-                centered_about_row(ui, ABOUT_FOOTER_WIDTH, |ui| {
+                ui.vertical_centered(|ui| {
                     ui.label(
                         egui::RichText::new(self.ui.locale.tr(message_id!("about-license-kind")))
-                            .size(metrics::FONT_CAPTION_PX)
-                            .color(tokens.text_muted()),
+                            .size(metrics::WINDOW_SECONDARY_PX)
+                            .color(tokens.text_weak()),
                     );
-                    ui.add_space(metrics::SPACE_L);
-                    if ui
-                        .button(self.ui.locale.tr(message_id!("help-close")))
-                        .clicked()
-                    {
-                        close = true;
-                    }
                 });
             },
         );
@@ -94,7 +94,7 @@ impl SceneContext<'_> {
         }
         if open_third_party {
             self.ui.information_dialog = InformationDialog::ThirdPartyNotices;
-        } else if close || modal_response.should_close() {
+        } else if modal_response.should_close() {
             self.ui.information_dialog = InformationDialog::None;
         }
     }
@@ -116,24 +116,17 @@ fn about_header(
             )));
         }
         ui.label(
-            egui::RichText::new(locale.tr(message_id!("about-title")))
-                .size(metrics::FONT_DISPLAY_PX)
-                .strong()
-                .color(tokens.text()),
-        );
-        ui.label(
             egui::RichText::new(locale.tr(message_id!("about-tagline")))
-                .size(metrics::FONT_LABEL_PX)
+                .size(metrics::WINDOW_SECONDARY_PX)
                 .color(tokens.text_weak()),
         );
-        ui.add_space(metrics::SPACE_XS);
         ui.label(
             egui::RichText::new(locale.text_with(
                 message_id!("about-version"),
                 Some(&args(&[("version", env!("CARGO_PKG_VERSION"))])),
             ))
-            .size(metrics::FONT_SMALL_PX)
-            .color(tokens.text_muted()),
+            .size(metrics::WINDOW_SECONDARY_PX)
+            .color(tokens.text_weak()),
         );
         if let Some(adapter) = graphics {
             ui.add(
@@ -142,8 +135,8 @@ fn about_header(
                         message_id!("about-graphics"),
                         Some(&args(&[("adapter", adapter)])),
                     ))
-                    .size(metrics::FONT_CAPTION_PX)
-                    .color(tokens.text_muted()),
+                    .size(metrics::WINDOW_SECONDARY_PX)
+                    .color(tokens.text_weak()),
                 )
                 .truncate(),
             );
@@ -155,7 +148,7 @@ fn about_header(
 const ABOUT_DIALOG_WIDTH_PX: f32 = 320.0;
 
 /// Height of the About modal in points.
-const ABOUT_DIALOG_HEIGHT_PX: f32 = 282.0;
+const ABOUT_DIALOG_HEIGHT_PX: f32 = 260.0;
 
 /// Edge length of the About logo in points.
 const ABOUT_LOGO_SIZE_PX: f32 = 48.0;
@@ -166,14 +159,11 @@ const ABOUT_LINK_ICON_PX: f32 = 14.0;
 /// Gap between an About link icon and its label in points.
 const ABOUT_LINK_GAP_PX: f32 = 7.0;
 
-/// Width of one About action link in points.
+/// Widest About action link in points.
 const ABOUT_ACTION_WIDTH: f32 = 132.0;
 
-/// Width of the About footer row in points.
-const ABOUT_FOOTER_WIDTH: f32 = 146.0;
-
 /// Height of an About action row in points.
-const ABOUT_ACTION_ROW_HEIGHT: f32 = 27.0;
+const ABOUT_ACTION_ROW_HEIGHT: f32 = metrics::WINDOW_CONTROL_HEIGHT_PX;
 
 /// Opacity of the hover fill behind about links.
 const ABOUT_LINK_HOVER_OPACITY: f32 = 0.08;
@@ -218,7 +208,7 @@ fn about_link_clicked(ui: &mut egui::Ui, width: f32, icon: AppIcon, label: &str)
     }
     link(&response, label, true);
     let ink = tokens.text();
-    let font = egui::FontId::proportional(metrics::FONT_LABEL_PX);
+    let font = egui::FontId::proportional(metrics::WINDOW_TEXT_PX);
     let galley = ui.painter().layout_no_wrap(label.to_owned(), font, ink);
     let icon_side = ABOUT_LINK_ICON_PX;
     let content_width = icon_side + ABOUT_LINK_GAP_PX + galley.size().x;

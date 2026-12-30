@@ -1,7 +1,9 @@
 //! Layer-context action dispatch: whole-mesh actions, visible-selection edits,
-//! cut and separate, repair, source-unit confirmation, and undo/redo.
+//! cut and separate, removal, repair, source-unit confirmation, and undo/redo.
 
 mod cut_separate;
+
+mod removal;
 
 mod repair;
 
@@ -55,6 +57,24 @@ fn structural_apply() -> LayerContextApply {
     }
 }
 
+/// Start Bridge Split unless the request no longer names the layer it was made for.
+fn begin_bridge_split_with_status(
+    app: &mut SceneContext<'_>,
+    scene: &Scene,
+    paths: &[PathBuf],
+    request: &LayerContextRequest,
+) {
+    if resolve_layer(scene, paths, request, &app.ui.locale).is_none() {
+        app.scene_ui.status_message = Some(
+            app.ui
+                .locale
+                .tr(crate::i18n::message_id!("bridge-target-gone")),
+        );
+        return;
+    }
+    app.begin_bridge_split_from_layer(scene, request.layer_id);
+}
+
 /// Route one layer request to its executor; a busy bridge split refuses all but
 /// `EditMesh` and a busy sculpt refuses selection, hole, normal and repair edits.
 pub(super) fn apply_layer_context_action_with_status(
@@ -91,7 +111,7 @@ pub(super) fn apply_layer_context_action_with_status(
     }
 
     if request.action == LayerContextAction::BridgeSplit {
-        app.begin_bridge_split_from_layer(scene, request.layer_id);
+        begin_bridge_split_with_status(app, scene, paths, &request);
         return LayerContextApply::default();
     }
 
@@ -142,9 +162,12 @@ pub(super) fn apply_layer_context_action_with_status(
         return layer_actions::apply_layer_context_action(scene, request);
     }
 
-    let Some((_, removed_label)) = resolve_layer(scene, paths, &request, &app.ui.locale) else {
+    let Some((entry, removed_label)) = resolve_layer(scene, paths, &request, &app.ui.locale) else {
         return LayerContextApply::default();
     };
+    if app.park_removal_of_unsaved_layer(entry.id()) {
+        return LayerContextApply::default();
+    }
     let apply = layer_actions::apply_layer_context_action(scene, request);
     if apply.scene_changed {
         app.scene_ui.status_message = Some(app.ui.locale.tr_with(

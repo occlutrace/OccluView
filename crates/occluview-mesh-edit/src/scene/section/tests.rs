@@ -8,9 +8,16 @@ use super::*;
 fn repeated_section_segments_contract_regression() {
     let pos = [[-1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [1.0, -1.0, 0.0]];
     let plane = SectionPlane::new(Vec3::X, 0.0).unwrap();
-    let once = plane_section(&pos, &[0, 1, 2], plane);
+    let outline = |indices: &[u32]| {
+        let lines = plane_section(&pos, indices, plane).polylines;
+        lines
+            .into_iter()
+            .map(|line| (line.points, line.closed))
+            .collect::<Vec<_>>()
+    };
+    let once = outline(&[0, 1, 2]);
     for indices in [[0, 1, 2, 0, 1, 2], [0, 1, 2, 2, 1, 0], [2, 1, 0, 0, 1, 2]] {
-        let repeated = plane_section(&pos, &indices, plane);
+        let repeated = outline(&indices);
         assert_eq!(repeated, once, "duplicate faces cannot close an open line");
     }
 }

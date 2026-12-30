@@ -242,12 +242,65 @@ fn a_stream_that_failed_to_load_is_staged_for_the_next_attempt() {
     assert!(source.initialize_stream(7_u8).is_none());
 
     let (stream, _, token) = source.take_pending_stream().expect("staged stream");
-    let failed: Result<(), &str> = source.keep_unless_loaded(stream, token, Err("no adapter"));
+    let (failed, released) =
+        source.keep_unless_loaded::<(), &str>(stream, token, Err("no adapter"));
     assert_eq!(failed, Err("no adapter"));
+    assert_eq!(released, None);
     let (stream, _, token) = source.take_pending_stream().expect("staged again");
     assert_eq!(stream, 7);
 
-    let loaded: Result<(), &str> = source.keep_unless_loaded(stream, token, Ok(()));
+    let (loaded, released) = source.keep_unless_loaded::<(), &str>(stream, token, Ok(()));
     assert_eq!(loaded, Ok(()));
+    assert_eq!(released, Some(7));
     assert!(source.take_pending_stream().is_none());
+}
+
+#[test]
+fn a_consumed_stream_is_handed_back_for_release_outside_the_borrow() {
+    let (source, reentered) = reentrant_source();
+    let stream = reentrant_stream(&source, &reentered);
+    assert!(source.borrow_mut().initialize_stream(stream).is_none());
+    let (stream, _, token) = source
+        .borrow_mut()
+        .take_pending_stream()
+        .expect("staged stream");
+
+    let (loaded, released) =
+        source
+            .borrow_mut()
+            .keep_unless_loaded::<(), &str>(stream, token, Ok(()));
+    assert_eq!(loaded, Ok(()));
+    assert!(!reentered.get(), "nothing is released under the borrow");
+    drop(released);
+
+    assert!(
+        reentered.get(),
+        "the consumed stream must be released after the handler RefCell borrow ends"
+    );
+}
+
+#[test]
+fn a_stale_restore_hands_the_stream_back_for_release_outside_the_borrow() {
+    let (source, reentered) = reentrant_source();
+    let stream = reentrant_stream(&source, &reentered);
+    assert!(source.borrow_mut().initialize_stream(stream).is_none());
+    let (stream, _, token) = source
+        .borrow_mut()
+        .take_pending_stream()
+        .expect("staged stream");
+    assert!(
+        source
+            .borrow_mut()
+            .initialize_path(PathBuf::from("scan/model.obj"), Some("obj".to_string()))
+            .is_none()
+    );
+
+    let released = source.borrow_mut().restore_pending_stream(stream, token);
+    assert!(!reentered.get(), "nothing is released under the borrow");
+    drop(released);
+
+    assert!(
+        reentered.get(),
+        "a stale stream must be released after the handler RefCell borrow ends"
+    );
 }

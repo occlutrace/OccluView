@@ -153,8 +153,8 @@ pub(super) fn sculpt_face_normal(
     if !normal.is_finite() || normal.length_squared() <= f32::EPSILON {
         return None;
     }
-    let toward_camera = (camera.eye() - hit.point).normalize_or_zero();
-    if toward_camera.length_squared() > f32::EPSILON && normal.dot(toward_camera) < 0.0 {
+    // Orthographic rays are parallel, so facing follows the view axis and not the eye point.
+    if normal.dot(camera.view_direction()) > 0.0 {
         Some(-normal)
     } else {
         Some(normal)

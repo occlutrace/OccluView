@@ -13,10 +13,12 @@ fn normal_is_usable(normal: [f32; 3]) -> bool {
     n.is_finite() && n.length_squared() > f32::EPSILON
 }
 
-/// A sum of area-weighted face normals scales with the square of the file unit, so only a sum
-/// that vanished is unusable.
-fn smooth_normal_is_usable(normal: Vec3) -> bool {
-    normal.is_finite() && normal.length_squared() > f32::MIN_POSITIVE
+/// Unit vector along a sum of area-weighted face normals, which scales with the square of the
+/// file unit: it is divided by its largest component first, so no length squared overflows or
+/// vanishes. `None` for a zero or non-finite sum.
+pub(super) fn unit_of_sum(sum: Vec3) -> Option<Vec3> {
+    let largest = sum.abs().max_element();
+    (sum.is_finite() && largest > 0.0).then(|| (sum / largest).normalize())
 }
 
 pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
@@ -49,10 +51,9 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32], mm
             let mut disagree = 0usize;
             let mut total = 0usize;
             for (vertex, s) in vertices.iter().zip(&smooth) {
-                if smooth_normal_is_usable(*s) {
+                if let Some(b) = unit_of_sum(*s) {
                     let a = Vec3::from_array(vertex.normal).normalize_or_zero();
-                    let b = s.normalize_or_zero();
-                    if a.length_squared() > f32::EPSILON && b.length_squared() > f32::EPSILON {
+                    if a.length_squared() > f32::EPSILON {
                         total += 1;
                         if a.dot(b) < 0.85 {
                             disagree += 1;
@@ -62,8 +63,8 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32], mm
             }
             if total > 0 && disagree * 4 > total {
                 for (vertex, s) in vertices.iter_mut().zip(smooth) {
-                    if smooth_normal_is_usable(s) {
-                        vertex.normal = s.normalize().to_array();
+                    if let Some(unit) = unit_of_sum(s) {
+                        vertex.normal = unit.to_array();
                     }
                 }
             }
@@ -75,11 +76,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32], mm
     let normals = smooth_normals(vertices, indices);
     for (vertex, normal) in vertices.iter_mut().zip(normals) {
         if !normal_is_usable(vertex.normal) {
-            vertex.normal = if smooth_normal_is_usable(normal) {
-                normal.normalize().to_array()
-            } else {
-                Vec3::Z.to_array()
-            };
+            vertex.normal = unit_of_sum(normal).unwrap_or(Vec3::Z).to_array();
         }
     }
     smooth_duplicate_position_normals(vertices, mm_per_unit);
@@ -88,11 +85,7 @@ pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32], mm
 fn write_smoothed_normals(vertices: &mut [Vertex], indices: &[u32]) {
     let normals = smooth_normals(vertices, indices);
     for (vertex, normal) in vertices.iter_mut().zip(normals) {
-        vertex.normal = if smooth_normal_is_usable(normal) {
-            normal.normalize().to_array()
-        } else {
-            Vec3::Z.to_array()
-        };
+        vertex.normal = unit_of_sum(normal).unwrap_or(Vec3::Z).to_array();
     }
 }
 
@@ -104,16 +97,15 @@ fn smooth_normals(vertices: &[Vertex], indices: &[u32]) -> Vec<Vec3> {
     })
 }
 
-pub(super) fn smooth_duplicate_position_normals(vertices: &mut [Vertex], mm_per_unit: f32) {
-    if vertices.is_empty() {
-        return;
-    }
+/// Sorted keys handled per pass, which bounds the scratch memory of the averaging.
+const JOIN_BATCH: usize = 1 << 20;
 
-    if u32::try_from(vertices.len()).is_err() {
+pub(super) fn smooth_duplicate_position_normals(vertices: &mut [Vertex], mm_per_unit: f32) {
+    if vertices.is_empty() || u32::try_from(vertices.len()).is_err() {
         return;
     }
     let mut keyed: Vec<([i32; 3], u32)> = vertices
-        .iter()
+        .par_iter()
         .enumerate()
         .map(|(index, vertex)| {
             let position_mm = Vec3::from_array(vertex.position) * mm_per_unit;
@@ -126,70 +118,71 @@ pub(super) fn smooth_duplicate_position_normals(vertices: &mut [Vertex], mm_per_
         .collect();
     keyed.par_sort_unstable();
 
-    let mut source_normals: Vec<Vec3> = vertices
-        .iter()
-        .map(|vertex| {
-            let normal = Vec3::from_array(vertex.normal);
-            if normal.is_finite() && normal.length_squared() > f32::EPSILON {
-                normal.normalize()
-            } else {
-                Vec3::ZERO
+    vertices.par_iter_mut().for_each(|vertex| {
+        let normal = Vec3::from_array(vertex.normal);
+        if normal.is_finite() && normal.length_squared() > f32::EPSILON {
+            let unit = normal.normalize();
+            if unit.is_finite() && unit != Vec3::ZERO {
+                vertex.normal = unit.to_array();
             }
-        })
-        .collect();
-
-    let mut runs: Vec<(usize, usize)> = Vec::new();
-    let mut run_start = 0usize;
-    for i in 1..=keyed.len() {
-        if i == keyed.len() || keyed[i].0 != keyed[run_start].0 {
-            if i - run_start > 1 {
-                runs.push((run_start, i));
-            }
-            run_start = i;
         }
-    }
-
-    let duplicated: usize = runs.iter().map(|&(start, end)| end - start).sum();
-    let mut slots: Vec<Vec3> = vec![Vec3::ZERO; duplicated];
-    let mut run_slices: Vec<(usize, &mut [Vec3])> = Vec::with_capacity(runs.len());
-    {
-        let mut rest: &mut [Vec3] = &mut slots;
-        for &(start, end) in &runs {
-            let (piece, tail) = rest.split_at_mut(end - start);
-            run_slices.push((start, piece));
-            rest = tail;
-        }
-    }
-
-    run_slices.into_par_iter().for_each(|(start, out)| {
-        let end = start + out.len();
-        average_duplicate_run(&keyed[start..end], &source_normals, out);
     });
+    average_shared_positions(vertices, &keyed, JOIN_BATCH);
+}
 
-    let mut written = 0usize;
-    for &(start, end) in &runs {
-        for (slot, &(_, index)) in slots[written..written + (end - start)]
-            .iter()
-            .zip(&keyed[start..end])
-        {
-            if slot.length_squared() > f32::EPSILON {
-                source_normals[index as usize] = *slot;
+type SharedRun<'a> = (&'a [([i32; 3], u32)], &'a mut [Vec3]);
+
+/// Average the unit normals of each run of equal keys, a batch of whole runs at a time.
+fn average_shared_positions(vertices: &mut [Vertex], keyed: &[([i32; 3], u32)], batch: usize) {
+    let mut slots: Vec<Vec3> = Vec::new();
+    let mut rest = keyed;
+    while !rest.is_empty() {
+        let mut end = batch.min(rest.len());
+        while end < rest.len() && rest[end].0 == rest[end - 1].0 {
+            end += 1;
+        }
+        let (now, later) = rest.split_at(end);
+        rest = later;
+
+        slots.clear();
+        slots.resize(now.len(), Vec3::ZERO);
+        let mut runs: Vec<SharedRun<'_>> = Vec::new();
+        let mut free: &mut [Vec3] = &mut slots;
+        for members in now.chunk_by(|a, b| a.0 == b.0) {
+            let (out, tail) = std::mem::take(&mut free).split_at_mut(members.len());
+            free = tail;
+            if members.len() > 1 {
+                runs.push((members, out));
             }
         }
-        written += end - start;
-    }
 
-    for (vertex, normal) in vertices.iter_mut().zip(source_normals) {
-        if smooth_normal_is_usable(normal) {
-            vertex.normal = normal.to_array();
+        let source = &*vertices;
+        runs.into_par_iter()
+            .for_each(|(members, out)| average_duplicate_run(members, source, out));
+
+        for (slot, &(_, index)) in slots.iter().zip(now) {
+            if slot.length_squared() > f32::EPSILON {
+                vertices[index as usize].normal = slot.to_array();
+            }
         }
     }
 }
 
-fn average_duplicate_run(members: &[([i32; 3], u32)], source_normals: &[Vec3], out: &mut [Vec3]) {
+/// What a corner adds to the average at its position: nothing when its length cannot be squared.
+pub(super) fn averaging_source(normal: [f32; 3]) -> Vec3 {
+    let normal = Vec3::from_array(normal);
+    let length_squared = normal.length_squared();
+    if length_squared.is_finite() && length_squared > f32::EPSILON {
+        normal
+    } else {
+        Vec3::ZERO
+    }
+}
+
+fn average_duplicate_run(members: &[([i32; 3], u32)], vertices: &[Vertex], out: &mut [Vec3]) {
     average_duplicate_normal_group(
         members.len(),
-        |slot| source_normals[members[slot].1 as usize],
+        |slot| averaging_source(vertices[members[slot].1 as usize].normal),
         out,
     );
 }

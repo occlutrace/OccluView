@@ -3,6 +3,8 @@
 use std::any::Any;
 use std::collections::HashSet;
 
+use occluview_core::SceneMeshId;
+
 use super::journal::{EntryOwner, HistoryEntry, PendingReservation};
 use super::{
     HistoryCommandId, HistoryDirection, HistoryPayload, HistorySnapshot, HistoryStepInfo,
@@ -26,16 +28,13 @@ impl WorkspaceHistory {
             return None;
         }
         let owner = scope.map_or(EntryOwner::Standalone, EntryOwner::Scene);
-        let id = self.reserve_pending(
-            PendingReservation {
-                participants: scope.into_iter().collect(),
-                owner,
-                kind,
-                payload,
-                bytes,
-            },
-            Vec::new(),
-        )?;
+        let id = self.reserve_pending(PendingReservation {
+            participants: scope.into_iter().collect(),
+            owner,
+            kind,
+            payload,
+            bytes,
+        })?;
         Some(id)
     }
 
@@ -165,6 +164,42 @@ impl WorkspaceHistory {
         }
         self.trim_to_budget_keep(Some(id));
         Some(restored)
+    }
+
+    /// Drop `scope`'s committed and pending edit steps of layers `live` rejects.
+    pub(crate) fn clear_missing_layers(
+        &mut self,
+        scope: Option<SceneKey>,
+        live: impl Fn(SceneMeshId) -> bool,
+    ) {
+        let gone = |kind: HistoryStepKind| match kind {
+            HistoryStepKind::LayerEdit { layer_id } | HistoryStepKind::SceneEdit { layer_id } => {
+                !live(layer_id)
+            }
+            HistoryStepKind::Transfer => false,
+        };
+        let ids = self
+            .entries
+            .iter()
+            .filter_map(|(id, entry)| {
+                (belongs_to_scope(scope, entry.owner, &entry.participants) && gone(entry.kind))
+                    .then_some(*id)
+            })
+            .collect::<HashSet<_>>();
+        let pending_ids = self
+            .pending
+            .iter()
+            .filter_map(|(id, pending)| {
+                (belongs_to_scope(scope, pending.owner, &pending.participants)
+                    && gone(pending.kind))
+                .then_some(*id)
+            })
+            .collect::<Vec<_>>();
+        self.remove_commands_with_linked_prefixes(ids);
+        for id in pending_ids {
+            self.discard_pending(id);
+        }
+        self.trim_to_budget();
     }
 
     /// Remove every entry, pending command, and timeline that belong to `scope`; `None`

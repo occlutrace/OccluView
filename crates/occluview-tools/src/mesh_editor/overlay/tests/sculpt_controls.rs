@@ -10,8 +10,8 @@ fn sculpt_buttons_emit_their_actions_on_pointer_clicks() {
         ..Default::default()
     };
     for (label, kind) in [
-        ("Add / Remove  [1]", SculptToolKind::AddRemove),
-        ("Smooth  [2]", SculptToolKind::Smooth),
+        ("Add / Remove", SculptToolKind::AddRemove),
+        ("Smooth", SculptToolKind::Smooth),
     ] {
         assert_eq!(
             click_panel_control(&state, label),
@@ -106,7 +106,7 @@ fn sculpt_panel_rendering_preserves_normalized_brush_size() {
 #[test]
 fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
     for pending in [false, true] {
-        for label in ["size", "force"] {
+        for label in ["Size", "Force"] {
             let ctx = egui::Context::default();
             ctx.enable_accesskit();
             let state = MeshEditorPanelState {
@@ -138,11 +138,11 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
             }
             assert_eq!(
                 sculpt_radius_share(&ctx, SceneKey::INITIAL) != size_before,
-                !pending && label == "size"
+                !pending && label == "Size"
             );
             assert_eq!(
                 sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove) != force_before,
-                !pending && label == "force"
+                !pending && label == "Force"
             );
         }
     }

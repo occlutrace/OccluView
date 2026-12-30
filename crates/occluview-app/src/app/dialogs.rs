@@ -9,14 +9,13 @@ use super::state_ui::AppErrorAction;
 use super::{OPEN_DIALOG_EXTENSIONS, SceneContext};
 use crate::ui::chrome::load_app_logo_color_image;
 use crate::ui::icons::AppIcon;
+use crate::ui::modal_surface::{DialogSpec, show_dialog};
 use crate::ui::theme;
 
 /// Preferred error dialog width in points.
 const ERROR_DIALOG_WIDTH: f32 = 540.0;
 /// Preferred error dialog height in points.
 const ERROR_DIALOG_HEIGHT: f32 = 340.0;
-/// Font size of the error summary in points.
-const ERROR_SUMMARY_FONT_SIZE: f32 = 13.5;
 /// Vertical space reserved for the error details scroll area in points.
 const ERROR_DETAILS_HEIGHT_RESERVE: f32 = 240.0;
 /// Minimum height of the error details scroll area in points.
@@ -99,7 +98,7 @@ impl SceneContext<'_> {
         }
     }
 
-    fn refuse_busy_guard_action(&mut self) -> bool {
+    pub(super) fn refuse_busy_guard_action(&mut self) -> bool {
         if self.document.edit_mode.is_busy() || self.sculpt_has_live_work() {
             self.scene_ui.status_message = Some(
                 self.ui
@@ -159,17 +158,20 @@ impl SceneContext<'_> {
         let mut retry = false;
         let close_label = self.ui.locale.tr(crate::i18n::message_id!("error-close"));
         let details_label = self.ui.locale.tr(crate::i18n::message_id!("error-details"));
-        let modal = crate::ui::modal_surface::show_information_modal(
+        let modal = show_dialog(
             ctx,
             egui::Id::new("occluview-error-dialog"),
             egui::vec2(ERROR_DIALOG_WIDTH, ERROR_DIALOG_HEIGHT),
-            &close_label,
+            DialogSpec {
+                title: &error.title,
+                icon: Some(AppIcon::Error),
+                close_label: &close_label,
+            },
             |ui| {
-                theme::dialog_header(ui, &error.title, AppIcon::Error);
                 show_error_summary(ui, ctx, &error.summary);
                 show_error_details(ui, ctx, &error.details, &details_label);
                 let (footer_close, footer_retry) =
-                    show_error_footer(ui, ctx, &error, &self.ui.locale, &close_label);
+                    show_error_footer(ui, &error, &self.ui.locale, &close_label);
                 close_clicked = footer_close;
                 retry = footer_retry;
             },
@@ -211,7 +213,7 @@ fn show_error_summary(ui: &mut egui::Ui, ctx: &egui::Context, summary: &str) {
         egui::Label::new(
             egui::RichText::new(summary)
                 .strong()
-                .size(ERROR_SUMMARY_FONT_SIZE)
+                .size(theme::metrics::WINDOW_TEXT_PX)
                 .color(theme::ThemeTokens::from_context(ctx).text()),
         )
         .wrap(),
@@ -224,7 +226,6 @@ fn show_error_details(
     details_text: &str,
     details_label: &str,
 ) {
-    ui.add_space(theme::metrics::SPACE_M);
     let mut details = details_text.to_owned();
     egui::ScrollArea::vertical()
         .id_salt("error-details")
@@ -245,39 +246,42 @@ fn show_error_details(
 
 fn show_error_footer(
     ui: &mut egui::Ui,
-    ctx: &egui::Context,
     error: &crate::app::state_ui::AppErrorDialog,
     locale: &crate::i18n::LocaleManager,
     close_label: &str,
 ) -> (bool, bool) {
     let mut close_clicked = false;
     let mut retry_clicked = false;
-    ui.add_space(theme::metrics::SPACE_M);
-    ui.separator();
-    ui.add_space(theme::metrics::SPACE_XS);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui
-            .add(theme::primary_button(
-                theme::ThemeTokens::from_context(ctx),
-                close_label,
-            ))
+    let available = ui.available_width().max(1.0);
+    ui.allocate_ui_with_layout(
+        egui::vec2(available, theme::metrics::WINDOW_CONTROL_HEIGHT_PX),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            if theme::quiet_button(
+                ui,
+                &locale.tr(crate::i18n::message_id!("error-copy-details")),
+                true,
+            )
             .clicked()
-        {
-            close_clicked = true;
-        }
-        if error.action == AppErrorAction::RetryGraphics
-            && ui
-                .button(locale.tr(crate::i18n::message_id!("error-retry-graphics")))
+            {
+                ui.ctx().copy_text(error.details.clone());
+            }
+            if error.action == AppErrorAction::RetryGraphics
+                && theme::quiet_button(
+                    ui,
+                    &locale.tr(crate::i18n::message_id!("error-retry-graphics")),
+                    true,
+                )
                 .clicked()
-        {
-            retry_clicked = true;
-        }
-        if ui
-            .button(locale.tr(crate::i18n::message_id!("error-copy-details")))
-            .clicked()
-        {
-            ui.ctx().copy_text(error.details.clone());
-        }
-    });
+            {
+                retry_clicked = true;
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if theme::primary_action_button(ui, close_label, true).clicked() {
+                    close_clicked = true;
+                }
+            });
+        },
+    );
     (close_clicked, retry_clicked)
 }

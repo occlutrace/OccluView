@@ -20,6 +20,15 @@ struct SculptToolUniform {
     shape: u32,
     // x = invert (0..1), y = flatten (0..1).
     action: vec2<f32>,
+    // 1 = Smooth's rounded dome, 0 = the mode's body profile.
+    // `smooth` is reserved in WGSL; the Rust mirror names this field `smooth`.
+    smoothing: f32,
+    // Transverse semi-axis of the knife footprint as a share of the radius.
+    knife_cross_share: f32,
+    // Full-weight plateau share of the cylinder footprint.
+    cylinder_plateau: f32,
+    // Padding to the 112-byte uniform size; unread by the shader.
+    padding_0: u32,
 }
 
 struct ClipPlane {
@@ -48,27 +57,50 @@ struct VertexOut {
 
 @vertex
 fn vs_main(in: VertexIn) -> VertexOut {
-    var profile_radius = 1.0;
-    var cylinder = 0.0;
-    if tool.shape == 1u {
-        cylinder = 1.0;
-    } else if tool.shape == 2u {
-        profile_radius = 0.45;
-    }
     let invert = clamp(tool.action.x, 0.0, 1.0);
-    let flat = clamp(tool.action.y, 0.0, 1.0);
-    let z = in.position.z;
-    let rising = profile_radius * (1.0 - z);
-    let pressing = profile_radius * z;
-    let cone = mix(rising, pressing, invert);
-    let radius = max(0.012, mix(mix(cone, 1.0, cylinder), mix(profile_radius, 1.0, cylinder), flat));
-    let cone_slope = mix(-profile_radius, profile_radius, invert);
-    let slope = mix(mix(cone_slope, 0.0, cylinder), 0.0, flat);
+    let flatten = clamp(tool.action.y, 0.0, 1.0);
+    let smoothing = clamp(tool.smoothing, 0.0, 1.0);
+    let y = clamp(in.position.z, 0.0, 1.0);
+    let cylinder = select(f32(0.0), f32(1.0), tool.shape == 1u);
+    let cross_share = max(tool.knife_cross_share, 0.0001);
+    let plateau = clamp(tool.cylinder_plateau, 0.0, 1.0);
+    let knife_scale = select(vec2<f32>(1.0, 1.0), vec2<f32>(cross_share, 1.0), tool.shape == 2u);
+
+    // Ball cone/funnel, and the cylinder taper that flips with invert.
+    let cone_radius = mix(1.0 - y, y, invert);
+    let cone_slope = mix(-1.0, 1.0, invert);
+    let cylinder_radius = mix(1.0 - 0.35 * y, 1.0 + 0.35 * y, invert);
+    let cylinder_slope = mix(-0.35, 0.35, invert);
+    let tapered_radius = mix(cone_radius, cylinder_radius, cylinder);
+    let tapered_slope = mix(cone_slope, cylinder_slope, cylinder);
+
+    // The flat iron keeps the tip: round for ball, a plateau taper for
+    // cylinder, and the elliptical blade for knife.
+    let iron_taper = 1.0 - plateau;
+    let iron_cylinder = mix(1.0 - iron_taper * y, 1.0 + iron_taper * y, invert);
+    let iron_cylinder_slope = mix(-iron_taper, iron_taper, invert);
+    let flat_radius = mix(1.0, iron_cylinder, cylinder);
+    let flat_slope = mix(0.0, iron_cylinder_slope, cylinder);
+
+    // Smooth's dome follows the rounded falloff; the cylinder keeps its
+    // plateau as a flat top.
+    let dome = sqrt(max(0.0, 1.0 - y * y));
+    let dome_slope = -y / max(dome, 0.05);
+    let smooth_cylinder = max(dome, plateau);
+    let smooth_cylinder_slope = select(f32(0.0), dome_slope, dome >= plateau);
+    let smooth_radius = mix(dome, smooth_cylinder, cylinder);
+    let smooth_slope = mix(dome_slope, smooth_cylinder_slope, cylinder);
+
+    var radius = mix(tapered_radius, flat_radius, flatten);
+    var slope = mix(tapered_slope, flat_slope, flatten);
+    radius = mix(radius, smooth_radius, smoothing);
+    slope = mix(slope, smooth_slope, smoothing);
+    radius = max(radius, 0.012);
     let radial = normalize(in.position.xy);
-    let shaped = vec3<f32>(radial * radius, z);
+    let shaped = vec3<f32>(radial * knife_scale * radius, y);
     let width_scale = max(length(tool.model[0].xyz), 0.000001);
     let height_scale = max(length(tool.model[2].xyz), 0.000001);
-    let shaped_normal = vec3<f32>(radial, -slope);
+    let shaped_normal = vec3<f32>(radial / knife_scale, -slope);
     let world = tool.model * vec4<f32>(shaped, 1.0);
     var out: VertexOut;
     out.clip_pos = camera.projection * camera.view * world;
@@ -79,7 +111,7 @@ fn vs_main(in: VertexIn) -> VertexOut {
         width_scale * width_scale, transverse_scale * transverse_scale,
         height_scale * height_scale,
     ), 0.0)).xyz;
-    out.axial = z;
+    out.axial = y;
     return out;
 }
 

@@ -122,6 +122,15 @@ impl SceneContext<'_> {
         if self.layers_panel_rect(ctx, viewport_rect).contains(pos) {
             return false;
         }
+        if !self.axis_gizmo_is_hidden()
+            && crate::viewer::axis_gizmo::axis_gizmo_footprint_for(
+                viewport_rect,
+                self.active_section_panel_rect(viewport_rect),
+            )
+            .contains(pos)
+        {
+            return false;
+        }
         if (self.tools.contacts.is_open()
             && self
                 .scene_contact_bar_rect(ctx, viewport_rect)

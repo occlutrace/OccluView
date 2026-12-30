@@ -18,15 +18,20 @@ fn push_collapsed_slot_words(out: &mut Vec<u32>, slot: &TopoCollapsedSlot) {
     out.push(slot.at_last_origin);
 }
 
-fn push_added_vert_floats(out: &mut Vec<f32>, added: &TopoAddedVert) {
+/// A seam twin carries its component as `-1 - component`.
+fn push_added_vert_floats(out: &mut Vec<f32>, added: &TopoAddedVert, twin: bool) {
     out.extend_from_slice(&added.pos);
     out.extend_from_slice(&added.nrm);
     out.extend_from_slice(&added.ref_nrm);
     out.extend_from_slice(&added.reference);
     out.push(added.budget);
     out.push(added.area);
-    out.push(added.component as f32);
+    let component = added.component as f32;
+    out.push(if twin { -1.0 - component } else { component });
 }
+
+/// Floats per material edit: opening point and normal, before and after.
+const MATERIAL_EDIT_FLOATS: usize = 12;
 
 impl TopoJournal {
     /// Word count of both encoded streams; zero for an empty journal.
@@ -47,7 +52,7 @@ impl TopoJournal {
         };
         let u32_words =
             11 + rewired + added_tris + origins + collapsed + retired + events + material;
-        let f32_words = self.added_verts.len() * 15 + self.material.len() * 6;
+        let f32_words = self.added_verts.len() * 15 + self.material.len() * MATERIAL_EDIT_FLOATS;
         u32_words + f32_words
     }
 
@@ -97,15 +102,19 @@ impl TopoJournal {
         out
     }
 
-    /// 15 floats per appended vertex, then 6 per material edit.
+    /// 15 floats per appended vertex, then 12 per material edit.
     pub fn encode_f32(&self) -> Vec<f32> {
-        let mut out = Vec::with_capacity(self.added_verts.len() * 15 + self.material.len() * 6);
-        for added in &self.added_verts {
-            push_added_vert_floats(&mut out, added);
+        let mut out = Vec::with_capacity(
+            self.added_verts.len() * 15 + self.material.len() * MATERIAL_EDIT_FLOATS,
+        );
+        for (index, added) in self.added_verts.iter().enumerate() {
+            push_added_vert_floats(&mut out, added, self.is_seam_twin(index));
         }
         for edit in &self.material {
             out.extend_from_slice(&edit.before);
             out.extend_from_slice(&edit.after);
+            out.extend_from_slice(&edit.normal_before);
+            out.extend_from_slice(&edit.normal_after);
         }
         out
     }
@@ -181,8 +190,8 @@ impl TopoJournal {
     pub(crate) fn encode_slice_f32(&self, mark: &TopoSliceMark) -> Vec<f32> {
         let start = mark.added_verts.min(self.added_verts.len());
         let mut out = Vec::with_capacity((self.added_verts.len() - start) * 15);
-        for added in &self.added_verts[start..] {
-            push_added_vert_floats(&mut out, added);
+        for (index, added) in self.added_verts.iter().enumerate().skip(start) {
+            push_added_vert_floats(&mut out, added, self.is_seam_twin(index));
         }
         out
     }
@@ -210,10 +219,11 @@ impl TopoJournal {
         decode_collapsed(&mut cursor, &mut journal)?;
         let n_collapsed = journal.collapsed.len();
         let n_retired = decode_retired(&mut cursor, &mut journal)?;
-        decode_events(&mut cursor, &header, n_collapsed, n_retired, &mut journal)?;
+        decode_events(&mut cursor, &mut journal)?;
         let material_vertices = decode_material_vertices(&mut cursor)?;
         if !cursor.is_exhausted()
-            || floats.len() != header.n_added_verts * 15 + material_vertices.len() * 6
+            || floats.len()
+                != header.n_added_verts * 15 + material_vertices.len() * MATERIAL_EDIT_FLOATS
         {
             return None;
         }
@@ -230,7 +240,6 @@ struct DecodeHeader {
     base_tris: usize,
     base_groups: u32,
     end_vertices: u32,
-    end_groups: u32,
     n_rewired: usize,
     reserved_word: usize,
     n_added_verts: usize,
@@ -248,7 +257,7 @@ impl DecodeHeader {
         }
         let (base_verts, base_tris, base_groups) = (words[0] as usize, words[1] as usize, words[2]);
         let end_vertices = words[0].checked_add(words[5])?;
-        let end_groups = base_groups.checked_add(words[5])?;
+        base_groups.checked_add(words[5])?;
         let (n_rewired, reserved_word, n_added_verts, n_added_tris) = (
             words[3] as usize,
             words[4] as usize,
@@ -257,12 +266,17 @@ impl DecodeHeader {
         );
         let (base_live_tris, live_tris) = (words[7] as usize, words[8]);
         let (base_revision, next_revision) = (words[9], words[10]);
+        // Faces are dense: a stroke opens on `base_tris` live ones and appends the rest.
+        if base_live_tris != base_tris
+            || live_tris as usize > base_tris.checked_add(n_added_tris)?
+        {
+            return None;
+        }
         Some(Self {
             base_verts,
             base_tris,
             base_groups,
             end_vertices,
-            end_groups,
             n_rewired,
             reserved_word,
             n_added_verts,
@@ -354,7 +368,8 @@ fn decode_collapsed(cursor: &mut WordCursor<'_>, journal: &mut TopoJournal) -> O
     let n_collapsed = cursor.take(1)?[0] as usize;
     for _ in 0..n_collapsed {
         let head = cursor.take(10)?;
-        if head[0] > head[1] {
+        // One slot holds one face, so both of its descriptions agree.
+        if head[0] > head[1] || (head[0] == head[1] && head[2..5] != head[6..9]) {
             return None;
         }
         journal.collapsed.push(TopoCollapsedSlot {
@@ -375,26 +390,11 @@ fn decode_retired(cursor: &mut WordCursor<'_>, journal: &mut TopoJournal) -> Opt
     Some(n_retired)
 }
 
-fn decode_events(
-    cursor: &mut WordCursor<'_>,
-    header: &DecodeHeader,
-    n_collapsed: usize,
-    n_retired: usize,
-    journal: &mut TopoJournal,
-) -> Option<()> {
-    if cursor.position < cursor.words.len() {
-        let n_events = cursor.take(1)?[0] as usize;
-        for _ in 0..n_events {
-            let head = cursor.take(2)?;
-            journal.events.push(TopoEvent::decode(head[0], head[1])?);
-        }
-    } else if header.n_rewired > 0
-        || header.n_added_verts > 0
-        || header.n_added_tris > 0
-        || n_collapsed > 0
-        || n_retired > 0
-    {
-        return None;
+fn decode_events(cursor: &mut WordCursor<'_>, journal: &mut TopoJournal) -> Option<()> {
+    let n_events = cursor.take(1)?[0] as usize;
+    for _ in 0..n_events {
+        let head = cursor.take(2)?;
+        journal.events.push(TopoEvent::decode(head[0], head[1])?);
     }
     Some(())
 }
@@ -441,25 +441,34 @@ fn decode_added_verts(
     header: &DecodeHeader,
     journal: &mut TopoJournal,
 ) -> Option<()> {
+    let mut groups = header.base_groups;
     for index in 0..header.n_added_verts {
         let base = index * 15;
         let field = |offset: usize| floats[base + offset];
+        let stored = field(14);
+        let twin = stored < 0.0;
+        let component = if twin { -1.0 - stored } else { stored };
+        if !(0.0..16_777_216.0).contains(&component) || component.fract() != 0.0 {
+            return None;
+        }
+        // A twin joins the group its predecessor opened.
+        if twin {
+            if groups == header.base_groups {
+                return None;
+            }
+        } else {
+            groups += 1;
+        }
         journal.added_verts.push(TopoAddedVert {
             vertex: (header.base_verts + index) as u32,
-            group: header.base_groups + index as u32,
+            group: groups - 1,
             pos: [field(0), field(1), field(2)],
             nrm: [field(3), field(4), field(5)],
             ref_nrm: [field(6), field(7), field(8)],
             reference: [field(9), field(10), field(11)],
             budget: field(12),
             area: field(13),
-            component: {
-                let c = field(14);
-                if !c.is_finite() || !(0.0..16_777_216.0).contains(&c) || c.fract() != 0.0 {
-                    return None;
-                }
-                c as u32
-            },
+            component: component as u32,
         });
     }
     Some(())
@@ -473,7 +482,8 @@ fn decode_material(
 ) -> Option<()> {
     let material_floats = &floats[header.n_added_verts * 15..];
     for (index, &vertex) in material_vertices.iter().enumerate() {
-        let value = &material_floats[index * 6..index * 6 + 6];
+        let start = index * MATERIAL_EDIT_FLOATS;
+        let value = &material_floats[start..start + MATERIAL_EDIT_FLOATS];
         if value.iter().any(|component| !component.is_finite()) {
             return None;
         }
@@ -481,6 +491,8 @@ fn decode_material(
             vertex,
             before: [value[0], value[1], value[2]],
             after: [value[3], value[4], value[5]],
+            normal_before: [value[6], value[7], value[8]],
+            normal_after: [value[9], value[10], value[11]],
         });
     }
     Some(())
@@ -493,6 +505,7 @@ fn validate_journal_ranges(
 ) -> Option<()> {
     let corner_in_range =
         |corners: &[u32; 3]| corners.iter().all(|&vertex| vertex < header.end_vertices);
+    let end_groups = journal.end_groups()?;
     let max_tris = header.base_tris.checked_add(header.n_added_tris)?;
     if !journal.added_tris.iter().all(&corner_in_range)
         || !journal.rewired.iter().all(|rewire| {
@@ -506,10 +519,7 @@ fn validate_journal_ranges(
                 && (slot.removed as usize) < max_tris
                 && (slot.last as usize) < max_tris
         })
-        || journal
-            .retired
-            .iter()
-            .any(|&group| group >= header.end_groups)
+        || journal.retired.iter().any(|&group| group >= end_groups)
         || material_vertices
             .iter()
             .any(|&vertex| vertex >= header.end_vertices)

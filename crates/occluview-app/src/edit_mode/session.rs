@@ -35,7 +35,6 @@ impl EditModeController {
             let Some(checkpoint) = checkpoint else {
                 self.session_start_failure =
                     Some(EditSessionStartFailure::HistoryCapacityUnavailable);
-                self.selections.clear_all();
                 self.active_layer_id = None;
                 self.session_layer_id = None;
                 self.state.reset_inactive();
@@ -73,6 +72,11 @@ impl EditModeController {
         }
         self.last_snapshot_stored = false;
         baseline
+    }
+
+    /// Bytes the shared workspace history holds.
+    pub(crate) fn history_bytes(&self) -> usize {
+        self.history.borrow().used_bytes()
     }
 
     pub(crate) fn is_dirty(&self) -> bool {

@@ -153,3 +153,24 @@ fn coverage_shares_are_capped_even_when_probe_area_overestimates() {
         "shares cannot exceed one"
     );
 }
+
+#[test]
+fn combine_readings_marks_empty_support_missing() {
+    let flat = sheet(10.0, |_, _| 0.0);
+    let away = Rigid::new(glam::DQuat::IDENTITY, DVec3::new(0.0, 0.0, 0.8));
+    let forward = read_pose(&probes(&flat), &|_| true, &flat, away, SAME);
+    let backward = read_pose(&probes(&flat), &|_| false, &flat, away, SAME);
+    let evidence = combine_readings(&forward, &backward, [flat.area(), flat.area()]);
+    assert_eq!(
+        evidence.orientation_fraction,
+        Metric::Missing(MissingReason::NoSupport)
+    );
+    assert_eq!(
+        evidence.inlier_ratio,
+        Metric::Missing(MissingReason::NoSupport)
+    );
+    assert_eq!(
+        evidence.reciprocal_fraction,
+        Metric::Missing(MissingReason::NoSupport)
+    );
+}

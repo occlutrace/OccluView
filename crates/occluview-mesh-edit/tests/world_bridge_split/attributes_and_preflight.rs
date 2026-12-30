@@ -64,8 +64,8 @@ fn explicit_texture_is_preserved_even_when_every_uv_is_zero() {
 #[test]
 fn prepared_source_is_reusable_for_a_second_placement() {
     let source = Arc::new(textured_cube());
-    let prepared =
-        prepare_bridge_split_source(Arc::clone(&source)).expect("prepared bridge source");
+    let prepared = prepare_bridge_split_source(Arc::clone(&source), Affine3A::IDENTITY)
+        .expect("prepared bridge source");
     let first = bridge_split_prepared_mesh_in_world(
         &prepared,
         Affine3A::IDENTITY,

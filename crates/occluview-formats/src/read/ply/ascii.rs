@@ -3,7 +3,7 @@
 #![expect(
     clippy::cast_sign_loss,
     clippy::cast_possible_truncation,
-    reason = "colors clamp to 0..=255 before narrowing and list counts are range-checked"
+    reason = "list counts and indices are range-checked before narrowing"
 )]
 
 use glam::Vec3;
@@ -11,7 +11,7 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 use super::Faces;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
-use super::plan::FieldPlan;
+use super::plan::{FieldPlan, WideColors};
 use crate::error::FormatError;
 
 /// Read an ASCII PLY using the requested vertex shading mode.
@@ -92,9 +92,12 @@ fn read_vertices<'a, I>(
     data_len: usize,
 ) -> Result<(), FormatError>
 where
-    I: Iterator<Item = &'a str>,
+    I: Iterator<Item = &'a str> + Clone,
 {
-    let plan = FieldPlan::checked_vertex_plan(element, "PLY (ascii)")?;
+    let mut plan = FieldPlan::checked_vertex_plan(element, "PLY (ascii)")?;
+    if let Some(open) = WideColors::open_in(&plan) {
+        wide_colors(tokens.clone(), &plan, element.count, open, data_len)?.apply(&mut plan);
+    }
     let has_uvs = super::plan::has_texture_coordinates(&plan);
     if has_uvs {
         builder.mark_texture_coordinates();
@@ -133,6 +136,40 @@ where
     Ok(())
 }
 
+/// Which color ranges the values of the vertex rows show to be wide, stopping once all `open` are.
+fn wide_colors<'a>(
+    mut tokens: impl Iterator<Item = &'a str>,
+    plan: &[(FieldPlan, ScalarType)],
+    rows: usize,
+    open: WideColors,
+    data_len: usize,
+) -> Result<WideColors, FormatError> {
+    let mut seen = WideColors::default();
+    for _ in 0..rows {
+        for (route, ty) in plan {
+            if let FieldPlan::List(count_ty) = route {
+                for _ in 0..read_count_token(&mut tokens, *count_ty, data_len)? {
+                    tokens.next().ok_or_else(|| truncated(data_len))?;
+                }
+                continue;
+            }
+            let tok = tokens.next().ok_or_else(|| truncated(data_len))?;
+            // A token that does not parse is refused when the rows are read.
+            if matches!(ty, ScalarType::Float | ScalarType::Double) {
+                if let Ok(value) = tok.parse() {
+                    seen.see_float(*route, value);
+                }
+            } else if let Ok(value) = tok.parse() {
+                seen.see_integer(*route, *ty, value);
+            }
+        }
+        if seen == open {
+            break;
+        }
+    }
+    Ok(seen)
+}
+
 struct VertexFields {
     position: [f32; 3],
     normal: [f32; 3],
@@ -166,12 +203,8 @@ fn read_faces<'a, I>(
 where
     I: Iterator<Item = &'a str>,
 {
-    // Read `vertex_indices` by name; every list must be consumed or rows misalign.
-    let Some(indices_prop_idx) = element
-        .properties
-        .iter()
-        .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
-    else {
+    // The corner list is found by name; every list must be consumed or rows misalign.
+    let Some(indices_prop_idx) = super::plan::face_corner_list(element) else {
         if element.properties.is_empty() && element.count > 0 {
             return Err(FormatError::Malformed {
                 format: "PLY (ascii)",
@@ -301,12 +334,18 @@ where
     if !matches!(ty, ScalarType::Float | ScalarType::Double) {
         return parse_index(tok);
     }
-    let value: f32 = tok.parse().map_err(|_| FormatError::Malformed {
+    // A double holds every u32 exactly; a float is rounded as the file declares it.
+    let value = if matches!(ty, ScalarType::Double) {
+        tok.parse::<f64>().ok()
+    } else {
+        tok.parse::<f32>().ok().map(f64::from)
+    }
+    .ok_or_else(|| FormatError::Malformed {
         format: "PLY (ascii)",
         offset: 0,
         reason: format!("bad {what}"),
     })?;
-    if value >= 0.0 && f64::from(value) <= f64::from(u32::MAX) && value.fract() == 0.0 {
+    if value >= 0.0 && value <= f64::from(u32::MAX) && value.fract() == 0.0 {
         Ok(value as u32)
     } else {
         Err(FormatError::Malformed {
@@ -338,17 +377,28 @@ where
             reason: "cannot skip unknown list element".to_string(),
         });
     }
-    let tokens_to_skip = element
+    if element.properties.is_empty() {
+        return Ok(());
+    }
+    if element
         .count
         .checked_mul(element.properties.len())
-        .ok_or_else(|| FormatError::Malformed {
+        .is_none()
+    {
+        return Err(FormatError::Malformed {
             format: "PLY (ascii)",
             offset: 0,
             reason: "unknown scalar element declares too many values".to_string(),
-        })?;
-    for _ in 0..tokens_to_skip {
-        if tokens.next().is_none() {
-            return Err(truncated(data_len));
+        });
+    }
+    let mut ignored = VertexFields::default();
+    for _ in 0..element.count {
+        for property in &element.properties {
+            let Property::Scalar { ty, .. } = property else {
+                continue;
+            };
+            let tok = tokens.next().ok_or_else(|| truncated(data_len))?;
+            apply_scalar(tok, *ty, FieldPlan::Skip, &mut ignored)?;
         }
     }
     Ok(())
@@ -381,10 +431,8 @@ fn apply_scalar(
                 offset: 0,
                 reason: "bad integer".to_string(),
             })?;
-            if let FieldPlan::Color(i) = route {
-                if i < 4 {
-                    fields.color[i] = v.clamp(0, 255) as u8;
-                }
+            if let FieldPlan::Color { channel, white } = route {
+                fields.color[channel] = super::color::from_integer(v, white);
             } else {
                 // An integer property must parse as an integer; the token is then parsed as f32.
                 let value = tok.parse::<f32>().map_err(|_| FormatError::Malformed {
@@ -404,6 +452,9 @@ fn apply_float(value: f32, route: FieldPlan, fields: &mut VertexFields) {
         FieldPlan::Position(i) if i < 3 => fields.position[i] = value,
         FieldPlan::Normal(i) if i < 3 => fields.normal[i] = value,
         FieldPlan::Uv(i) if i < 2 => fields.uv[i] = value,
+        FieldPlan::Color { channel, white } => {
+            fields.color[channel] = super::color::from_float(value, white);
+        }
         _ => {}
     }
 }

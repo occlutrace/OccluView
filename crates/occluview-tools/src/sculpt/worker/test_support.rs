@@ -78,6 +78,7 @@ fn next_command_for_tests(queue: &SculptCommandQueue) -> Option<SculptCommand> {
                 .remove(&id);
             changed.notify_all();
             if waited.is_err() {
+                queue.report_failure();
                 return None;
             }
             continue;
@@ -88,6 +89,7 @@ fn next_command_for_tests(queue: &SculptCommandQueue) -> Option<SculptCommand> {
             return Some(command);
         }
         if queue.wake.wait(state).is_err() {
+            queue.report_failure();
             return None;
         }
     }
@@ -213,6 +215,7 @@ impl SculptWorker {
         });
         let Ok(_state) = self.queue.state.lock() else {
             clear_paused_for_test(&self.queue);
+            self.queue.wake.notify_all();
             return;
         };
         let mut queues = paused_queues()

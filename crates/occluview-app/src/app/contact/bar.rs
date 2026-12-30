@@ -55,9 +55,6 @@ const BAR_MAX_WIDTH: f32 = 940.0;
 /// Minimum viewport width for placing the bar beside Layers.
 const BAR_SIDE_MIN_WIDTH: f32 = 520.0;
 
-/// Width reserved for the refused status chip, in points.
-const REFUSED_STATUS_WIDTH: f32 = 78.0;
-
 /// Width reserved for the busy spinner in the action row, in points.
 const BUSY_SPINNER_ACTIONS_WIDTH: f32 = 22.0;
 
@@ -67,8 +64,8 @@ const BUSY_SPINNER_SIZE_PX: f32 = 14.0;
 /// Minimum width of the load slider, in points.
 const LOAD_SLIDER_MIN_WIDTH: f32 = 120.0;
 
-/// Width of the retry chip, in points.
-const RETRY_CHIP_WIDTH: f32 = 78.0;
+/// Smallest width of the retry chip, in points.
+const RETRY_CHIP_MIN_WIDTH: f32 = 78.0;
 
 /// Minimum load control width that shows its numeric value, in points.
 const LOAD_VALUE_MIN_WIDTH: f32 = 170.0;
@@ -264,11 +261,12 @@ fn paint_strip(
         paint_mode_pair(ui, locale, view.mode, request);
         theme::vertical_divider(ui, CHIP_HEIGHT - theme::metrics::SPACE_M);
 
+        let retry_width = retry_chip_width(ui, locale);
         let actions_width = DETAILS_BUTTON_WIDTH
             + CLOSE_BUTTON_WIDTH
             + ui.spacing().item_spacing.x * 2.0
             + if view.refused {
-                REFUSED_STATUS_WIDTH + ui.spacing().item_spacing.x
+                retry_width + ui.spacing().item_spacing.x
             } else {
                 0.0
             }
@@ -285,26 +283,25 @@ fn paint_strip(
             ui.add_space(2.0);
         }
 
-        let used = (ui.min_rect().right() - rect.left() - FRAME_PADDING_X).max(0.0)
-            + ui.spacing().item_spacing.x;
-        let load_width =
-            (bar_width - used - actions_width).clamp(LOAD_SLIDER_MIN_WIDTH, SLIDER_WIDTH);
-        paint_load(ui, locale, view.load_mm, request, load_width);
-        if view.busy {
-            ui.add(egui::Spinner::new().size(BUSY_SPINNER_SIZE_PX));
-        }
-        if let Some(status) = view.status.filter(|status| {
+        let status = view.status.filter(|status| {
             !matches!(
                 status,
                 ContactStatus::Measuring | ContactStatus::Remeasuring
             )
-        }) {
-            ui.label(
-                egui::RichText::new(locale.tr(status.key()))
-                    .size(theme::metrics::FONT_SMALL_PX)
-                    .color(theme::ThemeTokens::from_ui(ui).text_weak()),
-            )
-            .on_hover_text(locale.tr(status_hint_key(status)));
+        });
+        let used = (ui.min_rect().right() - rect.left() - FRAME_PADDING_X).max(0.0)
+            + ui.spacing().item_spacing.x;
+        // The sentence explains the map, so the slider makes room for it.
+        let reserved = status.map_or(0.0, |status| status_width(ui, locale, status));
+        let load_width = (bar_width - used - actions_width - reserved)
+            .clamp(LOAD_SLIDER_MIN_WIDTH, SLIDER_WIDTH);
+        paint_load(ui, locale, view.load_mm, request, load_width);
+        if view.busy {
+            ui.add(egui::Spinner::new().size(BUSY_SPINNER_SIZE_PX));
+        }
+        if let Some(status) = status {
+            let actions_left = rect.right() - FRAME_PADDING_X - actions_width;
+            paint_status(ui, locale, status, actions_left);
         }
 
         let actions_rect = egui::Rect::from_min_size(
@@ -319,7 +316,7 @@ fn paint_strip(
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 paint_close_control(ui, locale, request);
                 paint_details_toggle(ui, locale, view.details_open, request);
-                if view.refused && paint_retry_chip(ui, locale, !view.busy) {
+                if view.refused && paint_retry_chip(ui, locale, retry_width, !view.busy) {
                     request.retry = true;
                 }
             });
@@ -367,10 +364,59 @@ fn paint_close_control(
     }
 }
 
-fn paint_retry_chip(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager, enabled: bool) -> bool {
+/// Width the status sentence and its gap take in the strip.
+fn status_width(ui: &egui::Ui, locale: &crate::i18n::LocaleManager, status: ContactStatus) -> f32 {
+    let sentence = ui.painter().layout_no_wrap(
+        locale.tr(status.key()),
+        egui::FontId::proportional(theme::metrics::FONT_SMALL_PX),
+        theme::ThemeTokens::from_ui(ui).text_weak(),
+    );
+    sentence.size().x + ui.spacing().item_spacing.x
+}
+
+/// The sentence gives way to the pinned actions; the details popover repeats it in full.
+fn paint_status(
+    ui: &mut egui::Ui,
+    locale: &crate::i18n::LocaleManager,
+    status: ContactStatus,
+    actions_left: f32,
+) {
+    let room = actions_left - ui.cursor().min.x - ui.spacing().item_spacing.x;
+    if room < theme::metrics::ICON_STANDARD_PX {
+        return;
+    }
+    let text = egui::RichText::new(locale.tr(status.key()))
+        .size(theme::metrics::FONT_SMALL_PX)
+        .color(theme::ThemeTokens::from_ui(ui).text_weak());
+    ui.allocate_ui_with_layout(
+        egui::vec2(room, CHIP_HEIGHT),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.add(egui::Label::new(text).truncate())
+                .on_hover_text(locale.tr(status_hint_key(status)));
+        },
+    );
+}
+
+/// Wide enough for the retry word in the active language.
+fn retry_chip_width(ui: &egui::Ui, locale: &crate::i18n::LocaleManager) -> f32 {
+    let label = ui.painter().layout_no_wrap(
+        locale.tr(crate::i18n::message_id!("contact-retry")),
+        egui::FontId::proportional(theme::metrics::FONT_BODY_PX),
+        theme::ThemeTokens::from_ui(ui).text(),
+    );
+    (label.size().x + theme::metrics::SPACE_M * 2.0).max(RETRY_CHIP_MIN_WIDTH)
+}
+
+fn paint_retry_chip(
+    ui: &mut egui::Ui,
+    locale: &crate::i18n::LocaleManager,
+    width: f32,
+    enabled: bool,
+) -> bool {
     crate::ui::chip::chip(
         ui,
-        RETRY_CHIP_WIDTH,
+        width,
         None,
         &locale.tr(crate::i18n::message_id!("contact-retry")),
         crate::ui::chip::ChipState::new(enabled, false),

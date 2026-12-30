@@ -255,13 +255,15 @@ impl Drop for SingleInstance {
 ///
 /// # Errors
 ///
-/// Returns an error when the request cannot be encoded or delivered, including
-/// when the peer cannot accept native paths or does not confirm the handoff.
+/// Returns an error when a path is not absolute, or the request cannot be encoded or
+/// delivered, including when the peer cannot accept native paths or does not confirm the
+/// handoff.
 pub fn write_open_request(
     request: &OpenRequest,
     peer_unsupported: &str,
     handoff_unconfirmed: &str,
 ) -> SingleInstanceResult<()> {
+    check_paths_are_absolute(request)?;
     if protocol::request_needs_native_encoding(request) {
         return write_native_path_open_request(request, peer_unsupported, handoff_unconfirmed);
     }
@@ -277,6 +279,17 @@ pub fn write_open_request(
     }
 
     fallback::write_disk_open_request(request)
+}
+
+/// The receiving window has its own current directory, where a relative path names another file.
+fn check_paths_are_absolute(request: &OpenRequest) -> Result<()> {
+    match request.paths.iter().find(|path| !path.is_absolute()) {
+        Some(path) => Err(SingleInstanceError::request(format!(
+            "cannot hand over a path without its directory: {}",
+            path.display()
+        ))),
+        None => Ok(()),
+    }
 }
 
 fn write_native_path_open_request(
@@ -357,3 +370,6 @@ fn request_open_handoff_repaint(repaint_ctx: &egui::Context) {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

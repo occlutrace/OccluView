@@ -4,7 +4,7 @@ use glam::{DAffine3, DVec3};
 use occluview_core::{Mesh, Vertex};
 
 use super::{
-    CoreBridgeSplitError, CoreBridgeSplitResult, conversion, part_name,
+    CoreBridgeSplitError, CoreBridgeSplitResult, conversion, part_name, reverse_triangle_winding,
     validate_restored_finite_result,
 };
 use crate::ops::core_adapter::mesh_edit_buffers_from_mesh;
@@ -217,7 +217,7 @@ fn mesh_from_robust_part(
             })
         })
         .collect::<Result<Vec<_>, CoreBridgeSplitError>>()?;
-    let indices = part
+    let mut indices = part
         .indices
         .iter()
         .map(|&index| {
@@ -225,6 +225,11 @@ fn mesh_from_robust_part(
                 .map_err(|_| conversion("robust CSG index exceeds u32::MAX".to_string()))
         })
         .collect::<Result<Vec<_>, _>>()?;
+    // The kernel winds its parts outward in world space; a mirrored layer turns that
+    // inside out on the way back to local space.
+    if inverse.matrix3.determinant() < 0.0 {
+        reverse_triangle_winding(&mut indices);
+    }
     Mesh::new_like(
         source,
         Some(part_name(source.name(), suffix)),

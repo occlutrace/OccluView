@@ -4,7 +4,8 @@ use glam::DVec3;
 use rayon::prelude::*;
 
 use occluview_geometry::surface::{
-    CancelFlag, QueryOutcome, Soup, SurfaceHit, SurfaceIndex, SurfaceQueryScratch,
+    CancelFlag, GeometryStop, KeyGroups, NO_GROUP, QueryOutcome, Soup, SurfaceHit, SurfaceIndex,
+    SurfaceQueryScratch,
 };
 
 use super::{DeviationMap, DeviationSettings, Orientation, Validity};
@@ -12,9 +13,6 @@ use crate::Rigid;
 use crate::sample::{surface_query_control, vertex_at};
 
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
-
-/// Minimum absolute cosine between offset and pseudonormal for a rim hit to count as over the rim.
-const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
 struct MeasurePass<'a> {
     moving: Soup<'a>,
@@ -42,29 +40,75 @@ pub fn deviation(
         pose,
         settings,
     };
-    let measured: Vec<(f32, Validity)> = (0..count)
+    // A file without shared vertices names each point about six times; one surface query
+    // answers them all. Without the grouping every vertex is asked by itself.
+    let twins = same_positions(moving, cancel).ok();
+    let asked = twins.as_ref().map_or(count, |(first, _)| first.len());
+    let answers: Vec<(f32, Validity)> = (0..asked)
         .into_par_iter()
         .with_min_len(crate::MIN_QUERIES_PER_TASK)
         .map_init(
             || SurfaceQueryScratch::new(&query_control).ok(),
-            |scratch, vertex| {
+            |scratch, ordinal| {
                 if cancel.is_cancelled() {
                     return (0.0, Validity::OutOfReach);
                 }
+                let vertex = twins
+                    .as_ref()
+                    .map_or(ordinal, |(first, _)| first[ordinal] as usize);
                 measure_vertex(&pass, vertex, scratch.as_mut())
             },
         )
         .collect();
+    let Some((_, point_of)) = twins else {
+        let (signed_mm, validity) = answers.into_iter().unzip();
+        return DeviationMap {
+            signed_mm,
+            validity,
+        };
+    };
 
     let mut signed_mm = Vec::with_capacity(count);
     let mut validity = Vec::with_capacity(count);
-    for (value, state) in measured {
-        signed_mm.push(value);
-        validity.push(state);
-    }
+    point_of
+        .par_iter()
+        .map(|&point| {
+            if point == NO_GROUP {
+                (0.0, excluded(cancel))
+            } else {
+                answers[point as usize]
+            }
+        })
+        .unzip_into_vecs(&mut signed_mm, &mut validity);
     DeviationMap {
         signed_mm,
         validity,
+    }
+}
+
+/// The first vertex at every distinct position, and the position of every vertex. An excluded
+/// vertex has none, so an exclusion never spreads to a twin.
+fn same_positions(
+    moving: Soup<'_>,
+    cancel: &CancelFlag,
+) -> Result<(Vec<u32>, Vec<u32>), GeometryStop> {
+    let position = |vertex: usize| {
+        if moving.is_excluded(vertex) {
+            return None;
+        }
+        let point = moving.positions.get(vertex * 3..vertex * 3 + 3)?;
+        Some([point[0], point[1], point[2]].map(f32::to_bits))
+    };
+    KeyGroups::build(moving.vertex_count(), position, || cancel.is_cancelled())
+        .map(KeyGroups::into_first_and_groups)
+}
+
+/// State of a masked vertex; a cancelled run leaves every vertex out of reach.
+fn excluded(cancel: &CancelFlag) -> Validity {
+    if cancel.is_cancelled() {
+        Validity::OutOfReach
+    } else {
+        Validity::Excluded
     }
 }
 
@@ -130,8 +174,7 @@ pub(crate) fn measured_hit_with_scratch(
     if !distance.is_finite() || distance > f64::from(f32::MAX) {
         return Err(Validity::NonFinite);
     }
-    // Rim distance is coverage, not deviation, unless the vertex stands over the rim.
-    if hit.on_border && offset.dot(hit.pseudo_normal).abs() < distance * MIN_BORDER_ALIGNMENT {
+    if hit.is_beyond_border(point) {
         return Err(Validity::BeyondBorder);
     }
     Ok(hit)

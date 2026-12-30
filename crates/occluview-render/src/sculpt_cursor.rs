@@ -13,6 +13,8 @@ const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
 const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
 
 const SEGMENTS: usize = 32;
+/// Axial rings let the shader draw curved profiles such as the Smooth dome.
+const AXIAL_SEGMENTS: usize = 12;
 
 pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
     include_str!("../shaders/sculpt_field.wgsl"),
@@ -23,11 +25,11 @@ pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptToolShape {
-    /// Tapered profile with the narrow end set by the invert action.
+    /// Ball tip: round cross-section with the narrow end set by the invert action.
     Cone = 0,
-    /// Straight-walled profile at the full radius.
+    /// Cylinder tip: flat-topped round cross-section.
     Cylinder = 1,
-    /// Tapered profile at a fraction of the base radius unless flattened.
+    /// Knife tip: narrow blade turned along the stroke axis.
     Knife = 2,
 }
 
@@ -115,6 +117,14 @@ pub struct SculptToolUniform {
     pub shape: u32,
     /// `x` invert and `y` flatten weights, each `0..=1`.
     pub action: [f32; 2],
+    /// `1` draws Smooth's rounded dome, `0` the mode's body profile; mirrors WGSL `smoothing`.
+    pub smooth: f32,
+    /// Transverse semi-axis of the knife footprint as a fraction of the radius.
+    pub knife_cross_share: f32,
+    /// Full-weight plateau share of the cylinder footprint.
+    pub cylinder_plateau: f32,
+    /// Padding to the 112-byte uniform size; unread by the shader.
+    pub padding_0: u32,
 }
 
 impl SculptToolUniform {
@@ -127,6 +137,10 @@ impl SculptToolUniform {
             opacity: 0.0,
             shape: SculptToolShape::Cone as u32,
             action: [0.0; 2],
+            smooth: 0.0,
+            knife_cross_share: SCULPT_KNIFE_CROSS_SHARE,
+            cylinder_plateau: SCULPT_CYLINDER_PLATEAU,
+            padding_0: 0,
         }
     }
 }
@@ -162,32 +176,30 @@ pub(crate) fn tool_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
 }
 
 pub(crate) fn unit_tube_geometry() -> (Vec<SculptToolVertex>, Vec<u32>) {
-    let mut vertices = Vec::with_capacity(SEGMENTS * 4);
-    let mut indices = Vec::with_capacity(SEGMENTS * 6);
-    for segment in 0..SEGMENTS {
-        let next = (segment + 1) % SEGMENTS;
-        let (x0, y0) = ring_point(segment);
-        let (x1, y1) = ring_point(next);
-        let start = u32::try_from(vertices.len()).unwrap_or(u32::MAX);
-        vertices.extend_from_slice(&[
-            SculptToolVertex {
-                position: [x0, y0, 0.0],
-                normal: [x0, y0, 0.0],
-            },
-            SculptToolVertex {
-                position: [x1, y1, 0.0],
-                normal: [x1, y1, 0.0],
-            },
-            SculptToolVertex {
-                position: [x1, y1, 1.0],
-                normal: [x1, y1, 0.0],
-            },
-            SculptToolVertex {
-                position: [x0, y0, 1.0],
-                normal: [x0, y0, 0.0],
-            },
-        ]);
-        indices.extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+    let columns = SEGMENTS + 1;
+    let rows = AXIAL_SEGMENTS + 1;
+    let mut vertices = Vec::with_capacity(columns * rows);
+    let mut indices = Vec::with_capacity(SEGMENTS * AXIAL_SEGMENTS * 6);
+    for row in 0..rows {
+        let z = row as f32 / AXIAL_SEGMENTS as f32;
+        for column in 0..columns {
+            let (x, y) = ring_point(column % SEGMENTS);
+            vertices.push(SculptToolVertex {
+                position: [x, y, z],
+                normal: [x, y, 0.0],
+            });
+        }
+    }
+    let columns_u32 = u32::try_from(columns).unwrap_or(u32::MAX);
+    for row in 0..AXIAL_SEGMENTS {
+        let base = u32::try_from(row * columns).unwrap_or(u32::MAX);
+        for column in 0..SEGMENTS {
+            let start = base + u32::try_from(column).unwrap_or(u32::MAX);
+            let bottom_next = start + 1;
+            let top = start + columns_u32;
+            let top_next = top + 1;
+            indices.extend_from_slice(&[start, bottom_next, top_next, start, top_next, top]);
+        }
     }
     (vertices, indices)
 }

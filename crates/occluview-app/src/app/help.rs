@@ -5,7 +5,7 @@ use eframe::egui;
 use crate::i18n::LocaleManager;
 use crate::mesh_editor::overlay::EditorTab;
 use crate::ui::interaction_hints::{ALL_SECTIONS, HintContext};
-use crate::ui::modal_surface::show_information_modal;
+use crate::ui::modal_surface::{DialogSpec, show_dialog};
 use crate::ui::theme;
 
 use super::SceneContext;
@@ -23,16 +23,12 @@ const HELP_DIALOG_WIDTH: f32 = 620.0;
 const HELP_DIALOG_HEIGHT: f32 = 370.0;
 /// Vertical spacing between help dialog items in points.
 const HELP_ITEM_SPACING_Y: f32 = 3.0;
-/// Title font size in the help dialog in points.
-const HELP_TITLE_FONT_SIZE: f32 = 18.0;
 /// Vertical space reserved for the help dialog header in points.
 const HELP_HEADER_HEIGHT_RESERVE: f32 = 110.0;
 /// Row gap subtracted from the available help dialog height in points.
 const HELP_ROW_GAP: f32 = 3.0;
 /// Minimum help row height in points.
 const HELP_ROW_MIN_HEIGHT: f32 = 18.0;
-/// Font size of help row labels in points.
-const HELP_LABEL_FONT_SIZE: f32 = 11.5;
 /// Horizontal gap between help row columns in points.
 const HELP_COLUMN_GAP: f32 = 10.0;
 #[derive(Clone, Copy, Debug)]
@@ -125,33 +121,19 @@ impl SceneContext<'_> {
             return;
         }
 
-        let mut close = false;
         let close_label = self.ui.locale.tr(crate::i18n::message_id!("help-close"));
-        let modal_response = show_information_modal(
+        let title = self.ui.locale.tr(crate::i18n::message_id!("help-title"));
+        let modal_response = show_dialog(
             ctx,
             egui::Id::new("occluview-keyboard-mouse-dialog-v1"),
             egui::vec2(HELP_DIALOG_WIDTH, HELP_DIALOG_HEIGHT),
-            &close_label,
+            DialogSpec {
+                title: &title,
+                icon: None,
+                close_label: &close_label,
+            },
             |ui| {
                 ui.spacing_mut().item_spacing.y = HELP_ITEM_SPACING_Y;
-                ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new(
-                            self.ui.locale.tr(crate::i18n::message_id!("help-title")),
-                        )
-                        .strong()
-                        .size(HELP_TITLE_FONT_SIZE)
-                        .color(theme::ThemeTokens::from_context(ctx).text()),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button(&close_label).clicked() {
-                            close = true;
-                        }
-                    });
-                });
-                ui.add_space(theme::metrics::SPACE_S);
-                ui.separator();
-                ui.add_space(theme::metrics::SPACE_S);
                 draw_help_rows(
                     ui,
                     &self.ui.locale,
@@ -160,7 +142,7 @@ impl SceneContext<'_> {
             },
         );
 
-        if close || modal_response.should_close() {
+        if modal_response.should_close() {
             self.ui.information_dialog = InformationDialog::None;
         }
     }
@@ -220,16 +202,16 @@ fn draw_help_rows(
                     egui::Label::new(
                         egui::RichText::new(label)
                             .strong()
-                            .size(HELP_LABEL_FONT_SIZE)
+                            .size(theme::metrics::WINDOW_TEXT_PX)
                             .color(theme::ThemeTokens::from_ui(ui).text()),
                     )
-                    .truncate(),
+                    .wrap(),
                 );
                 ui.add_space(HELP_COLUMN_GAP);
                 ui.add(
                     egui::Label::new(
                         egui::RichText::new(action)
-                            .size(theme::metrics::FONT_LABEL_PX)
+                            .size(theme::metrics::WINDOW_SECONDARY_PX)
                             .color(theme::ThemeTokens::from_ui(ui).text_weak()),
                     )
                     .wrap(),

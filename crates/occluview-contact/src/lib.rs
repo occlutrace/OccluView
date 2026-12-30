@@ -12,6 +12,7 @@ mod narrow;
 mod oklab;
 mod readout;
 mod stats;
+mod winding;
 
 pub use field::{ContactDiagnostics, ContactField, ContactSettings, compute_contact_field};
 pub use field_texture::{FIELD_FAR_SENTINEL_MM, FieldTexels, pack_field_texels};
@@ -26,9 +27,9 @@ pub use stats::ContactStats;
 /// No measurement; infinite so it is never mistaken for one.
 pub const NO_CONTACT_MM: f32 = f32::INFINITY;
 
-/// Default search radius and minimum penetration-search reach, in millimeters.
-/// [`ContactSettings::search_radius_mm`] can extend it; scaled penetration stops cap
-/// at this radius.
+/// Default search radius for gaps, in millimeters; [`ContactSettings::search_radius_mm`] can
+/// change it. Penetration is measured at any depth, and scaled penetration stops cap at this
+/// value: anything deeper has the deepest color.
 pub const SEARCH_RADIUS_MM: f64 = 0.6;
 
 /// Below this magnitude, in millimeters, a signed value is a gap rather than penetration.

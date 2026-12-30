@@ -259,7 +259,7 @@ fn restoring_an_update_under_a_busy_publication_boundary_falls_back_to_full_sync
 fn stale_busy_and_poisoned_commits_leave_the_uncommitted_flag_set() {
     let worker = test_worker();
     worker.state.geometry_dirty.store(true, Ordering::Release);
-    worker.state.geometry_revision.store(2, Ordering::Release);
+    worker.state.content_revision.store(2, Ordering::Release);
     worker.mark_geometry_committed(1);
     assert!(worker.has_uncommitted_geometry());
 
@@ -451,5 +451,33 @@ fn a_published_face_update_is_dirty_for_live_picking_without_a_kernel_dirty_list
             .expect("pick state")
             .dirty_triangles
             .contains(&(before.1.len() / 3))
+    );
+}
+
+#[test]
+fn a_rejected_touched_update_is_not_queued() {
+    let worker = test_worker();
+    worker.shadow().write().expect("shadow").clear();
+    worker.state.record_touched(vec![0], Vec::new());
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::ShadowShapeMismatch)
+    );
+    assert!(
+        !worker.has_pending_vertex_update(),
+        "a rejected touched update must not remain queued for the frame thread"
+    );
+    assert!(worker.take_update().is_none());
+}
+
+#[test]
+fn an_out_of_range_touched_vertex_is_rejected() {
+    let worker = test_worker();
+    let vertex_count = worker.live_geometry().expect("base live geometry").0.len();
+    worker.state.record_touched(vec![vertex_count], Vec::new());
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::InvalidVertexIndex),
+        "a touched vertex id past the shadow must latch InvalidVertexIndex"
     );
 }

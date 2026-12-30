@@ -82,31 +82,15 @@ impl SceneContext<'_> {
                 self.render.invalidation.consume_redraw();
                 tracing::error!(error = ?e, "offscreen render failed");
                 self.note_render_failure(&e);
-                let terminal = self.render.offscreen_failed;
-                if terminal {
-                    self.ui.app_error = Some(AppErrorDialog {
-                        title: self
-                            .ui
+                if self.render.offscreen_failed {
+                    self.report_render_fault(&e);
+                } else {
+                    self.scene_ui.status_message = Some(
+                        self.ui
                             .locale
-                            .tr(crate::i18n::message_id!("render-failed-title")),
-                        summary: self
-                            .ui
-                            .locale
-                            .tr(crate::i18n::message_id!("render-failed-summary")),
-                        details: format!(
-                            "{}\n\n{e:#}",
-                            self.ui
-                                .locale
-                                .tr(crate::i18n::message_id!("render-failed-details-heading"))
-                        ),
-                        action: AppErrorAction::RetryGraphics,
-                    });
+                            .tr(crate::i18n::message_id!("render-failed-status")),
+                    );
                 }
-                self.scene_ui.status_message = Some(
-                    self.ui
-                        .locale
-                        .tr(crate::i18n::message_id!("render-failed-status")),
-                );
                 return;
             }
         };
@@ -137,6 +121,44 @@ impl SceneContext<'_> {
             render_ms = render_started_at.elapsed().as_millis(),
             "viewport frame rendered"
         );
+    }
+
+    /// Say that drawing stopped; the recovery dialog waits for any open error dialog.
+    fn report_render_fault(&mut self, error: &anyhow::Error) {
+        self.scene_ui.status_message = Some(
+            self.ui
+                .locale
+                .tr(crate::i18n::message_id!("render-failed-status")),
+        );
+        self.render.unreported_fault = Some(format!("{error:#}"));
+        self.show_unreported_fault();
+    }
+
+    /// Raise the recovery dialog for a latched render fault once no dialog is open.
+    pub(super) fn show_unreported_fault(&mut self) -> bool {
+        if self.ui.app_error.is_some() {
+            return false;
+        }
+        let Some(detail) = self.render.unreported_fault.take() else {
+            return false;
+        };
+        let heading = self
+            .ui
+            .locale
+            .tr(crate::i18n::message_id!("render-failed-details-heading"));
+        self.ui.app_error = Some(AppErrorDialog {
+            title: self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("render-failed-title")),
+            summary: self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("render-failed-summary")),
+            details: format!("{heading}\n\n{detail}"),
+            action: AppErrorAction::RetryGraphics,
+        });
+        true
     }
 
     /// Render the Cut View slice into the section texture; disable Cut View when no
@@ -224,11 +246,14 @@ impl SceneContext<'_> {
         if let Err(e) = self.ensure_offscreen() {
             tracing::error!(error = ?e, "section-view offscreen init failed");
             self.note_render_failure(&e);
+            if self.render.offscreen_failed {
+                self.report_render_fault(&e);
+            }
             return None;
         }
         self.refresh_offscreen_scene(scene);
         let size_px = CutTool::preview_size_px();
-        let pixels = {
+        let rendered = {
             let offscreen = self.render.offscreen.as_ref()?;
             let prepared = self.render.prepared_scene.as_ref()?;
             let camera = cut_view_camera_focused_with_up(
@@ -242,7 +267,7 @@ impl SceneContext<'_> {
                 size_px,
                 background: self.persistence.settings.viewport_background.linear(),
             };
-            match pollster::block_on(offscreen.render_prepared_scene_with_clip_with_deadline(
+            pollster::block_on(offscreen.render_prepared_scene_with_clip_with_deadline(
                 PreparedSceneClipRequest {
                     scene: prepared,
                     camera: &camera,
@@ -250,13 +275,17 @@ impl SceneContext<'_> {
                     spec,
                     deadline: RenderDeadline::after(OFFSCREEN_RENDER_TIMEOUT),
                 },
-            )) {
-                Ok(p) => p,
-                Err(e) => {
-                    tracing::error!(error = ?e, "section-view render failed");
-                    self.note_offscreen_failure(&e);
-                    return None;
+            ))
+        };
+        let pixels = match rendered {
+            Ok(pixels) => pixels,
+            Err(e) => {
+                tracing::error!(error = ?e, "section-view render failed");
+                self.note_offscreen_failure(&e);
+                if self.render.offscreen_failed {
+                    self.report_render_fault(&anyhow::Error::new(e));
                 }
+                return None;
             }
         };
         let preview_size = usize::from(size_px);

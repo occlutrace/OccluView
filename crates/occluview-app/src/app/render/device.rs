@@ -125,10 +125,8 @@ impl SceneContext<'_> {
         let Some(deadline) = self.render.offscreen_retry_after else {
             return;
         };
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if !remaining.is_zero() {
-            ctx.request_repaint_after(remaining);
-        }
+        // An elapsed deadline still needs one frame to run the retry.
+        ctx.request_repaint_after(deadline.saturating_duration_since(Instant::now()));
     }
 
     /// Latch a terminal failure or arm the retry delay; the caller owns whether
@@ -146,6 +144,7 @@ impl SceneContext<'_> {
     pub(in crate::app) fn retry_gpu_after_fault(&mut self, ctx: &egui::Context) {
         self.render.offscreen_failed = false;
         self.render.offscreen_retry_after = None;
+        self.render.unreported_fault = None;
         if let Some(offscreen) = self.render.offscreen.as_ref() {
             offscreen.renderer().clear_gpu_fault();
         }
@@ -167,6 +166,9 @@ impl SceneContext<'_> {
     pub(in crate::app) fn poll_gpu_errors(&mut self) -> bool {
         if self.ui.app_error.is_some() {
             return false;
+        }
+        if self.show_unreported_fault() {
+            return true;
         }
         let Some(live_viewport) = self.render.live_viewport.as_ref() else {
             return false;

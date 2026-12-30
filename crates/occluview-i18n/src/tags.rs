@@ -93,11 +93,18 @@ pub fn canonicalize(raw: &str) -> Option<String> {
 
 fn valid_extension_suffix(parts: &[&str]) -> bool {
     let mut index = 0;
+    let mut seen = Vec::new();
     while index < parts.len() {
         let singleton = parts[index];
         if singleton.len() != 1 || !singleton.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
             return false;
         }
+        // RFC 5646: each singleton appears at most once.
+        let lowered = singleton.to_ascii_lowercase();
+        if seen.contains(&lowered) {
+            return false;
+        }
+        seen.push(lowered);
         index += 1;
         let start = index;
         if singleton.eq_ignore_ascii_case("x") {

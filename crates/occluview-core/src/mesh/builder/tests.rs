@@ -288,3 +288,19 @@ fn point_cloud_builder_keeps_the_stated_unit() {
         "with_millimeters_per_unit(1000.0) states that one coordinate unit is 1000 mm"
     );
 }
+
+#[test]
+fn preview_builder_keeps_stated_unit() {
+    let mut builder = MeshBuilder::new().with_millimeters_per_unit(1000.0);
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+        builder.push_vertex(Vertex::at(position));
+    }
+    builder.push_triangle(0, 1, 2);
+    let mesh = builder
+        .build_for_preview()
+        .expect("a valid preview triangle mesh builds");
+    assert!(
+        !mesh.is_in_millimeters(),
+        "build_for_preview must keep the unit stated by with_millimeters_per_unit(1000.0)"
+    );
+}

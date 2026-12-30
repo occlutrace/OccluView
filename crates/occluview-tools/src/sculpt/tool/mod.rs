@@ -61,6 +61,10 @@ pub struct SculptTool {
 
 /// Pointer press awaiting a prepared sculpt session.
 #[derive(Clone, Debug, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "Movement, release and the two path breaks are independent facts of one press."
+)]
 pub struct PendingSculptPress {
     /// Target layer id.
     pub layer_id: SceneMeshId,
@@ -82,6 +86,8 @@ pub struct PendingSculptPress {
     pub moved: bool,
     /// Whether a path break precedes the latest step.
     pub break_before_latest: bool,
+    /// Whether the pointer left the path after the latest step was recorded.
+    pub break_after_latest: bool,
     /// Whether the pointer was released before the press was consumed.
     pub released: bool,
 }
@@ -105,7 +111,7 @@ pub enum SculptPreparationError {
 
 /// Whether `entry` is a visible triangle mesh with at least one triangle.
 pub fn is_sculptable(entry: &SceneMesh) -> bool {
-    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
+    entry.is_visible_triangle_mesh()
 }
 
 impl SculptTool {
@@ -172,7 +178,11 @@ impl SculptTool {
 
     /// Whether a preparation is pending or its retired threads are still running.
     pub fn preparation_in_progress(&self) -> bool {
-        self.pending_preparation.is_some() || !self.retired_preparations.is_empty()
+        self.pending_preparation.is_some()
+            || self
+                .retired_preparations
+                .iter()
+                .any(|worker| !worker.is_finished())
     }
 
     /// Append a press to the bounded queue; `false` when the queue is full.
@@ -231,6 +241,13 @@ impl SculptTool {
                 let prepared = {
                     let buffers = mesh_edit_buffers_from_mesh(&mesh);
                     BrushSession::prepare(&buffers)
+                        .map(|mut session| {
+                            // A welded load sculpts like the soup file it came from.
+                            if mesh.corners_are_samples() {
+                                session.keep_edges();
+                            }
+                            session
+                        })
                         .map_err(|error| SculptPreparationError::Prepare(error.to_string()))
                 };
                 let result = prepared.map(move |session| {

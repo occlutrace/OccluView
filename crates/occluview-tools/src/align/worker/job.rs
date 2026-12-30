@@ -4,9 +4,9 @@ use glam::{DAffine3, DVec3};
 
 use occluview_align::{
     AlignmentInput, CancelFlag, DeviationMap, DeviationStats, FitBounds, FitRejection, MAX_PAIRS,
-    MeshInput, Observability, SearchControl, Soup, SurfaceIndex, bounds_of, deviation,
-    deviation_colors, deviation_stats, display_map_cancellable, fit_pairs, observability,
-    search_alignment,
+    MeshInput, Observability, Orientation, SearchControl, Soup, SurfaceIndex, bounds_of, deviation,
+    deviation_colors, deviation_stats, deviation_stats_by_corner, display_map_cancellable,
+    fit_pairs, observability, observability_by_corner, search_alignment,
 };
 use occluview_geometry::surface::{BuildOutcome, GeometryControl};
 
@@ -26,11 +26,15 @@ pub(super) fn run_job(
     cancel: &CancelFlag,
     cached: &mut WorkerCache,
 ) -> AlignOutcome {
-    match job.kind {
+    let started = std::time::Instant::now();
+    let outcome = match job.kind {
         AlignJobKind::Align => align_from_pairs(job),
         AlignJobKind::Refine => execute_search(job, cancel),
         AlignJobKind::Measure => measure(job, cancel, cached),
-    }
+    };
+    let elapsed_ms = started.elapsed().as_millis();
+    tracing::info!(kind = ?job.kind, elapsed_ms, "align job finished");
+    outcome
 }
 
 fn moving_soup(job: &AlignJob) -> Soup<'_> {
@@ -71,7 +75,12 @@ fn measure(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
             rejection: AlignFailure::MeasurementUnavailable,
         };
     }
-    let seen = observability(moving, index, job.pose, &job.settings.deviation(), cancel);
+    let observe = if job.moving_welded {
+        observability_by_corner
+    } else {
+        observability
+    };
+    let seen = observe(moving, index, job.pose, &job.settings.deviation(), cancel);
     if cancel.is_cancelled() {
         return AlignOutcome::Failed {
             rejection: AlignFailure::MeasurementUnavailable,
@@ -104,7 +113,11 @@ fn recolor(job: &AlignJob, cached: &mut WorkerCache) -> AlignOutcome {
     let stats = match cached.summary {
         Some((key, at, stats)) if key == job.measure_key && at == tolerance => stats,
         _ => {
-            let stats = deviation_stats(map, job.settings.tolerance_mm);
+            let stats = if job.moving_welded {
+                deviation_stats_by_corner(map, &job.moving_indices, job.settings.tolerance_mm)
+            } else {
+                deviation_stats(map, job.settings.tolerance_mm)
+            };
             cached.summary = Some((job.measure_key, tolerance, stats));
             stats
         }
@@ -204,7 +217,15 @@ fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
         .iter()
         .map(|pair| (facing * pair.moving_normal).normalize_or_zero())
         .collect();
-    let fixed_normals: Vec<DVec3> = job.pairs.iter().map(|pair| pair.fixed_normal).collect();
+    // The fit turns the moving normals onto these; surfaces that face each other are opposed.
+    let target_normals: Vec<DVec3> = job
+        .pairs
+        .iter()
+        .map(|pair| match job.settings.orientation {
+            Orientation::Inverted => -pair.fixed_normal,
+            Orientation::Match | Orientation::Ignored => pair.fixed_normal,
+        })
+        .collect();
     let fixed = fixed_soup(job);
     let Some((moving_center, moving_extent)) = bounds_of(moving) else {
         return AlignOutcome::Failed {
@@ -232,7 +253,7 @@ fn align_from_pairs(job: &AlignJob) -> AlignOutcome {
     match fit_pairs(
         &moving_points,
         &fixed_points,
-        Some((&moving_normals, &fixed_normals)),
+        Some((&moving_normals, &target_normals)),
         &bounds,
     ) {
         Ok(fit) => AlignOutcome::Aligned {

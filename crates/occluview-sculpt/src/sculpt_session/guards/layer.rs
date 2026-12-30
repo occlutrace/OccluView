@@ -126,7 +126,14 @@ impl SculptSession {
         let tolerance = area_roundoff_mm2(pre, now);
         match mode {
             BrushMode::Smooth | BrushMode::Relax => {
-                !Self::triangle_editable_after_move_measured(pre, now)
+                if !Self::triangle_editable_after_move_measured(pre, now) {
+                    return true;
+                }
+                // The shape rules pass an even shrink, so the area floor is checked too.
+                let reference =
+                    TriangleMeasure::new(corners.map(|group| self.reference_group_v(group)));
+                now.double_area + tolerance
+                    < (reference.double_area * MIN_SESSION_AREA_RATIO).min(pre.double_area)
             }
             BrushMode::Deposit => {
                 // Growth may elongate until remesh; keep winding and paintable area.

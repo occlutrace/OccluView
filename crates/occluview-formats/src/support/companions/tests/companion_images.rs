@@ -162,11 +162,12 @@ fn a_non_utf8_material_library_does_not_hide_a_later_image() {
     )
     .expect("good MTL");
     assert!(
-        material_image(
+        obj_material(
             directory.path(),
             b"mtllib bad.mtl\nmtllib good.mtl\nusemtl used\nf 1/1 2/2 3/3\n"
         )
         .expect("lookup")
+        .image
         .is_some(),
         "a malformed library must not hide a later image"
     );
@@ -245,8 +246,9 @@ fn material_library_lookups_stop_after_the_cap() {
     }
     within_cap.push_str("mtllib cap.mtl\n");
     assert!(
-        material_image(directory.path(), within_cap.as_bytes())
+        obj_material(directory.path(), within_cap.as_bytes())
             .expect("lookup")
+            .image
             .is_some(),
         "the library at the cap must be read"
     );
@@ -256,8 +258,9 @@ fn material_library_lookups_stop_after_the_cap() {
     }
     past_cap.push_str("mtllib cap.mtl\n");
     assert!(
-        material_image(directory.path(), past_cap.as_bytes())
+        obj_material(directory.path(), past_cap.as_bytes())
             .expect("lookup")
+            .image
             .is_none(),
         "a library past the cap must not be read"
     );
@@ -312,8 +315,9 @@ fn a_material_library_symlinked_outside_the_mesh_folder_is_ignored() {
     std::os::unix::fs::symlink(&secret, mesh.join("scan.mtl")).expect("link");
     let obj = b"mtllib scan.mtl\nusemtl scan\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
     assert!(
-        material_image(&mesh, obj)
+        obj_material(&mesh, obj)
             .expect("material lookup")
+            .image
             .is_none(),
         "a library symlinked outside the mesh folder must not be read"
     );
@@ -330,6 +334,7 @@ fn a_ply_texture_file_outside_the_mesh_folder_is_refused() {
     assert!(
         locate(&path, LocateKind::Ply, &bytes)
             .expect("lookup")
+            .image
             .is_none(),
         "a PLY TextureFile must not read outside the mesh folder"
     );

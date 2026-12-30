@@ -1,6 +1,6 @@
 //! Undo and redo tests: history restoration, unsaved markers, and edit state.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use glam::Vec3;
@@ -341,4 +341,143 @@ fn undo_after_a_layer_is_added_reports_unavailable_status() {
         context.scene_ui.status_message.as_deref(),
         Some(expected.as_str())
     );
+}
+
+/// With an empty stack, Ctrl+Z / Ctrl+Y must report that there is nothing to do
+/// rather than leaving the previous status line in place.
+#[test]
+fn empty_history_reports_nothing_to_undo_or_redo() {
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    let mut scene = Scene::new();
+    let undo_expected = context
+        .ui
+        .locale
+        .tr(crate::i18n::message_id!("undo-nothing"));
+    let redo_expected = context
+        .ui
+        .locale
+        .tr(crate::i18n::message_id!("redo-nothing"));
+
+    context.scene_ui.status_message = Some("stale status".to_string());
+    let undo = apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]);
+    assert!(!undo.scene_changed);
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(undo_expected.as_str())
+    );
+
+    context.scene_ui.status_message = Some("stale status".to_string());
+    let redo = apply_last_mesh_edit_redo_with_status(&mut context, &mut scene, &[]);
+    assert!(!redo.scene_changed);
+    assert_eq!(
+        context.scene_ui.status_message.as_deref(),
+        Some(redo_expected.as_str())
+    );
+}
+
+/// What the layer panel shows of a layer: visible, wireframe, colors, tint and opacity.
+fn look(entry: &SceneMesh) -> (bool, bool, bool, [f32; 4], f32) {
+    (
+        entry.visible,
+        entry.wireframe,
+        entry.show_vertex_colors,
+        entry.tint,
+        entry.opacity,
+    )
+}
+
+/// A cut from the first of two layers, committed as one scene step.
+fn cut_first_layer(context: &mut SceneContext<'_>, scene: &mut Scene) {
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let layer_id = scene.meshes()[0].id();
+    assert!(context.document.edit_mode.select_face_hit(
+        scene,
+        ScenePickHit {
+            layer_index: 0,
+            layer_id,
+            triangle_index: 0,
+            point: Vec3::ZERO,
+            distance: 1.0,
+        },
+    ));
+    let request = LayerContextRequest {
+        index: 0,
+        layer_id,
+        action: LayerContextAction::CutSelectionToNewLayer,
+    };
+    assert!(apply_layer_context_action_with_status(context, scene, &[], request).scene_changed);
+    assert_eq!(scene.meshes().len(), 3);
+}
+
+#[test]
+fn undo_and_redo_of_a_mesh_edit_keep_later_visibility_and_color_changes() {
+    let mut scene = Scene::new();
+    for name in ["upper", "lower"] {
+        let Some(mesh) = two_triangle_mesh(Some(name)) else {
+            panic!("a two-triangle fixture is a valid mesh");
+        };
+        scene.add(SceneMesh::new(mesh));
+    }
+    let [upper, lower] = [scene.meshes()[0].id(), scene.meshes()[1].id()];
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    cut_first_layer(&mut context, &mut scene);
+    let Some(piece) = scene
+        .meshes()
+        .iter()
+        .map(SceneMesh::id)
+        .find(|id| ![upper, lower].contains(id))
+    else {
+        panic!("the cut adds a layer");
+    };
+
+    for entry in scene.meshes_mut() {
+        if entry.id() == upper {
+            entry.tint = [0.9, 0.1, 0.2, 1.0];
+            entry.opacity = 0.35;
+            entry.wireframe = true;
+        } else if entry.id() == lower {
+            entry.visible = false;
+            entry.show_vertex_colors = false;
+        } else {
+            entry.opacity = 0.6;
+        }
+    }
+    let looks = |scene: &Scene| {
+        scene
+            .meshes()
+            .iter()
+            .map(|entry| (entry.id(), look(entry)))
+            .collect::<BTreeMap<_, _>>()
+    };
+    let mut wanted = looks(&scene);
+
+    assert!(apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]).scene_changed);
+    assert_eq!(
+        scene.meshes()[0].mesh.triangle_count(),
+        2,
+        "the cut is undone"
+    );
+    let piece_look = wanted.remove(&piece);
+    assert_eq!(looks(&scene), wanted, "undo touches the mesh, not the look");
+
+    // A change made between undo and redo is newer than both snapshots.
+    for entry in scene.meshes_mut() {
+        entry.visible = entry.id() == lower;
+        entry.tint = [0.3, 0.4, 0.5, 1.0];
+    }
+    let mut wanted = looks(&scene);
+    wanted.extend(piece_look.map(|look| (piece, look)));
+    assert!(apply_last_mesh_edit_redo_with_status(&mut context, &mut scene, &[]).scene_changed);
+    assert_eq!(
+        scene.meshes()[0].mesh.triangle_count(),
+        1,
+        "the cut is back"
+    );
+    assert_eq!(looks(&scene), wanted, "redo touches the mesh, not the look");
 }

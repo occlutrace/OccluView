@@ -269,6 +269,7 @@ impl SceneContext<'_> {
     pub(super) fn apply_align_mask_command(&mut self, command: MaskCommand) {
         let sides = self.tools.align.brush.target().sides();
         let mut reached_sides = Vec::new();
+        let mut painted_sides = Vec::new();
         for side in sides {
             let taken = {
                 let Some(scene) = self.document.scene.clone() else {
@@ -281,7 +282,7 @@ impl SceneContext<'_> {
                 continue;
             };
             if let Some(outcome) = self.apply_mask_command_to_side(command, *side, &entry) {
-                self.repaint_marks_overlay(layer, *side);
+                painted_sides.push((layer, *side));
                 reached_sides.push((*side, outcome));
             }
         }
@@ -299,15 +300,21 @@ impl SceneContext<'_> {
             && reached_sides
                 .iter()
                 .all(|(_, outcome)| outcome.marked == 0 && outcome.vertex_count > 0);
-        if emptied {
-            let reason = self.ui.locale.tr(message_id!("align-mask-automatic-empty"));
-            self.tools.align.status = Some(reason.clone());
-            self.forget_align_fit(&reason);
-            return;
+        let reason = if emptied {
+            self.ui.locale.tr(message_id!("align-mask-automatic-empty"))
+        } else {
+            self.ui.locale.tr(command.report_key())
+        };
+        self.forget_align_fit(&reason);
+        self.tools.align.status = Some(if emptied {
+            reason
+        } else {
+            let reached: Vec<AlignSide> = reached_sides.iter().map(|(side, _)| *side).collect();
+            self.mask_command_report(command, &reached)
+        });
+        for (layer, side) in painted_sides {
+            self.repaint_marks_overlay(layer, side);
         }
-        let reached: Vec<AlignSide> = reached_sides.iter().map(|(side, _)| *side).collect();
-        self.tools.align.status = Some(self.mask_command_report(command, &reached));
-        self.forget_align_fit(&self.ui.locale.tr(command.report_key()));
     }
 
     fn mask_command_report(&self, command: MaskCommand, reached: &[AlignSide]) -> String {
@@ -379,7 +386,7 @@ impl SceneContext<'_> {
     }
 
     /// Clear every exclusion mark; a mark overlay is dropped with them.
-    pub(super) fn clear_align_mask(&mut self) {
+    pub(in crate::app) fn clear_align_mask(&mut self) {
         self.tools.align.markings.clear();
         if self.tools.align.overlay == AlignOverlay::Marks {
             self.clear_align_overlay();

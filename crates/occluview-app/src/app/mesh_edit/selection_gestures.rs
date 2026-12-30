@@ -22,6 +22,25 @@ const LASSO_STROKE_WIDTH: f32 = 1.5;
 /// Opacity of the lasso close-handle hint line.
 const LASSO_HINT_OPACITY: f32 = 0.48;
 
+/// Whether the primary button was pressed or is down, and where the pointer counts.
+/// A move in the same frame must not displace the point that was pressed.
+fn primary_pointer_state(input: &egui::InputState) -> (bool, bool, Option<egui::Pos2>) {
+    let press_pos = input.raw.events.iter().find_map(|event| match event {
+        egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            ..
+        } => Some(*pos),
+        _ => None,
+    });
+    (
+        input.pointer.button_pressed(egui::PointerButton::Primary),
+        input.pointer.button_down(egui::PointerButton::Primary),
+        press_pos.or_else(|| input.pointer.interact_pos()),
+    )
+}
+
 impl SceneContext<'_> {
     /// Draw the active marquee rectangle or lasso outline in the viewport.
     pub(in crate::app) fn paint_mesh_selection_drag_overlay(&self, ui: &egui::Ui) {
@@ -142,20 +161,21 @@ impl SceneContext<'_> {
         let Some(drag) = self.document.mesh_selection_drag.as_mut() else {
             return false;
         };
-        if response.dragged_by(egui::PointerButton::Primary) {
-            if let Some(current) = response.interact_pointer_pos() {
-                if let MeshSelectionDrag::Rect {
-                    current: drag_current,
-                    ..
-                } = drag
-                {
-                    *drag_current = current;
-                }
-                ctx.request_repaint();
+        let released = response.drag_stopped_by(egui::PointerButton::Primary);
+        if (released || response.dragged_by(egui::PointerButton::Primary))
+            && let Some(current) = response.interact_pointer_pos()
+        {
+            // The release frame carries the final corner of the marquee.
+            if let MeshSelectionDrag::Rect {
+                current: drag_current,
+                ..
+            } = drag
+            {
+                *drag_current = current;
             }
-            return false;
+            ctx.request_repaint();
         }
-        if !response.drag_stopped_by(egui::PointerButton::Primary) {
+        if !released {
             return false;
         }
 
@@ -214,13 +234,7 @@ impl SceneContext<'_> {
         } else {
             (false, false)
         };
-        let (pressed, down, pointer_pos) = ctx.input(|input| {
-            (
-                input.pointer.button_pressed(egui::PointerButton::Primary),
-                input.pointer.button_down(egui::PointerButton::Primary),
-                input.pointer.interact_pos(),
-            )
-        });
+        let (pressed, down, pointer_pos) = ctx.input(primary_pointer_state);
         let double_clicked = response.double_clicked();
 
         let frame = lasso_capture::LassoFrameInput {

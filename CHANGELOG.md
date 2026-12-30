@@ -13,6 +13,13 @@ verification in Explorer.
 
 ### Added
 
+- Binary STL files up to 3 GiB that do not fit in memory as they are stored now open, read in
+  pieces with shared corners joined. Alignment, the deviation map and sculpting treat them like
+  any other scan. A file that cannot fit is refused before it is read, and the message says how much memory
+  the computer needs.
+- The sculpt cursor shows the tip that will work the surface: a cone and dome for Ball, a
+  tapered flat cylinder, and a blade for Knife that turns with the stroke. Smooth has its own
+  dome and colour, and holding Shift shows the inverted action before the button is pressed.
 - Press `P` in the contact view to pin the reading at the pointer.
 - Release packaging runs the reusable checks on the release commit before publishing.
 - `occluview-cli convert` and `close-holes` accept `--units mm|m` for glTF files.
@@ -21,6 +28,22 @@ verification in Explorer.
 
 ### Changed
 
+- Very large meshes open: the scene memory limit is half of the computer's memory, from 2 GiB
+  to 8 GiB (was always 2 GiB), so a binary STL of 500 MB is no longer refused on a computer with
+  6 GB or more. Opening a 10 million triangle file takes about 0.9 GB less memory at its peak,
+  and large GPU buffers keep an eighth of headroom instead of rounding up to a power of two.
+- Automatic alignment runs on scans of up to 12 million triangles (was 8 million), so two
+  500 MB files can be aligned.
+- The deviation map of two 10 million triangle scans takes less than half the time it took:
+  indexing, smoothing and the statistics now use every core too. All values are unchanged.
+- The deviation map appears several times faster: the fixed scan is indexed and measured on
+  more cores, each point is measured once, and painting the moving scan no longer rebuilds
+  the index of the fixed one. The alignment and the measured values are unchanged.
+- Smooth evens the surface as one height field over the footprint: broad anatomy stays, narrow
+  ridges and grooves go, and the open rim stays where it is.
+- Selected faces are filled with translucent yellow instead of being drawn as a wireframe.
+- The windows that open over the view are smaller and share one look: a single title row,
+  one row per slider, and help text moved into tooltips.
 - `occluview-cli convert` and `close-holes` now refuse a glTF whose unit is ambiguous unless
   `--units` names it. They used to warn and write the file, so scripts that pass such files
   need the flag.
@@ -31,9 +54,104 @@ verification in Explorer.
 - Separate refuses copies that would exceed the memory budget.
 - The import memory estimate reserves sidecar texture space only when a sidecar exists.
 - Copies of a textured mesh, such as separated parts, share one pixel buffer.
+- Saving a GLB layer whose units are not confirmed is refused until the layer menu says
+  millimeters or meters. The file used to come out up to 1000 times too small, without a warning.
 
 ### Fixed
 
+- A binary STL that begins with a byte-order mark now opens the same way in the viewer and in the file
+  manager preview.
+- PLY files with decimal colors from 0 to 255 no longer open white.
+- Aligning two very large scans no longer runs a 4 GB graphics card out of memory.
+- Choosing meters or millimeters for a model of unknown size now fits the view to it.
+- An OBJ whose material has a color of its own opens. The scan keeps its own colors, and a note
+  says that the material color is not shown.
+- A PLY that names its face list `vertex_index` opens.
+- PLY colors stored as floats or as 16-bit integers are read in their own range. Floats used to be
+  dropped, and 16-bit values above 255 turned white.
+- OBJ export writes vertex colors as 0 to 1, as other programs expect. OBJ files saved by earlier
+  versions still open with their colors, and an OBJ whose colors are whole zeros and ones is no
+  longer nearly black.
+- Repair on a textured scan treats the texture charts as one surface: it no longer deletes small
+  charts as debris or caps the rim they left, and the texture stays in place.
+- Removing a layer with edits not saved to disk asks first, with Save, Discard and Cancel, as
+  closing or replacing a scene does.
+- The contact map no longer shows penetration beside an open rim of the opposing scan, where there
+  is no surface to penetrate.
+- Cut View: Thick measures through the material of the clicked layer only, no longer the gap to
+  another layer or the space between two walls.
+- Aligning by two pairs follows the Inverted orientation setting and no longer turns the scan over.
+- Sculpt: Relax measures against the surface as the dab left it, one split pass stays within the
+  group limit, and a very long session no longer yields empty axes or normals.
+- Sculpt: a press queued behind Undo or Redo follows a camera turn, stays one stroke when the pointer
+  then leaves the view, and is applied before Done closes the session.
+- Sculpt: the cursor faces the viewer on off-axis hits, Undo or Redo pressed just before Done settles
+  is no longer dropped, and wheel travel from a busy moment no longer adds to the next notch.
+- A surface hit at exactly the search radius is no longer lost to rounding.
+- OBJ, OFF, PLY and ASCII STL imports count their working buffers against the memory limit, and a
+  repeated large OFF face is no longer counted again.
+- OBJ imports accept the one-value `Kd` form, BOM-prefixed binary STL with a too-large count opens,
+  and free-form ASCII OFF with data on the counts line opens.
+- Binary OFF files with more than four face colour values are refused as malformed.
+- OBJ and PLY export no longer refuse a mesh because of a non-finite texture coordinate that is not
+  written.
+- Transferring layers keeps older Undo steps when dropping Redo already makes room, and keeps the
+  requested layer order.
+- Removing a layer keeps the Undo and Redo of the other layers, and a scene change during a running
+  edit keeps that edit undoable.
+- A mesh edit session that fails to start keeps the marks already made.
+- A Replace frees its budget before the next queued load is checked, drops cached geometry of the old
+  scene, and no longer discards a newer queued Replace.
+- A file opened by a second launch raises the window even when it loads slowly.
+- Merging layers keeps their texture coordinates, so the export does not silently become STL.
+- One Undo after Reset positions during a hand drag returns to the pose shown before the reset.
+- Separating a textured mesh without texture coordinates is no longer refused for texture memory.
+- A Close Holes undo names a layer it changed, Undo and Redo with no history say so, and a stale
+  Split bridge menu request is refused.
+- Shared texture pixels count once toward the Undo memory budget.
+- Switching Align to Manual with the brush armed no longer leaves "Measuring…", and a best fit that
+  changes nothing clears the old rejected-point marks.
+- Contact view: toggling the flatten rule says it is re-measuring, `P` typed into a text field pins
+  nothing, and the bar, its details and the retry button stay inside their space.
+- A failed Cut View or Bridge Split slice offers the graphics retry, a graphics fault waits for an
+  open dialog, and a deferred slice is redrawn when the wait ends.
+- A settings number too large to save no longer makes the next start reject all settings, and a
+  settings file from a newer version is left in place.
+- Trackpad scrolling in Pan mode moves the view with the fingers.
+- A short right-drag no longer opens the context menu, a collapsed viewport no longer makes the view
+  jump, and dragged files keep the copy cursor over the empty view.
+- Dropping a layer onto a floating window cancels the move, and a click that only activates the
+  window starts no layer drag.
+- A scene beside a screen safe area is rendered.
+- The selection rectangle ends where the button was released, and a lasso point lands where it was
+  pressed.
+- A lasso drawn as a straight line selects nothing.
+- The Bridge Split separator disc stays visible at every zoom.
+- Holding still on the Section panel no longer counts as a pan, and a drag keeps the grabbed point
+  under the pointer.
+- Mesh Editing is unavailable on a hidden layer instead of failing.
+- Measuring no longer reacts to the pointer over the axis gizmo.
+- The unsaved-unit warning, the loading spinner status, the Scenes toolbar, the ruler options, the
+  About window, the repair report, the mesh editor and toolbar close marks no longer overlap or
+  run off screen.
+- Thumbnails of large OBJ scans use the normals stored in the file.
+- Explorer preview releases a replaced file stream outside its lock.
+- Turning a scan no longer changes which holes count as its open border.
+- Moving one scan of an Align pair to another scene removes the exclusion paint left on the other.
+- Saving settings no longer writes through a link left at the temporary file.
+- Bridge Split closes the rim of a scaled layer within the limit in scene millimetres.
+- Align: a mask command also restores the faded companion scan, a turn in place reports the
+  distance the scan moved, a drag that cannot be undone says so, and the Brush window opens below
+  the Layers panel.
+- The layer panel keeps its footer and frame inside its bounds, and Shift+F10 opens the layer menu
+  from the eye, opacity, tint and remove controls.
+- A straight ruler angle is labelled beside its arc, and axis gizmo ends close to the hub can be
+  clicked.
+- Recent files are saved through a temporary file, so a failed write keeps the previous list.
+- Cancelling a mesh edit restores the paths of removed layers, and Split bridge from the layer menu
+  works while Align is open.
+- The oversize-hole message uses the singular for one hole, and a file just above the size limit
+  no longer displays as equal to it.
 - Button labels stay readable while a button is focused or pressed; they turned dark on a dark
   fill.
 - Keyboard focus is visible on layer rows and names, the colour swatch, filled buttons,
@@ -87,9 +205,22 @@ verification in Explorer.
 - GPU error recovery stays available while a dialog is open, Bridge Split slice requests are
   re-armed after a failed render, and interactive Preview waits for the GPU with a deadline.
 - The texture fuzz dictionary parses, so the scheduled fuzz run starts.
+- A file named by a relative path on the command line opens from the folder the command was run
+  in, also when a window is already running. The running window used to look for it in its own
+  folder and could open another file of the same name.
+- The contact map shows penetration of any depth. Places more than 0.6 mm deep were left unpainted
+  and the greatest depth read too small. Gaps are still shown up to 0.6 mm.
+- Undo and Redo of a mesh edit keep the visibility, color and opacity set after the edit.
+- Repair of a GLB layer whose units are not confirmed is refused until the layer menu says
+  millimeters or meters. It used to join points up to 1000 times too far apart.
+- An OFF that states its edge count opens, a binary PLY with an extra element of plain values opens
+  as the ASCII one does, and a GLB with 16-bit vertex colors opens.
+- Close Holes and Sculpt keep texture seams: faces beside a seam no longer show a smear of the
+  texture between two charts.
 
 ### Removed
 
+- The scale ruler at the bottom left of the view.
 - The Criterion benchmark suite, its nightly workflow and the benchmark and measurement
   documents, the architecture decision records, and the private acceptance harness.
   Its timings depended on the machine and gated nothing; the performance limits are asserted

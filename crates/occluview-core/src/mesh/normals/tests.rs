@@ -395,3 +395,69 @@ fn a_model_in_meters_gets_the_normals_of_the_same_model_in_millimeters() {
     let merged = Vec3::from_array(confirmed.vertices()[0].normal);
     assert!((merged - joined).length() < 1e-4, "{merged}");
 }
+
+#[test]
+fn large_triangle_smooth_normal_stays_unit() {
+    let side = 1.0e10_f32;
+    let mut vertices = vec![
+        Vertex::at(Vec3::ZERO),
+        Vertex::at(Vec3::new(side, 0.0, 0.0)),
+        Vertex::at(Vec3::new(0.0, 0.0, side)),
+    ];
+
+    repair_vertex_normals(&mut vertices, &[0, 1, 2], 1.0);
+
+    for (index, vertex) in vertices.iter().enumerate() {
+        let normal = Vec3::from_array(vertex.normal);
+        assert!(
+            (normal - Vec3::NEG_Y).length() < 1.0e-4,
+            "vertex {index} should carry the facet normal -Y of the (b-a)x(c-a) \
+             cross product at scale {side}, got {normal:?}"
+        );
+    }
+}
+
+#[test]
+fn tiny_triangle_smooth_normal_keeps_direction() {
+    let side = 1.0e-10_f32;
+    let mut vertices = vec![
+        Vertex::at(Vec3::ZERO),
+        Vertex::at(Vec3::new(side, 0.0, 0.0)),
+        Vertex::at(Vec3::new(0.0, 0.0, side)),
+    ];
+
+    repair_vertex_normals(&mut vertices, &[0, 1, 2], 1.0);
+
+    for (index, vertex) in vertices.iter().enumerate() {
+        let normal = Vec3::from_array(vertex.normal);
+        assert!(
+            (normal - Vec3::NEG_Y).length() < 1.0e-4,
+            "vertex {index} should carry the facet normal -Y of the (b-a)x(c-a) \
+             cross product at scale {side}, got {normal:?}"
+        );
+    }
+}
+
+#[test]
+fn a_shared_position_split_by_a_batch_edge_averages_as_one() {
+    let tilted = [Vec3::Z, Vec3::new(0.2, 0.0, 1.0), Vec3::new(0.0, 0.2, 1.0)];
+    let mut whole: Vec<Vertex> = (0..9_u8)
+        .map(|i| {
+            Vertex::at(Vec3::X * f32::from(i / 3))
+                .with_normal(tilted[usize::from(i % 3)].normalize())
+        })
+        .collect();
+    let keyed: Vec<([i32; 3], u32)> = (0..9_u8)
+        .map(|i| ([i32::from(i / 3), 0, 0], u32::from(i)))
+        .collect();
+    let mut batched = whole.clone();
+
+    average_shared_positions(&mut whole, &keyed, keyed.len());
+    average_shared_positions(&mut batched, &keyed, 2);
+
+    for (a, b) in whole.iter().zip(&batched) {
+        assert_eq!(a.normal.map(f32::to_bits), b.normal.map(f32::to_bits));
+    }
+    assert_eq!(whole[0].normal, whole[1].normal);
+    assert_ne!(whole[0].normal, Vec3::Z.to_array());
+}

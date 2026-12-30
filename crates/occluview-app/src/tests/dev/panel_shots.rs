@@ -129,6 +129,7 @@ fn render_align(name: &str, tab: AlignTab, refined: bool, brush_open: bool) {
                 egui::Id::new("panel-shot-scene"),
                 crate::align::panel::brush::BrushPanelView {
                     viewport_rect: SCREEN,
+                    layer_count: 2,
                     brush: &mut brush,
                     roles: brush_roles.as_ref(),
                     enabled: true,

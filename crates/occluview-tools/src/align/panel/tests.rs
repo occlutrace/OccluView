@@ -16,7 +16,8 @@ fn unavailable_alignment_controls_expose_disabled_responses_for_tooltips() {
     let ctx = egui::Context::default();
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
         for enabled in [false, true, false] {
-            let chip = super::chip(ui, 100.0, None, "Back", ChipState::new(enabled, false));
+            let chip =
+                crate::ui::chip::chip(ui, 100.0, None, "Back", ChipState::new(enabled, false));
             let fit = super::fit_button(
                 ui,
                 super::FitButtonSpec {
@@ -24,7 +25,6 @@ fn unavailable_alignment_controls_expose_disabled_responses_for_tooltips() {
                     icon: crate::ui::icons::AppIcon::AlignFit,
                     label: "Perform alignment",
                     enabled,
-                    primary: true,
                 },
             );
             assert_eq!(chip.enabled(), enabled, "history and brush controls");

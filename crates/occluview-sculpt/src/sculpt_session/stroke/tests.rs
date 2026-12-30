@@ -476,3 +476,39 @@ fn knife_hold_step_uses_the_set_bearing() {
         "a knife bearing along X must not lift a point off its transverse axis"
     );
 }
+
+#[test]
+fn rejected_brush_arguments_report_not_applied() {
+    let cases: [(f64, f64); 8] = [
+        (0.0, 0.5),
+        (-1.0, 0.5),
+        (f64::NAN, 0.5),
+        (f64::INFINITY, 0.5),
+        (1.0, 0.0),
+        (1.0, -0.5),
+        (1.0, f64::NAN),
+        (1.0, f64::INFINITY),
+    ];
+    for (radius, strength) in cases {
+        let mut session = stroke_ready_grid();
+        let result = session.dab_at_ray_visible(
+            step!(
+                DVec3::new(0.0, 0.0, 5.0),
+                -DVec3::Z,
+                radius,
+                strength,
+                BrushMode::Deposit,
+                false,
+            ),
+            SculptRayConstraints::default(),
+        );
+        assert!(
+            result.moved.is_empty(),
+            "radius={radius} strength={strength} changed vertices"
+        );
+        assert!(
+            !result.applied,
+            "radius={radius} strength={strength} reported an applied dab"
+        );
+    }
+}

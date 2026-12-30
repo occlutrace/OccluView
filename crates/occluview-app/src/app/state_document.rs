@@ -32,6 +32,7 @@ pub(super) struct DocumentState {
 
 struct EditMetadata {
     paths: Vec<PathBuf>,
+    departed_layer_paths: HashMap<SceneMeshId, PathBuf>,
     dirty_layer_ids: BTreeSet<SceneMeshId>,
     hidden_layer_ids: Vec<SceneMeshId>,
     translucent_layer_opacity: HashMap<SceneMeshId, f32>,
@@ -153,14 +154,13 @@ impl DocumentState {
         content_revision_at_request: u64,
         dirty_at_request: bool,
     ) -> bool {
-        (!dirty_at_request && self.edit_mode.has_active_session())
-            || replace_result_requires_guard(
-                content_revision_at_request,
-                self.content_revision,
-                dirty_at_request,
-                self.replacement_needs_guard(),
-                self.edit_mode.is_busy(),
-            )
+        replace_result_requires_guard(
+            content_revision_at_request,
+            self.content_revision,
+            dirty_at_request,
+            self.replacement_needs_guard(),
+            self.edit_mode.is_busy(),
+        )
     }
 
     pub(super) fn begin_scene_install(&mut self) {
@@ -233,6 +233,7 @@ impl DocumentState {
         if self.edit_metadata.is_none() {
             self.edit_metadata = Some(EditMetadata {
                 paths: self.current_paths.clone(),
+                departed_layer_paths: self.departed_layer_paths.clone(),
                 dirty_layer_ids: self.unsaved_edit_layer_ids.clone(),
                 hidden_layer_ids: self.hidden_layer_stack.clone(),
                 translucent_layer_opacity: self.translucent_layer_restore.clone(),
@@ -244,6 +245,7 @@ impl DocumentState {
     pub(super) fn restore_edit_metadata(&mut self) {
         if let Some(metadata) = self.edit_metadata.take() {
             self.current_paths = metadata.paths;
+            self.departed_layer_paths = metadata.departed_layer_paths;
             self.unsaved_edit_layer_ids = metadata.dirty_layer_ids;
             self.hidden_layer_stack = metadata.hidden_layer_ids;
             self.translucent_layer_restore = metadata.translucent_layer_opacity;

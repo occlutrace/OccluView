@@ -9,6 +9,7 @@ use super::recent_popup::RecentFilesAction;
 use super::recent_popup::{recent_files_popup_id, show_recent_files_popup};
 use super::settings::popup::{settings_popup_id, show_settings_toolbar_toggle};
 use super::state_tool::ViewportTool;
+use super::workspace_commands::scenes_popup_id;
 use super::{OPEN_DIALOG_EXTENSIONS, SceneContext};
 use crate::measure::tool::{self, MeasureMode};
 use crate::ui::icons::AppIcon;
@@ -128,7 +129,7 @@ impl SceneContext<'_> {
                 .ui
                 .locale
                 .tr(crate::i18n::message_id!("workspace-scenes")),
-            false,
+            egui::Popup::is_id_open(ui.ctx(), scenes_popup_id()),
         );
         controls_width + scenes_width + chrome_width > ui.available_width()
     }
@@ -138,6 +139,7 @@ impl SceneContext<'_> {
         let ctx = root_ui.ctx().clone();
         if self.ui.close_guard_open
             || self.ui.pending_replace_open.is_some()
+            || self.ui.pending_layer_removal.is_some()
             || self.ui.app_error.is_some()
             || self.ui.information_dialog.is_open()
         {
@@ -533,9 +535,7 @@ impl SceneContext<'_> {
             scene
                 .meshes()
                 .iter()
-                .find(|entry| {
-                    !entry.mesh.is_point_cloud() && entry.visible && entry.mesh.triangle_count() > 0
-                })
+                .find(|entry| entry.is_visible_triangle_mesh())
                 .map(occluview_core::SceneMesh::id)
         });
         if let (false, true, Some(layer_id)) = (edit_active, can_edit_mesh, first_layer)

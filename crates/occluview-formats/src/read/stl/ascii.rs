@@ -83,12 +83,39 @@ pub(super) fn read_admitted(
     shading.build(builder).map_err(FormatError::Core)
 }
 
+/// The `solid <name>` line, cut to its keyword, and the geometry after it. A name runs to the
+/// end of its line and may hold `facet` or `endsolid`; a header that carries its geometry on
+/// the same line stays whole.
+fn split_solid_header(text: &str) -> (&str, &str) {
+    let text = text.trim_start();
+    let end = text.find(['\r', '\n']).unwrap_or(text.len());
+    let (header, body) = text.split_at(end);
+    let mut words = header.split_ascii_whitespace();
+    let keyword = words.next().unwrap_or_default();
+    let words: Vec<&str> = words.collect();
+    let inline = words.windows(2).any(|pair| {
+        pair[0].eq_ignore_ascii_case("facet") && pair[1].eq_ignore_ascii_case("normal")
+    }) || words
+        .iter()
+        .skip(1)
+        .any(|word| word.eq_ignore_ascii_case("endsolid"));
+    if inline {
+        (header, body)
+    } else {
+        (keyword, body)
+    }
+}
+
 fn read_solid(
     text: &str,
     builder: &mut MeshBuilder,
     data_len: usize,
 ) -> Result<usize, FormatError> {
-    let mut tokens = text.split_ascii_whitespace().peekable();
+    let (header, body) = split_solid_header(text);
+    let mut tokens = header
+        .split_ascii_whitespace()
+        .chain(body.split_ascii_whitespace())
+        .peekable();
     let mut facets = 0_usize;
 
     expect_keyword(&mut tokens, "solid", data_len)?;
@@ -192,9 +219,6 @@ pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
                 .unwrap_or(u64::MAX)
                 .saturating_mul(ESTIMATED_BYTES_PER_TRIANGLE),
         );
-    if facets > 0 {
-        return Ok(base);
-    }
     let sections = solid_section_count(text);
     let table = crate::support::memory::vec_capacity_for_pushes::<&str>(sections)
         .saturating_mul(size_of::<&str>());

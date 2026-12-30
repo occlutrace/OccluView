@@ -82,8 +82,13 @@ impl OccluViewApp {
         {
             return Some(LayerDropTarget::NewScene { rect });
         }
-        // Chrome and the Layers panel overlay the canvases; `None` means cancel.
-        if self.is_pointer_over_workspace_chrome(pointer, frame.panes)
+        // A floating window, chrome and the Layers panel cover the canvases; `None` means cancel.
+        let under_window = ctx.layer_id_at(pointer).is_some_and(|layer| {
+            layer != frame.central_layer
+                && matches!(layer.order, egui::Order::Middle | egui::Order::Foreground)
+        });
+        if under_window
+            || self.is_pointer_over_workspace_chrome(pointer, frame.panes)
             || self.is_pointer_over_layers_panel(ctx, pointer, frame.workspace_rect)
         {
             return None;

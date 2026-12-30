@@ -133,6 +133,32 @@ fn selection_context_refuses_hidden_or_replaced_mesh() {
 }
 
 #[test]
+fn stale_bridge_split_request_is_rejected() {
+    let Some(mut scene) = batch_scene_with_two_layers() else {
+        panic!("valid scene");
+    };
+    let stale_request = LayerContextRequest {
+        index: 0,
+        layer_id: scene.meshes()[1].id(),
+        action: LayerContextAction::BridgeSplit,
+    };
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+
+    let apply =
+        apply_layer_context_action_with_status(&mut context, &mut scene, &[], stale_request);
+
+    assert!(!apply.scene_changed);
+    assert!(
+        !context.tools.bridge_split_active(),
+        "a request whose layer id is not at the requested index must not open Bridge Split"
+    );
+}
+
+#[test]
 fn layer_context_mesh_edit_waits_for_pending_sculpt() {
     let mut scene = commit_scene().expect("valid scene");
     let before = scene.meshes()[0].mesh.clone();

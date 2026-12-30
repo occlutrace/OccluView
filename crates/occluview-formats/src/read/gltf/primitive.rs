@@ -3,7 +3,7 @@
 use glam::{DMat4, Mat4, Vec3};
 use occluview_core::{MeshBuilder, Vertex};
 
-use super::accessor::{read_color, read_f32_vec3, read_indices, read_texcoord};
+use super::accessor::{element_layout, read_color, read_f32_vec3, read_indices, read_texcoord};
 use super::error::malformed;
 use super::schema;
 use crate::error::FormatError;
@@ -24,8 +24,13 @@ pub(super) fn emit_primitive(
     if prim.attributes.texcoord_0.is_some() {
         builder.mark_texture_coordinates();
     }
+    // Byte position of each record, for the offset a refusal reports.
+    let layout =
+        |index: Option<usize>| index.map_or((0, 12), |index| element_layout(doc, index, 12));
     let base = push_vertices(
         VertexStreams {
+            position_layout: layout(prim.attributes.position),
+            normal_layout: layout(prim.attributes.normal),
             positions: &streams.positions,
             normals: streams.normals.as_deref(),
             colors: streams.colors.as_deref(),
@@ -153,7 +158,10 @@ impl TriangleEmitter<'_> {
 
 struct VertexStreams<'a> {
     positions: &'a [[f32; 3]],
+    /// Offset of record 0 and the stride between records, in the BIN chunk.
+    position_layout: (usize, usize),
     normals: Option<&'a [[f32; 3]]>,
+    normal_layout: (usize, usize),
     colors: Option<&'a [[u8; 4]]>,
     uvs: Option<&'a [[f32; 2]]>,
 }
@@ -170,7 +178,8 @@ fn push_vertices(
     for (i, p) in streams.positions.iter().enumerate() {
         let position = transform.transform_point3(Vec3::from_array(*p));
         for component in position.to_array() {
-            crate::finite_coordinate(component, "glTF", i)?;
+            let (start, stride) = streams.position_layout;
+            crate::finite_coordinate(component, "glTF", start + i * stride)?;
         }
         let mut v = Vertex::at(position);
         if let Some(ns) = streams.normals
@@ -184,7 +193,8 @@ fn push_vertices(
             };
             let normal = normal.as_vec3();
             for component in normal.to_array() {
-                crate::finite_coordinate(component, "glTF", i)?;
+                let (start, stride) = streams.normal_layout;
+                crate::finite_coordinate(component, "glTF", start + i * stride)?;
             }
             v = v.with_normal(normal);
         }

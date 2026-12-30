@@ -134,21 +134,66 @@ fn binary_zero_authored_normals_are_reconstructed() {
     assert_eq!(mesh.vertices()[0].normal, [0.0, 0.0, 1.0]);
 }
 
+fn binary_point_color(format: &str, ty: &str, channels: &[u8]) -> [u8; 4] {
+    let mut bytes = format!(
+        "ply\nformat {format} 1.0\nelement vertex 1\n\
+         property float x\nproperty float y\nproperty float z\n\
+         property {ty} red\nproperty {ty} green\nproperty {ty} blue\nend_header\n"
+    )
+    .into_bytes();
+    bytes.extend_from_slice(&[0; 12]);
+    bytes.extend_from_slice(channels);
+    crate::ply::read(&bytes).expect("valid").vertices()[0].color
+}
+
 #[test]
-fn a_float_declared_color_is_ignored() {
-    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
-                      element vertex 1\n\
-                      property float x\nproperty float y\nproperty float z\n\
-                      property float red\nproperty float green\nproperty float blue\n\
-                      end_header\n"
-        .to_vec();
-    for value in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0] {
-        bytes.extend_from_slice(&value.to_le_bytes());
+fn float_colors_span_zero_to_one() {
+    let values = [1.0_f32, 0.5, 0.0];
+    let little = values.map(f32::to_le_bytes).concat();
+    let big = values.map(f32::to_be_bytes).concat();
+    let expected = [255, 128, 0, 255];
+    assert_eq!(
+        binary_point_color("binary_little_endian", "float", &little),
+        expected
+    );
+    assert_eq!(
+        binary_point_color("binary_big_endian", "float", &big),
+        expected
+    );
+}
+
+#[test]
+fn sixteen_bit_colors_span_their_type() {
+    for (values, expected) in [
+        ([65_535_u16, 32_896, 257], [255, 128, 1, 255]),
+        ([255, 128, 7], [255, 128, 7, 255]),
+    ] {
+        let little = values.map(u16::to_le_bytes).concat();
+        let big = values.map(u16::to_be_bytes).concat();
+        assert_eq!(
+            binary_point_color("binary_little_endian", "ushort", &little),
+            expected
+        );
+        assert_eq!(
+            binary_point_color("binary_big_endian", "ushort", &big),
+            expected
+        );
     }
-    let parsed = header::parse(&bytes).expect("header");
-    let mesh = read_le(&parsed).expect("valid");
-    assert!(!mesh.has_vertex_colors());
-    assert_eq!(mesh.vertices()[0].color, [255, 255, 255, 255]);
+}
+
+#[test]
+fn a_face_list_named_vertex_index_is_read() {
+    let original = colored_triangle_le();
+    let name = b"vertex_indices";
+    let at = original
+        .windows(name.len())
+        .position(|window| window == name)
+        .expect("list name");
+    let mut bytes = original[..at].to_vec();
+    bytes.extend_from_slice(b"vertex_index");
+    bytes.extend_from_slice(&original[at + name.len()..]);
+    let mesh = read_le(&header::parse(&bytes).expect("header")).expect("valid");
+    assert_eq!(mesh.indices(), [0, 1, 2]);
 }
 
 #[test]
@@ -268,5 +313,49 @@ fn binary_double_coordinate_beyond_f32_range_is_refused() {
     assert!(
         error.to_string().contains("not finite"),
         "unexpected refusal: {error}"
+    );
+}
+
+#[test]
+fn double_list_index_is_exact_in_binary() {
+    let bytes = 16_777_217.0_f64.to_le_bytes();
+    let mut cursor = Cursor::new(&bytes, Endian::Little);
+    let index = read_u32_field(&mut cursor, ScalarType::Double).expect("an integral double index");
+    assert_eq!(index, 16_777_217);
+}
+
+#[test]
+fn face_row_offset_points_at_row_start() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element face 1\n\
+                      property list uchar int vertex_indices\n\
+                      element vertex 3\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      end_header\n"
+        .to_vec();
+    bytes.push(3);
+    for index in [0_i32, 1, 2] {
+        bytes.extend_from_slice(&index.to_le_bytes());
+    }
+    let parsed = header::parse(&bytes).expect("header");
+    let mut builder = MeshBuilder::new();
+    let mut faces = Faces::new(&parsed.elements, "PLY (binary)", false, false);
+    let mut cursor = Cursor::new(parsed.data, Endian::Little);
+    read_faces(&mut cursor, &parsed.elements[0], &mut builder, &mut faces).expect("face row");
+    assert_eq!(
+        faces.sink.rows[0].offset, 0,
+        "the face row starts at data byte 0"
+    );
+}
+
+#[test]
+fn binary_float_colors_on_the_byte_scale_are_not_clipped_to_white() {
+    let channels: Vec<u8> = [200.0_f32, 100.4, 0.0]
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect();
+    assert_eq!(
+        binary_point_color("binary_little_endian", "float", &channels),
+        [200, 100, 0, 255]
     );
 }

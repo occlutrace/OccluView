@@ -1,12 +1,13 @@
 //! Drop small disconnected components, always keeping the largest.
 
+use crate::topology::seams::Surface;
 use glam::DVec3;
 
 use super::{Components, RepairOptions, RepairReport};
 use crate::MeshEditBuffers;
 
 pub(super) fn remove_small_components(
-    mesh: &mut MeshEditBuffers,
+    surface: &mut Surface,
     components: &Components,
     options: &RepairOptions,
     report: &mut RepairReport,
@@ -15,6 +16,7 @@ pub(super) fn remove_small_components(
         return;
     }
 
+    let mesh = &surface.mesh;
     let mut largest = 0;
     for (component, members) in components.members.iter().enumerate().skip(1) {
         if members.len() > components.members[largest].len() {
@@ -44,13 +46,12 @@ pub(super) fn remove_small_components(
         return;
     }
 
-    let mut kept = Vec::with_capacity(mesh.indices.len());
-    for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
-        if !discard[components.component_of[triangle]] {
-            kept.extend_from_slice(tri);
-        }
-    }
-    mesh.indices = kept;
+    let keep: Vec<bool> = components
+        .component_of
+        .iter()
+        .map(|&component| !discard[component])
+        .collect();
+    surface.retain_triangles(&keep);
 }
 
 fn triangles_diagonal(mesh: &MeshEditBuffers, triangles: &[usize]) -> f64 {

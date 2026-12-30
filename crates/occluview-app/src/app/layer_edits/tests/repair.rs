@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use occluview_core::{Mesh, OverlayKind, Scene, SceneMesh, SourceUnit, UnitInterpretation};
+use occluview_core::{
+    Mesh, MeshTexture, OverlayKind, Scene, SceneMesh, SourceUnit, UnitInterpretation,
+};
 use occluview_mesh_edit::{MeshEditWarning, RepairReport};
 
 use crate::app::OccluViewApp;
@@ -375,4 +377,127 @@ fn repair_welds_a_seam_in_millimeters_after_confirming_meters() {
         mm_report.removed_debris_components
     );
     assert_eq!(meter_triangles, mm_triangles);
+}
+
+/// A 30 mm cone in meters whose tip is a flat with 0.02 mm edges.
+fn blunt_cone_in_meters() -> Mesh {
+    let (base, tip) = (0.03, 2.0e-5);
+    Mesh::new(
+        Some("blunt cone".into()),
+        vec![
+            vertex(0.0, 0.0, 0.0),
+            vertex(base, 0.0, 0.0),
+            vertex(0.0, base, 0.0),
+            vertex(0.0, 0.0, base),
+            vertex(tip, 0.0, base),
+            vertex(0.0, tip, base),
+        ],
+        vec![
+            0, 2, 1, 3, 4, 5, 0, 1, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 4,
+        ],
+    )
+    .expect("fixture builds")
+}
+
+#[test]
+fn repair_waits_for_confirmed_units() {
+    let mut scene = Scene::new();
+    scene.add(
+        SceneMesh::new(blunt_cone_in_meters())
+            .with_import_units(UnitInterpretation::ambiguous_gltf()),
+    );
+    let imported = Arc::clone(&scene.meshes()[0].mesh);
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let repair_request = request(&scene, 0, LayerContextAction::RepairMesh);
+
+    // The weld step is 1e-4 mm; read as meters it would merge the 0.02 mm tip.
+    let apply =
+        apply_layer_repair_action_with_status(&mut context, &mut scene, &[], repair_request);
+
+    assert!(!apply.scene_changed);
+    assert!(
+        Arc::ptr_eq(&scene.meshes()[0].mesh, &imported),
+        "a mesh of unknown size went from {} to {} vertices",
+        imported.vertices().len(),
+        scene.meshes()[0].mesh.vertices().len()
+    );
+    assert!(!context.document.has_unsaved_mesh_edits());
+    assert_eq!(context.document.edit_mode.undo_len(), 0);
+    assert!(!context.document.edit_mode.is_busy());
+
+    assert!(scene.meshes_mut()[0].confirm_import_units(SourceUnit::Meters));
+    apply_layer_repair_action_with_status(&mut context, &mut scene, &[], repair_request);
+    assert_eq!(
+        scene.meshes()[0].mesh.vertices().len(),
+        6,
+        "in millimeters the tip is far wider than the weld step"
+    );
+}
+
+/// A domed 20 mm sheet of 100 x 100 quads, two triangles each, textured from an atlas of
+/// three charts: 9 x 9 quads, 5 x 5 quads, and the rest. Seam vertices repeat per chart.
+fn atlas_scan() -> Mesh {
+    let chart_of = |x: u16, y: u16| match (x, y) {
+        (20..29, 20..29) => 1_u16,
+        (60..65, 60..65) => 2,
+        _ => 0,
+    };
+    let mut corners = std::collections::HashMap::new();
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    for y in 0..100 {
+        for x in 0..100 {
+            let chart = chart_of(x, y);
+            let mut corner = |x: u16, y: u16| {
+                *corners.entry((x, y, chart)).or_insert_with(|| {
+                    let (px, py) = (f32::from(x) * 0.2, f32::from(y) * 0.2);
+                    let mut at = vertex(px, py, (px * (20.0 - px) + py * (20.0 - py)) * 0.02);
+                    at.uv = [(f32::from(chart) + px / 20.0) / 3.0, py / 20.0];
+                    vertices.push(at);
+                    u32::try_from(vertices.len() - 1).expect("fixture size")
+                })
+            };
+            let quad = [
+                corner(x, y),
+                corner(x + 1, y),
+                corner(x + 1, y + 1),
+                corner(x, y + 1),
+            ];
+            indices.extend([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]]);
+        }
+    }
+    let mut mesh = Mesh::new(Some("atlas scan".into()), vertices, indices).expect("fixture builds");
+    mesh.set_texture(MeshTexture::new(1, 1, vec![200, 150, 120, 255]));
+    mesh
+}
+
+#[test]
+fn repair_keeps_every_chart_of_a_textured_scan() {
+    let source = atlas_scan();
+    // 101 x 101 grid points, plus the 36 and 20 seam points the small charts repeat.
+    assert_eq!(source.vertices().len(), 10_201 + 36 + 20);
+    assert_eq!(source.triangle_count(), 20_000);
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(source.clone()));
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let mut context = app.active_context().expect("active scene");
+    context.document.scene = Some(Arc::new(scene.clone()));
+    let request = request(&scene, 0, LayerContextAction::RepairMesh);
+
+    apply_layer_repair_action_with_status(&mut context, &mut scene, &[], request);
+
+    let repaired = &scene.meshes()[0].mesh;
+    assert_eq!(
+        (repaired.triangle_count(), repaired.vertices().len()),
+        (20_000, 10_257),
+        "status: {:?}",
+        context.scene_ui.status_message
+    );
+    assert_eq!(repaired.indices(), source.indices());
+    assert_eq!(repaired.vertices(), source.vertices());
+    assert!(!context.document.has_unsaved_mesh_edits());
 }

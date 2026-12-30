@@ -1,7 +1,7 @@
 //! Live `wgpu` viewport bridge for the desktop app.
 
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use eframe::{egui, egui_wgpu, wgpu};
 use occluview_render::{
@@ -11,6 +11,9 @@ use occluview_render::{
 };
 
 pub(super) type SharedLiveViewport = Arc<Mutex<LiveViewport>>;
+
+/// How long a rebuild waits for the old scene's memory before uploading anyway.
+const RELEASE_WAIT_LIMIT: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy)]
 pub(super) struct SculptCursor {
@@ -117,6 +120,13 @@ impl LiveViewport {
             .as_mut()
             .is_none_or(|scene| !scene.update(&self.renderer, updates));
         if rebuild {
+            // Two copies of a large scene do not fit on a 4 GB card. A dropped buffer keeps
+            // its memory until the device is polled, so release the old scene first.
+            if self.prepared_scene.take().is_some()
+                && let Err(error) = self.renderer.wait_for_queue_idle_within(RELEASE_WAIT_LIMIT)
+            {
+                tracing::warn!(%error, "the previous scene was not released before the upload");
+            }
             let prepare_started_at = Instant::now();
             let vertex_count: usize = sources
                 .iter()
@@ -212,6 +222,10 @@ impl LiveViewport {
 
     pub(super) fn clear(&mut self) {
         self.prepared_scene = None;
+        self.clear_overlays();
+    }
+
+    pub(super) fn clear_overlays(&mut self) {
         self.selection_overlay = None;
         self.sculpt_cursor = None;
         if self.renderer.is_gpu_faulted() {

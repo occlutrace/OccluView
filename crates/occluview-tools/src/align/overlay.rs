@@ -252,7 +252,7 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
 
 /// Color of one legend step; a non-positive scale maps to the unbounded stops.
 fn legend_color_at(step: usize, steps: usize, ramp: &RampSettings) -> [u8; RGBA_CHANNELS] {
-    if ramp.scale_mm <= 0.0 {
+    if !(ramp.scale_mm.is_finite() && ramp.scale_mm > 0.0) {
         let value = match ramp.mode {
             RampMode::Magnitude => {
                 if step == 0 {
@@ -275,7 +275,9 @@ fn legend_color_at(step: usize, steps: usize, ramp: &RampSettings) -> [u8; RGBA_
     let baseline = legend_value_mm(step, steps, ramp.mode, ramp.scale_mm);
     let value = match ramp.mode {
         RampMode::Magnitude => {
-            ramp.min_mm + baseline / ramp.scale_mm * (ramp.scale_mm - ramp.min_mm)
+            // The same clamp the ramp applies; a NaN minimum comes out as zero.
+            let low = ramp.min_mm.max(0.0).min(ramp.scale_mm);
+            low + baseline / ramp.scale_mm * (ramp.scale_mm - low)
         }
         RampMode::Signed => baseline,
     };

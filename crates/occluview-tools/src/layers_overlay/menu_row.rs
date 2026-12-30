@@ -3,10 +3,9 @@
 use eframe::egui;
 
 use crate::ui::icons::AppIcon;
+#[cfg(test)]
+use crate::ui::theme::MENU_HOVER_FILL_OPACITY;
 use crate::ui::theme::{self, metrics};
-
-/// Opacity of the hovered context-menu row fill.
-const MENU_HOVER_FILL_OPACITY: f32 = 0.12;
 
 /// Temp data flag: the next enabled menu row drawn takes keyboard focus.
 const FOCUS_NEXT_ROW: &str = "layer-menu-focus-next-row";
@@ -46,68 +45,10 @@ pub(super) fn menu_item_state(
     enabled: bool,
     selected: Option<bool>,
 ) -> egui::Response {
-    let tokens = theme::ThemeTokens::from_ui(ui);
-    let width = ui.available_width();
-    let sense = if enabled {
-        egui::Sense::click()
-    } else {
-        egui::Sense::hover()
-    };
-    let (rect, response) =
-        ui.allocate_exact_size(egui::vec2(width, metrics::MENU_ROW_HEIGHT_PX), sense);
+    let response = theme::menu_item(ui, Some(icon), label, enabled, selected);
     if enabled {
         take_row_focus(&response);
     }
-
-    let hovered = enabled && response.hovered();
-    let focused = enabled && response.has_focus();
-    let highlighted = hovered || focused;
-    let fg = if !enabled {
-        ui.visuals().weak_text_color()
-    } else if highlighted {
-        tokens.accent()
-    } else {
-        tokens.text()
-    };
-
-    let painter = ui.painter();
-    if highlighted {
-        painter.rect_filled(
-            rect,
-            metrics::RADIUS_CELL_PX,
-            tokens.accent().gamma_multiply(MENU_HOVER_FILL_OPACITY),
-        );
-    }
-    if focused {
-        theme::paint_focus_ring(
-            painter,
-            &response,
-            rect,
-            metrics::RADIUS_CELL_PX,
-            tokens.accent(),
-        );
-    }
-    let icon_center = egui::pos2(
-        rect.left() + metrics::MENU_PAD_LEFT_PX + metrics::MENU_GUTTER_PX * 0.5,
-        rect.center().y,
-    );
-    let icon_rect =
-        egui::Rect::from_center_size(icon_center, egui::Vec2::splat(metrics::MENU_ICON_PX));
-    crate::ui::icons::paint(painter, icon_rect, icon, fg);
-    painter.text(
-        egui::pos2(
-            rect.left()
-                + metrics::MENU_PAD_LEFT_PX
-                + metrics::MENU_GUTTER_PX
-                + metrics::MENU_LABEL_GAP_PX,
-            rect.center().y,
-        ),
-        egui::Align2::LEFT_CENTER,
-        label,
-        egui::FontId::proportional(metrics::FONT_TOOLBAR_PX),
-        fg,
-    );
-    crate::ui::accessibility::button(&response, label, enabled, selected);
     response
 }
 
@@ -115,7 +56,7 @@ pub(super) fn menu_item_state(
 /// middle-elided to keep its extension visible.
 pub(super) fn menu_title(ui: &mut egui::Ui, label: &str) {
     let name = menu_title_name(label);
-    let font = egui::FontId::proportional(metrics::FONT_CAPTION_PX);
+    let font = egui::FontId::proportional(metrics::WINDOW_SECONDARY_PX);
     let budget = ui.available_width();
     // A cloned context lets the measure closure avoid borrowing `ui`.
     let ctx = ui.ctx().clone();
@@ -134,7 +75,7 @@ pub(super) fn menu_title(ui: &mut egui::Ui, label: &str) {
     ui.label(
         egui::RichText::new(title)
             .weak()
-            .size(metrics::FONT_CAPTION_PX),
+            .size(metrics::WINDOW_SECONDARY_PX),
     );
 }
 

@@ -206,3 +206,96 @@ fn an_older_same_generation_completion_is_not_applied() {
     );
     assert_eq!(completions[0].request_id, 2);
 }
+
+/// An idle worker with the given busy counter and no thread to reap.
+fn worker_without_thread(busy: u64) -> AlignWorker {
+    AlignWorker {
+        queue: Arc::new(JobQueue {
+            state: Mutex::new(QueueState {
+                jobs: VecDeque::new(),
+                shutdown: false,
+            }),
+            wake: Condvar::new(),
+        }),
+        completions: Arc::new(Mutex::new(Vec::new())),
+        running: Arc::new(Mutex::new(None)),
+        generation: Arc::new(AtomicU64::new(0)),
+        request_sequence: Arc::new(AtomicU64::new(0)),
+        busy: Arc::new(AtomicU64::new(busy)),
+        failed: Arc::new(AtomicBool::new(false)),
+        handle: None,
+    }
+}
+
+#[test]
+fn is_busy_is_false_once_a_queue_poison_fails_the_worker() {
+    let worker = worker_without_thread(1);
+    let queue = Arc::clone(&worker.queue);
+    drop(
+        thread::spawn(move || {
+            let _guard = queue.state.lock().expect("queue lock before poisoning");
+            panic!("poison the align worker queue");
+        })
+        .join(),
+    );
+
+    let busy = worker.is_busy();
+    assert!(
+        worker.has_failed(),
+        "the poisoned queue lock must latch the worker as failed"
+    );
+    assert!(
+        !busy,
+        "a failed worker reports not busy even while its busy counter is nonzero"
+    );
+}
+
+/// Two clicked pairs on the 10 mm sheets: moving x maps to fixed y. The moving normals are
+/// +Z and the fixed ones `fixed_normal`.
+fn two_pair_correction(orientation: Orientation, fixed_normal: DVec3) -> Rigid {
+    let (worker, repaint_rx) = worker_with_repaint();
+    let generation = worker.generation();
+    let mut job = observable_measure_job(generation);
+    job.kind = AlignJobKind::Align;
+    job.settings.orientation = orientation;
+    job.pairs = vec![
+        WorldPair {
+            moving: DVec3::new(2.0, 5.0, 0.0),
+            moving_normal: DVec3::Z,
+            fixed: DVec3::new(5.0, 2.0, 0.0),
+            fixed_normal,
+        },
+        WorldPair {
+            moving: DVec3::new(8.0, 5.0, 0.0),
+            moving_normal: DVec3::Z,
+            fixed: DVec3::new(5.0, 8.0, 0.0),
+            fixed_normal,
+        },
+    ];
+    worker.submit(job);
+    match harvest_one(&worker, &repaint_rx).remove(0).outcome {
+        AlignOutcome::Aligned { correction, .. } => correction,
+        _ => panic!("two pairs answer with one correction"),
+    }
+}
+
+#[test]
+fn two_pairs_face_the_scans_the_way_the_orientation_setting_says() {
+    // Facing kept: a quarter turn about +Z, (x, y, z) -> (10 - y, x, z).
+    // Facing reversed: the same with a half turn about the pair line, -> (y, x, -z).
+    let probe = DVec3::new(3.0, 1.0, 1.0);
+    let kept = DVec3::new(9.0, 3.0, 1.0);
+    let reversed = DVec3::new(1.0, 3.0, -1.0);
+    for (orientation, fixed_normal, expected) in [
+        (Orientation::Match, DVec3::Z, kept),
+        (Orientation::Match, DVec3::NEG_Z, reversed),
+        (Orientation::Inverted, DVec3::NEG_Z, kept),
+        (Orientation::Inverted, DVec3::Z, reversed),
+    ] {
+        let found = two_pair_correction(orientation, fixed_normal).apply(probe);
+        assert!(
+            (found - expected).length() < 1e-9,
+            "{orientation:?} against {fixed_normal}: {found}, not {expected}"
+        );
+    }
+}

@@ -1,9 +1,9 @@
-//! PLY binary reader for little- and big-endian files; unknown elements are refused.
+//! PLY binary reader for little- and big-endian files; unknown scalar elements are skipped.
 #![expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
-    reason = "scalars narrow to f32, colors clamp to 0..=255, and list counts and indices are range-checked"
+    reason = "scalars narrow to f32, and list counts and indices are range-checked"
 )]
 
 use glam::Vec3;
@@ -11,7 +11,7 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 use super::Faces;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
-use super::plan::FieldPlan;
+use super::plan::{FieldPlan, WideColors};
 use crate::error::FormatError;
 
 pub(super) fn read_le_shaded(
@@ -34,6 +34,7 @@ enum Endian {
     Big,
 }
 
+#[derive(Clone)]
 struct Cursor<'a> {
     bytes: &'a [u8],
     pos: usize,
@@ -207,13 +208,7 @@ fn read_endian(
         match element.name.as_str() {
             "vertex" => read_vertices(&mut cursor, element, &mut builder, parsed.flip_uv_v)?,
             "face" => read_faces(&mut cursor, element, &mut builder, &mut faces)?,
-            _ => {
-                return Err(FormatError::Malformed {
-                    format: "PLY (binary)",
-                    offset: cursor.pos,
-                    reason: "cannot skip unknown binary element".to_string(),
-                });
-            }
+            _ => skip_element(&mut cursor, element)?,
         }
     }
     faces.finish(&mut builder)?;
@@ -230,13 +225,36 @@ fn read_endian(
     shading.build(builder).map_err(FormatError::Core)
 }
 
+/// Step over the rows of an element this reader does not know. An element with a list is
+/// refused, as in ASCII: it can hold the surface itself, like triangle strips.
+fn skip_element(cursor: &mut Cursor<'_>, element: &Element) -> Result<(), FormatError> {
+    let mut row_bytes = 0;
+    for property in &element.properties {
+        match property {
+            Property::Scalar { ty, .. } => row_bytes += ty.byte_size(),
+            Property::List { .. } => {
+                return Err(FormatError::Malformed {
+                    format: "PLY (binary)",
+                    offset: cursor.pos,
+                    reason: "cannot skip unknown list element".to_string(),
+                });
+            }
+        }
+    }
+    cursor.take(element.count.saturating_mul(row_bytes))?;
+    Ok(())
+}
+
 fn read_vertices(
     cursor: &mut Cursor<'_>,
     element: &Element,
     builder: &mut MeshBuilder,
     flip_v: bool,
 ) -> Result<(), FormatError> {
-    let plan = FieldPlan::checked_vertex_plan(element, "PLY (binary)")?;
+    let mut plan = FieldPlan::checked_vertex_plan(element, "PLY (binary)")?;
+    if let Some(open) = WideColors::open_in(&plan) {
+        wide_colors(cursor.clone(), &plan, element.count, open)?.apply(&mut plan);
+    }
     let has_uvs = super::plan::has_texture_coordinates(&plan);
     if has_uvs {
         builder.mark_texture_coordinates();
@@ -275,6 +293,34 @@ fn read_vertices(
     Ok(())
 }
 
+/// Which color ranges the values of the vertex rows show to be wide, stopping once all `open` are.
+fn wide_colors(
+    mut cursor: Cursor<'_>,
+    plan: &[(FieldPlan, ScalarType)],
+    rows: usize,
+    open: WideColors,
+) -> Result<WideColors, FormatError> {
+    let mut seen = WideColors::default();
+    for _ in 0..rows {
+        for (route, ty) in plan {
+            if let FieldPlan::List(count_ty) = route {
+                for _ in 0..read_u32_field(&mut cursor, *count_ty)? {
+                    let _ = cursor.read_scalar(*ty)?;
+                }
+                continue;
+            }
+            match cursor.read_scalar(*ty)? {
+                ScalarValue::Int(value) => seen.see_integer(*route, *ty, value),
+                ScalarValue::Float(value) => seen.see_float(*route, value),
+            }
+        }
+        if seen == open {
+            break;
+        }
+    }
+    Ok(seen)
+}
+
 struct VertexFields {
     position: [f32; 3],
     normal: [f32; 3],
@@ -302,8 +348,11 @@ fn route_value(v: ScalarValue, route: FieldPlan, fields: &mut VertexFields) {
         (_, FieldPlan::Position(i)) if i < 3 => fields.position[i] = numeric,
         (_, FieldPlan::Normal(i)) if i < 3 => fields.normal[i] = numeric,
         (_, FieldPlan::Uv(i)) if i < 2 => fields.uv[i] = numeric,
-        (ScalarValue::Int(n), FieldPlan::Color(i)) if i < 4 => {
-            fields.color[i] = n.clamp(0, 255) as u8;
+        (ScalarValue::Int(n), FieldPlan::Color { channel, white }) => {
+            fields.color[channel] = super::color::from_integer(n, white);
+        }
+        (ScalarValue::Float(f), FieldPlan::Color { channel, white }) => {
+            fields.color[channel] = super::color::from_float(f, white);
         }
         _ => {}
     }
@@ -315,11 +364,7 @@ fn read_faces(
     builder: &mut MeshBuilder,
     faces: &mut Faces,
 ) -> Result<(), FormatError> {
-    let indices_prop_idx = element
-        .properties
-        .iter()
-        .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
-        .unwrap_or(usize::MAX);
+    let indices_prop_idx = super::plan::face_corner_list(element).unwrap_or(usize::MAX);
 
     if indices_prop_idx == usize::MAX
         && element
@@ -359,7 +404,7 @@ fn read_faces(
     for _ in 0..element.count {
         corners.clear();
         coords.clear();
-        let mut face_offset = cursor.pos;
+        let face_offset = cursor.pos;
         for (i, prop) in element.properties.iter().enumerate() {
             match prop {
                 Property::Scalar { ty, .. } => {
@@ -374,7 +419,6 @@ fn read_faces(
                         for _ in 0..poly_n {
                             corners.push(read_u32_field(cursor, *elem_ty)?);
                         }
-                        face_offset = cursor.pos;
                     } else if Some(i) == texcoord_prop_idx {
                         for _ in 0..poly_n {
                             coords.push(match cursor.read_scalar(*elem_ty)? {
@@ -398,17 +442,21 @@ fn read_faces(
 }
 
 fn read_u32_field(cursor: &mut Cursor<'_>, ty: ScalarType) -> Result<u32, FormatError> {
-    let value = cursor.read_scalar(ty)?;
-    match value {
-        ScalarValue::Int(n) => u32::try_from(n).ok(),
-        ScalarValue::Float(f)
-            if f >= 0.0 && f64::from(f) <= f64::from(u32::MAX) && f.fract() == 0.0 =>
-        {
-            Some(f as u32)
+    let whole = |value: f64| {
+        (value >= 0.0 && value <= f64::from(u32::MAX) && value.fract() == 0.0)
+            .then_some(value as u32)
+    };
+    // A double is not narrowed to f32 here: that would round an index past 2^24.
+    let value = if matches!(ty, ScalarType::Double) {
+        let bytes = cursor.take_array::<8>()?;
+        whole(cursor.endian.read_f64(bytes))
+    } else {
+        match cursor.read_scalar(ty)? {
+            ScalarValue::Int(n) => u32::try_from(n).ok(),
+            ScalarValue::Float(f) => whole(f64::from(f)),
         }
-        ScalarValue::Float(_) => None,
-    }
-    .ok_or_else(|| FormatError::Malformed {
+    };
+    value.ok_or_else(|| FormatError::Malformed {
         format: "PLY (binary)",
         offset: cursor.pos,
         reason: "list count or index must be a non-negative u32 integer".to_string(),

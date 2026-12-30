@@ -1,5 +1,6 @@
 //! Tests for mesh editor overlay tabs, selection, sculpt controls and commit bar.
 
+mod narrow_window;
 mod sculpt_controls;
 
 use eframe::egui;
@@ -492,5 +493,16 @@ fn title_bar_tab_stop_shows_a_focus_ring() {
     assert!(
         title_stops > 0,
         "Tab never reached the window title strip in 24 presses"
+    );
+}
+
+#[test]
+fn window_width_stays_inside_a_tiny_viewport() {
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(120.0, 200.0));
+    let width = super::window_width(viewport);
+    assert!(
+        width <= viewport.width(),
+        "window width {width} exceeds the viewport width {}",
+        viewport.width()
     );
 }

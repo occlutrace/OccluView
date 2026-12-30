@@ -24,7 +24,6 @@ use crate::layer_actions::LayerContextRequest;
 use crate::ui::accessibility;
 use crate::ui::theme::{self, ThemeTokens, metrics};
 
-pub(super) use crate::ui::theme::metrics::CONTEXT_MENU_WIDTH_PX;
 pub use crate::ui::theme::metrics::{LAYER_OVERLAY_BOTTOM_RESERVE_PX, LAYER_OVERLAY_TOP_OFFSET_PX};
 pub use color::color32_from_tint;
 use label::layer_hover_text;
@@ -188,9 +187,10 @@ fn show_panel_frame(
         layout::layer_overlay_rect_for_state(viewport_rect, input.scene.meshes().len(), expanded);
     ui.scope_builder(egui::UiBuilder::new().max_rect(overlay_rect), |ui| {
         let tokens = ThemeTokens::from_ui(ui);
-        theme::overlay_frame(tokens).show(ui, |ui| {
-            let overlay_inner_width =
-                (overlay_rect.width() - metrics::LAYER_OVERLAY_FRAME_MARGIN_PX).max(0.0);
+        let frame = theme::overlay_frame(tokens);
+        // The frame's margins include its border, which also takes width.
+        let overlay_inner_width = (overlay_rect.width() - frame.total_margin().sum().x).max(0.0);
+        frame.show(ui, |ui| {
             ui.set_min_width(overlay_inner_width);
             ui.set_max_width(overlay_inner_width);
             let title = input.locale.tr(message_id!("layers-title"));
@@ -247,6 +247,8 @@ fn show_layer_list(
     let rows_height = (overlay_height - LAYER_OVERLAY_CHROME_HEIGHT_PX).max(0.0);
     egui::ScrollArea::vertical()
         .max_height(rows_height)
+        // egui's 64 pt floor would push the footer out of a one-row panel.
+        .min_scrolled_height(0.0)
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = metrics::SPACE_2XS;

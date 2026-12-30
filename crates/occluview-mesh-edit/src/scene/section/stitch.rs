@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use glam::DVec3;
 
-use super::kernel::{SectionPolyline, SectionResult, Segment};
+use super::kernel::{ContourSide, SectionPolyline, SectionResult, Segment};
 
 /// Quantization cells across the section extent: coordinates round to 1e-6 of the extent.
 const WELD_QUANTIZATION: f64 = 1.0e6;
@@ -79,6 +79,8 @@ struct Stitcher {
     points: Vec<DVec3>,
     incident: Vec<Vec<usize>>,
     seg_nodes: Vec<(usize, usize)>,
+    /// Whether each segment runs from its first node to its second one.
+    seg_forward: Vec<bool>,
     used: Vec<bool>,
 }
 
@@ -89,6 +91,7 @@ impl Stitcher {
         let mut points = Vec::new();
         let mut incident: Vec<Vec<usize>> = Vec::new();
         let mut seg_nodes = Vec::new();
+        let mut seg_forward = Vec::new();
         let mut edges = HashSet::new();
         for segment in segments {
             let (first, second) = ordered_ends(segment);
@@ -102,6 +105,7 @@ impl Stitcher {
             }
             let seg = seg_nodes.len();
             seg_nodes.push((a, b));
+            seg_forward.push(first == segment.a);
             incident[a].push(seg);
             incident[b].push(seg);
         }
@@ -110,6 +114,7 @@ impl Stitcher {
             points,
             incident,
             seg_nodes,
+            seg_forward,
             used,
         }
     }
@@ -162,8 +167,14 @@ impl Stitcher {
         let mut path = vec![start];
         let mut current = start;
         let mut seg = first;
+        let (mut along, mut against) = (0_usize, 0_usize);
         loop {
             self.used[seg] = true;
+            if (self.seg_nodes[seg].0 == current) == self.seg_forward[seg] {
+                along += 1;
+            } else {
+                against += 1;
+            }
             let next = self.other(seg, current);
             path.push(next);
             current = next;
@@ -175,7 +186,12 @@ impl Stitcher {
                 None => break,
             }
         }
-        finalize_path(&self.points, &path)
+        let material = match along.cmp(&against) {
+            Ordering::Greater => Some(ContourSide::Left),
+            Ordering::Less => Some(ContourSide::Right),
+            Ordering::Equal => None,
+        };
+        finalize_path(&self.points, &path, material)
     }
 }
 
@@ -197,7 +213,11 @@ fn intern_point(
     id
 }
 
-fn finalize_path(points: &[DVec3], path: &[usize]) -> SectionPolyline {
+fn finalize_path(
+    points: &[DVec3],
+    path: &[usize],
+    material: Option<ContourSide>,
+) -> SectionPolyline {
     let closed = path.len() >= 3 && path.first() == path.last();
     let nodes = if closed {
         &path[..path.len() - 1]
@@ -205,7 +225,11 @@ fn finalize_path(points: &[DVec3], path: &[usize]) -> SectionPolyline {
         path
     };
     let points = nodes.iter().map(|node| points[*node]).collect();
-    SectionPolyline { points, closed }
+    SectionPolyline {
+        points,
+        closed,
+        material,
+    }
 }
 
 fn cmp_first_point(a: &SectionPolyline, b: &SectionPolyline) -> Ordering {

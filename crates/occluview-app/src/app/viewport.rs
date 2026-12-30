@@ -29,7 +29,12 @@ fn secondary_pointer_sample(ctx: &egui::Context) -> SecondaryPointerSample {
             .pointer
             .button_released(egui::PointerButton::Secondary),
         down: input.pointer.button_down(egui::PointerButton::Secondary),
-        motion: input.pointer.motion().unwrap_or(input.pointer.delta()),
+        // `motion` stays zero on frames that carry no raw mouse event.
+        motion: input
+            .pointer
+            .motion()
+            .filter(|motion| *motion != egui::Vec2::ZERO)
+            .unwrap_or(input.pointer.delta()),
     })
 }
 
@@ -43,19 +48,18 @@ fn pan_camera_from_point_scroll(
     if scroll == egui::Vec2::ZERO || !scroll.is_finite() {
         return false;
     }
-    let viewport_size = viewport_rect.size();
-    camera.pan_screen(
-        Vec2::new(-scroll.x, -scroll.y),
-        Vec2::new(viewport_size.x.max(1.0), viewport_size.y.max(1.0)),
-    );
-    true
+    // Content follows the scroll delta, the same way it follows a drag.
+    pan_camera_from_drag(camera, scroll, viewport_rect.size())
 }
 
 fn pan_camera_from_drag(camera: &mut Camera, delta: egui::Vec2, viewport_size: egui::Vec2) -> bool {
+    if viewport_size.x <= 0.0 || viewport_size.y <= 0.0 {
+        return false;
+    }
     let before = camera.target;
     camera.pan_screen(
         Vec2::new(delta.x, delta.y),
-        Vec2::new(viewport_size.x.max(1.0), viewport_size.y.max(1.0)),
+        Vec2::new(viewport_size.x, viewport_size.y),
     );
     camera.target.to_array().map(f32::to_bits) != before.to_array().map(f32::to_bits)
 }

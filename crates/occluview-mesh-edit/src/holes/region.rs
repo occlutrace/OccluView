@@ -104,8 +104,10 @@ impl MarkedRegion {
         for (triangle, _) in corners.iter().zip(marked).filter(|&(_, &marked)| marked) {
             let points = triangle.map(position);
             for (corner, point) in points.iter().enumerate() {
-                lo = lo.min(*point);
-                hi = hi.max(*point);
+                if point.is_finite() {
+                    lo = lo.min(*point);
+                    hi = hi.max(*point);
+                }
                 let length = point.distance(points[(corner + 1) % 3]);
                 if length.is_finite() {
                     edge_sum += f64::from(length);
@@ -122,8 +124,7 @@ impl MarkedRegion {
         if !(margin.is_finite() && margin > 0.0) {
             margin = f32::INFINITY;
         }
-        let (box_lo, box_hi) = (lo - margin, hi + margin);
-        let inside = |point: Vec3| point.cmpge(box_lo).all() && point.cmple(box_hi).all();
+        let inside = |p: Vec3| p.cmpge(lo - margin).all() && p.cmple(hi + margin).all();
 
         let (mut triangles, mut region_marked, mut at_edge) = (Vec::new(), Vec::new(), Vec::new());
         for (index, triangle) in corners.iter().enumerate() {
@@ -363,3 +364,6 @@ pub(crate) fn hole_leftovers(
     leftovers.faces.sort_unstable();
     leftovers
 }
+
+#[cfg(test)]
+mod tests;

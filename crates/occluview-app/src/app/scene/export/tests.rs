@@ -6,17 +6,24 @@
     reason = "Scene export tests assert fixture setup and expected outcomes."
 )]
 
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
 use glam::Vec3;
-use occluview_core::{Mesh, MeshKind, MeshTexture, Scene, SceneMesh, Vertex};
+use occluview_core::{
+    Mesh, MeshBuilder, MeshKind, MeshTexture, Scene, SceneMesh, UnitInterpretation, Vertex,
+};
 use occluview_formats::write::MeshWriteFormat;
 
 use super::{
     LayerExportRetry, SceneMergeError, merge_drops_visible_texture, merged_scene_mesh,
     write_layer_export_new_with_retry,
 };
+use crate::app::SceneContext;
+use crate::app::test_support::test_app;
+use crate::i18n::message_id;
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 
 fn v(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))
@@ -73,6 +80,63 @@ fn a_scene_export_rejects_mixed_triangle_and_point_cloud_layers() -> Result<()> 
         merged_scene_mesh(&scene),
         Err(SceneMergeError::MixedGeometryKinds)
     ));
+    Ok(())
+}
+
+#[test]
+fn unconfirmed_units_stop_a_scene_export() -> Result<()> {
+    let mut scene = exportable_scene()?;
+    let gltf = exportable_scene()?.meshes()[0]
+        .clone()
+        .with_import_units(UnitInterpretation::ambiguous_gltf());
+    scene.add(gltf);
+    let refused = Err(SceneMergeError::UnconfirmedUnits);
+    assert_eq!(merged_scene_mesh(&scene).map(drop), refused);
+
+    scene.meshes_mut()[0].visible = false;
+    assert_eq!(merged_scene_mesh(&scene).map(drop), refused, "a lone layer");
+
+    scene.meshes_mut()[0].visible = true;
+    scene.meshes_mut()[1].visible = false;
+    assert!(
+        merged_scene_mesh(&scene).is_ok(),
+        "a hidden layer is not written"
+    );
+    Ok(())
+}
+
+#[test]
+fn every_save_command_asks_for_the_units_first() -> Result<()> {
+    let layer = exportable_scene()?.meshes()[0]
+        .clone()
+        .with_import_units(UnitInterpretation::ambiguous_gltf());
+    let request = LayerContextRequest {
+        index: 0,
+        layer_id: layer.id(),
+        action: LayerContextAction::ExportLayer,
+    };
+    let mut scene = Scene::new();
+    scene.add(layer);
+    let commands: [fn(&mut SceneContext<'_>, LayerContextRequest); 3] = [
+        |context, _| context.save_scene_dialog(),
+        |context, _| context.save_each_layer_dialog(),
+        |context, request| {
+            let scene = context.document.scene.clone().expect("scene");
+            assert!(!context.save_layer_export_dialog(&scene, &[], request));
+        },
+    ];
+    for command in commands {
+        let mut app = test_app("export-unconfirmed-units");
+        let mut context = app.active_context().expect("live scene");
+        context.document.scene = Some(Arc::new(scene.clone()));
+        command(&mut context, request);
+        let reason = context
+            .ui
+            .locale
+            .tr(message_id!("export-units-unconfirmed"));
+        let error = context.ui.app_error.as_ref().expect("a refusal");
+        assert!(error.summary.contains(&reason), "{}", error.summary);
+    }
     Ok(())
 }
 
@@ -241,6 +305,39 @@ fn a_single_visible_textured_layer_keeps_its_texture() -> Result<()> {
     assert!(
         !merge_drops_visible_texture(&scene),
         "a hidden textured layer must not trigger the texture warning"
+    );
+    Ok(())
+}
+
+#[test]
+fn merged_scene_keeps_a_declared_uv_channel() -> Result<()> {
+    let mut scene = Scene::new();
+    for x in [0.0_f32, 10.0] {
+        let mut builder = MeshBuilder::new().with_name("scan");
+        for position in [
+            Vec3::new(x, 0.0, 0.0),
+            Vec3::new(x + 1.0, 0.0, 0.0),
+            Vec3::new(x, 1.0, 0.0),
+        ] {
+            builder.push_vertex(Vertex::at(position));
+        }
+        builder.push_triangle(0, 1, 2);
+        builder.mark_texture_coordinates();
+        scene.add(SceneMesh::new(builder.build()?));
+    }
+
+    let merged = merged_scene_mesh(&scene)
+        .expect("scene merge")
+        .expect("two visible layers merge");
+
+    assert!(
+        merged.has_uvs(),
+        "a merged scene must inherit the UV channel its visible layers declare, even when every coordinate is zero"
+    );
+    assert_eq!(
+        crate::app::layer_export::format_for_mesh_payload(&merged),
+        MeshWriteFormat::PlyBinaryLittleEndian,
+        "a declared UV channel must keep the merged scene out of STL, which would drop it"
     );
     Ok(())
 }

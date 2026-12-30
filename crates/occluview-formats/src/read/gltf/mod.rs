@@ -41,6 +41,8 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
 }
 
 pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
+    // The probe ignores a UTF-8 BOM before the magic, so the reader does too.
+    let bytes = crate::strip_utf8_bom(bytes);
     if !bytes.starts_with(b"glTF") {
         return Err(FormatError::BadSignature {
             format: "glTF",
@@ -50,5 +52,5 @@ pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let (json_bytes, bin_chunk) = glb::split(bytes)?;
     let doc: schema::Document =
         serde_json::from_slice(json_bytes).map_err(|_| error::malformed("invalid JSON"))?;
-    reader::read_doc(&doc, bin_chunk)
+    reader::read_doc(&doc, bin_chunk, bytes.len())
 }

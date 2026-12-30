@@ -31,13 +31,14 @@ fn smooth_keeps_an_irregular_planar_fan_in_place() {
 #[test]
 fn gentle_relax_moves_a_cusp_far_less_than_smooth() {
     let center = grid_vertex(6, 0, 0);
-    let mut smooth = grid_session(6, 0.5, 2.0);
-    let mut relax = grid_session(6, 0.5, 2.0);
+    // A low cusp: a tall one is held by the face guard for both brushes.
+    let mut smooth = grid_session(6, 0.5, 0.5);
+    let mut relax = grid_session(6, 0.5, 0.5);
     let smooth_start = smooth.group_v(smooth.topology.group_of(center));
     let relax_start = relax.group_v(relax.topology.group_of(center));
     let smooth_dab = centered_dab(2.5, BrushMode::Smooth, 1.0);
     let relax_dab = centered_dab(2.5, BrushMode::Relax, 1.0);
-    for _ in 0..8 {
+    for _ in 0..2 {
         let _ = smooth.dab(&smooth_dab);
         let _ = relax.dab(&relax_dab);
     }
@@ -170,15 +171,22 @@ fn smooth_and_relax_have_a_shared_full_time_rate() {
             "{mode:?} must scale with time"
         );
         let time_ratio = (1.5 - full) / (1.5 - partial);
+        // Smooth takes the time share before its response curve, so a short dab
+        // weighs more than its share; Relax stays linear.
+        let expected = if mode == BrushMode::Smooth {
+            1.05..=1.5
+        } else {
+            1.5..=2.5
+        };
         assert!(
-            (1.5..=2.5).contains(&time_ratio),
+            expected.contains(&time_ratio),
             "{mode:?} full time moved {time_ratio} times the half-dose step"
         );
     }
 }
 
 #[test]
-fn smooth_stroke_travel_caps_motion_per_stroke() {
+fn smooth_settles_a_tall_peak_without_a_stroke_travel_cap() {
     let center = grid_vertex(6, 0, 0);
     let radius = 2.5;
     let strength = 1.0;
@@ -187,25 +195,28 @@ fn smooth_stroke_travel_caps_motion_per_stroke() {
     session.set_remesh_armed(false);
     let group = session.topology.group_of(center);
     let start = session.group_v(group);
-    for _ in 0..60 {
+    let per_dab = 0.2_f64.min(radius * 0.15);
+    for _ in 0..40 {
+        let before = session.group_v(group);
         let dab = Dab {
-            center: session.group_v(group),
+            center: before,
             radius,
             strength,
             view: DVec3::new(0.0, 0.0, -1.0),
             mode: BrushMode::Smooth,
         };
         let _ = session.dab(&dab);
+        let moved = (session.group_v(group) - before).length();
+        assert!(
+            moved <= per_dab + 1e-6,
+            "one Smooth dab moved {moved} mm past its {per_dab} mm cap"
+        );
     }
     let travel = (session.group_v(group) - start).length();
-    let cap = 2.0 * crate::smoothing_scale_mm(radius, strength);
+    let old_stroke_cap = 2.0 * crate::smoothing_scale_mm(radius, strength);
     assert!(
-        travel > 0.25,
-        "the stroke must move the spike, moved {travel} mm"
-    );
-    assert!(
-        travel <= cap + 1e-3,
-        "stroke travel {travel} mm exceeded the cap {cap} mm"
+        travel > old_stroke_cap,
+        "stroke travel {travel} mm stayed inside the old {old_stroke_cap} mm cap"
     );
 }
 
@@ -286,4 +297,14 @@ fn smooth_skips_a_sheet_with_zero_share() {
         before,
         "a zero-share sheet must not be smoothed"
     );
+}
+
+pub(super) fn smooth_dab_at(center: DVec3, radius: f64, strength: f64) -> Dab {
+    Dab {
+        center,
+        radius,
+        strength,
+        view: DVec3::new(0.0, 0.0, -1.0),
+        mode: BrushMode::Smooth,
+    }
 }

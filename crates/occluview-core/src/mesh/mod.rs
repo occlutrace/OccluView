@@ -11,6 +11,7 @@ mod principal_axis;
 mod sculpt;
 mod texture;
 mod vertex;
+mod welded;
 
 #[cfg(test)]
 mod tests;
@@ -29,6 +30,7 @@ pub use builder::MeshBuilder;
 pub use principal_axis::PrincipalFrame;
 pub use texture::MeshTexture;
 pub use vertex::Vertex;
+pub use welded::WeldedFacets;
 
 static NEXT_MESH_TOPOLOGY_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -91,6 +93,14 @@ impl<'a> LiveRayPick<'a> {
     }
 }
 
+/// What one sample of a scan is, for readings that walk it by index.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SampleUnit {
+    Vertex,
+    /// Read welded: each corner stands for one vertex of the unwelded soup.
+    Corner,
+}
+
 /// Triangle mesh or point cloud with cached bounds, an optional cached principal frame, and a
 /// lazy picking tree.
 #[derive(Clone, Debug)]
@@ -111,6 +121,7 @@ pub struct Mesh {
     cached_principal_frame: Option<PrincipalFrame>,
     topology_id: u64,
     geometry_id: u64,
+    sample_unit: SampleUnit,
     bvh: Arc<OnceLock<TriangleBvh>>,
 }
 
@@ -133,6 +144,7 @@ impl Mesh {
             cached_principal_frame: None,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
+            sample_unit: SampleUnit::Vertex,
             bvh: Arc::new(OnceLock::new()),
         }
     }
@@ -157,6 +169,7 @@ impl Mesh {
             cached_principal_frame,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
+            sample_unit: SampleUnit::Vertex,
             bvh: Arc::new(OnceLock::new()),
         }
     }
@@ -258,6 +271,7 @@ impl Mesh {
             cached_principal_frame,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
+            sample_unit: SampleUnit::Vertex,
             bvh: Arc::new(OnceLock::new()),
         })
     }
@@ -292,6 +306,7 @@ impl Mesh {
             cached_principal_frame: None,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
+            sample_unit: SampleUnit::Vertex,
             bvh: Arc::new(OnceLock::new()),
         })
     }
@@ -363,6 +378,7 @@ impl Mesh {
             }),
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
+            sample_unit: SampleUnit::Vertex,
             bvh: Arc::new(OnceLock::new()),
         })
     }
@@ -501,6 +517,13 @@ impl Mesh {
     #[must_use]
     pub fn bbox_is_cached(&self) -> bool {
         self.cached_bbox.get().is_some()
+    }
+
+    /// Whether per-vertex sampling must run over triangle corners to give what the unwelded
+    /// soup of the same triangles gives.
+    #[must_use]
+    pub fn corners_are_samples(&self) -> bool {
+        self.sample_unit == SampleUnit::Corner
     }
 
     /// Cached centroid and principal axes; `None` for degenerate input or preview.

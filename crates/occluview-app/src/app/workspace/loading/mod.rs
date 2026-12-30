@@ -64,7 +64,7 @@ impl LoadCoordinator {
         }
     }
 
-    /// Drop requests for the prior scene lifetime and move its later Appends to `new_key`.
+    /// Drop requests for the prior scene lifetime and move the later ones to `new_key`.
     pub(in crate::app) fn advance_scene_lifetime_after_replace(
         &mut self,
         old_key: SceneKey,
@@ -75,7 +75,7 @@ impl LoadCoordinator {
             if request.scene_key != old_key {
                 return true;
             }
-            if request.mode == SceneLoadMode::Append && request.requested_at > requested_at {
+            if request.requested_at > requested_at {
                 request.scene_key = new_key;
                 return true;
             }

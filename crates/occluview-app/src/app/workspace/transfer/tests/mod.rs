@@ -17,6 +17,9 @@ use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::state::SceneSession;
 
+mod align_overlay;
+mod resync_order;
+
 mod history;
 
 mod layer_state;

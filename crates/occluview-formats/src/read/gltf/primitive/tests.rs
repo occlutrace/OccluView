@@ -6,6 +6,8 @@ fn normals_survive_extreme_nonsingular_scales() {
         let mut builder = MeshBuilder::new();
         push_vertices(
             VertexStreams {
+                position_layout: (0, 12),
+                normal_layout: (0, 12),
                 positions: &[[0.0, 0.0, 0.0]],
                 normals: Some(&[[1.0, 1.0, 0.0]]),
                 colors: None,
@@ -202,4 +204,45 @@ fn a_transformed_non_finite_position_is_refused() {
     )
     .expect_err("a position that overflows f32 after the transform must be refused");
     assert!(error.to_string().contains("not finite"), "{error}");
+}
+
+#[test]
+fn transformed_overflow_reports_byte_offset() {
+    let doc: schema::Document = serde_json::from_value(serde_json::json!({
+        "buffers": [{ "byteLength": 36 }],
+        "bufferViews": [{ "buffer": 0, "byteLength": 36 }],
+        "accessors": [{
+            "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"
+        }]
+    }))
+    .expect("a position stream");
+    let primitive = schema::Primitive {
+        targets: Vec::new(),
+        attributes: schema::VertexAttributes {
+            position: Some(0),
+            ..schema::VertexAttributes::default()
+        },
+        indices: None,
+        mode: None,
+        material: None,
+    };
+    let mut bytes = Vec::new();
+    for position in [[0.0_f32, 0.0, 0.0], [f32::MAX, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    let mut builder = MeshBuilder::new();
+    let error = emit_primitive(
+        &doc,
+        &primitive,
+        Mat4::from_scale(Vec3::new(2.0, 1.0, 1.0)),
+        &bytes,
+        &mut builder,
+    )
+    .expect_err("vertex 1 overflows f32 after the transform");
+    assert!(
+        matches!(error, FormatError::Malformed { offset: 12, .. }),
+        "vertex 1's position record starts at byte 12: {error}"
+    );
 }

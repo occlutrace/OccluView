@@ -7,13 +7,16 @@ pub(super) struct OpenDialogs(u8);
 
 /// Number of terms reported by the test accessor.
 #[cfg(test)]
-const DIALOG_TERM_COUNT: usize = 6;
+const DIALOG_TERM_COUNT: usize = 7;
 /// Test term index of the popup flag.
 #[cfg(test)]
 const ANY_POPUP_TERM_INDEX: usize = 3;
 /// Test term index of the information dialog flag.
 #[cfg(test)]
 const INFORMATION_DIALOG_TERM_INDEX: usize = 4;
+/// Test term index of the scene report flag.
+#[cfg(test)]
+const SCENE_REPORT_TERM_INDEX: usize = 5;
 
 impl OpenDialogs {
     const CLOSE_GUARD: u8 = 1 << 0;
@@ -22,6 +25,7 @@ impl OpenDialogs {
     const ANY_POPUP: u8 = 1 << 3;
     const INFORMATION_DIALOG: u8 = 1 << 4;
     const SCENE_REPORT: u8 = 1 << 5;
+    const PENDING_REMOVAL: u8 = 1 << 6;
 
     pub(super) const fn close_guard(mut self, open: bool) -> Self {
         if open {
@@ -65,6 +69,13 @@ impl OpenDialogs {
         self
     }
 
+    pub(super) const fn pending_removal(mut self, open: bool) -> Self {
+        if open {
+            self.0 |= Self::PENDING_REMOVAL;
+        }
+        self
+    }
+
     /// True when any surface that must take input ahead of the viewport is open.
     pub(super) const fn any(self) -> bool {
         self.0 != 0
@@ -84,6 +95,7 @@ impl OpenDialogs {
             ("settings_popup", self.has(Self::ANY_POPUP)),
             ("information_dialog", self.has(Self::INFORMATION_DIALOG)),
             ("repair_report", self.has(Self::SCENE_REPORT)),
+            ("pending_removal", self.has(Self::PENDING_REMOVAL)),
         ]
     }
 
@@ -100,7 +112,8 @@ impl OpenDialogs {
             2 => Self::default().error(true),
             ANY_POPUP_TERM_INDEX => Self::default().any_popup(true),
             INFORMATION_DIALOG_TERM_INDEX => Self::default().information_dialog(true),
-            _ => Self::default().scene_report(true),
+            SCENE_REPORT_TERM_INDEX => Self::default().scene_report(true),
+            _ => Self::default().pending_removal(true),
         }
     }
 }

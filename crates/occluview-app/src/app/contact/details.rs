@@ -25,6 +25,9 @@ pub(in crate::app) fn occupied_contact_details_rect(
 /// Width of the contact details popover in points.
 const DETAILS_WIDTH: f32 = 268.0;
 
+/// Below this much room under the bar the popover opens above it.
+const DETAILS_MIN_HEIGHT: f32 = 160.0;
+
 /// Horizontal inset of the details body, in points.
 const DETAILS_BODY_INSET: f32 = 20.0;
 
@@ -42,8 +45,18 @@ impl SceneContext<'_> {
         let edge = theme::metrics::SPACE_XS;
         let width = DETAILS_WIDTH.min((clip.width() - edge * 2.0).max(0.0));
         let left = (bar.right() - width).max(clip.left() + edge);
-        let top = bar.bottom() + theme::metrics::SPACE_S;
-        let available = (clip.bottom() - theme::metrics::SPACE_XS - top).max(0.0);
+        let below_top = bar.bottom() + theme::metrics::SPACE_S;
+        let below = (clip.bottom() - edge - below_top).max(0.0);
+        let above_bottom = bar.top() - theme::metrics::SPACE_S;
+        let above = (above_bottom - clip.top() - edge).max(0.0);
+        let (top, available) = if below < DETAILS_MIN_HEIGHT && above > below {
+            // Sit on the bar once the last frame has told the popover's height.
+            let height = occupied_contact_details_rect(ui.ctx(), self.scene_key)
+                .map_or(above, |last| last.height().min(above));
+            (above_bottom - height, above)
+        } else {
+            (below_top, below)
+        };
         let rect = egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, available));
         let busy = self.tools.contacts.is_busy();
         let mut toggle: Option<bool> = None;
@@ -62,6 +75,8 @@ impl SceneContext<'_> {
                 ui.spacing_mut().item_spacing =
                     egui::vec2(theme::metrics::SPACE_S, theme::metrics::SPACE_XS);
                 egui::ScrollArea::vertical()
+                    // The default floor would push the popover out of a short viewport.
+                    .min_scrolled_height(0.0)
                     .max_height((available - theme::metrics::SPACE_XL).max(0.0))
                     .auto_shrink([false, true])
                     .show(ui, |ui| {

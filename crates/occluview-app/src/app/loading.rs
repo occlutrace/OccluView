@@ -39,7 +39,7 @@ fn load_scene(
 
 /// Memory a replaced scene, still loaded while its replacement is read, may take beyond the
 /// import budget.
-const REPLACE_HEADROOM_BYTES: u64 = occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES / 2;
+const REPLACE_HEADROOM_BYTES: u64 = 1 << 30;
 
 /// Bytes the reader counts as taken while it reads a file over `replaced`: what stays in the
 /// workspace, plus what the replaced scene holds beyond its headroom.
@@ -60,12 +60,11 @@ fn workspace_memory_error(
         SceneLoadMode::Append => retained_scene_bytes,
     };
     let estimated_bytes = retained_after_commit.saturating_add(imported_scene_bytes);
-    (estimated_bytes > occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES).then_some(
-        occluview_formats::FormatError::MemoryBudgetExceeded {
-            estimated_bytes,
-            limit: occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
-        },
-    )
+    let limit = occluview_formats::scene_import_memory_budget_bytes();
+    (estimated_bytes > limit).then_some(occluview_formats::FormatError::MemoryBudgetExceeded {
+        estimated_bytes,
+        limit,
+    })
 }
 
 /// Native drop paths in the order the backend reported them.
@@ -484,7 +483,10 @@ impl SceneContext<'_> {
             );
             return;
         }
-        if self.ui.pending_replace_open.is_some() || self.ui.close_guard_open {
+        if self.ui.pending_replace_open.is_some()
+            || self.ui.pending_layer_removal.is_some()
+            || self.ui.close_guard_open
+        {
             self.loader.requeue_front(SceneLoadRequest {
                 scene_key: pending.scene_key,
                 paths: pending.paths,
@@ -514,6 +516,21 @@ impl SceneContext<'_> {
         self.document.hidden_layer_stack.clear();
         self.document.translucent_layer_restore.clear();
         self.document.focused_layer_id = None;
+        // Cached arrays of the old scene are outside the workspace budget.
+        self.tools.align.geometry.clear();
+        self.tools.contacts.geometry_mut().clear();
+    }
+
+    /// Bytes this scene and the shared history hold toward the workspace budget.
+    fn committed_bytes(&self) -> usize {
+        let scene = self
+            .document
+            .scene
+            .as_deref()
+            .map_or(0, Scene::estimated_memory_bytes);
+        usize::try_from(scene)
+            .unwrap_or(usize::MAX)
+            .saturating_add(self.document.edit_mode.history_bytes())
     }
 
     pub(super) fn apply_scene_load_result(
@@ -635,6 +652,8 @@ impl SceneContext<'_> {
         };
         let scene_ready_ms = pending.started_at.elapsed().as_millis();
         let old_key = self.scene_key;
+        let bytes_before = self.committed_bytes();
+        let material_notice = self.material_color_notice(&scene);
         let (scene, current_paths) = self.resolve_loaded_scene(&pending, scene, append);
         let recent_paths = current_paths.clone();
         if !append {
@@ -661,7 +680,16 @@ impl SceneContext<'_> {
         }
         self.persistence.push_recent_paths(&recent_paths);
         self.persistence.save_recent_files();
-        self.scene_ui.status_message = self.ambiguous_units_notice();
+        let notices: Vec<String> = [self.ambiguous_units_notice(), material_notice]
+            .into_iter()
+            .flatten()
+            .collect();
+        self.scene_ui.status_message = (!notices.is_empty()).then(|| notices.join(" · "));
+        // A load queued in this frame is budgeted against what was just committed.
+        self.workspace_retained_bytes = self
+            .workspace_retained_bytes
+            .saturating_sub(bytes_before)
+            .saturating_add(self.committed_bytes());
         tracing::info!(
             source = pending.source,
             append,
@@ -696,6 +724,18 @@ impl SceneContext<'_> {
             scene_id = pending.scene_key.id.get(),
             "scene load failed"
         );
+    }
+
+    fn material_color_notice(&self, loaded: &Scene) -> Option<String> {
+        loaded
+            .meshes()
+            .iter()
+            .any(occluview_core::SceneMesh::ignored_material_color)
+            .then(|| {
+                self.ui
+                    .locale
+                    .tr(crate::i18n::message_id!("load-material-color-ignored"))
+            })
     }
 
     fn ambiguous_units_notice(&self) -> Option<String> {
@@ -802,7 +842,6 @@ impl SceneContext<'_> {
             return;
         }
         self.ui.foreground_pulse_until = None;
-        self.platform.pending_raise_token = None;
         ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
             egui::viewport::WindowLevel::Normal,
         ));

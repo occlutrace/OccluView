@@ -10,7 +10,7 @@ use crate::ui::icons::AppIcon;
 use crate::ui::theme::{self, metrics};
 
 use super::menu_row::{focus_first_row, menu_item, menu_item_state, menu_title, take_row_focus};
-use super::{CONTEXT_MENU_WIDTH_PX, LayerOverlaySceneAction, LayerSceneTabs};
+use super::{LayerOverlaySceneAction, LayerSceneTabs};
 
 /// Mesh editing capabilities for one layer menu.
 #[derive(Clone, Copy)]
@@ -135,6 +135,7 @@ fn row_menu(response: &egui::Response, keyboard_anchor: Option<egui::Rect>) -> e
         focus_first_row(ctx);
     }
     let menu = egui::Popup::context_menu(response).sense(theme::SURFACE_SENSE);
+    let menu = menu.frame(theme::menu_frame(theme::ThemeTokens::from_context(ctx)));
     match ctx.data(|data| data.get_temp::<egui::Rect>(from_keyboard)) {
         Some(anchor) => menu
             .anchor(anchor)
@@ -188,10 +189,8 @@ pub fn show_layer_context_menu(
     context_request: &mut Option<LayerContextRequest>,
     locale: &LocaleManager,
 ) {
-    // Pin the width so a menu opened at a screen edge does not wrap labels.
-    ui.set_min_width(CONTEXT_MENU_WIDTH_PX);
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-    ui.spacing_mut().item_spacing.y = metrics::SPACE_2XS;
+    ui.spacing_mut().item_spacing.y = 2.0;
     menu_title(ui, &target.label);
     ui.separator();
     if let Some(extent) = target.unverified_units_extent {
@@ -216,6 +215,7 @@ fn show_unit_actions(
 ) {
     ui.label(
         egui::RichText::new(locale.tr(message_id!("layer-units-unverified")))
+            .size(metrics::WINDOW_SECONDARY_PX)
             .color(theme::ThemeTokens::from_ui(ui).warning()),
     );
     let suggestion = match recommend_glb_scale(extent) {
@@ -223,7 +223,7 @@ fn show_unit_actions(
         GlbScaleRecommendation::KeepAsMillimeters => message_id!("load-units-suggest-millimeters"),
         GlbScaleRecommendation::Unclear => message_id!("load-units-unclear"),
     };
-    ui.label(locale.tr(suggestion));
+    ui.label(egui::RichText::new(locale.tr(suggestion)).size(metrics::WINDOW_SECONDARY_PX));
     for (key, action) in [
         (
             message_id!("layer-units-use-mm"),
@@ -234,12 +234,11 @@ fn show_unit_actions(
             LayerContextAction::ConfirmMeters,
         ),
     ] {
-        let button = ui.button(locale.tr(key));
+        let label = locale.tr(key);
+        let button = theme::menu_item(ui, None, &label, true, None)
+            .on_hover_text(locale.tr(message_id!("layer-units-source-scope")));
         take_row_focus(&button);
-        if button
-            .on_hover_text(locale.tr(message_id!("layer-units-source-scope")))
-            .clicked()
-        {
+        if button.clicked() {
             *request = Some(LayerContextRequest {
                 index: target.index,
                 layer_id: target.layer_id,
@@ -321,7 +320,7 @@ fn show_mesh_edit_actions(
         (
             AppIcon::EditMesh,
             message_id!("layer-menu-mesh-editing"),
-            target.mesh.face_editable,
+            target.visible && target.mesh.face_editable,
             LayerContextAction::EditMesh,
         ),
         (

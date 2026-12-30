@@ -210,3 +210,63 @@ fn default_split_uses_the_first_two_scenes_or_a_single_pane() {
         WorkspaceLayout::single(PaneId::INITIAL)
     );
 }
+
+#[test]
+fn visible_scenes_use_the_workspace_frame_bounds() {
+    use super::state::SceneSession;
+    use crate::app::OccluViewApp;
+    use eframe::egui;
+
+    let ctx = egui::Context::default();
+    let mut app = OccluViewApp::new_for_tests(ctx.clone());
+    let first = app.workspace.scenes[0].key;
+    let first_pane = app.workspace.scenes[0].pane;
+    let second = app
+        .workspace
+        .ids
+        .allocate_scene()
+        .expect("second scene key");
+    let second_pane = app
+        .workspace
+        .ids
+        .allocate_pane_id()
+        .expect("second pane key");
+    let session = SceneSession::new(
+        second,
+        second_pane,
+        "Second".to_owned(),
+        None,
+        &app.workspace.history,
+    );
+    app.workspace.scenes.push(session);
+    app.workspace.layout =
+        WorkspaceLayout::side_by_side(first_pane, second_pane, 0.5).expect("distinct panes");
+
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(650.0, 600.0));
+    let mut workspace_width = 0.0;
+    let mut visible = Vec::new();
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(screen),
+            safe_area_insets: Some(egui::SafeAreaInsets(egui::Margin::same(4).into())),
+            focused: true,
+            ..Default::default()
+        },
+        |ui| {
+            workspace_width = ui.max_rect().width();
+            app.show_workspace(ui);
+            visible = app.visible_scene_keys(ui.ctx());
+        },
+    )
+    .drop_without_applying_deltas();
+
+    // The root Ui covers the 650-point viewport; after the 8-point divider
+    // 642 points remain, at least the 2 * 320 minimum pane width.
+    assert!((workspace_width - 650.0).abs() < f32::EPSILON);
+    assert!(workspace_width - 8.0 >= 2.0 * 320.0);
+    assert_eq!(
+        visible,
+        vec![first, second],
+        "both panes are inside the workspace frame and must be visible"
+    );
+}

@@ -3,23 +3,13 @@
 use eframe::egui;
 
 use crate::ui::icons::AppIcon;
+use crate::ui::modal_surface::{DialogSpec, show_dialog};
 use crate::ui::theme;
 
 /// Guard dialog width in points.
 const GUARD_DIALOG_WIDTH: f32 = 420.0;
 /// Guard dialog height in points.
 const GUARD_DIALOG_HEIGHT: f32 = 150.0;
-/// Guard dialog title font size in points.
-const GUARD_DIALOG_TITLE_FONT_SIZE: f32 = 13.0;
-/// Guard dialog headline font size in points.
-const GUARD_DIALOG_HEADLINE_FONT_SIZE: f32 = 12.5;
-/// Guard dialog note font size in points.
-const GUARD_DIALOG_NOTE_FONT_SIZE: f32 = 11.5;
-/// Guard dialog detail font size in points.
-const GUARD_DIALOG_DETAIL_FONT_SIZE: f32 = 11.0;
-/// Height of the guard dialog action row in points.
-const GUARD_DIALOG_ACTIONS_HEIGHT: f32 = 28.0;
-
 pub(super) struct GuardDialogSpec<'a> {
     pub(super) id: &'static str,
     pub(super) title: &'a str,
@@ -48,73 +38,51 @@ pub(super) fn show_guard_dialog(
 ) -> GuardDialogResponse {
     let mut action = None;
     let cancel = locale.tr(crate::i18n::message_id!("guard-cancel"));
-    let modal = crate::ui::modal_surface::show_compact_information_modal(
+    let save = locale.tr(crate::i18n::message_id!("guard-save"));
+    let modal = show_dialog(
         ctx,
         egui::Id::new(spec.id),
         egui::vec2(GUARD_DIALOG_WIDTH, GUARD_DIALOG_HEIGHT),
-        &cancel,
+        DialogSpec {
+            title: spec.title,
+            icon: Some(AppIcon::Warn),
+            close_label: &cancel,
+        },
         |ui| {
-            ui.spacing_mut().item_spacing =
-                egui::vec2(theme::metrics::SPACE_S, theme::metrics::SPACE_XS);
-            ui.horizontal(|ui| {
-                let (icon_rect, _) = ui.allocate_exact_size(
-                    egui::vec2(
-                        theme::metrics::ICON_STANDARD_PX,
-                        theme::metrics::ICON_STANDARD_PX,
-                    ),
-                    egui::Sense::hover(),
-                );
-                crate::ui::icons::paint(
-                    ui.painter(),
-                    icon_rect,
-                    AppIcon::Warn,
-                    theme::ThemeTokens::from_context(ctx).warning(),
-                );
-                ui.label(
-                    egui::RichText::new(spec.title)
-                        .strong()
-                        .size(GUARD_DIALOG_TITLE_FONT_SIZE)
-                        .color(theme::ThemeTokens::from_context(ctx).text()),
-                );
-            });
             ui.label(
                 egui::RichText::new(spec.headline)
                     .strong()
-                    .size(GUARD_DIALOG_HEADLINE_FONT_SIZE)
+                    .size(theme::metrics::WINDOW_TEXT_PX)
                     .color(theme::ThemeTokens::from_context(ctx).text()),
             );
             if let Some(note) = spec.note {
                 ui.label(
                     egui::RichText::new(note)
-                        .size(GUARD_DIALOG_NOTE_FONT_SIZE)
+                        .size(theme::metrics::WINDOW_SECONDARY_PX)
                         .color(theme::ThemeTokens::from_context(ctx).text()),
                 );
             }
             ui.label(
                 egui::RichText::new(spec.detail)
                     .color(theme::ThemeTokens::from_context(ctx).text_weak())
-                    .size(GUARD_DIALOG_DETAIL_FONT_SIZE),
+                    .size(theme::metrics::WINDOW_SECONDARY_PX),
             );
-            ui.add_space(2.0);
+            let available = ui.available_width().max(1.0);
             ui.allocate_ui_with_layout(
-                egui::vec2(ui.available_width(), GUARD_DIALOG_ACTIONS_HEIGHT),
-                egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true),
+                egui::vec2(available, theme::metrics::WINDOW_CONTROL_HEIGHT_PX),
+                egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
-                    if ui
-                        .add(theme::primary_button(
-                            theme::ThemeTokens::from_context(ctx),
-                            &locale.tr(crate::i18n::message_id!("guard-save")),
-                        ))
-                        .clicked()
-                    {
-                        action = Some(GuardDialogAction::Save);
-                    }
-                    if ui.button(spec.destructive_label).clicked() {
+                    if theme::quiet_button(ui, spec.destructive_label, true).clicked() {
                         action = Some(GuardDialogAction::Destructive);
                     }
-                    if ui.button(&cancel).clicked() {
-                        action = Some(GuardDialogAction::Cancel);
-                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if theme::primary_action_button(ui, &save, true).clicked() {
+                            action = Some(GuardDialogAction::Save);
+                        }
+                        if theme::quiet_button(ui, &cancel, true).clicked() {
+                            action = Some(GuardDialogAction::Cancel);
+                        }
+                    });
                 },
             );
         },

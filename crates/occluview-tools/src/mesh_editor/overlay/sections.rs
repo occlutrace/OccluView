@@ -4,148 +4,44 @@ use eframe::egui;
 
 use crate::i18n::{LocaleManager, message_id};
 use crate::ids::SceneKey;
-use crate::ui::accessibility::{button, spin_button};
-use crate::ui::icons::{AppIcon, paint};
-use crate::ui::theme::{self, metrics};
+use crate::ui::accessibility::spin_button;
+use crate::ui::icons::AppIcon;
+use crate::ui::theme::{self, Segment, ThemeTokens, metrics};
 
-use super::controls::{ToolCell, cell_row, section_heading, tool_cell};
+use super::controls::{ToolCell, cell_row, tool_cell};
 use super::settings::{
     CLOSE_HOLES_LIMIT_MAX_MM, CLOSE_HOLES_LIMIT_MIN_MM, close_holes_limit_enabled,
     close_holes_limit_value_mm, set_close_holes_limit_enabled, set_close_holes_limit_mm,
 };
 use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 
-/// Height of one mesh editor tab header, in points.
-const TAB_H: f32 = metrics::MESH_EDITOR_TAB_HEIGHT_PX;
-
-/// Opacity of the hovered inactive tab fill.
-const HOVER_TAB_FILL_OPACITY: f32 = 0.16;
-
-/// Stroke width of the tab and close-button focus rings, in points.
-const FOCUS_STROKE_PX: f32 = 1.5;
-
+/// Index of the fourth cell of a command row.
+const FOURTH_CELL: usize = 3;
+/// Smallest width of the close-holes button, in points.
+const CLOSE_HOLES_WIDTH_PX: f32 = 92.0;
 /// Stroke width of the checkbox focus ring, in points.
 const CHECKBOX_FOCUS_STROKE_PX: f32 = 1.25;
 
-/// Number of cells in the selection mode row.
-const SELECTION_CELL_COLUMNS: usize = 4;
-
-/// Number of cells in the mark command row.
-const MARK_CELL_COLUMNS: usize = 3;
-
-/// Number of cells in the edit selection command row.
-const SELECTION_COMMAND_COLUMNS: usize = 4;
-
-/// The tab strip and the window close button, as the first row of the window body.
+/// The tab strip as the first row of the window body.
 pub(super) fn tab_strip(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
-    let mut action = None;
-    let gap = metrics::MESH_EDITOR_TAB_GAP_PX;
-    let close_w = metrics::MESH_EDITOR_CLOSE_WIDTH_PX;
-    let tab_w = ((ui.available_width() - close_w - gap * 2.0) / 2.0).max(0.0);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = gap;
-        if tab_pill(
-            ui,
-            &locale.tr(message_id!("meshedit-tab-edit")),
-            tab_w,
-            state.active_tab == EditorTab::EditMesh,
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::SwitchTab(EditorTab::EditMesh));
-        }
-        if tab_pill(
-            ui,
-            &locale.tr(message_id!("meshedit-tab-sculpt")),
-            tab_w,
-            state.active_tab == EditorTab::Sculpt,
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::SwitchTab(EditorTab::Sculpt));
-        }
-        if close_button(ui, close_w, !state.status.busy, locale).clicked() {
-            action = Some(MeshEditorAction::Cancel);
-        }
-    });
-    action
-}
-
-fn tab_pill(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, TAB_H), egui::Sense::click());
-    let tokens = theme::ThemeTokens::from_ui(ui);
-    let fill = if active {
-        tokens.accent()
-    } else if response.hovered() {
-        tokens.accent().gamma_multiply(HOVER_TAB_FILL_OPACITY)
-    } else {
-        egui::Color32::TRANSPARENT
-    };
-    let painter = ui.painter();
-    painter.rect_filled(rect, TAB_H * 0.5, fill);
-    let text = if active {
-        tokens.on_accent()
-    } else {
-        tokens.text_weak()
-    };
-    painter.text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        label,
-        egui::FontId::proportional(metrics::FONT_LABEL_PX),
-        text,
-    );
-    if response.has_focus() {
-        painter.rect_stroke(
-            rect.shrink(1.0),
-            TAB_H * 0.5,
-            egui::Stroke::new(FOCUS_STROKE_PX, tokens.accent()),
-            egui::StrokeKind::Inside,
-        );
-    }
-    button(&response, label, true, Some(active));
-    response
-}
-
-/// Close cross cancels the session; `Done` is the only commit.
-fn close_button(
-    ui: &mut egui::Ui,
-    size: f32,
-    enabled: bool,
-    locale: &LocaleManager,
-) -> egui::Response {
-    let sense = if enabled {
-        egui::Sense::click()
-    } else {
-        egui::Sense::hover()
-    };
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(size, TAB_H), sense);
-    let tokens = theme::ThemeTokens::from_ui(ui);
-    paint(
-        ui.painter(),
-        rect.shrink(metrics::SPACE_2XS),
-        AppIcon::Close,
-        if enabled && response.hovered() {
-            tokens.text()
+    let edit = locale.tr(message_id!("meshedit-tab-edit"));
+    let sculpt = locale.tr(message_id!("meshedit-tab-sculpt"));
+    let segments = [
+        Segment::new(&edit, state.active_tab == EditorTab::EditMesh).with_icon(AppIcon::EditMesh),
+        Segment::new(&sculpt, state.active_tab == EditorTab::Sculpt).with_icon(AppIcon::SculptAdd),
+    ];
+    theme::segmented(ui, &segments).map(|index| {
+        let tab = if index == 0 {
+            EditorTab::EditMesh
         } else {
-            tokens.text_weak()
-        },
-    );
-    if response.has_focus() {
-        ui.painter().rect_stroke(
-            rect.shrink(1.0),
-            metrics::RADIUS_CELL_PX,
-            egui::Stroke::new(FOCUS_STROKE_PX, tokens.accent()),
-            egui::StrokeKind::Inside,
-        );
-    }
-    let label = locale.tr(message_id!("meshedit-cancel-session"));
-    button(&response, &label, enabled, None);
-    response.on_hover_text(label)
+            EditorTab::Sculpt
+        };
+        MeshEditorAction::SwitchTab(tab)
+    })
 }
 
 /// Selection mode controls and the All / None / Invert commands.
@@ -155,127 +51,102 @@ pub(super) fn selection(
     enabled: bool,
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
-    let mut action = None;
-    section_heading(ui, locale, message_id!("meshedit-section-selection"));
-    // Object pick selects whole components, so depth modes gray out.
-    let depth_enabled = enabled && !state.selection.object;
-    cell_row(ui, SELECTION_CELL_COLUMNS, |ui, width| {
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::Lasso,
-                label: &locale.tr(message_id!("meshedit-cell-lasso")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-lasso-hint")),
-                enabled,
-                active: state.selection.lasso,
-            },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::ToggleLasso);
-        }
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::Object,
-                label: &locale.tr(message_id!("meshedit-cell-object")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-object-hint")),
-                enabled,
-                active: state.selection.object,
-            },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::ToggleObject);
-        }
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::SurfaceMode,
-                label: &locale.tr(message_id!("meshedit-cell-surface")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-surface-hint")),
-                enabled: depth_enabled,
-                active: !state.selection.through_mesh,
-            },
-        )
-        .clicked()
-            && state.selection.through_mesh
-        {
-            action = Some(MeshEditorAction::ToggleThroughMesh);
-        }
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::ThroughMode,
-                label: &locale.tr(message_id!("meshedit-cell-through")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-through-hint")),
-                enabled: depth_enabled,
-                active: state.selection.through_mesh,
-            },
-        )
-        .clicked()
-            && !state.selection.through_mesh
-        {
-            action = Some(MeshEditorAction::ToggleThroughMesh);
-        }
-    });
-    action.or(mark_row(ui, enabled, locale))
+    theme::section(
+        ui,
+        locale,
+        message_id!("meshedit-section-selection"),
+        |ui| {
+            let lasso = locale.tr(message_id!("meshedit-cell-lasso"));
+            let lasso_hint = locale.tr(message_id!("meshedit-cell-lasso-hint"));
+            let object = locale.tr(message_id!("meshedit-cell-object"));
+            let object_hint = locale.tr(message_id!("meshedit-cell-object-hint"));
+            let surface = locale.tr(message_id!("meshedit-cell-surface"));
+            let surface_hint = locale.tr(message_id!("meshedit-cell-surface-hint"));
+            let through = locale.tr(message_id!("meshedit-cell-through"));
+            let through_hint = locale.tr(message_id!("meshedit-cell-through-hint"));
+            let depth_enabled = enabled && !state.selection.object;
+            let segments = [
+                Segment {
+                    icon: Some(AppIcon::Lasso),
+                    label: &lasso,
+                    tooltip: Some(&lasso_hint),
+                    enabled,
+                    active: state.selection.lasso,
+                },
+                Segment {
+                    icon: Some(AppIcon::Object),
+                    label: &object,
+                    tooltip: Some(&object_hint),
+                    enabled,
+                    active: state.selection.object,
+                },
+                Segment {
+                    icon: Some(AppIcon::SurfaceMode),
+                    label: &surface,
+                    tooltip: Some(&surface_hint),
+                    enabled: depth_enabled,
+                    active: !state.selection.through_mesh,
+                },
+                Segment {
+                    icon: Some(AppIcon::ThroughMode),
+                    label: &through,
+                    tooltip: Some(&through_hint),
+                    enabled: depth_enabled,
+                    active: state.selection.through_mesh,
+                },
+            ];
+            let action = match theme::segmented(ui, &segments) {
+                Some(0) => Some(MeshEditorAction::ToggleLasso),
+                Some(1) => Some(MeshEditorAction::ToggleObject),
+                Some(2) if state.selection.through_mesh => {
+                    Some(MeshEditorAction::ToggleThroughMesh)
+                }
+                Some(FOURTH_CELL) if !state.selection.through_mesh => {
+                    Some(MeshEditorAction::ToggleThroughMesh)
+                }
+                _ => None,
+            };
+            action.or_else(|| mark_row(ui, enabled, locale))
+        },
+    )
 }
 
 fn mark_row(ui: &mut egui::Ui, enabled: bool, locale: &LocaleManager) -> Option<MeshEditorAction> {
-    let mut action = None;
-    cell_row(ui, MARK_CELL_COLUMNS, |ui, width| {
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::SelectAll,
-                label: &locale.tr(message_id!("meshedit-cell-all")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-all-hint")),
-                enabled,
-                active: false,
-            },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::SelectAll);
-        }
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::SelectNone,
-                label: &locale.tr(message_id!("meshedit-cell-none")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-none-hint")),
-                enabled,
-                active: false,
-            },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::ClearSelection);
-        }
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::SelectInvert,
-                label: &locale.tr(message_id!("meshedit-cell-invert")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-invert-hint")),
-                enabled,
-                active: false,
-            },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::InvertSelection);
-        }
-    });
-    action
+    let all = locale.tr(message_id!("meshedit-cell-all"));
+    let all_hint = locale.tr(message_id!("meshedit-cell-all-hint"));
+    let none = locale.tr(message_id!("meshedit-cell-none"));
+    let none_hint = locale.tr(message_id!("meshedit-cell-none-hint"));
+    let invert = locale.tr(message_id!("meshedit-cell-invert"));
+    let invert_hint = locale.tr(message_id!("meshedit-cell-invert-hint"));
+    let segments = [
+        Segment {
+            icon: Some(AppIcon::SelectAll),
+            label: &all,
+            tooltip: Some(&all_hint),
+            enabled,
+            active: false,
+        },
+        Segment {
+            icon: Some(AppIcon::SelectNone),
+            label: &none,
+            tooltip: Some(&none_hint),
+            enabled,
+            active: false,
+        },
+        Segment {
+            icon: Some(AppIcon::SelectInvert),
+            label: &invert,
+            tooltip: Some(&invert_hint),
+            enabled,
+            active: false,
+        },
+    ];
+    match theme::segmented(ui, &segments) {
+        Some(0) => Some(MeshEditorAction::SelectAll),
+        Some(1) => Some(MeshEditorAction::ClearSelection),
+        Some(2) => Some(MeshEditorAction::InvertSelection),
+        _ => None,
+    }
 }
 
 /// Destructive, selection-scoped commands, disabled until something is marked.
@@ -285,77 +156,62 @@ pub(super) fn selection_commands(
     enabled: bool,
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
-    let mut action = None;
-    let selection_enabled = enabled && state.selected_face_count > 0;
-    section_heading(ui, locale, message_id!("meshedit-section-edit-selection"));
-    cell_row(ui, SELECTION_COMMAND_COLUMNS, |ui, width| {
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::Delete,
-                label: &locale.tr(message_id!("meshedit-cell-delete")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-delete-hint")),
-                enabled: selection_enabled,
-                active: false,
-            },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::Delete);
-        }
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::Keep,
-                label: &locale.tr(message_id!("meshedit-cell-crop")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-crop-hint")),
-                enabled: selection_enabled,
-                active: false,
-            },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::Crop);
-        }
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::Cut,
-                label: &locale.tr(message_id!("meshedit-cell-cut")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-cut-hint")),
-                enabled: selection_enabled,
-                active: false,
-            },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::Cut);
-        }
-        if tool_cell(
-            ui,
-            ToolCell {
-                width,
-                icon: AppIcon::Separate,
-                label: &locale.tr(message_id!("meshedit-cell-separate")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-separate-hint")),
-                enabled: selection_enabled,
-                active: false,
-            },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::Separate);
-        }
-    });
-    action
+    theme::section(
+        ui,
+        locale,
+        message_id!("meshedit-section-edit-selection"),
+        |ui| {
+            let delete = locale.tr(message_id!("meshedit-cell-delete"));
+            let delete_hint = locale.tr(message_id!("meshedit-cell-delete-hint"));
+            let crop = locale.tr(message_id!("meshedit-cell-crop"));
+            let crop_hint = locale.tr(message_id!("meshedit-cell-crop-hint"));
+            let cut = locale.tr(message_id!("meshedit-cell-cut"));
+            let cut_hint = locale.tr(message_id!("meshedit-cell-cut-hint"));
+            let separate = locale.tr(message_id!("meshedit-cell-separate"));
+            let separate_hint = locale.tr(message_id!("meshedit-cell-separate-hint"));
+            let selection_enabled = enabled && state.selected_face_count > 0;
+            let segments = [
+                Segment {
+                    icon: Some(AppIcon::Delete),
+                    label: &delete,
+                    tooltip: Some(&delete_hint),
+                    enabled: selection_enabled,
+                    active: false,
+                },
+                Segment {
+                    icon: Some(AppIcon::Keep),
+                    label: &crop,
+                    tooltip: Some(&crop_hint),
+                    enabled: selection_enabled,
+                    active: false,
+                },
+                Segment {
+                    icon: Some(AppIcon::Cut),
+                    label: &cut,
+                    tooltip: Some(&cut_hint),
+                    enabled: selection_enabled,
+                    active: false,
+                },
+                Segment {
+                    icon: Some(AppIcon::Separate),
+                    label: &separate,
+                    tooltip: Some(&separate_hint),
+                    enabled: selection_enabled,
+                    active: false,
+                },
+            ];
+            match theme::segmented(ui, &segments) {
+                Some(0) => Some(MeshEditorAction::Delete),
+                Some(1) => Some(MeshEditorAction::Crop),
+                Some(2) => Some(MeshEditorAction::Cut),
+                Some(FOURTH_CELL) => Some(MeshEditorAction::Separate),
+                _ => None,
+            }
+        },
+    )
 }
 
-/// Close holes whose rims the marked faces hold, on visible layers. The
-/// perimeter cap is off by default; the whole-mesh scan-border guard does not
-/// apply.
+/// Close holes whose rims the marked faces hold, on visible layers.
 pub(super) fn close_holes(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
@@ -363,36 +219,37 @@ pub(super) fn close_holes(
     enabled: bool,
     locale: &LocaleManager,
 ) -> Option<MeshEditorAction> {
-    let mut action = None;
-    section_heading(ui, locale, message_id!("meshedit-section-close-holes"));
-    ui.horizontal(|ui| {
-        let spacing = ui.spacing().item_spacing.x;
-        let cell_width = metrics::MESH_EDITOR_LIMIT_CELL_WIDTH_PX.min(
-            (ui.available_width() - spacing).max(metrics::MESH_EDITOR_LIMIT_MIN_CELL_WIDTH_PX),
-        );
-        if tool_cell(
-            ui,
-            ToolCell {
-                width: cell_width,
-                icon: AppIcon::CloseHoles,
-                label: &locale.tr(message_id!("meshedit-cell-close-holes")),
-                tooltip: &locale.tr(message_id!("meshedit-cell-close-holes-hint")),
-                enabled: enabled && state.selected_face_count > 0,
-                active: false,
-            },
-        )
-        .clicked()
-        {
-            action = Some(MeshEditorAction::CloseHoles);
-        }
-        ui.allocate_ui_with_layout(
-            egui::vec2(ui.available_width(), metrics::MESH_EDITOR_CELL_HEIGHT_PX),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| close_holes_limit_control(ui, scene_key, enabled, locale),
-        );
-    });
-    ui.add_space(metrics::SPACE_2XS);
-    action
+    theme::section(
+        ui,
+        locale,
+        message_id!("meshedit-section-close-holes"),
+        |ui| {
+            let mut action = None;
+            let label = locale.tr(message_id!("meshedit-cell-close-holes"));
+            let hint = locale.tr(message_id!("meshedit-cell-close-holes-hint"));
+            let button_width = theme::button_width(ui, Some(AppIcon::CloseHoles), &label)
+                .max(CLOSE_HOLES_WIDTH_PX);
+            cell_row(ui, 1, |ui, _| {
+                if tool_cell(
+                    ui,
+                    ToolCell {
+                        width: button_width,
+                        icon: AppIcon::CloseHoles,
+                        label: &label,
+                        tooltip: &hint,
+                        enabled: enabled && state.selected_face_count > 0,
+                        active: false,
+                    },
+                )
+                .clicked()
+                {
+                    action = Some(MeshEditorAction::CloseHoles);
+                }
+            });
+            close_holes_limit_control(ui, scene_key, enabled, locale);
+            action
+        },
+    )
 }
 
 fn close_holes_limit_control(
@@ -403,45 +260,52 @@ fn close_holes_limit_control(
 ) {
     let mut armed = close_holes_limit_enabled(ui.ctx(), scene_key);
     let mut limit = close_holes_limit_value_mm(ui.ctx(), scene_key);
-    let checkbox = ui.add_enabled(enabled, egui::Checkbox::without_text(&mut armed));
-    if checkbox.has_focus() {
-        ui.painter().rect_stroke(
-            checkbox.rect.shrink(1.0),
-            metrics::RADIUS_CELL_PX,
-            egui::Stroke::new(
-                CHECKBOX_FOCUS_STROKE_PX,
-                theme::ThemeTokens::from_ui(ui).accent(),
-            ),
-            egui::StrokeKind::Inside,
-        );
-    }
-    checkbox.widget_info(|| {
-        egui::WidgetInfo::selected(
-            egui::WidgetType::Checkbox,
-            enabled,
-            armed,
-            locale.tr(message_id!("meshedit-limit-label")),
-        )
-    });
-    checkbox.on_hover_text(locale.tr(message_id!("meshedit-limit-checkbox-hint")));
-    ui.label(
-        egui::RichText::new(locale.tr(message_id!("meshedit-limit-label")))
-            .size(metrics::FONT_SMALL_PX)
-            .weak(),
+    let available = ui.available_width().max(1.0);
+    ui.allocate_ui_with_layout(
+        egui::vec2(available, metrics::WINDOW_CONTROL_HEIGHT_PX),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.spacing_mut().item_spacing.x = metrics::WINDOW_ROW_GAP_PX;
+            let checkbox = ui.add_enabled(enabled, egui::Checkbox::without_text(&mut armed));
+            if checkbox.has_focus() {
+                ui.painter().rect_stroke(
+                    checkbox.rect.shrink(1.0),
+                    metrics::RADIUS_CONTROL_PX,
+                    egui::Stroke::new(CHECKBOX_FOCUS_STROKE_PX, ThemeTokens::from_ui(ui).accent()),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            checkbox.widget_info(|| {
+                egui::WidgetInfo::selected(
+                    egui::WidgetType::Checkbox,
+                    enabled,
+                    armed,
+                    locale.tr(message_id!("meshedit-limit-label")),
+                )
+            });
+            let checkbox =
+                checkbox.on_hover_text(locale.tr(message_id!("meshedit-limit-checkbox-hint")));
+            let _ = checkbox;
+            ui.label(
+                egui::RichText::new(locale.tr(message_id!("meshedit-limit-label")))
+                    .size(metrics::WINDOW_SECONDARY_PX)
+                    .color(ThemeTokens::from_ui(ui).text_weak()),
+            );
+            let drag_value = ui.add_enabled(
+                enabled && armed,
+                egui::DragValue::new(&mut limit)
+                    .range(CLOSE_HOLES_LIMIT_MIN_MM..=CLOSE_HOLES_LIMIT_MAX_MM)
+                    .speed(0.5)
+                    .suffix(format!(" {}", locale.tr(message_id!("unit-mm-suffix")))),
+            );
+            spin_button(
+                &drag_value,
+                &locale.tr(message_id!("meshedit-limit-value")),
+                enabled && armed,
+            );
+            drag_value.on_hover_text(locale.tr(message_id!("meshedit-limit-drag-hint")));
+        },
     );
-    let drag_value = ui.add_enabled(
-        enabled && armed,
-        egui::DragValue::new(&mut limit)
-            .range(CLOSE_HOLES_LIMIT_MIN_MM..=CLOSE_HOLES_LIMIT_MAX_MM)
-            .speed(0.5)
-            .suffix(format!(" {}", locale.tr(message_id!("unit-mm-suffix")))),
-    );
-    spin_button(
-        &drag_value,
-        &locale.tr(message_id!("meshedit-limit-value")),
-        enabled && armed,
-    );
-    drag_value.on_hover_text(locale.tr(message_id!("meshedit-limit-drag-hint")));
     set_close_holes_limit_enabled(ui.ctx(), scene_key, armed);
     set_close_holes_limit_mm(ui.ctx(), scene_key, limit);
 }

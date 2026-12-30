@@ -7,7 +7,8 @@ use eframe::egui;
 use occluview_core::Scene;
 
 use super::{MeshSelectionDrag, discard_lasso_outline};
-use crate::layers_overlay::{LayerOverlayChanges, LayerRowChange};
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
+use crate::layers_overlay::{LayerDragSource, LayerOverlayChanges, LayerRowChange};
 
 /// Horizontal offset of the antagonist layer in the reading fixture.
 const ANTAGONIST_X_OFFSET: f32 = 0.1;
@@ -143,5 +144,135 @@ fn restoring_a_hidden_layer_marks_the_scene_as_used() {
     assert!(
         app.workspace.scenes[0].preserve_on_transfer_undo,
         "restoring a layer is user activity that transfer undo must keep"
+    );
+}
+
+#[test]
+fn layer_context_bridge_split_keeps_the_only_scene_handle() {
+    use crate::app::test_support::{named_scene, test_app};
+
+    let mut app = test_app("bridge-split-align-handle");
+    let scene = named_scene("scan", 0.0);
+    let layer_id = scene.meshes()[0].id();
+    app.workspace.scenes[0].document.scene = Some(super::Arc::new(scene));
+    app.workspace.scenes[0].tools.align.tool.arm();
+    let scene = app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("test scene")
+        .clone();
+    let scene_ptr = super::Arc::as_ptr(&scene);
+    let ctx = egui::Context::default();
+
+    app.active_context()
+        .expect("live test scene")
+        .apply_layer_overlay_changes(
+            scene,
+            &[],
+            LayerOverlayChanges {
+                context_request: Some(LayerContextRequest {
+                    index: 0,
+                    layer_id,
+                    action: LayerContextAction::BridgeSplit,
+                }),
+                layer_edits: Vec::new(),
+                ..LayerOverlayChanges::default()
+            },
+            &ctx,
+        );
+
+    let document = &app.workspace.scenes[0].document;
+    assert_eq!(
+        super::Arc::as_ptr(document.scene.as_ref().expect("scene")),
+        scene_ptr,
+        "finishing the armed Align session must keep the live scene handle"
+    );
+    assert!(
+        app.workspace.scenes[0].tools.bridge_split_active(),
+        "the Bridge Split session starts for the picked layer"
+    );
+}
+
+#[test]
+fn removing_a_layer_drops_its_translucent_restore_entry() {
+    use crate::app::test_support::{named_scene, push_named_layer, test_app};
+
+    let mut app = test_app("remove-translucent-restore");
+    let mut scene = named_scene("lower", 0.0);
+    let removed = push_named_layer(&mut scene, "upper", 1.0);
+    app.workspace.scenes[0].document.scene = Some(super::Arc::new(scene));
+    app.workspace.scenes[0]
+        .document
+        .translucent_layer_restore
+        .insert(removed, 1.0);
+    let scene = app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .expect("test scene")
+        .clone();
+    let ctx = egui::Context::default();
+
+    app.active_context()
+        .expect("live test scene")
+        .apply_layer_overlay_changes(
+            scene,
+            &[],
+            LayerOverlayChanges {
+                context_request: Some(LayerContextRequest {
+                    index: 1,
+                    layer_id: removed,
+                    action: LayerContextAction::Remove,
+                }),
+                layer_edits: Vec::new(),
+                ..LayerOverlayChanges::default()
+            },
+            &ctx,
+        );
+
+    let document = &app.workspace.scenes[0].document;
+    assert_eq!(
+        document.scene.as_ref().expect("scene").meshes().len(),
+        1,
+        "the remaining layer stays"
+    );
+    assert!(
+        !document.translucent_layer_restore.contains_key(&removed),
+        "a removed layer must not keep a translucent restore entry"
+    );
+}
+
+#[test]
+fn activation_press_does_not_start_a_layer_drag() {
+    use std::sync::Arc;
+
+    use crate::app::test_support::{named_scene, test_app};
+    use crate::app::workspace::input::PointerRoute;
+
+    let mut app = test_app("layer-drag-activation");
+    let scene_key = app.workspace.scenes[0].key;
+    let model = named_scene("scan", 0.0);
+    let layer_id = model.meshes()[0].id();
+    app.workspace.scenes[0].document.scene = Some(Arc::new(model));
+    let mut changes = LayerOverlayChanges {
+        drag_started: Some(LayerDragSource {
+            scene_id: scene_key.id.get(),
+            layer_id,
+            label: "scan".to_owned(),
+            tint: [0.0; TINT_CHANNELS],
+        }),
+        ..LayerOverlayChanges::default()
+    };
+    let mut context = app.active_context().expect("live test scene");
+    // After a focus loss and an activating press, InputArbiter suppresses the
+    // route and starts no gesture capture, so this egui drag_started has no owner.
+    context.input_route = PointerRoute::Suppressed;
+    context.input_capture = None;
+    context.input_allowed = false;
+    context.apply_layer_overlay_intents(&mut changes);
+    assert!(
+        context.layer_drag.is_none(),
+        "a press that only activates the window must not start a layer drag"
     );
 }

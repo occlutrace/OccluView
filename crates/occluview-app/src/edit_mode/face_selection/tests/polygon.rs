@@ -453,3 +453,41 @@ fn a_dense_lasso_selects_the_region_it_covers() {
         );
     }
 }
+
+#[test]
+fn diagonal_line_outline_selects_nothing() {
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(
+        two_triangle_mesh(Some("degenerate outline"))
+            .unwrap_or_else(|| panic!("valid fixture mesh")),
+    ));
+    let Some(mut selection) = FaceSelectionState::empty_for_layer(scene.meshes()[0].id(), 2) else {
+        panic!("nonempty fixture selection");
+    };
+    selection.write_face(0, true);
+    let before = selection.clone();
+    let camera = ortho_camera();
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
+    let polygon = vec![
+        egui::pos2(100.0, 100.0),
+        egui::pos2(200.0, 200.0),
+        egui::pos2(300.0, 300.0),
+    ];
+    for unmark in [false, true] {
+        assert_eq!(
+            selection.select_screen_polygon(
+                &scene,
+                &camera,
+                ScreenPolygonSelectionRequest {
+                    viewport_rect: viewport,
+                    polygon_px: &polygon,
+                    unmark,
+                    through_mesh: true,
+                },
+            ),
+            None,
+            "a zero-area diagonal outline is not a valid selection region"
+        );
+        assert_eq!(selection, before);
+    }
+}

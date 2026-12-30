@@ -2,21 +2,22 @@
 
 use super::{RepairReport, position_f64};
 use crate::MeshEditBuffers;
+use crate::topology::seams::Surface;
 
 const DEGENERATE_HEIGHT_RATIO: f64 = 1e-5;
 
-pub(super) fn remove_triangles(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
-    let mut kept = Vec::with_capacity(mesh.indices.len());
-    let mut removed = 0_usize;
-    for tri in mesh.indices.as_chunks::<3>().0 {
-        if is_degenerate_triangle(mesh, tri) {
-            removed += 1;
-        } else {
-            kept.extend_from_slice(tri);
-        }
-    }
+pub(super) fn remove_triangles(surface: &mut Surface, report: &mut RepairReport) {
+    let mesh = &surface.mesh;
+    let keep: Vec<bool> = mesh
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|tri| !is_degenerate_triangle(mesh, tri))
+        .collect();
+    let removed = keep.iter().filter(|&&kept| !kept).count();
     if removed > 0 {
-        mesh.indices = kept;
+        surface.retain_triangles(&keep);
         report.removed_degenerate_triangles += removed;
     }
 }
@@ -40,7 +41,8 @@ fn is_degenerate_triangle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
 }
 
 /// Drop duplicate faces by sorted index triple; the lowest triangle index survives.
-pub(super) fn remove_duplicates(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
+pub(super) fn remove_duplicates(surface: &mut Surface, report: &mut RepairReport) {
+    let mesh = &surface.mesh;
     let triangle_count = mesh.triangle_count();
     if triangle_count < 2 {
         return;
@@ -60,11 +62,11 @@ pub(super) fn remove_duplicates(mesh: &mut MeshEditBuffers, report: &mut RepairR
         .collect();
     keyed.sort_unstable();
 
-    let mut remove = vec![false; triangle_count];
+    let mut keep = vec![true; triangle_count];
     let mut removed = 0_usize;
     for pair in keyed.windows(2) {
         if pair[0].0 == pair[1].0 {
-            remove[pair[1].1] = true;
+            keep[pair[1].1] = false;
             removed += 1;
         }
     }
@@ -72,12 +74,6 @@ pub(super) fn remove_duplicates(mesh: &mut MeshEditBuffers, report: &mut RepairR
         return;
     }
 
-    let mut kept = Vec::with_capacity((triangle_count - removed) * 3);
-    for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
-        if !remove[triangle] {
-            kept.extend_from_slice(tri);
-        }
-    }
-    mesh.indices = kept;
+    surface.retain_triangles(&keep);
     report.removed_duplicate_triangles += removed;
 }

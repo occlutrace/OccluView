@@ -65,6 +65,8 @@ pub struct SurfaceTopology {
     incident_triangles: Vec<u32>,
     base_groups: u32,
     added_members: Vec<u32>,
+    /// First member of each appended group; a group ends where the next one starts.
+    added_starts: Vec<u32>,
     // Hot adjacency rows, read once a stroke edits topology: fixed short-key hash.
     neighbor_overlay: FxHashMap<u32, Vec<u32>>,
     incident_overlay: FxHashMap<u32, Vec<u32>>,
@@ -112,6 +114,7 @@ impl SurfaceTopology {
             incident_triangles,
             base_groups: group_count,
             added_members: Vec::new(),
+            added_starts: Vec::new(),
             neighbor_overlay: FxHashMap::default(),
             incident_overlay: FxHashMap::default(),
         })
@@ -119,7 +122,7 @@ impl SurfaceTopology {
 
     /// Number of welded groups, including appended densification groups.
     pub fn group_count(&self) -> usize {
-        self.base_groups as usize + self.added_members.len()
+        self.base_groups as usize + self.added_starts.len()
     }
 
     /// Groups present at construction; appended densification groups start here.
@@ -152,7 +155,12 @@ impl SurfaceTopology {
             &self.members[start..end]
         } else {
             let slot = (group - self.base_groups) as usize;
-            &self.added_members[slot..=slot]
+            let start = self.added_starts[slot] as usize;
+            let end = self
+                .added_starts
+                .get(slot + 1)
+                .map_or(self.added_members.len(), |&next| next as usize);
+            &self.added_members[start..end]
         }
     }
 
@@ -162,7 +170,8 @@ impl SurfaceTopology {
         if group < self.base_groups {
             self.members[self.member_off[group as usize] as usize]
         } else {
-            self.added_members[(group - self.base_groups) as usize]
+            let slot = (group - self.base_groups) as usize;
+            self.added_members[self.added_starts[slot] as usize]
         }
     }
 
@@ -277,6 +286,7 @@ impl SurfaceTopology {
     pub fn reserve_growth(&mut self, groups: usize, triangles: usize, rows: usize) {
         self.vertex_group.reserve(groups);
         self.added_members.reserve(groups);
+        self.added_starts.reserve(groups);
         self.triangles.reserve(triangles);
         self.neighbor_overlay.reserve(rows);
         self.incident_overlay.reserve(rows);
@@ -284,10 +294,21 @@ impl SurfaceTopology {
 
     /// Append a group carried by `vertex` and return its id.
     pub fn append_group(&mut self, vertex: u32) -> u32 {
-        let group = self.base_groups + self.added_members.len() as u32;
+        let group = self.base_groups + self.added_starts.len() as u32;
         self.vertex_group.push(group);
+        self.added_starts.push(self.added_members.len() as u32);
         self.added_members.push(vertex);
         group
+    }
+
+    /// Weld `vertex` into the group appended last and return that group; `None` when no
+    /// group was appended.
+    pub fn append_member(&mut self, vertex: u32) -> Option<u32> {
+        let slot = self.added_starts.len().checked_sub(1)?;
+        let group = self.base_groups + slot as u32;
+        self.vertex_group.push(group);
+        self.added_members.push(vertex);
+        Some(group)
     }
 
     /// Replace a neighbor row wholesale; it is sorted and deduped.
@@ -327,8 +348,11 @@ impl SurfaceTopology {
     pub fn truncate_appended(&mut self, base_groups: u32, base_triangles: u32) {
         let base = self.base_groups;
         let base_groups = base_groups.max(base);
-        self.added_members
-            .truncate(base_groups.saturating_sub(base) as usize);
+        let kept = base_groups.saturating_sub(base) as usize;
+        if let Some(&start) = self.added_starts.get(kept) {
+            self.added_members.truncate(start as usize);
+            self.added_starts.truncate(kept);
+        }
         self.vertex_group.retain(|&group| group < base_groups);
         self.neighbor_overlay
             .retain(|&group, _| group < base_groups);

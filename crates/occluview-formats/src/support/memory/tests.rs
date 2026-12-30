@@ -70,3 +70,59 @@ fn escaped_json_texture_keys_still_reserve_texture_workspace() {
         "escaped texture keys must reserve texture workspace: {escaped_estimate} < {reserve}"
     );
 }
+
+#[test]
+fn off_estimate_covers_small_face_triangulation() {
+    const CORNERS: usize = 64;
+    let mut text = String::from("OFF\n4 1 0\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n64");
+    for index in 0..CORNERS {
+        text.push(' ');
+        text.push(char::from(b'0' + (index % 4) as u8));
+    }
+    text.push('\n');
+    let bytes = text.into_bytes();
+
+    let mesh = crate::off::read(&bytes).expect("the repeated fan polygon is read");
+    assert_eq!(mesh.triangle_count(), CORNERS - 2);
+
+    let estimate =
+        estimate_file_peak_bytes(FormatKind::Off, &bytes, 0).expect("the crafted OFF fits");
+    let corners = u64::try_from(CORNERS).expect("corner count fits");
+    let buffers = corners * 4
+        + corners * u64::try_from(size_of::<glam::Vec3>()).expect("Vec3 size fits")
+        + (corners - 2) * u64::try_from(size_of::<[usize; 3]>()).expect("triangle size fits");
+    let held_bytes = u64::try_from(bytes.len()).expect("length fits");
+    assert!(
+        estimate >= held_bytes + buffers,
+        "estimate {estimate} does not cover the held file plus the face buffers \
+         ({buffers} bytes)"
+    );
+}
+
+#[test]
+fn the_budget_is_half_of_memory_between_two_and_eight_gib() {
+    const GIB: u64 = 1 << 30;
+    assert_eq!(budget_for(None), 2 * GIB);
+    assert_eq!(budget_for(Some(3 * GIB)), 2 * GIB);
+    assert_eq!(budget_for(Some(10 * GIB)), 5 * GIB);
+    assert_eq!(budget_for(Some(16 * GIB)), 8 * GIB);
+    assert_eq!(budget_for(Some(64 * GIB)), 8 * GIB);
+}
+
+#[test]
+fn the_total_is_read_from_meminfo() {
+    let meminfo = "MemTotal:       16318172 kB\nMemFree:          100 kB\n";
+    assert_eq!(meminfo_total_bytes(meminfo), Some(16_318_172 * 1024));
+    assert_eq!(meminfo_total_bytes("MemFree: 100 kB\n"), None);
+}
+
+#[test]
+fn a_refusal_names_the_computer_that_would_open_the_scene() {
+    // Half of 95 % of the size sold, within 2 to 8 GiB: 1.9 (so 2), 3.8, 7.6 and 8 GiB.
+    assert_eq!(memory_size_for(2 << 30), Some(4));
+    assert_eq!(memory_size_for(3 << 30), Some(8));
+    // The estimate of a 2.6 GB scan.
+    assert_eq!(memory_size_for(7_930_000_000), Some(16));
+    assert_eq!(memory_size_for(8 << 30), Some(32));
+    assert_eq!(memory_size_for((8 << 30) + 1), None);
+}

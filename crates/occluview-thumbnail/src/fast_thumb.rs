@@ -21,7 +21,7 @@ use std::path::Path;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_formats::FormatKind;
 use occluview_formats::dispatch::{MAX_IMPORT_BYTES, read_file_bytes_with_limit};
-use occluview_formats::stl::{ascii as stl_ascii, binary_layout_matches};
+use occluview_formats::stl::{ascii as stl_ascii, binary_layout_matches, content as stl_content};
 
 use crate::thumbnail_format::infer_thumbnail_format;
 
@@ -39,18 +39,11 @@ pub fn try_read_fast_thumbnail_mesh(extension: Option<&str>, bytes: &[u8]) -> Op
 pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> Option<Mesh> {
     match kind {
         FormatKind::Stl => {
-            // A binary header is arbitrary bytes and may itself start with BOM bytes.
-            if binary_layout_matches(bytes) {
-                return fast_binary_stl_thumbnail_mesh(bytes).ok();
+            let content = stl_content(bytes);
+            if !binary_layout_matches(content) && stl_ascii::looks_like_ascii(content) {
+                return None;
             }
-            let stripped = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-            if binary_layout_matches(stripped) {
-                fast_binary_stl_thumbnail_mesh(stripped).ok()
-            } else if stl_ascii::looks_like_ascii(stripped) {
-                None
-            } else {
-                fast_binary_stl_thumbnail_mesh(stripped).ok()
-            }
+            fast_binary_stl_thumbnail_mesh(content).ok()
         }
         FormatKind::Obj => fast_obj_thumbnail_mesh(bytes)
             .ok()
@@ -70,17 +63,6 @@ fn try_read_fast_thumbnail_mesh_from_file_with_limit(path: &Path, limit: u64) ->
 /// File-backed fast path with the default import byte limit.
 pub fn try_read_fast_thumbnail_mesh_from_file(path: &Path) -> Option<Mesh> {
     try_read_fast_thumbnail_mesh_from_file_with_limit(path, MAX_IMPORT_BYTES)
-}
-
-fn parse_color_channel(token: &str) -> Option<u8> {
-    if let Ok(value) = token.parse::<i32>() {
-        return Some(value.clamp(0, 255) as u8);
-    }
-    let value = token.parse::<f32>().ok()?;
-    if !value.is_finite() {
-        return None;
-    }
-    Some((value.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
 fn push_finite_point(builder: &mut MeshBuilder, vertex: Vertex) {

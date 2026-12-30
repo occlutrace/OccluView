@@ -33,10 +33,7 @@ fn validate_face_index(idx: u32, at_index: usize, v_count: usize) -> Result<(), 
     Ok(())
 }
 
-// Ordinary polygons stay inside the per-input allowance; large faces need their
-// triangulation buffers charged explicitly.
-const LARGE_FACE_CORNERS: usize = 64;
-
+// The readers reuse the buffers, so the peak is the largest single face.
 fn add_face_workspace(
     workspace: &mut u64,
     corners: usize,
@@ -44,16 +41,13 @@ fn add_face_workspace(
     points_capacity: usize,
     triangles_capacity: usize,
 ) {
-    if corners <= LARGE_FACE_CORNERS {
-        return;
-    }
     let index_capacity =
         crate::support::memory::vec_capacity_from::<u32>(index_initial_capacity, corners);
     let bytes = index_capacity
         .saturating_mul(size_of::<u32>())
         .saturating_add(points_capacity.saturating_mul(size_of::<glam::Vec3>()))
         .saturating_add(triangles_capacity.saturating_mul(size_of::<[usize; 3]>()));
-    *workspace = workspace.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX));
+    *workspace = (*workspace).max(u64::try_from(bytes).unwrap_or(u64::MAX));
 }
 
 pub(crate) fn triangulation_workspace_bytes(bytes: &[u8]) -> u64 {

@@ -81,6 +81,7 @@ pub struct SceneMesh {
     source_layer_id: Option<SceneMeshId>,
     import_units: UnitInterpretation,
     import_bbox: Option<Aabb>,
+    ignored_material_color: bool,
 }
 
 impl Deref for SceneMesh {
@@ -117,6 +118,7 @@ impl fmt::Debug for SceneMesh {
             .field("source_layer_id", &self.source_layer_id)
             .field("import_units", &self.import_units)
             .field("import_bbox", &self.import_bbox)
+            .field("ignored_material_color", &self.ignored_material_color)
             .finish()
     }
 }
@@ -149,7 +151,15 @@ impl SceneMesh {
             source_layer_id: None,
             import_units: UnitInterpretation::assumed_millimeters(),
             import_bbox: None,
+            ignored_material_color: false,
         }
+    }
+
+    /// True for a visible mesh with at least one triangle that is not a point cloud.
+    #[inline]
+    #[must_use]
+    pub fn is_visible_triangle_mesh(&self) -> bool {
+        self.visible && !self.mesh.is_point_cloud() && self.mesh.triangle_count() > 0
     }
 
     /// Set the unit interpretation and capture the mesh bounds before scaling.
@@ -159,6 +169,21 @@ impl SceneMesh {
         self.import_units = units;
         self.import_bbox = Some(self.mesh.bbox());
         self
+    }
+
+    /// Record whether the source file has a material color this layer does not show.
+    #[inline]
+    #[must_use]
+    pub fn with_ignored_material_color(mut self, ignored: bool) -> Self {
+        self.ignored_material_color = ignored;
+        self
+    }
+
+    /// Whether the source file has a material color this layer does not show.
+    #[inline]
+    #[must_use]
+    pub fn ignored_material_color(&self) -> bool {
+        self.ignored_material_color
     }
 
     /// Returns the declared units and the scale applied to reach millimeters.
@@ -174,11 +199,12 @@ impl SceneMesh {
         self.import_bbox.unwrap_or_else(|| self.mesh.bbox())
     }
 
-    /// Copy unit interpretation and import bounds from `source`.
+    /// Copy what the import recorded about the file from `source`.
     #[must_use]
     pub fn with_import_provenance(mut self, source: &Self) -> Self {
         self.import_units = source.import_units;
         self.import_bbox = source.import_bbox;
+        self.ignored_material_color = source.ignored_material_color;
         self
     }
 
@@ -346,6 +372,15 @@ impl SceneMesh {
         self
     }
 
+    /// Take the tint, opacity and display toggles of `other`; the overlay stays with the mesh.
+    #[must_use]
+    pub fn with_look_of(mut self, other: &Self) -> Self {
+        self.tint = other.tint;
+        self.opacity = other.opacity;
+        self.display = other.display.clone();
+        self
+    }
+
     /// Return a copy with new geometry, keeping the layer id; the overlay is dropped.
     #[inline]
     #[must_use]
@@ -362,6 +397,7 @@ impl SceneMesh {
             source_layer_id: self.source_layer_id,
             import_units: self.import_units,
             import_bbox: self.import_bbox,
+            ignored_material_color: self.ignored_material_color,
         }
     }
 }

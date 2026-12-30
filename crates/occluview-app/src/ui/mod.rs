@@ -3,6 +3,6 @@
 pub(crate) mod chrome;
 
 pub(crate) use occluview_ui::ui::{
-    accessibility, chip, format, icons, interaction_hints, modal_surface, palette, scale_bar,
-    status_row, text_fit, theme, toolbar_toggle,
+    accessibility, chip, format, icons, interaction_hints, modal_surface, palette, status_row,
+    text_fit, theme, toolbar_toggle,
 };

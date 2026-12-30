@@ -248,10 +248,10 @@ fn assert_editor_tab_controls(controls: &[AccessibleControl], tab: EditorTab) {
             );
         }
         EditorTab::Sculpt => {
-            assert_role(controls, "Add / Remove  [1]", egui::accesskit::Role::Button);
-            assert_role(controls, "Smooth  [2]", egui::accesskit::Role::Button);
-            assert_role(controls, "size", egui::accesskit::Role::Slider);
-            assert_role(controls, "force", egui::accesskit::Role::Slider);
+            assert_role(controls, "Add / Remove", egui::accesskit::Role::Button);
+            assert_role(controls, "Smooth", egui::accesskit::Role::Button);
+            assert_role(controls, "Size", egui::accesskit::Role::Slider);
+            assert_role(controls, "Force", egui::accesskit::Role::Slider);
         }
     }
 }

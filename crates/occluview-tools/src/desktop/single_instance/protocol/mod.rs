@@ -430,7 +430,8 @@ fn parse_token(bytes: &[u8], cursor: &mut usize) -> Result<String> {
 fn parse_legacy_request(bytes: &[u8]) -> Result<OpenRequest> {
     let text = std::str::from_utf8(bytes).context("legacy single-instance request is not utf-8")?;
     let mut paths = Vec::new();
-    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+    // A path keeps its own spaces; only the newline separates two of them.
+    for line in text.lines().filter(|line| !line.is_empty()) {
         if paths.len() >= MAX_REQUEST_PATHS {
             request_error!("legacy single-instance request exceeds the path limit");
         }

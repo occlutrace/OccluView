@@ -8,6 +8,7 @@ use occluview_mesh_edit::scene::{SceneSection, SectionPlane};
 use occluview_render::ClipPlane;
 
 use crate::cut::cut_manipulator::{DiscPose, pose_moved};
+use crate::cut::cut_ruler::MIN_SLICE_HALF_EXTENT_MM;
 use crate::cut::cut_ruler::{
     CutRuler, SectionDisplay, SectionPanelCommand, SectionRender, SliceBasis, SliceCam,
     SliceMeasureMode,
@@ -23,9 +24,6 @@ const SLICE_ZOOM_MIN: f32 = 0.4;
 
 /// Maximum section-view zoom multiplier; a domain value, not a layout step.
 const SLICE_ZOOM_MAX: f32 = 12.0_f32;
-
-/// Smallest framed half-extent of the slice view, in millimeters.
-const MIN_SLICE_HALF_EXTENT_MM: f32 = 0.05;
 
 /// Multiple of the disc radius used to frame the slice around the disc.
 const SLICE_FRAME_RADIUS_MULTIPLE: f32 = 1.6;
@@ -100,7 +98,8 @@ impl SectionViewFrame {
         let pose_finite = pose.center.is_finite()
             && pose.plane_normal.is_finite()
             && pose.plane_normal.length_squared() > f32::EPSILON
-            && pose.radius_mm.is_finite();
+            && pose.radius_mm.is_finite()
+            && pose.radius_mm > 0.0;
         (normal.is_finite() && normal.length_squared() > f32::EPSILON && pose_finite)
             .then_some(Self { pose, normal })
     }

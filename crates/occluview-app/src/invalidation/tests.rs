@@ -74,18 +74,6 @@ fn sculpt_topology_change_spares_the_selection_overlay() {
 }
 
 #[test]
-fn suppressed_burst_frame_keeps_scene_generations_stale() {
-    let mut state = RenderInvalidation::new();
-    state.scene_geometry_changed();
-    state.suppress_redraw();
-    assert!(!state.redraw_pending());
-    assert!(state.live_scene_stale());
-    assert!(state.offscreen_scene_stale());
-    assert!(state.live_overlay_stale());
-    assert!(state.offscreen_overlay_stale());
-}
-
-#[test]
 fn reset_clears_every_consumer() {
     let mut state = RenderInvalidation::new();
     state.scene_geometry_changed();

@@ -437,6 +437,41 @@ fn a_thin_triangle_answers_the_same_for_every_vertex_order() {
 }
 
 #[test]
+fn far_point_reaches_the_closest_edge() {
+    let a = DVec3::ZERO;
+    let b = DVec3::X;
+    let c = DVec3::Y;
+    let query = DVec3::new(1.0e17, 1.0e17, 0.0);
+    let (closest, feature) = closest_feature_on_triangle(query, a, b, c);
+    assert_eq!(
+        feature,
+        ClosestTriangleFeature::Edge(1),
+        "the closest point lies on edge b-c, not at corner b"
+    );
+    assert!(
+        (closest - DVec3::new(0.5, 0.5, 0.0)).length() < 1.0e-9,
+        "expected the midpoint of b-c, got {closest:?}"
+    );
+}
+
+#[test]
+fn barycentric_weights_ignore_a_large_plane_offset() {
+    let side = 1.0e-160_f64;
+    let triangle = [
+        DVec3::ZERO,
+        DVec3::new(side, 0.0, 0.0),
+        DVec3::new(0.0, side, 0.0),
+    ];
+    let point = DVec3::new(0.5 * side, 0.5 * side, 1.0e160);
+    let weights = triangle_barycentric_weights(point, triangle)
+        .expect("a right triangle has a usable plane and finite input");
+    let expected = [0.0, 0.5, 0.5];
+    for (got, want) in weights.into_iter().zip(expected) {
+        assert!((got - want).abs() < 1.0e-12, "weights {weights:?}");
+    }
+}
+
+#[test]
 fn barycentric_weights_and_closest_point_survive_extreme_scale() {
     // A right isosceles triangle (origin, +x leg, +y leg) has its largest corner at
     // the origin, 90 degrees, so sin^2 of that angle is 1 and the public contract says

@@ -144,3 +144,45 @@ fn hierarchical_membrane_is_deterministic() {
         min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap b");
     assert_eq!(a, b, "the membrane triangulation must be deterministic");
 }
+
+#[test]
+fn large_concave_rim_cover_area_matches_rim() {
+    let n = 513_usize;
+    let points: Vec<Vec3> = (0..n)
+        .map(|k| {
+            let angle = std::f32::consts::TAU * k as f32 / n as f32;
+            let radius = match k {
+                9 | 11 => 11.0,
+                10 => 0.1,
+                _ => 10.0,
+            };
+            Vec3::new(radius * angle.cos(), radius * angle.sin(), 0.0)
+        })
+        .collect();
+    let triangles = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new())
+        .expect("a simple planar rim has a cover");
+    assert_eq!(triangles.len(), n - 2);
+
+    let mut rim_area = 0.0_f64;
+    for index in 0..n {
+        let a = points[index].as_dvec3();
+        let b = points[(index + 1) % n].as_dvec3();
+        rim_area += a.x * b.y - b.x * a.y;
+    }
+    let rim_area = rim_area.abs() * 0.5;
+    let cover_area: f64 = triangles
+        .iter()
+        .map(|&[a, b, c]| {
+            let (pa, pb, pc) = (
+                points[a].as_dvec3(),
+                points[b].as_dvec3(),
+                points[c].as_dvec3(),
+            );
+            (pb - pa).cross(pc - pa).length() * 0.5
+        })
+        .sum();
+    assert!(
+        (cover_area - rim_area).abs() < 0.01,
+        "a planar simple rim cover must tile it once: cover {cover_area}, rim {rim_area}"
+    );
+}

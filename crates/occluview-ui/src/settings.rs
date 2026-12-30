@@ -78,7 +78,7 @@ fn srgb_to_linear_channel(value: u8) -> f64 {
     }
 }
 
-/// Length unit used for measurements and scale bars.
+/// Length unit used for measurements.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UnitDisplay {
     /// Millimeters.

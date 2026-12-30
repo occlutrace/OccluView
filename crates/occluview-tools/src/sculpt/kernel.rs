@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use glam::DVec3;
+use glam::{DVec3, Vec2};
 
 use occluview_core::Vertex;
 use occluview_mesh_edit::{EditVertex, MeshEditBuffers, MeshEditError, MeshTopology};
@@ -137,12 +137,24 @@ impl BrushSession {
             }
         })?;
         kernel.prepare_wall_probe();
+        kernel.keep_attribute_seams(|left, right| {
+            let (left, right) = (
+                &mesh.vertices[left as usize],
+                &mesh.vertices[right as usize],
+            );
+            Vec2::from_array(left.uv) == Vec2::from_array(right.uv) && left.color == right.color
+        });
         Ok(Self {
             kernel,
             vertices: mesh.vertices.clone(),
             indices: mesh.indices.clone(),
             stroke_open: false,
         })
+    }
+
+    /// Keep every existing edge for the whole session; see [`SculptSession::keep_edges`].
+    pub(in crate::sculpt) fn keep_edges(&mut self) {
+        self.kernel.keep_edges();
     }
 
     /// Break the swept pointer path, keeping the stroke and undo record open.

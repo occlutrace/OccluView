@@ -57,11 +57,6 @@ impl RenderInvalidation {
         self.consumed_offscreen_overlay = self.overlay;
     }
 
-    /// Drop the pending frame but leave scene and overlay generations stale.
-    pub fn suppress_redraw(&mut self) {
-        self.consumed_frame = self.frame;
-    }
-
     /// Return whether a repaint was requested and not yet consumed.
     #[must_use]
     pub fn redraw_pending(&self) -> bool {

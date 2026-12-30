@@ -11,7 +11,11 @@ use super::texture::resolve_material_texture;
 use crate::error::FormatError;
 
 /// Read the default scene into a mesh.
-pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh, FormatError> {
+pub(super) fn read_doc(
+    doc: &schema::Document,
+    bin_chunk: &[u8],
+    file_len: usize,
+) -> Result<Mesh, FormatError> {
     if doc.asset.version != "2.0" {
         return Err(malformed("unsupported glTF asset version (only 2.0)"));
     }
@@ -49,7 +53,9 @@ pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh,
     let mut builder = MeshBuilder::new()
         .with_millimeters_per_unit(1000.0)
         .with_name("glTF")
-        .from_input_of(bin_chunk.len());
+        // Nodes may instance one mesh, so the budget follows the whole file, whose JSON names every
+        // instance, and not the shared BIN chunk alone.
+        .from_input_of(file_len);
     let first_material = {
         let mut walk = SceneWalk::new(doc, bin_chunk, &mut builder);
         for &node_idx in &scene.nodes {

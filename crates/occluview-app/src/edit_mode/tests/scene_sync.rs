@@ -174,3 +174,99 @@ fn sync_after_transfer_keeps_undo_history_for_a_removed_layer() {
         "plain sync clears the removed layer's history"
     );
 }
+
+#[test]
+fn removing_a_layer_keeps_redo_of_the_others() {
+    let Some(first_mesh) = simple_triangle_mesh(Some("first")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let Some(second_mesh) = simple_triangle_mesh(Some("second")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut scene = Scene::new();
+    let first_index = scene.add(SceneMesh::new(first_mesh));
+    let second_index = scene.add(SceneMesh::new(second_mesh));
+    let first = scene.meshes()[first_index].clone();
+    let second = scene.meshes()[second_index].clone();
+    let mut controller = EditModeController::new(8, 1_000_000);
+
+    let Some(token) = controller.begin_layer_edit(&first, EditModeCommand::InvertNormals) else {
+        panic!("first edit starts");
+    };
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    let Some(token) = controller.begin_layer_edit(&second, EditModeCommand::InvertNormals) else {
+        panic!("second edit starts");
+    };
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+
+    scene.remove(first_index);
+    controller.sync_to_scene(&scene);
+    assert!(
+        controller.undo_last_layer_edit(&second).is_some(),
+        "the live layer edit must still undo"
+    );
+    assert!(
+        controller
+            .next_history_step(HistoryDirection::Redo)
+            .is_some(),
+        "undoing the live layer leaves a redo step before sync"
+    );
+    controller.sync_to_scene(&scene);
+    assert!(
+        controller
+            .next_history_step(HistoryDirection::Redo)
+            .is_some(),
+        "sync must not discard the live layer's redo step"
+    );
+}
+
+#[test]
+fn scene_sync_keeps_a_pending_edit_while_busy() {
+    let Some(first_mesh) = simple_triangle_mesh(Some("first")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let Some(live_mesh) = simple_triangle_mesh(Some("live")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut scene = Scene::new();
+    let first_index = scene.add(SceneMesh::new(first_mesh));
+    let live_index = scene.add(SceneMesh::new(live_mesh));
+    let first = scene.meshes()[first_index].clone();
+    let live = scene.meshes()[live_index].clone();
+    let mut controller = EditModeController::new(8, 1_000_000);
+
+    let Some(token) = controller.begin_layer_edit(&first, EditModeCommand::InvertNormals) else {
+        panic!("history step starts");
+    };
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+
+    scene.remove(first_index);
+    let live_now = scene.meshes()[0].clone();
+    assert_eq!(live_now.id(), live.id());
+    let Some(token) = controller.begin_layer_edit(&live_now, EditModeCommand::Sculpt) else {
+        panic!("live edit starts");
+    };
+    controller.sync_to_scene(&scene);
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    assert!(
+        controller.last_edit_undoable(),
+        "a busy edit's pending snapshot must survive sync_to_scene"
+    );
+    assert_eq!(
+        controller.undo_layer_id(),
+        Some(live_now.id()),
+        "the completed edit on the live layer must be undoable"
+    );
+}

@@ -9,7 +9,7 @@ use occluview_core::Scene;
 use occluview_mesh_edit::scene::SceneSection;
 
 use super::disc_frame::{contour_tint, triangle_world_normal, world_arch_frame};
-use super::{CutTool, SceneContext, pick_scene_hit};
+use super::{SceneContext, pick_scene_hit};
 use crate::cut::cut_manipulator::{CutCursor, CutFrameInput, CutKeys, SurfaceSample};
 use crate::cut::cut_overlay;
 use crate::cut::section_view::{SectionMainView, SectionPanelContent};
@@ -190,11 +190,7 @@ impl SceneContext<'_> {
             ctx.request_repaint();
             return false;
         }
-        let can_cut = self
-            .document
-            .scene
-            .as_ref()
-            .is_some_and(|scene| CutTool::can_render_bbox(scene.bbox()));
+        let can_cut = self.can_render_cut_view();
         if self.tools.cut_view.is_active() && !can_cut {
             self.tools.cut_view.disable();
             self.render.invalidation.overlay_tools_changed();

@@ -102,16 +102,16 @@ impl SculptSession {
         };
         let mut star = LocalSurface::new();
         for _pass in 0..LIVE_RESPACE_PASSES {
+            // The brush moved this footprint; tangential directions need current normals.
+            let scope = self.collect_normal_scope(&groups);
+            self.refresh_brush_normals_from_positions(&scope);
+            self.normal_scope = scope;
             let steps = self.respace_steps(&groups, inside_stamp, vertex_settled);
             let (pass_moved, largest_pull) =
                 self.apply_respace_steps(steps, tolerance, &mut star, journal);
             if pass_moved == 0 || largest_pull <= settled_scale {
                 break;
             }
-            // Refresh before the next pass derives tangential directions.
-            let touched = self.collect_normal_scope(&groups);
-            self.refresh_brush_normals_from_positions(&touched);
-            self.normal_scope = touched;
         }
     }
 
@@ -203,7 +203,7 @@ impl SculptSession {
             let material = self.star_material(group, target);
             self.write_group_position(group, target);
             if let Some(material) = material {
-                self.set_group_material(journal, group, material);
+                self.set_group_material(journal, group, material, None);
             }
             pass_moved += 1;
             largest_pull = largest_pull.max(step);

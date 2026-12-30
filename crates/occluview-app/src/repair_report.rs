@@ -6,8 +6,8 @@ use occluview_mesh_edit::RepairReport;
 use crate::i18n::LocaleManager;
 use crate::ui::format::push_line;
 use crate::ui::icons::AppIcon;
-use crate::ui::modal_surface::show_information_modal;
-use crate::ui::theme::{ThemeTokens, metrics};
+use crate::ui::modal_surface::{DialogSpec, show_dialog};
+use crate::ui::theme::{self, ThemeTokens, metrics};
 
 /// Number of repair passes listed in the report.
 const REPAIR_PASS_COUNT: usize = 10;
@@ -307,7 +307,7 @@ const REPAIR_MODAL_DEFAULT_SIZE: egui::Vec2 = egui::vec2(440.0, 320.0);
 const REPAIR_MODAL_CONTENT_WIDTH: f32 = 400.0;
 
 /// Row height of the repair report modal body in points.
-const REPAIR_MODAL_BODY_ROW_HEIGHT: f32 = 22.0;
+const REPAIR_MODAL_BODY_ROW_HEIGHT: f32 = metrics::REPAIR_GUTTER_ICON_PX + metrics::SPACE_M;
 
 /// Minimum height of the repair report modal body in points.
 const REPAIR_MODAL_BODY_MIN_HEIGHT: f32 = 42.0;
@@ -317,14 +317,20 @@ const REPAIR_MODAL_BODY_MAX_HEIGHT: f32 = 230.0;
 
 fn show_repair_modal<T>(
     ctx: &egui::Context,
+    locale: &LocaleManager,
     close_label: &str,
     add_contents: impl FnOnce(&mut egui::Ui) -> T,
 ) -> egui::ModalResponse<T> {
-    show_information_modal(
+    let title = locale.tr(crate::i18n::message_id!("repair-title"));
+    show_dialog(
         ctx,
         egui::Id::new(REPAIR_MODAL_ID),
         REPAIR_MODAL_DEFAULT_SIZE,
-        close_label,
+        DialogSpec {
+            title: &title,
+            icon: Some(AppIcon::Repair),
+            close_label,
+        },
         add_contents,
     )
 }
@@ -379,7 +385,7 @@ impl RepairReportDialog {
         let mut close_clicked = false;
 
         let close_label = locale.tr(crate::i18n::message_id!("help-close"));
-        let modal_response = show_repair_modal(ctx, &close_label, |ui| {
+        let modal_response = show_repair_modal(ctx, locale, &close_label, |ui| {
             close_clicked = show_repair_card(ui, &content, locale, tokens);
         });
 
@@ -396,55 +402,52 @@ fn show_repair_card(
     tokens: ThemeTokens,
 ) -> bool {
     ui.set_width(REPAIR_MODAL_CONTENT_WIDTH.min(ui.available_width()));
-    show_repair_card_header(ui, content, locale, tokens);
-    ui.add_space(metrics::SPACE_M);
-    ui.separator();
-    ui.add_space(metrics::SPACE_S);
+    show_repair_card_header(ui, content);
+    ui.add_space(metrics::WINDOW_GROUP_GAP_PX);
     show_repair_card_body(ui, content, locale, tokens);
-    ui.add_space(metrics::SPACE_M);
-    ui.separator();
-    ui.add_space(metrics::SPACE_S);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let close_clicked = ui
-            .button(locale.tr(crate::i18n::message_id!("help-close")))
-            .clicked();
-        if ui
-            .button(locale.tr(crate::i18n::message_id!("error-copy-details")))
+    ui.add_space(metrics::WINDOW_GROUP_GAP_PX);
+    let available = ui.available_width().max(1.0);
+    ui.allocate_ui_with_layout(
+        egui::vec2(available, metrics::WINDOW_CONTROL_HEIGHT_PX),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            if theme::quiet_button(
+                ui,
+                &locale.tr(crate::i18n::message_id!("error-copy-details")),
+                true,
+            )
             .clicked()
-        {
-            ui.ctx().copy_text(content.details.clone());
-        }
-        close_clicked
-    })
+            {
+                ui.ctx().copy_text(content.details.clone());
+            }
+            let mut close_clicked = false;
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if theme::primary_action_button(
+                    ui,
+                    &locale.tr(crate::i18n::message_id!("help-close")),
+                    true,
+                )
+                .clicked()
+                {
+                    close_clicked = true;
+                }
+            });
+            close_clicked
+        },
+    )
     .inner
 }
 
-fn show_repair_card_header(
-    ui: &mut egui::Ui,
-    content: &RepairCardContent,
-    locale: &LocaleManager,
-    tokens: ThemeTokens,
-) {
-    ui.horizontal(|ui| {
-        gutter_icon(ui, LineIcon::Fixed, tokens);
-        ui.vertical(|ui| {
-            ui.label(
-                egui::RichText::new(locale.tr(crate::i18n::message_id!("repair-title")))
-                    .size(metrics::FONT_TITLE_PX)
-                    .strong()
-                    .color(tokens.text()),
-            );
-            ui.add(
-                egui::Label::new(
-                    egui::RichText::new(&content.layer_label)
-                        .size(metrics::FONT_SMALL_PX)
-                        .color(tokens.text_weak()),
-                )
-                .truncate(),
-            )
-            .on_hover_text(&content.layer_label);
-        });
-    });
+fn show_repair_card_header(ui: &mut egui::Ui, content: &RepairCardContent) {
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(&content.layer_label)
+                .size(metrics::WINDOW_SECONDARY_PX)
+                .color(ThemeTokens::from_ui(ui).text_weak()),
+        )
+        .wrap(),
+    )
+    .on_hover_text(&content.layer_label);
 }
 
 fn show_repair_card_body(

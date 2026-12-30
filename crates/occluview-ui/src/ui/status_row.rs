@@ -1,4 +1,4 @@
-//! Computes the status row rectangle in the viewport, clear of the scale bar.
+//! Computes the status row rectangle in the viewport.
 
 use egui;
 
@@ -7,7 +7,7 @@ use crate::ui::theme::metrics::{
     STATUS_VIEWPORT_MARGIN_PX,
 };
 
-/// Bottom-left status row above the scale bar.
+/// Bottom-left status row.
 pub fn status_overlay_rect(viewport_rect: egui::Rect) -> egui::Rect {
     let width = (viewport_rect.width() - STATUS_VIEWPORT_MARGIN_PX).clamp(0.0, STATUS_MAX_WIDTH_PX);
     let row_bottom = viewport_rect.bottom() - STATUS_BOTTOM_OFFSET_PX;

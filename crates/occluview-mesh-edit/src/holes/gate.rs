@@ -120,7 +120,14 @@ pub(super) fn border_perimeter_threshold(
     (largest * BORDER_RIM_RATIO).max(diagonal * BORDER_BBOX_FRACTION)
 }
 
+/// Diagonal in mm of the box around the referenced vertices, taken in mesh axes so a
+/// turned layer keeps the same border threshold.
 fn referenced_bbox_diagonal(mesh: &MeshEditBuffers, units_to_mm: Mat3) -> f32 {
+    let axis_mm = Vec3::new(
+        units_to_mm.x_axis.length(),
+        units_to_mm.y_axis.length(),
+        units_to_mm.z_axis.length(),
+    );
     let mut referenced = vec![false; mesh.vertices.len()];
     for &index in &mesh.indices {
         if let Some(slot) = referenced.get_mut(index as usize) {
@@ -132,7 +139,7 @@ fn referenced_bbox_diagonal(mesh: &MeshEditBuffers, units_to_mm: Mat3) -> f32 {
     let mut any = false;
     for (vertex, &used) in mesh.vertices.iter().zip(&referenced) {
         if used {
-            let p = units_to_mm * Vec3::from_array(vertex.position);
+            let p = axis_mm * Vec3::from_array(vertex.position);
             lo = lo.min(p);
             hi = hi.max(p);
             any = true;

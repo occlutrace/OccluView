@@ -253,3 +253,61 @@ fn the_readout_follows_the_keyboard_point_while_the_pointer_rests() {
         "the readout paints at the keyboard point, one step left of the resting pointer: {before:?} -> {after:?}",
     );
 }
+
+#[test]
+fn probe_key_is_ignored_while_a_text_field_has_focus() {
+    let mut app = keyboard_probe_app();
+    let viewport = viewport();
+    let ctx = egui::Context::default();
+    let mut text = String::from("scan");
+
+    // Two frames let the text field keep keyboard focus before P is delivered.
+    for _ in 0..2 {
+        ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                focused: true,
+                ..Default::default()
+            },
+            |ui| {
+                let area_ctx = ui.ctx().clone();
+                egui::Area::new(egui::Id::new("contact-probe-text")).show(&area_ctx, |ui| {
+                    let response = ui.add(egui::TextEdit::singleline(&mut text));
+                    response.request_focus();
+                });
+            },
+        )
+        .drop_without_applying_deltas();
+    }
+    assert!(
+        ctx.egui_wants_keyboard_input(),
+        "fixture: the text field owns keyboard input"
+    );
+
+    ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(viewport),
+            focused: true,
+            events: vec![
+                egui::Event::PointerMoved(viewport.center()),
+                key_event(egui::Key::P),
+            ],
+            ..Default::default()
+        },
+        |ui| {
+            let area_ctx = ui.ctx().clone();
+            egui::Area::new(egui::Id::new("contact-probe-text")).show(&area_ctx, |ui| {
+                let _text_edit = ui.add(egui::TextEdit::singleline(&mut text));
+            });
+            let response = ui.allocate_response(ui.available_size(), egui::Sense::hover());
+            let mut scene = app.active_context().expect("live test scene");
+            scene.handle_contact_probe_key(&ctx, response.rect);
+        },
+    )
+    .drop_without_applying_deltas();
+
+    assert!(
+        app.workspace.scenes[0].tools.contact_probe.is_none(),
+        "P typed into a focused text field must not pin a contact probe"
+    );
+}

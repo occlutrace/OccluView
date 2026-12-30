@@ -3,7 +3,7 @@
 
 use glam::Mat3;
 use occluview_core::{CoreError, Mesh, Scene, SceneMesh, SceneMeshId};
-use occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
+use occluview_formats::scene_import_memory_budget_bytes;
 use occluview_mesh_edit::{FaceSelection, MeshEditReport, selected_connected_components_in_mesh};
 
 use crate::edit_mode::{EditModeCommand, EditModeController, EditSessionToken};
@@ -153,7 +153,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
         ));
     };
     let mut texture_headroom =
-        SCENE_IMPORT_MEMORY_BUDGET_BYTES.saturating_sub(scene.estimated_memory_bytes());
+        scene_import_memory_budget_bytes().saturating_sub(scene.estimated_memory_bytes());
     let mut planned = Vec::with_capacity(plan.len());
     for selection in &plan {
         let Some(source) = scene.meshes().iter().find(|entry| {
@@ -231,7 +231,9 @@ fn plan_layer_edit(
                 )));
             }
             // Scene estimates count each texture twice (CPU and GPU); each component adds one.
-            let copy_bytes = source.mesh.texture().map_or(0, |texture| {
+            // Parts of a layer without UVs drop the texture.
+            let texture = source.mesh.texture().filter(|_| source.mesh.has_uvs());
+            let copy_bytes = texture.map_or(0, |texture| {
                 u64::try_from(texture.rgba().len())
                     .unwrap_or(u64::MAX)
                     .saturating_mul(2)
@@ -358,11 +360,11 @@ fn apply_visible_close_holes(
         .into_iter()
         .map(|selection| (selection.layer_id, selection.selection))
         .collect::<Vec<(SceneMeshId, FaceSelection)>>();
-    let Some(focus_layer_id) = targets.first().map(|(layer_id, _)| *layer_id) else {
+    if targets.is_empty() {
         return Ok(SelectionBatchOutcome::refused(
             SelectionBatchRefusal::NoSelection,
         ));
-    };
+    }
 
     let mut planned = Vec::with_capacity(targets.len());
     let mut holes = Vec::with_capacity(targets.len());
@@ -400,13 +402,14 @@ fn apply_visible_close_holes(
             });
         }
     }
-    if planned.is_empty() {
+    // The undo step names a layer the batch changed.
+    let Some(focus_layer_id) = planned.first().map(PlannedEdit::layer_id) else {
         return Ok(SelectionBatchOutcome::completed(
             LayerContextApply::default(),
             holes,
             Vec::new(),
         ));
-    }
+    };
 
     let changed_layers = planned.iter().map(PlannedEdit::layer_id).collect();
     if let Err(refusal) = commit_planned_edits(
@@ -471,3 +474,6 @@ fn apply_planned_edit(scene: &mut Scene, edit: PlannedEdit) -> bool {
     }
     true
 }
+
+#[cfg(test)]
+mod tests;

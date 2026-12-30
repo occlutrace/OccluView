@@ -77,6 +77,7 @@ fn contours_and_disc_paint_behind_the_orthographic_eye() {
             polylines: vec![occluview_mesh_edit::SectionPolyline {
                 points: vec![DVec3::new(-5.0, 0.0, 50.0), DVec3::new(5.0, 0.0, 50.0)],
                 closed: false,
+                material: None,
             }],
         }],
     };
@@ -126,6 +127,7 @@ fn a_split_closed_contour_does_not_close_a_visible_fragment() {
                     DVec3::new(3.0, 3.0, 0.0),
                 ],
                 closed: true,
+                material: None,
             }],
         }],
     };

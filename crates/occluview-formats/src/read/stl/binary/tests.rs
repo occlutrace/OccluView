@@ -51,12 +51,13 @@ fn rejects_a_declared_triangle_count_over_budget_before_checking_payload() {
 
     let error = read(&bytes).expect_err("an inflated count must be refused before allocation");
 
+    let budget = crate::support::memory::scene_import_memory_budget_bytes();
     assert!(matches!(
         error,
         FormatError::MemoryBudgetExceeded {
             estimated_bytes,
-            limit: crate::support::memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
-        } if estimated_bytes > crate::support::memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES
+            limit,
+        } if limit == budget && estimated_bytes > budget
     ));
 }
 

@@ -350,7 +350,13 @@ fn show_eye_control(
         edit.visible = !visible;
         edit.changed = true;
     }
-    attach_row_menu(eye_response, edit.visible, params, sink, None);
+    attach_row_menu(
+        eye_response,
+        edit.visible,
+        params,
+        sink,
+        Some(ui.max_rect()),
+    );
     ui.add_space(LAYER_ROW_GAP_PX);
 }
 
@@ -455,11 +461,17 @@ fn show_opacity_control(
     accessibility::slider(
         &slider_response,
         &opacity_label,
-        params.state.visible,
+        edit.visible,
         f64::from(edit.opacity),
     );
     edit.changed |= slider_response.changed();
-    attach_row_menu(slider_response, edit.visible, params, sink, None);
+    attach_row_menu(
+        slider_response,
+        edit.visible,
+        params,
+        sink,
+        Some(ui.max_rect()),
+    );
     ui.add_space(LAYER_ROW_GAP_PX);
 }
 
@@ -475,7 +487,13 @@ fn show_tint_control(
         edit.changed = true;
         edit.tint_clicked = true;
     }
-    attach_row_menu(swatch_response, edit.visible, params, sink, None);
+    attach_row_menu(
+        swatch_response,
+        edit.visible,
+        params,
+        sink,
+        Some(ui.max_rect()),
+    );
     ui.add_space(LAYER_ROW_REMOVE_GAP_PX);
 }
 
@@ -522,7 +540,7 @@ fn show_remove_control(
             action: LayerContextAction::Remove,
         });
     }
-    attach_row_menu(remove_response, visible, params, sink, None);
+    attach_row_menu(remove_response, visible, params, sink, Some(ui.max_rect()));
 }
 
 /// A color swatch opening a named palette popup. Returns whether a preset was

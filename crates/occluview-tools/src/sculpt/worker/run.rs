@@ -133,7 +133,7 @@ fn finish_stroke(
         return finish_geometry_and_stop(state, queue);
     }
     state.finish_geometry_update();
-    let geometry_revision = state.geometry_revision.load(Ordering::Acquire);
+    let geometry_revision = state.content_revision.load(Ordering::Acquire);
     if !state.push_completion(SculptCompletion {
         before,
         mesh,

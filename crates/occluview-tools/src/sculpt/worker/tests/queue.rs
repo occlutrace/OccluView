@@ -376,3 +376,26 @@ fn shutdown_refuses_break_and_warmup_push_requests() {
     assert!(!queue.push_break_path());
     assert!(!queue.push_prime_wall_region(DVec3::ZERO, 1.0, 1));
 }
+
+#[test]
+fn wall_warm_up_takes_the_last_free_queue_slot() {
+    let queue = SculptCommandQueue::new();
+    for _ in 0..12 {
+        assert!(push_ray_stroke(&queue));
+        assert!(queue.push_finish());
+    }
+    assert!(queue.push_ray_step(ray_step(0.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
+    assert!(queue.push_ray_step(ray_step(1.0, BrushMode::Add, 1.0, DabDose::FULL_DOSE)));
+    assert!(queue.push_finish());
+    {
+        let state = queue.state.lock().expect("queue state");
+        assert_eq!(state.commands.len(), MAX_QUEUED_COMMANDS - 1);
+        assert!(state.open_stroke.is_none());
+    }
+    assert!(
+        queue.push_prime_wall_region(DVec3::ZERO, 1.0, 8),
+        "a warm-up must use the last free slot when no stroke is open"
+    );
+    let state = queue.state.lock().expect("queue state");
+    assert_eq!(state.commands.len(), MAX_QUEUED_COMMANDS);
+}

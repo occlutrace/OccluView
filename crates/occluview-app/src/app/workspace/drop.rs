@@ -7,13 +7,15 @@ use eframe::egui::{self, vec2};
 use crate::app::OccluViewApp;
 use crate::app::loading::native_drop_paths;
 use crate::app::workspace::id::SceneKey;
+use crate::i18n::message_id;
+use crate::ui::icons::AppIcon;
+use crate::ui::modal_surface::{DialogSpec, show_dialog};
+use crate::ui::theme::{self, ButtonKind};
 
 /// Width of the workspace drop-target dialog in points.
 const DROP_DIALOG_WIDTH: f32 = 380.0;
 /// Height of the workspace drop-target dialog in points.
 const DROP_DIALOG_HEIGHT: f32 = 180.0;
-/// Height of each scene choice button in points.
-const DROP_DIALOG_BUTTON_HEIGHT: f32 = 30.0;
 
 /// Dropped file paths this frame, skipping entries the backend left empty.
 pub(super) fn dropped_paths(ctx: &egui::Context) -> Vec<PathBuf> {
@@ -64,46 +66,48 @@ impl OccluViewApp {
     }
 
     fn show_drop_target_dialog(&mut self, ctx: &egui::Context) {
-        let title = self
-            .ui
-            .locale
-            .tr(crate::i18n::message_id!("workspace-drop-title"));
-        let description = self
-            .ui
-            .locale
-            .tr(crate::i18n::message_id!("workspace-drop-description"));
-        let cancel = self
-            .ui
-            .locale
-            .tr(crate::i18n::message_id!("workspace-cancel"));
+        let title = self.ui.locale.tr(message_id!("workspace-drop-title"));
+        let description = self.ui.locale.tr(message_id!("workspace-drop-description"));
+        let cancel = self.ui.locale.tr(message_id!("workspace-cancel"));
         let mut target = None;
         let mut cancel_drop = false;
-        let modal = crate::ui::modal_surface::show_information_modal(
+        let modal = show_dialog(
             ctx,
             egui::Id::new("workspace-drop-target-dialog"),
             vec2(DROP_DIALOG_WIDTH, DROP_DIALOG_HEIGHT),
-            &cancel,
+            DialogSpec {
+                title: &title,
+                icon: Some(AppIcon::SplitView),
+                close_label: &cancel,
+            },
             |ui| {
-                crate::ui::theme::dialog_header(ui, &title, crate::ui::icons::AppIcon::SplitView);
-                ui.add_space(crate::ui::theme::metrics::SPACE_XS);
                 ui.label(&description);
-                ui.add_space(crate::ui::theme::metrics::SPACE_L);
                 for scene in self.workspace.summaries() {
-                    if ui
-                        .add_sized(
-                            vec2(ui.available_width(), DROP_DIALOG_BUTTON_HEIGHT),
-                            egui::Button::new(&scene.name).truncate(),
-                        )
-                        .on_hover_text(&scene.name)
-                        .clicked()
+                    let available = ui.available_width().max(1.0);
+                    if theme::window_button_sized(
+                        ui,
+                        available,
+                        None,
+                        &scene.name,
+                        ButtonKind::Quiet,
+                        true,
+                    )
+                    .on_hover_text(&scene.name)
+                    .clicked()
                     {
                         target = Some(scene.key);
                     }
                 }
-                ui.add_space(crate::ui::theme::metrics::SPACE_M);
-                if ui.button(&cancel).clicked() {
-                    cancel_drop = true;
-                }
+                let available = ui.available_width().max(1.0);
+                ui.allocate_ui_with_layout(
+                    vec2(available, theme::metrics::WINDOW_CONTROL_HEIGHT_PX),
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| {
+                        if theme::quiet_button(ui, &cancel, true).clicked() {
+                            cancel_drop = true;
+                        }
+                    },
+                );
             },
         );
         if cancel_drop || modal.should_close() {

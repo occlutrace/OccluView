@@ -4,8 +4,8 @@ use glam::DVec3;
 
 use super::preconditioner::ModifiedIncompleteCholesky;
 use super::system::{
-    FairingScratch, FairingSolvePolicy, FairingSurface, FairingSystem, FreeOperator, build_system,
-    dot, graph_order_rows, selection_is_valid,
+    FairingScratch, FairingSurface, FairingSystem, FreeOperator, build_system, dot,
+    graph_order_rows, selection_is_valid,
 };
 use super::{MAX_SOLVE_STEPS, SOLVE_SETTLED_MM, SOLVE_TOLERANCE, TIME_PER_SCALE_SQUARED};
 
@@ -26,7 +26,6 @@ pub(super) struct FairingJob {
     settled: f64,
     steps: usize,
     feature_size_mm: f64,
-    persist_warm_start: bool,
 }
 
 fn update_solution_row(x: &mut DVec3, r: &mut DVec3, p: DVec3, ap: DVec3, alpha: f64) {
@@ -47,24 +46,6 @@ impl FairingJob {
         feature_size_mm: f64,
         scratch: &mut FairingScratch,
     ) -> Option<Self> {
-        Self::new_with_policy(
-            surface,
-            selection,
-            feature_size_mm,
-            scratch,
-            FairingSolvePolicy::General,
-        )
-    }
-
-    /// [`new`] with an explicit policy: `General` graph-orders rows and keeps the
-    /// warm start; `Brush` keeps selection order and clears it.
-    pub(super) fn new_with_policy<S: FairingSurface + ?Sized>(
-        surface: &S,
-        selection: &[(u32, f64)],
-        feature_size_mm: f64,
-        scratch: &mut FairingScratch,
-        policy: FairingSolvePolicy,
-    ) -> Option<Self> {
         if !feature_size_mm.is_finite()
             || feature_size_mm <= 0.0
             || !selection_is_valid(surface, selection)
@@ -75,10 +56,7 @@ impl FairingJob {
         if !time.is_finite() || time <= 0.0 {
             return None;
         }
-        let (ordered_selection, persist_warm_start) = match policy {
-            FairingSolvePolicy::General => (graph_order_rows(surface, selection, scratch), true),
-            FairingSolvePolicy::Brush => (selection.to_vec(), false),
-        };
+        let ordered_selection = graph_order_rows(surface, selection, scratch);
         let system = build_system(surface, &ordered_selection, scratch)?;
         let (b, diagonal) = system.right_hand_side(time);
         let operator = FreeOperator::new(&system, time);
@@ -89,10 +67,9 @@ impl FairingJob {
             .zip(&system.free)
             .filter_map(|(&p, &free)| free.then_some(p))
             .collect();
-        if persist_warm_start
-            && scratch
-                .warm_feature_size_mm
-                .is_some_and(|previous| previous.to_bits() == feature_size_mm.to_bits())
+        if scratch
+            .warm_feature_size_mm
+            .is_some_and(|previous| previous.to_bits() == feature_size_mm.to_bits())
         {
             for (row, &(vertex, _)) in ordered_selection.iter().enumerate() {
                 if !system.free[row] {
@@ -136,7 +113,6 @@ impl FairingJob {
             settled,
             steps: 0,
             feature_size_mm,
-            persist_warm_start,
         })
     }
 
@@ -215,25 +191,20 @@ impl FairingJob {
     }
 
     pub(super) fn recycle(self, scratch: &mut FairingScratch) {
-        if self.persist_warm_start {
-            scratch.warm_start.clear();
-            for (row, &(vertex, _)) in self.selection.iter().enumerate() {
-                if self.system.free_row[row] == u32::MAX {
-                    continue;
-                }
-                let free_row = self.system.free_row[row] as usize;
-                scratch
-                    .warm_start
-                    .push((vertex, self.x[free_row] - self.system.position[row]));
+        scratch.warm_start.clear();
+        for (row, &(vertex, _)) in self.selection.iter().enumerate() {
+            if self.system.free_row[row] == u32::MAX {
+                continue;
             }
+            let free_row = self.system.free_row[row] as usize;
             scratch
                 .warm_start
-                .sort_unstable_by_key(|&(vertex, _)| vertex);
-            scratch.warm_feature_size_mm = Some(self.feature_size_mm);
-        } else {
-            scratch.warm_start.clear();
-            scratch.warm_feature_size_mm = None;
+                .push((vertex, self.x[free_row] - self.system.position[row]));
         }
+        scratch
+            .warm_start
+            .sort_unstable_by_key(|&(vertex, _)| vertex);
+        scratch.warm_feature_size_mm = Some(self.feature_size_mm);
         scratch.recycled = Some(self.system);
     }
 

@@ -1,11 +1,12 @@
 //! "Repair mesh" pipeline: fixed pass order over a working copy: weld, drop
 //! degenerate and duplicate faces, split non-manifold edges and bowties, orient,
-//! drop debris components, fill rim holes, then orient the filled shells. No vertex
-//! moves; rims over `tiny_hole_max_edges` stay open; an unchanged run returns an exact clone.
+//! drop debris components, fill rim holes, then orient the filled shells. After the weld,
+//! vertices that differ only by UV count as one surface point. No vertex moves; rims over
+//! `tiny_hole_max_edges` stay open; an unchanged run returns an exact clone.
 
 use glam::{DVec3, Mat3};
 
-use super::holes::fill_holes_with_outcome;
+use super::holes::{FillOutcome, fill_holes_with_outcome};
 use super::{
     MeshEditAttributePolicy, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshEditWarning,
     recompute_all_normals, validate_face_edit_buffers, validate_triangle_mesh_data,
@@ -13,6 +14,7 @@ use super::{
 use crate::topology::analysis::{
     Components, EdgeIncidence, connected_components, edge_faces, edge_incidence,
 };
+use crate::topology::seams::Surface;
 
 mod debris;
 mod degenerate;
@@ -177,8 +179,29 @@ pub fn repair_mesh(
     };
     let mut work = mesh.clone();
 
-    run_repair_passes(&mut work, &options, &mut report)?;
-    run_fill_pass(&mut work, &options, &mut report)?;
+    weld::merge_vertices(
+        &mut work,
+        options.weld_epsilon,
+        options.exact_weld_only,
+        &mut report,
+    )?;
+    let representatives = weld::surface_representatives(
+        &work.vertices,
+        options.weld_epsilon,
+        options.exact_weld_only,
+    );
+    let points = match representatives {
+        Some(points) => work
+            .indices
+            .iter()
+            .map(|&index| points[index as usize])
+            .collect(),
+        None => work.indices.clone(),
+    };
+    let mut surface = Surface::new(work, points);
+    run_repair_passes(&mut surface, &options, &mut report)?;
+    run_fill_pass(&mut surface, &options, &mut report)?;
+    let mut work = surface.into_textured_mesh()?;
     let removed = crate::model::attributes::remove_unreferenced_vertices(&mut work)?;
     report.removed_unreferenced_vertices += removed;
 
@@ -199,25 +222,24 @@ pub fn repair_mesh(
 }
 
 fn run_repair_passes(
-    work: &mut MeshEditBuffers,
+    surface: &mut Surface,
     options: &RepairOptions,
     report: &mut RepairReport,
 ) -> Result<(), MeshEditError> {
-    weld::merge_vertices(work, options.weld_epsilon, options.exact_weld_only, report)?;
-    degenerate::remove_triangles(work, report);
-    degenerate::remove_duplicates(work, report);
-    manifold::split_edges(work, report)?;
-    manifold::split_bowties(work, report)?;
+    degenerate::remove_triangles(surface, report);
+    degenerate::remove_duplicates(surface, report);
+    manifold::split_edges(&mut surface.mesh, report)?;
+    manifold::split_bowties(&mut surface.mesh, report)?;
 
-    let incidence = edge_incidence(&work.indices);
-    let components = connected_components(&work.indices, &incidence);
-    orient::run(work, &components, &incidence, report);
-    debris::remove_small_components(work, &components, options, report);
+    let incidence = edge_incidence(&surface.mesh.indices);
+    let components = connected_components(&surface.mesh.indices, &incidence);
+    orient::run(surface, &components, &incidence, report);
+    debris::remove_small_components(surface, &components, options, report);
     Ok(())
 }
 
 fn run_fill_pass(
-    work: &mut MeshEditBuffers,
+    surface: &mut Surface,
     options: &RepairOptions,
     report: &mut RepairReport,
 ) -> Result<(), MeshEditError> {
@@ -231,8 +253,13 @@ fn run_fill_pass(
         protect_scan_border: false,
         heal_boundary_rims: false,
     };
-    let (result, stats) = fill_holes_with_outcome(work, None, fill_options)?;
-    *work = result.mesh;
+    surface.carry_rim_uvs();
+    let FillOutcome {
+        result,
+        stats,
+        kept,
+    } = fill_holes_with_outcome(&surface.mesh, None, fill_options)?;
+    surface.accept_fill(result.mesh, kept.as_deref());
     report.filled_holes += stats.filled;
     report.open_rims_left += stats.skipped_oversize + stats.skipped_border;
     for _ in 0..stats.skipped_damaged {
@@ -240,9 +267,9 @@ fn run_fill_pass(
     }
     // Filled caps and shells closed by them must be oriented in this same run.
     if stats.filled > 0 {
-        let incidence = edge_incidence(&work.indices);
-        let components = connected_components(&work.indices, &incidence);
-        orient::run(work, &components, &incidence, report);
+        let incidence = edge_incidence(&surface.mesh.indices);
+        let components = connected_components(&surface.mesh.indices, &incidence);
+        orient::run(surface, &components, &incidence, report);
     }
     Ok(())
 }

@@ -4,10 +4,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use eframe::egui;
-use occluview_core::{Scene, ScenePickHit};
+use occluview_core::{Scene, SceneMesh, ScenePickHit};
 
 use super::workspace::commands::{LayerDragPayload, SplitSide, WorkspaceCommand};
-use super::workspace::input::PaneTarget;
+use super::workspace::input::{GestureKind, PaneTarget};
 use super::{LayerOverlayChanges, MeshSelectionDrag, SceneContext, layers_overlay, pick_scene_hit};
 use crate::layers_overlay::LayerRowChange;
 
@@ -18,6 +18,13 @@ fn discard_lasso_outline(drag: &mut Option<MeshSelectionDrag>) -> bool {
     } else {
         false
     }
+}
+
+/// Write one row edit's visibility, opacity, and tint onto a scene mesh.
+fn apply_layer_row_edit(entry: &mut SceneMesh, change: &LayerRowChange) {
+    entry.visible = change.visible;
+    entry.opacity = change.opacity;
+    crate::layer_actions::apply_picked_tint(entry, change.tint, change.tint_clicked);
 }
 
 /// Opacity of a temporarily dimmed layer during editing.
@@ -191,6 +198,7 @@ impl SceneContext<'_> {
                 crate::layer_actions::LayerContextAction::Contacts
                     | crate::layer_actions::LayerContextAction::HideContacts
                     | crate::layer_actions::LayerContextAction::EditMesh
+                    | crate::layer_actions::LayerContextAction::BridgeSplit
             )
         {
             let mut draft = scene.as_ref().clone();
@@ -203,8 +211,12 @@ impl SceneContext<'_> {
     }
 
     fn apply_layer_overlay_intents(&mut self, changes: &mut LayerOverlayChanges) {
+        // A press the arbiter gave to nobody, such as one that activates the window, drags nothing.
         if self.is_active
             && !self.ui.modal_dialog_open()
+            && self
+                .input_capture
+                .is_some_and(|owner| owner.kind == GestureKind::LayerDrag)
             && let Some(source) = changes.drag_started.take()
         {
             let layer_is_live = self.layer_exists_in_live_scene(source.layer_id);
@@ -274,7 +286,7 @@ impl SceneContext<'_> {
         }
     }
 
-    fn apply_layer_edits_to_scene(
+    pub(super) fn apply_layer_edits_to_scene(
         &mut self,
         scene: Arc<Scene>,
         paths: &[PathBuf],
@@ -297,9 +309,7 @@ impl SceneContext<'_> {
                     if entry.visible != edit.visible {
                         visibility_changed.push(entry.id());
                     }
-                    entry.visible = edit.visible;
-                    entry.opacity = edit.opacity;
-                    crate::layer_actions::apply_picked_tint(entry, edit.tint, edit.tint_clicked);
+                    apply_layer_row_edit(entry, &edit);
                     scene_changed = true;
                 }
             }
@@ -360,9 +370,7 @@ impl SceneContext<'_> {
                     hidden.push(entry.id());
                 }
             }
-            entry.visible = edit.visible;
-            entry.opacity = edit.opacity;
-            crate::layer_actions::apply_picked_tint(entry, edit.tint, edit.tint_clicked);
+            apply_layer_row_edit(entry, edit);
             changed = true;
         }
         if !changed {
@@ -403,6 +411,9 @@ impl SceneContext<'_> {
         self.document
             .hidden_layer_stack
             .retain(|id| after.meshes().iter().any(|entry| entry.id() == *id));
+        self.document
+            .translucent_layer_restore
+            .retain(|id, _| after.meshes().iter().any(|entry| entry.id() == *id));
     }
 
     fn viewport_menu_target_id(&self) -> egui::Id {
@@ -538,6 +549,9 @@ impl SceneContext<'_> {
         let menu_state = self.scene_menu_state();
         egui::Popup::context_menu(&response)
             .sense(crate::ui::theme::SURFACE_SENSE)
+            .frame(crate::ui::theme::menu_frame(
+                crate::ui::theme::ThemeTokens::from_context(ctx),
+            ))
             .open_memory(open_requested.then_some(egui::SetOpenCommand::Bool(true)))
             .show(|ui| match target {
                 Some(target) => {

@@ -51,13 +51,12 @@ fn too_large_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> Opti
     else {
         return None;
     };
+    // Round up so a value above the limit cannot display as the limit.
+    let size_gib = (gibibytes(*bytes) * GIBIBYTE_ROUNDING_SCALE).ceil() / GIBIBYTE_ROUNDING_SCALE;
     Some(locale.tr_with(
         crate::i18n::message_id!("load-file-too-large"),
         &[
-            (
-                "size",
-                &locale.number_format().decimal(gibibytes(*bytes), 1),
-            ),
+            ("size", &locale.number_format().decimal(size_gib, 1)),
             ("limit", &format!("{}", *limit >> GIBIBYTE_SHIFT)),
         ],
     ))
@@ -150,16 +149,22 @@ fn memory_budget_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> 
     // Round up so a value above the limit can never display as the limit.
     let size_gib =
         (gibibytes(*estimated_bytes) * GIBIBYTE_ROUNDING_SCALE).ceil() / GIBIBYTE_ROUNDING_SCALE;
-    Some(locale.tr_with(
-        crate::i18n::message_id!("load-memory-budget-exceeded"),
-        &[
-            ("size", &locale.number_format().decimal(size_gib, 1)),
-            (
-                "limit",
-                &locale.number_format().decimal(gibibytes(*limit), 1),
-            ),
-        ],
-    ))
+    let size = locale.number_format().decimal(size_gib, 1);
+    let available = locale.number_format().decimal(gibibytes(*limit), 1);
+    Some(match occluview_formats::memory_size_for(*estimated_bytes) {
+        Some(memory) => locale.tr_with(
+            crate::i18n::message_id!("load-memory-needs-larger-computer"),
+            &[
+                ("size", &size),
+                ("limit", &available),
+                ("memory", &memory.to_string()),
+            ],
+        ),
+        None => locale.tr_with(
+            crate::i18n::message_id!("load-memory-budget-exceeded"),
+            &[("size", &size), ("limit", &available)],
+        ),
+    })
 }
 
 #[cfg(test)]

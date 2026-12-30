@@ -53,6 +53,8 @@ impl SceneContext<'_> {
 
     /// Return every layer to its unit origin (identity, scaled to its units), as one undo step.
     fn reset_layer_positions(&mut self, ctx: &egui::Context) {
+        // A live drag holds its own pose; settle it so the reset is not overwritten.
+        self.finish_align_drag();
         let Some(scene) = self.document.scene.clone() else {
             return;
         };
@@ -96,7 +98,7 @@ impl SceneContext<'_> {
             tracing::warn!(?finish, "reset positions finish did not apply");
         }
         let undoable = self.document.edit_mode.last_edit_undoable();
-        self.set_scene(next, false);
+        self.set_posed_scene(next);
         for layer in moved {
             self.document.mark_mesh_edits_unsaved(layer);
         }

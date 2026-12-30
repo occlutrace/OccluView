@@ -3,9 +3,9 @@
 use eframe::egui;
 
 use crate::i18n::LocaleManager;
-use crate::ui::theme;
+use crate::ui::theme::{self, CheckboxRowSpec, Segment};
 
-use super::{ROW_HEIGHT, SettingsAction, keep_focused_visible};
+use super::{ROW_HEIGHT, SettingsAction};
 
 /// Checkbox on a fixed-height row; returns the new value when it changes.
 pub(super) fn checkbox_row(
@@ -14,39 +14,26 @@ pub(super) fn checkbox_row(
     hint: Option<String>,
     value: bool,
 ) -> Option<bool> {
-    let mut value = value;
-    let mut changed = None;
-    ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), ROW_HEIGHT),
-        egui::Layout::left_to_right(egui::Align::Center),
-        |ui| {
-            let mut response = ui.checkbox(&mut value, label);
-            if let Some(hint) = hint {
-                response = response.on_hover_text(hint);
-            }
-            keep_focused_visible(ui, &response);
-            if response.changed() {
-                changed = Some(value);
-            }
+    let mut checked = value;
+    let row = theme::checkbox_row(
+        ui,
+        CheckboxRowSpec {
+            label,
+            checked: &mut checked,
+            enabled: true,
+            tooltip: hint.as_deref(),
+            disabled_tooltip: None,
         },
     );
-    changed
+    row.changed.then_some(checked)
 }
 
-/// Width of the numeric value field in a settings slider row in points.
-const NUMERIC_VALUE_WIDTH: f32 = 48.0;
-
-/// Space reserved at the end of a settings slider in points.
-const SLIDER_END_ROOM: f32 = 10.0;
-
-/// Height of the slider widget row in points.
-const SLIDER_ROW_HEIGHT: f32 = 20.0;
 /// Step size of the settings slider.
 const SLIDER_STEP: f64 = 0.05;
-/// Font size of slider row labels in points.
-const SLIDER_LABEL_FONT_SIZE: f32 = 11.5;
-/// Font size of slider numeric readouts in points.
-const SLIDER_READOUT_FONT_SIZE: f32 = 11.0;
+/// Digits shown in slider value readouts.
+const SLIDER_DECIMALS: usize = 2;
+/// Minimum space left for a row name beside a segmented control, in points.
+const MIN_LABEL_WIDTH_PX: f32 = 48.0;
 
 pub(super) struct SliderRow<'a> {
     pub(super) label: &'a str,
@@ -100,6 +87,10 @@ pub(super) fn slider_row_deferred_commit(
     );
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Settings values are stored as f32 after an f64 slider step."
+)]
 fn slider_f32_row_inner<F>(
     ui: &mut egui::Ui,
     locale: &LocaleManager,
@@ -120,72 +111,30 @@ fn slider_f32_row_inner<F>(
         defer_pointer_commit,
         action_for,
     } = commit;
-    let row_width = ui.available_width();
-    // Label on its own line so long translations fit.
-    let (label_line, _) = ui.allocate_exact_size(
-        egui::vec2(row_width, theme::metrics::SPACE_XL),
-        egui::Sense::hover(),
+    let value_text = format!(
+        "{}{suffix}",
+        locale
+            .number_format()
+            .decimal(f64::from(value), SLIDER_DECIMALS)
     );
-    let mut edit = value;
-    let slider_response = ui
-        .scope(|ui| {
-            ui.spacing_mut().slider_width = row_width - SLIDER_END_ROOM;
-            ui.add_sized(
-                [row_width, SLIDER_ROW_HEIGHT],
-                egui::Slider::new(&mut edit, range)
-                    .show_value(false)
-                    .step_by(SLIDER_STEP)
-                    .trailing_fill(true),
-            )
-        })
-        .inner;
-    crate::ui::accessibility::slider(&slider_response, label, true, f64::from(edit));
-    keep_focused_visible(ui, &slider_response);
-    let changed = slider_response.changed();
-    let pointer_down = slider_response.is_pointer_button_down_on();
-    let drag_stopped = slider_response.drag_stopped();
-    slider_response.on_hover_text(tooltip);
-    if changed || (defer_pointer_commit && drag_stopped) {
-        let commit = !defer_pointer_commit || !pointer_down || drag_stopped;
-        *action = Some(action_for(edit, commit));
+    let mut edit = f64::from(value);
+    let change = theme::slider_row(
+        ui,
+        theme::SliderRow {
+            label,
+            value: &mut edit,
+            range: f64::from(*range.start())..=f64::from(*range.end()),
+            step: SLIDER_STEP,
+            value_text,
+            enabled: true,
+            tooltip: Some(tooltip),
+        },
+    );
+    let edit = edit as f32;
+    if change.changed || (defer_pointer_commit && change.drag_stopped) {
+        let commit_now = !defer_pointer_commit || !change.pointer_down || change.drag_stopped;
+        *action = Some(action_for(edit, commit_now));
     }
-
-    // Drawn after the slider so the readout follows the thumb in the same frame.
-    let readout = egui::Rect::from_min_max(
-        egui::pos2(label_line.max.x - NUMERIC_VALUE_WIDTH, label_line.min.y),
-        label_line.max,
-    );
-    let caption = egui::Rect::from_min_max(
-        label_line.min,
-        egui::pos2(
-            readout.min.x - ui.spacing().item_spacing.x,
-            label_line.max.y,
-        ),
-    );
-    ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(caption)
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
-    )
-    .add(egui::Label::new(egui::RichText::new(label).size(SLIDER_LABEL_FONT_SIZE)).truncate())
-    .on_hover_text(tooltip);
-    ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(readout)
-            .layout(egui::Layout::right_to_left(egui::Align::Center)),
-    )
-    .add(
-        egui::Label::new(
-            egui::RichText::new(format!(
-                "{}{suffix}",
-                locale.number_format().decimal(f64::from(edit), 2)
-            ))
-            .size(SLIDER_READOUT_FONT_SIZE)
-            .color(theme::ThemeTokens::from_ui(ui).text_muted()),
-        )
-        .truncate(),
-    );
-    ui.add_space(2.0);
 }
 
 /// Label plus right-aligned enum selector.
@@ -211,23 +160,73 @@ pub(super) fn segmented_row<T: Copy + PartialEq, F>(
         options,
         label_of,
     } = row;
-    ui.allocate_ui_with_layout(
-        egui::vec2(ui.available_width(), ROW_HEIGHT),
-        egui::Layout::left_to_right(egui::Align::Center),
-        |ui| {
-            ui.label(label);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                // Right-to-left layout places the first widget on the right, so reverse
-                // the options to keep declaration order from left to right.
-                for option in options.iter().rev() {
-                    let response =
-                        ui.selectable_label(current == *option, label_of(*option, locale));
-                    keep_focused_visible(ui, &response);
-                    if response.clicked() {
-                        *action = Some(action_for(*option));
-                    }
+    let labels: Vec<String> = options
+        .iter()
+        .map(|option| label_of(*option, locale))
+        .collect();
+    let segments: Vec<Segment<'_>> = options
+        .iter()
+        .enumerate()
+        .map(|(index, option)| Segment {
+            icon: None,
+            label: &labels[index],
+            tooltip: None,
+            enabled: true,
+            active: current == *option,
+        })
+        .collect();
+    let control_width = theme::segmented_measure(ui, &segments);
+    let total = ui.available_width().max(1.0);
+    let gap = theme::metrics::WINDOW_ROW_GAP_PX;
+    let label_width = total - control_width - gap;
+    if label_width >= MIN_LABEL_WIDTH_PX {
+        let tokens = theme::ThemeTokens::from_ui(ui);
+        let galley = ui.painter().layout(
+            label.to_owned(),
+            egui::FontId::proportional(theme::metrics::WINDOW_TEXT_PX),
+            tokens.text(),
+            label_width,
+        );
+        let row_height = ROW_HEIGHT.max(galley.size().y + theme::metrics::SPACE_XS);
+        ui.allocate_ui_with_layout(
+            egui::vec2(total, row_height),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                let (label_rect, _) = ui
+                    .allocate_exact_size(egui::vec2(label_width, row_height), egui::Sense::hover());
+                ui.painter().galley(
+                    egui::pos2(
+                        label_rect.left(),
+                        label_rect.center().y - galley.size().y * 0.5,
+                    ),
+                    galley,
+                    tokens.text(),
+                );
+                let chosen = ui
+                    .allocate_ui_with_layout(
+                        egui::vec2(control_width, row_height),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.set_width(control_width);
+                            theme::segmented(ui, &segments)
+                        },
+                    )
+                    .inner;
+                if let Some(index) = chosen
+                    && let Some(option) = options.get(index)
+                {
+                    *action = Some(action_for(*option));
                 }
-            });
-        },
-    );
+            },
+        );
+    } else {
+        ui.vertical(|ui| {
+            ui.label(egui::RichText::new(label).size(theme::metrics::WINDOW_TEXT_PX));
+            if let Some(index) = theme::segmented(ui, &segments)
+                && let Some(option) = options.get(index)
+            {
+                *action = Some(action_for(*option));
+            }
+        });
+    }
 }

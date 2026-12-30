@@ -11,7 +11,7 @@ fn material_only_journal_restores_reference_points_on_undo_and_redo() {
     .expect("valid mesh fixture");
     session.start_stroke();
     let mut journal = std::mem::take(&mut session.topo_journal);
-    session.set_group_material(&mut journal, 0, DVec3::new(0.25, 0.5, 0.75));
+    session.set_group_material(&mut journal, 0, DVec3::new(0.25, 0.5, 0.75), None);
     session.topo_journal = journal;
     let record = session.end_stroke();
     assert!(!record.journal.is_empty());

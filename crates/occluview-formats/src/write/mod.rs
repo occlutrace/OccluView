@@ -262,6 +262,7 @@ fn ensure_format_can_represent(
     if format != MeshWriteFormat::StlBinary
         && options.include_uvs()
         && mesh.has_uvs()
+        && vertex_color::bakeable_texture(mesh, options).is_none()
         && mesh
             .vertices()
             .iter()
@@ -311,3 +312,6 @@ fn write_i32_le(writer: &mut impl Write, value: i32) -> Result<(), FormatError> 
     writer.write_all(&value.to_le_bytes())?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

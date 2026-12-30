@@ -30,8 +30,9 @@ impl OccluViewApp {
     /// Scenes with a visible viewport; hidden peers keep their invalidation pending.
     pub(in crate::app) fn visible_scene_keys(&self, ctx: &egui::Context) -> Vec<SceneKey> {
         let active_pane = self.workspace.input.active().pane;
+        // The same frame the workspace lays its panes out in.
         let effective = self.workspace.layout.effective_rects(
-            ctx.content_rect(),
+            ctx.viewport_rect(),
             active_pane,
             LAYOUT_CONSTRAINTS,
         );

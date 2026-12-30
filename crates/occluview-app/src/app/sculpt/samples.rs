@@ -207,6 +207,7 @@ impl SceneContext<'_> {
             latest_step: step,
             moved: false,
             break_before_latest: false,
+            break_after_latest: false,
             released: false,
         })
     }

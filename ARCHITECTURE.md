@@ -184,9 +184,9 @@ the detected kind. Readers return `FormatError` for malformed input rather than
 panicking, and they record a `UnitInterpretation` whose constructors set
 `scale_to_mm` to `1.0`. Only `SceneMesh::confirm_import_units` applies an
 operator-confirmed unit. It rewrites the mesh vertices in millimeters and keeps the
-layer transform. In the CLI, `convert` and `close-holes` take `--units mm|m` to settle
-an ambiguous glTF, refuse that file without the flag, and store confirmed meters as
-millimeters.
+layer transform. The app refuses to export a layer whose unit is still ambiguous.
+In the CLI, `convert` and `close-holes` take `--units mm|m` to settle an ambiguous
+glTF, refuse that file without the flag, and store confirmed meters as millimeters.
 
 Import memory is bounded before parsing. `MAX_IMPORT_BYTES` caps one file at
 1 GiB, `IMPORT_BATCH_BUDGET_BYTES` groups files into batches of up to 512 MiB of

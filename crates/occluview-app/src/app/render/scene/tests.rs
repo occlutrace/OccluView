@@ -4,6 +4,7 @@ mod input;
 mod input_diagnostics;
 mod pane_camera;
 mod pane_paint;
+mod remove_guard;
 
 #[test]
 fn the_3d_view_takes_the_pointer_and_no_tab_stop() {

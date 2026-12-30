@@ -17,11 +17,31 @@ pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
 
 #[must_use]
 pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
+    sample_in_order(soup, budget, 0..soup.vertex_count())
+}
+
+/// The sample an unwelded soup of the same triangles gives: every corner counts, not every
+/// vertex.
+#[must_use]
+pub(crate) fn sample_corners(soup: Soup<'_>, budget: usize) -> Vec<u32> {
+    sample_in_order(
+        soup,
+        budget,
+        soup.indices.iter().map(|&vertex| vertex as usize),
+    )
+}
+
+fn sample_in_order(
+    soup: Soup<'_>,
+    budget: usize,
+    order: impl Iterator<Item = usize> + Clone,
+) -> Vec<u32> {
     let count = soup.vertex_count();
     if count == 0 || budget == 0 {
         return Vec::new();
     }
-    let usable = (0..count)
+    let usable = order
+        .clone()
         .filter(|&vertex| !soup.is_excluded(vertex) && vertex_at(soup.positions, vertex).is_some())
         .count();
     if usable == 0 {
@@ -30,7 +50,7 @@ pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     let stride = usable.div_ceil(budget).max(1);
     let mut out = Vec::with_capacity(usable.div_ceil(stride));
     let mut usable_seen = 0usize;
-    for vertex in 0..count {
+    for vertex in order {
         if soup.is_excluded(vertex) || vertex_at(soup.positions, vertex).is_none() {
             continue;
         }

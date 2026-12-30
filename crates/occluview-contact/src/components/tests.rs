@@ -92,3 +92,14 @@ fn a_nonfinite_point_keeps_every_point_separate() {
     let points = [DVec3::ZERO, DVec3::new(f64::NAN, 0.0, 0.0)];
     assert_eq!(connected_components(&points, 1.0), (vec![0, 1], 2));
 }
+
+#[test]
+fn exact_radius_points_are_connected() {
+    let offset = DVec3::splat(1.0);
+    let radius = offset.length();
+    assert_eq!(
+        connected_components(&[DVec3::ZERO, offset], radius),
+        (vec![0, 0], 1),
+        "a pair whose Euclidean distance equals radius_mm is within the radius"
+    );
+}

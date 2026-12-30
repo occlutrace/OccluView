@@ -53,3 +53,33 @@ fn panel_suffix_follows_the_active_catalog() {
     ));
     assert_eq!(millimetre_suffix(&russian), " мм");
 }
+
+#[test]
+fn separator_disc_paints_behind_the_orthographic_eye() {
+    let camera = Camera {
+        distance: 10.0,
+        yaw: 0.0,
+        pitch: 0.0,
+        orthographic_height: 40.0,
+        ..Camera::default()
+    };
+    let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
+    let disc = SeparatorDisc {
+        pose: DiscPose {
+            center: Vec3::new(0.0, 0.0, 50.0),
+            plane_normal: Vec3::Z,
+            radius_mm: 4.0,
+        },
+        kerf_mm: 0.2,
+        mode: BridgeSplitMode::Following,
+    };
+    let ctx = egui::Context::default();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        paint_separator_disc(ui.painter(), &camera, rect, disc);
+    });
+    output.textures_delta.clear();
+    assert!(
+        !output.shapes.is_empty(),
+        "a visible separator disc behind the orthographic eye must still paint"
+    );
+}

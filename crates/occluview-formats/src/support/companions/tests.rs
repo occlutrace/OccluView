@@ -4,6 +4,7 @@ use super::*;
 use occluview_core::{MeshTexture, Vertex};
 
 mod companion_images;
+mod material_color;
 
 #[test]
 fn case_number_in_a_texture_filename_is_preserved() {
@@ -23,7 +24,10 @@ fn attach_beside(
     kind: LocateKind,
     bytes: &[u8],
 ) -> Result<(), FormatError> {
-    attach(mesh, locate(path, kind, bytes)?.as_deref().and_then(load));
+    attach(
+        mesh,
+        locate(path, kind, bytes)?.image.as_deref().and_then(load),
+    );
     Ok(())
 }
 
@@ -36,7 +40,6 @@ fn obj_file_refuses_unrepresented_used_material_properties() {
     std::fs::write(directory.path().join("scan.png"), textured_png()).expect("image");
     for properties in [
         "map_Kd -s 2 1 1 scan.png",
-        "map_Kd scan.png\nKd 0.5 1 1",
         "map_Kd -o 0.25 scan.png",
         "map_Kd -clamp on scan.png",
         "map_Kd scan.png\nd 0.5",
@@ -96,7 +99,9 @@ fn obj_companion_uses_the_faces_material_identity() {
     .expect("MTL");
     let obj = b"mtllib scan.mtl\nusemtl used\nf 1/1 2/2 3/3\n";
     assert_eq!(
-        material_image(directory.path(), obj).expect("material lookup"),
+        obj_material(directory.path(), obj)
+            .expect("material lookup")
+            .image,
         Some(
             directory
                 .path()
@@ -109,6 +114,7 @@ fn obj_companion_uses_the_faces_material_identity() {
     assert!(
         locate(&directory.path().join("scan.obj"), LocateKind::Obj, missing)
             .expect("material lookup")
+            .image
             .is_none(),
         "an unrelated atlas must not replace a missing named material"
     );
@@ -165,8 +171,9 @@ fn material_images_are_relative_to_their_library_within_the_mesh_folder() {
     ] {
         std::fs::write(materials.join("scan.mtl"), format!("map_Kd {name}\n")).expect("MTL");
         assert_eq!(
-            material_image(directory.path(), b"mtllib materials/scan.mtl\n")
-                .expect("material lookup"),
+            obj_material(directory.path(), b"mtllib materials/scan.mtl\n")
+                .expect("material lookup")
+                .image,
             Some(expected.canonicalize().expect("image path")),
             "{name}"
         );
@@ -311,7 +318,9 @@ fn usemtl_without_faces_keeps_same_stem_companion() {
     std::fs::write(directory.path().join("scan.png"), textured_png()).expect("image");
 
     assert_eq!(
-        locate(&path, LocateKind::Obj, obj).expect("companion lookup"),
+        locate(&path, LocateKind::Obj, obj)
+            .expect("companion lookup")
+            .image,
         Some(
             directory
                 .path()
@@ -364,5 +373,24 @@ fn an_unquoted_mtllib_name_with_spaces_still_attaches_its_texture() {
     std::fs::write(&path, obj).expect("OBJ");
 
     let mesh = crate::dispatch::read_file(&path).expect("a valid OBJ");
+    assert!(mesh.texture().is_some());
+}
+
+#[test]
+fn single_component_kd_white_is_identity() {
+    let directory = tempfile::tempdir().expect("directory");
+    let path = directory.path().join("scan.obj");
+    let obj = b"mtllib scan.mtl\nusemtl used\nv 0 0 0\nv 1 0 0\nv 0 1 0\n\
+        vt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n";
+    std::fs::write(&path, obj).expect("OBJ");
+    std::fs::write(directory.path().join("scan.png"), textured_png()).expect("image");
+    std::fs::write(
+        directory.path().join("scan.mtl"),
+        "newmtl used\nKd 1\nmap_Kd scan.png\n",
+    )
+    .expect("MTL");
+
+    let mesh = crate::dispatch::read_file(&path)
+        .expect("MTL allows omitting g and b, so Kd 1 is white and preserves appearance");
     assert!(mesh.texture().is_some());
 }

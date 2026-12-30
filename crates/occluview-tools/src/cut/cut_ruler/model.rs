@@ -22,7 +22,7 @@ const PLANE_DISTANCE_EPS: f32 = 1.0e-3;
 const MIN_PROJECTED_AXIS_LENGTH_SQUARED: f32 = 1.0e-8;
 
 /// Smallest half-extent accepted for slice camera framing, in millimeters.
-const MIN_SLICE_HALF_EXTENT_MM: f32 = 0.1;
+pub(in crate::cut) const MIN_SLICE_HALF_EXTENT_MM: f32 = 0.1;
 
 /// Slice camera framing for mapping panel pixels to section millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -215,7 +215,8 @@ impl SlicePlaneMap {
         let ndc_y = 1.0 - (f64::from(cursor.y - image_rect.top()) / h) * 2.0;
         let dir = right * (ndc_x as f32) + up * (ndc_y as f32);
         let world_cursor = focus + dir * (half as f32);
-        let new_half = (half * f64::from(half_ratio)) as f32;
+        // The anchor uses the half-extent the map will really frame.
+        let new_half = ((half * f64::from(half_ratio)) as f32).max(MIN_SLICE_HALF_EXTENT_MM);
         let new_focus = world_cursor - dir * new_half;
         if !new_focus.is_finite() || !new_half.is_finite() {
             return fallback;

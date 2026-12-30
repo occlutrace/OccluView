@@ -23,10 +23,17 @@ struct CollapsePlan {
     survivor_raw: u32,
     retired_raw: u32,
     survivor_target: DVec3,
-    survivor_material: Option<DVec3>,
+    survivor_material: Option<OpeningFrame>,
     /// `(face, before, after)` for every surviving face that changes a corner.
     rewires: Vec<(u32, [u32; 3], [u32; 3])>,
     removals: Vec<CollapseRemoval>,
+}
+
+/// A vertex's point and unit normal on the stroke-opening surface.
+#[derive(Clone, Copy)]
+struct OpeningFrame {
+    point: DVec3,
+    normal: DVec3,
 }
 
 struct CollapseRemoval {
@@ -47,7 +54,7 @@ struct CollapseSite {
     survivor_raw: u32,
     retired_raw: u32,
     survivor_target: DVec3,
-    survivor_material: Option<DVec3>,
+    survivor_material: Option<OpeningFrame>,
 }
 
 struct CollapseEdge {
@@ -157,8 +164,13 @@ impl SculptSession {
         let survivor_raw = self.topology.members(survivor)[0];
         let retired_raw = self.topology.members(retired)[0];
         let survivor_pinned = self.group_is_boundary(survivor);
-        let survivor_material = (!survivor_pinned)
-            .then(|| (self.reference_group_v(a) + self.reference_group_v(b)) * 0.5);
+        let survivor_material = (!survivor_pinned).then(|| OpeningFrame {
+            point: (self.reference_group_v(a) + self.reference_group_v(b)) * 0.5,
+            // Interpolate the opening frame, as a split does; opposed normals keep the survivor's.
+            normal: (self.reference_group_n(a) + self.reference_group_n(b))
+                .try_normalize()
+                .unwrap_or_else(|| self.reference_group_n(survivor)),
+        });
         let survivor_target = if survivor_pinned {
             self.group_v(survivor)
         } else {
@@ -237,6 +249,9 @@ impl SculptSession {
     fn collapse_site_faces(&self, site: &CollapseSite, append_base: u32) -> Option<CollapseEdge> {
         let a = site.a;
         let b = site.b;
+        if self.keeps_edges() {
+            return None;
+        }
         for &group in &[a, b] {
             if self.topology.members(group).len() != 1 {
                 return None;

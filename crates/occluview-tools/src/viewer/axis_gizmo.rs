@@ -343,7 +343,7 @@ fn axis_gizmo_hit(
         .filter(|marker| marker.endpoint.distance(pointer) <= AXIS_GIZMO_HIT_RADIUS_PX)
         .max_by(|left, right| left.depth.total_cmp(&right.depth))
         .map(|marker| marker.axis)
-        .filter(|_| pointer.distance(center) > AXIS_GIZMO_HIT_RADIUS_PX)
+        .filter(|_| pointer.distance(center) > HUB_RADIUS_PX)
 }
 
 /// Painted footprint of the triad.

@@ -313,3 +313,40 @@ fn a_thin_facet_is_probed_across_its_wall() {
         ThicknessReading::Open => panic!("the far wall is 1 mm behind the facet"),
     }
 }
+
+#[test]
+fn inverted_stored_normals_fall_back_to_the_face() {
+    let source = shell_scene();
+    let original = &source.meshes()[0].mesh;
+    let vertices = original
+        .vertices()
+        .iter()
+        .map(|vertex| {
+            Vertex::at(Vec3::from_array(vertex.position))
+                .with_normal(-Vec3::from_array(vertex.normal))
+        })
+        .collect();
+    let mesh = Mesh::new_preserving_sculpt_normals(
+        Some("inverted-normals".into()),
+        vertices,
+        original.indices().to_vec(),
+    )
+    .expect("inverted-normal shell");
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    let hit = scene
+        .pick_ray_hit(Vec3::new(20.0, 0.0, 0.0), -Vec3::X)
+        .expect("outer face hit");
+    let entry = &scene.meshes()[hit.layer_index];
+    let probe = probe_wall_thickness(entry, hit.triangle_index, hit.point).expect("probe");
+    match probe.reading {
+        ThicknessReading::Wall { exit, thickness_mm } => {
+            assert!(
+                (thickness_mm - 2.0).abs() < 1.0e-3,
+                "thickness {thickness_mm}"
+            );
+            assert!((exit.x - 3.0).abs() < 1.0e-3, "exit {exit}");
+        }
+        ThicknessReading::Open => panic!("inverted stored normals must yield to the face normal"),
+    }
+}

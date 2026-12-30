@@ -7,10 +7,21 @@ use crate::settings::ThemePreference;
 mod focus;
 pub use focus::{RingedButton, SURFACE_SENSE, paint_disclosure_icon, ring_window_title};
 
+mod controls;
+mod floating;
+pub use controls::{
+    ButtonKind, CheckboxRowResponse, CheckboxRowSpec, EditableSliderRow, MENU_HOVER_FILL_OPACITY,
+    Segment, SliderChange, SliderRow, SliderTrack, button_width, checkbox_row, editable_slider_row,
+    menu_frame, menu_gap, menu_item, primary_action_button, quiet_button, quiet_icon_button,
+    section, segment_cell, segmented, segmented_measure, segmented_row, slider_row, slider_track,
+    window_button, window_button_sized,
+};
+pub use floating::{FloatingWindow, TitleBar, close_cross, style_window_body, title_bar};
+
 /// Named UI metrics in logical points, shared by the app chrome and overlays.
 pub mod metrics {
     /// Height of the band at the top of a tool window that holds its title bar, in points.
-    pub const WINDOW_TITLE_BAND_PX: f32 = 40.0;
+    pub const WINDOW_TITLE_BAND_PX: f32 = 28.0;
 
     // Shared radii.
     /// Corner radius of a grid cell, in points.
@@ -18,11 +29,45 @@ pub mod metrics {
     /// Corner radius of a chip, in points.
     pub const RADIUS_CHIP_PX: f32 = 5.0;
     /// Corner radius of a standard control, in points.
-    pub const RADIUS_CONTROL_PX: f32 = 6.0;
+    pub const RADIUS_CONTROL_PX: f32 = 5.0;
     /// Corner radius of a panel, in points.
     pub const RADIUS_PANEL_PX: f32 = 10.0;
     /// Corner radius of a floating surface, in points.
     pub const RADIUS_FLOATING_PX: f32 = 8.0;
+
+    // Shared floating-window style.
+    /// Inner padding of a floating window body, in points.
+    pub const WINDOW_PADDING_PX: f32 = 10.0;
+    /// Vertical gap between rows in a floating window body, in points.
+    pub const WINDOW_ROW_GAP_PX: f32 = 6.0;
+    /// Vertical gap between groups in a floating window body, in points.
+    pub const WINDOW_GROUP_GAP_PX: f32 = 10.0;
+    /// Height of a standard control in a floating window, in points.
+    pub const WINDOW_CONTROL_HEIGHT_PX: f32 = 26.0;
+    /// Height of a segmented choice row, in points.
+    pub const SEGMENT_HEIGHT_PX: f32 = 26.0;
+    /// Height of a slider row, in points.
+    pub const SLIDER_ROW_HEIGHT_PX: f32 = 24.0;
+    /// Thickness of a slider track, in points.
+    pub const SLIDER_TRACK_PX: f32 = 3.0;
+    /// Diameter of a slider handle, in points.
+    pub const SLIDER_HANDLE_PX: f32 = 12.0;
+    /// Size of an icon inside a floating-window control, in points.
+    pub const WINDOW_ICON_PX: f32 = 14.0;
+    /// Gap between an icon and its word, in points.
+    pub const WINDOW_ICON_GAP_PX: f32 = 3.0;
+    /// Horizontal padding inside a segment cell, in points.
+    pub const SEGMENT_PAD_X_PX: f32 = 1.5;
+    /// Horizontal padding inside a quiet button or segment cell, in points.
+    pub const WINDOW_CONTROL_PAD_X_PX: f32 = 4.0;
+    /// Height of a menu row, in points.
+    pub const WINDOW_MENU_ROW_HEIGHT_PX: f32 = 26.0;
+    /// Maximum width of a dialog, in points.
+    pub const DIALOG_MAX_WIDTH_PX: f32 = 420.0;
+    /// Primary body text size in floating windows, in points.
+    pub const WINDOW_TEXT_PX: f32 = 13.0;
+    /// Secondary body text size in floating windows, in points.
+    pub const WINDOW_SECONDARY_PX: f32 = 12.0;
 
     // Shared font sizes.
     /// Font size of micro text, in points.
@@ -173,10 +218,8 @@ pub mod metrics {
     pub const LAYER_ROW_WARNING_WIDTH_PX: f32 = 18.0;
     /// Top offset of the layer overlay from the viewport, in points.
     pub const LAYER_OVERLAY_TOP_OFFSET_PX: f32 = 14.0;
-    /// Bottom space reserved below the layer overlay, in points.
-    pub const LAYER_OVERLAY_BOTTOM_RESERVE_PX: f32 = 82.0;
-    /// Horizontal margin inside the layer overlay frame, in points.
-    pub const LAYER_OVERLAY_FRAME_MARGIN_PX: f32 = 20.0;
+    /// Bottom space reserved for the status row below the layer overlay, in points.
+    pub const LAYER_OVERLAY_BOTTOM_RESERVE_PX: f32 = 52.0;
     /// Minimum width of the layer overlay, in points.
     pub const LAYER_OVERLAY_MIN_WIDTH_PX: f32 = 180.0;
     /// Lower bound for the proportional layer overlay width, in points.
@@ -187,8 +230,6 @@ pub mod metrics {
     pub const LAYER_OVERLAY_VIEWPORT_MARGIN_PX: f32 = 28.0;
     /// Layer overlay width as a fraction of the viewport width.
     pub const LAYER_OVERLAY_WIDTH_RATIO: f32 = 0.22;
-    /// Width of a context menu, in points.
-    pub const CONTEXT_MENU_WIDTH_PX: f32 = 244.0;
     /// Width of the tint palette, in points.
     pub const TINT_PALETTE_WIDTH_PX: f32 = 170.0;
     /// Maximum height of the tint palette, in points.
@@ -200,7 +241,7 @@ pub mod metrics {
 
     // Context-menu row geometry.
     /// Height of a context menu row, in points.
-    pub const MENU_ROW_HEIGHT_PX: f32 = 22.0;
+    pub const MENU_ROW_HEIGHT_PX: f32 = 26.0;
     /// Left padding inside a context menu, in points.
     pub const MENU_PAD_LEFT_PX: f32 = 6.0;
     /// Width of the icon gutter in a context menu, in points.
@@ -274,7 +315,7 @@ pub mod metrics {
     /// Height of the status overlay, in points.
     pub const STATUS_HEIGHT_PX: f32 = 22.0;
     /// Offset of the status overlay from the viewport bottom, in points.
-    pub const STATUS_BOTTOM_OFFSET_PX: f32 = 44.0;
+    pub const STATUS_BOTTOM_OFFSET_PX: f32 = 14.0;
     /// Maximum width of the status overlay, in points.
     pub const STATUS_MAX_WIDTH_PX: f32 = 360.0;
     /// Side margin of the status overlay, in points.
@@ -354,7 +395,7 @@ impl ThemeTokens {
     /// Muted text ink for disabled or tertiary content.
     pub fn text_muted(self) -> egui::Color32 {
         self.pick(
-            egui::Color32::from_rgb(100, 116, 139),
+            egui::Color32::from_rgb(94, 108, 130),
             egui::Color32::from_rgb(136, 146, 160),
         )
     }
@@ -370,7 +411,7 @@ impl ThemeTokens {
     /// Warning ink for cautionary states.
     pub fn warning(self) -> egui::Color32 {
         self.pick(
-            egui::Color32::from_rgb(181, 106, 0),
+            egui::Color32::from_rgb(158, 90, 0),
             egui::Color32::from_rgb(232, 178, 86),
         )
     }
@@ -486,35 +527,18 @@ pub fn overlay_frame(theme: ThemeTokens) -> egui::Frame {
 }
 
 /// Opaque frame for dialogs and tool windows; scene colors must not tint text.
-pub(super) fn window_frame(theme: ThemeTokens) -> egui::Frame {
+pub fn window_frame(theme: ThemeTokens) -> egui::Frame {
     egui::Frame::NONE
-        .fill(theme.pick(egui::Color32::WHITE, egui::Color32::from_rgb(30, 33, 39)))
-        .stroke(egui::Stroke::new(1.0, theme.panel_stroke()))
+        .fill(theme.panel_fill())
+        .stroke(egui::Stroke::new(1.0_f32, theme.panel_stroke()))
         .shadow(panel_shadow())
-        .corner_radius(RADIUS_PANEL)
-        .inner_margin(egui::Margin::same(12))
+        .corner_radius(metrics::RADIUS_FLOATING_PX)
+        .inner_margin(egui::Margin::same(0))
 }
 
-/// Native egui title bar retains its drag, focus and close-button behavior.
-pub fn window<'a>(
-    theme: ThemeTokens,
-    title: impl egui::IntoAtoms<'a>,
-    width: f32,
-) -> egui::Window<'a> {
-    egui::Window::new(title)
-        .auto_sized()
-        .default_width(width)
-        .min_width(width)
-        .max_width(width)
-        .frame(window_frame(theme))
-        .title_frame(
-            egui::Frame::NONE
-                .fill(theme.toolbar_fill())
-                .corner_radius(RADIUS_PANEL)
-                .inner_margin(egui::Margin::symmetric(12, 9)),
-        )
-        .collapsible(false)
-        .resizable(false)
+/// Floating window with the shared title row, drag handle and close cross.
+pub fn window<'a>(theme: ThemeTokens, title: impl Into<String>, width: f32) -> FloatingWindow<'a> {
+    FloatingWindow::new(theme, title.into(), width)
 }
 
 /// Scroll only when the tool body exceeds the available viewport height.
@@ -523,48 +547,28 @@ pub fn window_contents<T>(
     viewport_height: f32,
     contents: impl FnOnce(&mut egui::Ui) -> T,
 ) -> T {
+    let chrome =
+        metrics::WINDOW_TITLE_BAND_PX + metrics::WINDOW_PADDING_PX * 2.0 + metrics::SPACE_2XL;
     egui::ScrollArea::vertical()
-        .id_salt("window-body")
-        .max_height((viewport_height - 80.0).max(40.0))
+        .id_salt(ui.id().with("window-body"))
+        .max_height((viewport_height - chrome).max(40.0))
         .auto_shrink([false, true])
         .show(ui, contents)
         .inner
 }
 
-/// Draw a dialog header with icon, title and separator.
-pub fn dialog_header(ui: &mut egui::Ui, title: &str, icon: crate::ui::icons::AppIcon) {
-    let theme = ThemeTokens::from_ui(ui);
-    ui.horizontal(|ui| {
-        let (rect, _) = ui.allocate_exact_size(
-            egui::Vec2::splat(metrics::DIALOG_HEADER_ICON_PX),
-            egui::Sense::hover(),
-        );
-        crate::ui::icons::paint(ui.painter(), rect, icon, theme.text());
-        ui.add(
-            egui::Label::new(
-                egui::RichText::new(title)
-                    .strong()
-                    .size(metrics::FONT_TITLE_PX)
-                    .color(theme.text()),
-            )
-            .wrap(),
-        );
-    });
-    ui.add_space(10.0);
-    ui.separator();
-    ui.add_space(8.0);
-}
-
 /// Build a filled primary button using the theme accent.
 pub fn primary_button(theme: ThemeTokens, label: &str) -> RingedButton<'_> {
     RingedButton::on_accent(
-        egui::Button::new(egui::RichText::new(label).strong().color(theme.on_accent()))
-            .fill(theme.accent())
-            .corner_radius(RADIUS_CONTROL)
-            .min_size(egui::vec2(
-                metrics::BUTTON_MIN_WIDTH_PX,
-                metrics::BUTTON_HEIGHT_PX,
-            )),
+        egui::Button::new(
+            egui::RichText::new(label)
+                .strong()
+                .size(metrics::WINDOW_TEXT_PX)
+                .color(theme.on_accent()),
+        )
+        .fill(theme.accent())
+        .corner_radius(RADIUS_CONTROL)
+        .min_size(egui::vec2(0.0, metrics::WINDOW_CONTROL_HEIGHT_PX)),
     )
 }
 

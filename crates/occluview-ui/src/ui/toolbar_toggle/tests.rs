@@ -66,3 +66,73 @@ fn toolbar_toggle_renders_in_every_state() {
         }
     });
 }
+
+#[test]
+fn close_glyph_keeps_its_right_edge_inset() {
+    use egui::epaint::Primitive;
+
+    let ctx = egui::Context::default();
+    let mut toggle_rect = egui::Rect::NOTHING;
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(200.0, 60.0),
+            )),
+            ..Default::default()
+        },
+        |ui| {
+            toggle_rect = toolbar_toggle(
+                ui,
+                ToolbarToggle::new(AppIcon::Ruler, "Label", true, true, "tooltip"),
+            )
+            .rect;
+        },
+    );
+    output.textures_delta.clear();
+    let close_side = metrics::TOOLBAR_TOGGLE_CLOSE_PX;
+    let close_right = ctx
+        .tessellate(output.shapes, output.pixels_per_point)
+        .into_iter()
+        .find_map(|clipped| {
+            let Primitive::Mesh(mesh) = clipped.primitive else {
+                return None;
+            };
+            let min_x = mesh
+                .vertices
+                .iter()
+                .map(|vertex| vertex.pos.x)
+                .fold(f32::INFINITY, f32::min);
+            let max_x = mesh
+                .vertices
+                .iter()
+                .map(|vertex| vertex.pos.x)
+                .fold(f32::NEG_INFINITY, f32::max);
+            let min_y = mesh
+                .vertices
+                .iter()
+                .map(|vertex| vertex.pos.y)
+                .fold(f32::INFINITY, f32::min);
+            let max_y = mesh
+                .vertices
+                .iter()
+                .map(|vertex| vertex.pos.y)
+                .fold(f32::NEG_INFINITY, f32::max);
+            ((max_x - min_x - close_side).abs() <= 0.01
+                && (max_y - min_y - close_side).abs() <= 0.01)
+                .then_some(max_x)
+        });
+    let Some(close_right) = close_right else {
+        panic!("active non-compact toolbar toggle must paint its close glyph");
+    };
+    let expected_right = toggle_rect.right() - metrics::TOOLBAR_TOGGLE_CLOSE_INSET_PX;
+    assert!(
+        (close_right - expected_right).abs() <= 0.01,
+        "close glyph right edge {close_right} must sit {} points inside toggle right edge {}; \
+         TOOLBAR_TOGGLE_CLOSE_INSET_PX documents the glyph inset from the right edge, but the \
+         glyph is centered at right - inset so its edge inset is {}",
+        metrics::TOOLBAR_TOGGLE_CLOSE_INSET_PX,
+        toggle_rect.right(),
+        metrics::TOOLBAR_TOGGLE_CLOSE_INSET_PX - close_side / 2.0,
+    );
+}

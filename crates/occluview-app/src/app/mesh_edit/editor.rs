@@ -339,7 +339,9 @@ impl SceneContext<'_> {
             }
             return;
         }
-        if self.tools.sculpt.worker_has_pending_work() {
+        if self.tools.sculpt.worker_has_pending_work()
+            || !self.tools.sculpt.pending_presses.is_empty()
+        {
             self.tools.sculpt.finish_requested = true;
             self.scene_ui.status_message = Some(self.ui.locale.tr(message_id!("sculpt-finishing")));
             ctx.request_repaint();

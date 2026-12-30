@@ -407,3 +407,32 @@ fn failed_publish_removes_the_partial_queue_file() -> Result<()> {
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn unlink_failure_does_not_redeliver_request() -> Result<()> {
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-audit-122-{}-{}",
+        std::process::id(),
+        unique_request_id()
+    ));
+    drop(std::fs::remove_dir_all(&dir));
+    let request = OpenRequest {
+        paths: vec![PathBuf::from("/tmp/audit-scan.stl")],
+        activation_token: None,
+    };
+    publish_new_open_request_in(&dir, &serialize_request(&request)?)?;
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o500))?;
+
+    let first = take_open_requests_in(&dir);
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
+    let second = take_open_requests_in(&dir);
+
+    assert_eq!(
+        first.len() + second.len(),
+        1,
+        "a queued request must be delivered once even when its first removal fails"
+    );
+    std::fs::remove_dir_all(&dir)?;
+    Ok(())
+}

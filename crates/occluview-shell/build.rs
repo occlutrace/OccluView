@@ -23,6 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         description: "OccluView Explorer shell extension",
         internal_name: "occluview_shell",
         original_filename: "occluview_shell.dll",
+        icon: None,
     };
     let res_path = versioninfo::compile_version_resource("occluview_shell", &resource)?;
     println!("cargo:rustc-link-arg-cdylib={}", res_path.display());

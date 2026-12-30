@@ -184,7 +184,8 @@ fn prepared_overlap_source_is_thread_safe_and_reused() {
     assert_send_sync::<PreparedBridgeSplitSource>();
 
     let source = Arc::new(overlapping_shell_bridge());
-    let prepared = prepare_bridge_split_source(Arc::clone(&source)).expect("prepared source");
+    let prepared = prepare_bridge_split_source(Arc::clone(&source), Affine3A::IDENTITY)
+        .expect("prepared source");
     let request = split_request(Vec3::ZERO, Vec3::X, 4.0);
     let first = bridge_split_prepared_mesh_in_world(&prepared, Affine3A::IDENTITY, request)
         .expect("first split");

@@ -33,39 +33,54 @@ pub(crate) fn attach(mesh: &mut Mesh, atlas: Option<MeshTexture>) {
     }
 }
 
-/// Path of the existing image this mesh names beside itself, or `None`.
+/// What the files beside a mesh add to it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Companion {
+    /// Existing image the mesh names, or the one that shares its stem.
+    pub(crate) image: Option<PathBuf>,
+    /// The face material has a `Kd` other than white. It is not mixed into the scan colors.
+    pub(crate) material_color_ignored: bool,
+}
+
+/// The image and material this mesh names beside itself.
 ///
 /// # Errors
-/// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
+/// [`FormatError::Deferred`] for material opacity or a texture transform, which this reader
+/// cannot preserve.
 pub(crate) fn locate(
     path: &Path,
     kind: LocateKind,
     bytes: &[u8],
-) -> Result<Option<PathBuf>, FormatError> {
+) -> Result<Companion, FormatError> {
     let bytes = crate::strip_utf8_bom(bytes);
     // A command-line relative path has an empty parent; its files are in the working directory.
     let directory = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
     };
-    Ok(match kind {
-        LocateKind::Obj => material_image(directory, bytes)?.or_else(|| {
-            used_face_material(bytes)
-                .is_none()
-                .then(|| same_stem_image(path, directory))
-                .flatten()
-        }),
+    match kind {
+        LocateKind::Obj => {
+            let mut companion = obj_material(directory, bytes)?;
+            if companion.image.is_none() && used_face_material(bytes).is_none() {
+                companion.image = same_stem_image(path, directory);
+            }
+            Ok(companion)
+        }
         LocateKind::Ply => {
             let Ok(header) = crate::ply::header::parse(bytes) else {
-                return Ok(None);
+                return Ok(Companion::default());
             };
-            match header.texture.file.as_deref() {
+            let image = match header.texture.file.as_deref() {
                 Some(name) => confined_path(directory, directory, name),
                 None => same_stem_image(path, directory),
-            }
+            };
+            Ok(Companion {
+                image,
+                material_color_ignored: false,
+            })
         }
-        LocateKind::NoLookup => None,
-    })
+        LocateKind::NoLookup => Ok(Companion::default()),
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -85,8 +100,9 @@ impl LocateKind {
     }
 }
 
-fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, FormatError> {
+fn obj_material(directory: &Path, obj: &[u8]) -> Result<Companion, FormatError> {
     let used = used_face_material(obj);
+    let mut companion = Companion::default();
     for library in material_libraries(obj).take(MAX_MATERIAL_LIBRARIES) {
         let Some(library) = confined_path(directory, directory, &library) else {
             continue;
@@ -118,13 +134,27 @@ fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, Forma
                 .find_map(|image| confined_path(directory, library.parent()?, &image));
             if used.is_some() || image.is_some() {
                 validate_material_properties(&lines)?;
+                companion.material_color_ignored |= has_diffuse_color(&lines);
             }
             if image.is_some() {
-                return Ok(image);
+                companion.image = image;
+                return Ok(companion);
             }
         }
     }
-    Ok(None)
+    Ok(companion)
+}
+
+/// Whether a `Kd` line holds anything but white; `Kd 1` stands for three equal channels.
+fn has_diffuse_color(lines: &[&str]) -> bool {
+    lines.iter().any(|line| {
+        let mut tokens = without_inline_comment(line).split_ascii_whitespace();
+        if tokens.next() != Some("Kd") {
+            return false;
+        }
+        let channels: Vec<_> = tokens.map(|value| value.parse::<f64>().ok()).collect();
+        !(1..=3).contains(&channels.len()) || channels.iter().any(|value| *value != Some(1.0))
+    })
 }
 
 fn unsupported_material() -> FormatError {
@@ -140,14 +170,6 @@ pub(crate) fn validate_material_properties(lines: &[&str]) -> Result<(), FormatE
             .split_ascii_whitespace()
             .collect();
         match tokens.first().copied() {
-            Some("Kd")
-                if tokens.len() != 4
-                    || tokens[1..]
-                        .iter()
-                        .any(|value| value.parse::<f64>().ok() != Some(1.0)) =>
-            {
-                return Err(unsupported_material());
-            }
             Some("map_Kd") => validate_map_properties(&tokens[1..])?,
             Some("d") if tokens.len() != 2 || tokens[1].parse::<f64>().ok() != Some(1.0) => {
                 return Err(unsupported_material());

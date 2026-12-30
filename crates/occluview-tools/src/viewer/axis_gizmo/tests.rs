@@ -71,3 +71,33 @@ fn non_finite_viewports_do_not_panic_placement() {
     let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
     let _ = axis_gizmo_footprint_for(viewport, Some(bad_panel));
 }
+
+#[test]
+fn a_short_axis_endpoint_is_clickable() {
+    let pitch = (8.0_f32 / AXIS_GIZMO_ARM_PX).asin();
+    let camera = Camera {
+        yaw: 0.0,
+        pitch,
+        ..Camera::default()
+    };
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
+    let Some((center, markers)) = axis_gizmo_markers(&camera, viewport, None) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let Some(marker) = markers
+        .iter()
+        .find(|marker| marker.axis == CameraAxisView::PositiveZ)
+    else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        (marker.projected_length - 8.0).abs() < 0.01,
+        "fixture axis should project to 8 points: {}",
+        marker.projected_length
+    );
+    assert_eq!(
+        axis_gizmo_hit(&markers, center, marker.endpoint),
+        Some(marker.axis),
+        "clicking a drawn endpoint must snap to its axis"
+    );
+}

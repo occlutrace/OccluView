@@ -12,6 +12,7 @@ mod errors;
 mod holes;
 mod manifold;
 mod orientation;
+mod seams;
 mod weld;
 
 fn v(position: [f32; 3]) -> EditVertex {

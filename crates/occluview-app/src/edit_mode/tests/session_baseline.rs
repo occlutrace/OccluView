@@ -6,6 +6,7 @@ use occluview_core::{Scene, SceneMesh};
 use crate::app::workspace::history::WorkspaceHistory;
 use crate::app::workspace::id::SceneKey;
 
+use super::super::test_fixtures::pick_hit;
 use super::super::*;
 
 #[test]
@@ -149,4 +150,35 @@ fn completion_after_cancel_is_not_busy_and_leaves_no_history() {
     assert!(!controller.is_dirty());
     assert!(!controller.has_active_session());
     assert_eq!(controller.undo_len(), 0);
+}
+
+#[test]
+fn failed_session_start_keeps_existing_marks() {
+    let history = WorkspaceHistory::shared(4, 1_000_000);
+    let mut first =
+        EditModeController::new_for_scene(history.clone(), SceneKey::INITIAL, 4, 1_000_000);
+    let mut second = EditModeController::new_for_scene(history, SceneKey::INITIAL, 4, 1_000_000);
+    let Some(mesh) = two_triangle_mesh(Some("shared")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(mesh));
+    let layer = scene.meshes()[index].clone();
+
+    assert!(second.select_face_hit_with_mode(&scene, pick_hit(index, layer.id(), 0), false));
+    assert_eq!(
+        second
+            .selected_faces_for_layer(layer.id())
+            .map(|selection| selection.selected_count()),
+        Some(1)
+    );
+    assert!(first.begin_face_selection(&layer, &scene));
+    assert!(!second.begin_face_selection(&layer, &scene));
+    assert_eq!(
+        second
+            .selected_faces_for_layer(layer.id())
+            .map(|selection| selection.selected_count()),
+        Some(1),
+        "a failed session start must keep marks made before the call"
+    );
 }

@@ -7,7 +7,7 @@ use super::super::{
     DeviationMap, DeviationSettings, NO_DATA_COLOR, Orientation, RampSettings, Validity, deviation,
     deviation_colors, deviation_stats,
 };
-use crate::Rigid;
+use crate::{EXCLUDED, INCLUDED, Rigid};
 
 #[test]
 fn a_surface_above_the_target_reads_positive() {
@@ -178,12 +178,7 @@ fn a_painted_out_vertex_is_excluded_from_the_map_and_the_numbers() {
     })
     .unwrap();
     let moving = lifted(&fixed_positions, 0.1);
-    let mask = [
-        crate::INCLUDED,
-        crate::EXCLUDED,
-        crate::INCLUDED,
-        crate::INCLUDED,
-    ];
+    let mask = [INCLUDED, EXCLUDED, INCLUDED, INCLUDED];
     let map = deviation(
         Soup {
             positions: &moving,
@@ -326,4 +321,34 @@ fn a_non_finite_pose_reports_every_vertex_non_finite() {
             .all(|state| *state == Validity::NonFinite)
     );
     assert!(map.signed_mm.iter().all(|value| *value == 0.));
+}
+
+#[test]
+fn twins_of_a_point_share_one_answer_and_an_excluded_twin_keeps_its_own() {
+    let positions = [0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 4.0, 0.0];
+    let fixed = SurfaceIndex::build(Soup {
+        positions: &positions,
+        indices: &[0, 1, 2],
+        mask: None,
+    })
+    .unwrap();
+    // The same point named three times, the first of them excluded.
+    let moving = [1.0, 1.0, 0.1, 1.0, 1.0, 0.1, 1.0, 1.0, 0.1];
+    let map = deviation(
+        Soup {
+            positions: &moving,
+            indices: &[0, 1, 2],
+            mask: Some(&[EXCLUDED, INCLUDED, INCLUDED]),
+        },
+        &fixed,
+        Rigid::IDENTITY,
+        &DeviationSettings::default(),
+        &CancelFlag::new(),
+    );
+    assert_eq!(map.validity[0], Validity::Excluded);
+    assert_eq!(map.validity[1], Validity::Measured);
+    assert_eq!(map.validity[2], Validity::Measured);
+    assert_eq!(map.signed_mm[0].to_bits(), 0.0_f32.to_bits());
+    assert_eq!(map.signed_mm[1].to_bits(), map.signed_mm[2].to_bits());
+    assert!((map.signed_mm[1] - 0.1).abs() < 1e-6);
 }

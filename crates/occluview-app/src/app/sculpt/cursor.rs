@@ -3,12 +3,10 @@
 use eframe::egui;
 use glam::{DVec3, Mat4, Quat, Vec3};
 use occluview_core::{Scene, SceneMesh, SceneMeshId, ScenePickHit};
-use occluview_render::{PreparedSceneTopology, SculptToolShape, SculptToolUniform};
+use occluview_render::{PreparedSceneTopology, SculptToolUniform};
 
 use super::super::{SceneContext, live_viewport, overlay};
-use super::cursor_style::{
-    sculpt_cursor_action, sculpt_cursor_color, sculpt_cursor_height, sculpt_cursor_linear_rgba,
-};
+use super::cursor_style::{sculpt_cursor_height, sculpt_cursor_linear_rgba, sculpt_cursor_look};
 use super::geometry::{orient_tool_axis, sculpt_face_normal};
 use super::input::modifier_flags;
 use crate::app::workspace::id::SceneKey;
@@ -157,15 +155,12 @@ impl SceneContext<'_> {
         let radius_world = overlay::sculpt_radius_mm(ui.ctx(), self.scene_key, tip);
         let strength_setting = overlay::sculpt_strength(ui.ctx(), self.scene_key, kind);
         let mode = kind.brush_mode(shift, command);
-        let color = animate_color(ui.ctx(), self.scene_key, sculpt_cursor_color(mode));
+        let look = sculpt_cursor_look(mode, tip);
+        let color = animate_color(ui.ctx(), self.scene_key, look.color);
         let strength = kind.dab_strength(strength_setting, shift);
         self.prime_hover_wall(mode, hit, entry, radius_world);
-        let action = animate_action(ui.ctx(), self.scene_key, mode);
-        let shape = match tip {
-            SculptTip::Ball => SculptToolShape::Cone,
-            SculptTip::Knife => SculptToolShape::Knife,
-            SculptTip::Cylinder => SculptToolShape::Cylinder,
-        };
+        let action = animate_action(ui.ctx(), self.scene_key, look.action);
+        let smooth = animate_smooth(ui.ctx(), self.scene_key, look.smooth);
         let axis = self
             .tools
             .sculpt
@@ -208,8 +203,10 @@ impl SceneContext<'_> {
                 model: tool_model.to_cols_array(),
                 color: color_rgba,
                 opacity: SCULPT_TOOL_OPACITY,
-                shape: shape as u32,
+                shape: look.shape as u32,
                 action,
+                smooth,
+                ..SculptToolUniform::hidden()
             },
         }));
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
@@ -260,7 +257,7 @@ impl SceneContext<'_> {
 const SCULPT_CURSOR_TRANSITION_SEC: f32 = 0.07;
 
 /// Opacity of the rendered sculpt cursor overlay.
-const SCULPT_TOOL_OPACITY: f32 = 0.5;
+const SCULPT_TOOL_OPACITY: f32 = 0.8;
 
 const HOVER_WALL_PRIME_BUDGET: usize = 128;
 
@@ -291,7 +288,9 @@ fn axis_pose_id(scene_key: SceneKey) -> egui::Id {
 fn body_rgba(color: egui::Color32, strength: f32) -> [f32; RGBA_CHANNELS] {
     let low = sculpt_cursor_linear_rgba(color);
     let high = egui::Rgba::from(color).to_array();
-    let saturation = strength.clamp(0.0, 1.0).sqrt();
+    // The Smooth dome starts at low strength, so the colour keeps a floor that
+    // stays readable on tan and enamel surfaces.
+    let saturation = 0.5 + 0.5 * strength.clamp(0.0, 1.0).sqrt();
     [
         low[0] + (high[0] - low[0]) * saturation,
         low[1] + (high[1] - low[1]) * saturation,
@@ -373,8 +372,7 @@ fn animate_color(
     egui::Rgba::from_rgba_unmultiplied(red, green, blue, 1.0).into()
 }
 
-fn animate_action(context: &egui::Context, scene_key: SceneKey, mode: BrushMode) -> [f32; 2] {
-    let target = sculpt_cursor_action(mode);
+fn animate_action(context: &egui::Context, scene_key: SceneKey, target: [f32; 2]) -> [f32; 2] {
     [
         context.animate_value_with_time(
             egui::Id::new(("sculpt-cursor-invert", scene_key)),
@@ -387,4 +385,12 @@ fn animate_action(context: &egui::Context, scene_key: SceneKey, mode: BrushMode)
             SCULPT_CURSOR_TRANSITION_SEC,
         ),
     ]
+}
+
+fn animate_smooth(context: &egui::Context, scene_key: SceneKey, target: f32) -> f32 {
+    context.animate_value_with_time(
+        egui::Id::new(("sculpt-cursor-smooth", scene_key)),
+        target,
+        SCULPT_CURSOR_TRANSITION_SEC,
+    )
 }

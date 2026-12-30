@@ -193,3 +193,33 @@ fn normalized_direction_rejects_short_and_non_finite_vectors() {
         "infinite length"
     );
 }
+
+#[test]
+fn straight_angle_label_sits_past_the_arc() {
+    let corner = egui::pos2(200.0, 200.0);
+    let from = egui::vec2(1.0, 0.0);
+    egui::__run_test_ui(|ui| {
+        let label = angle_arc(ui.painter(), corner, from, -from).expect("a straight angle arc");
+        let offset = label - corner;
+        // start = 0 and cross = +0, so atan2(+0, -1) = +pi: the drawn arc runs
+        // from 0 through +pi/2 (corner + (0, +18)) to +pi, and the label must
+        // sit past that arc, at corner + (0, +(18 + 16)).
+        assert!(
+            offset.y > 0.0,
+            "the straight-angle label must lie past the drawn arc, got {offset:?}"
+        );
+        assert!(
+            (offset.length() - (ANGLE_ARC_RADIUS_PX + theme::metrics::SPACE_XL)).abs() < 1.0e-3,
+            "the label keeps the established arc gap: {offset:?}"
+        );
+        let near = egui::vec2(-0.999_999_9, 0.000_5);
+        let label = angle_arc(ui.painter(), corner, from, near).expect("a near-straight arc");
+        let offset = label - corner;
+        // sweep = atan2(0.0005, -0.9999999) is just under +pi, so the arc
+        // midpoint still lies on +y and the label must remain past the arc.
+        assert!(
+            offset.y > 0.0,
+            "the near-straight-angle label must stay past its arc, got {offset:?}"
+        );
+    });
+}

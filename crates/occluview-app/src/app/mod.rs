@@ -13,7 +13,6 @@ use std::sync::Arc;
 #[cfg(test)]
 use std::time::Instant;
 
-use super::cut::cut_tool::CutTool;
 use super::layer_actions::LayerContextAction;
 #[cfg(test)]
 use super::layer_actions::LayerContextRequest;
@@ -52,8 +51,6 @@ mod provenance_tests;
 mod recent_popup;
 
 mod ruler_options;
-
-mod scale_bar;
 
 #[cfg(test)]
 mod test_support;

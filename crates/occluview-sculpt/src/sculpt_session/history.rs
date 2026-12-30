@@ -34,7 +34,6 @@ impl SculptSession {
         self.dab_axis_memory = None;
         self.stroke_indices.clear();
         self.stroke_positions.clear();
-        self.smooth_stroke_travel.fill(0.0);
         self.topo_journal.clear_for_stroke(
             self.verts.len() / 3,
             self.tris.len() / 3,
@@ -44,7 +43,8 @@ impl SculptSession {
         self.topo_journal.base_revision = self.topo_revision.0;
         self.stroke_retired_base = self.retired_groups;
         self.stroke_epoch = self.stroke_epoch.wrapping_add(1);
-        if self.stroke_epoch == 0 {
+        // u32::MAX marks an untouched group, so it is never an epoch.
+        if matches!(self.stroke_epoch, 0 | u32::MAX) {
             self.stroke_mark.iter_mut().for_each(|s| *s = 0);
             self.material_mark.iter_mut().for_each(|s| *s = 0);
             self.stroke_normal_mark.fill(u32::MAX);
@@ -135,6 +135,14 @@ impl SculptSession {
             journal.next_revision
         };
         if self.topo_revision.0 != expected {
+            return None;
+        }
+        // A stroke that changed no topology still names the mesh it was recorded on.
+        if journal.is_empty()
+            && (journal.base_verts != self.vertex_count()
+                || journal.base_tris != self.tris.len() / 3
+                || journal.base_groups as usize != self.topology.group_count())
+        {
             return None;
         }
         if !journal.is_empty() && !self.topology_history_is_valid(journal, redo) {

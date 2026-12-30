@@ -24,6 +24,7 @@ fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
         opacity: 0.5,
         shape: SculptToolShape::Cone as u32,
         action: [0.0; 2],
+        ..SculptToolUniform::hidden()
     });
     let camera_bg = renderer.camera_bind_group();
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {

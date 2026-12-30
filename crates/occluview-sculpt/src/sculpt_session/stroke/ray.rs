@@ -317,7 +317,7 @@ fn grid_entry(rays: &TriBuckets, ray_test: &RayTest<'_, '_, '_>) -> Option<GridE
             1 => (origin.y, dir.y, box_lo.y, hi.y),
             _ => (origin.z, dir.z, box_lo.z, hi.z),
         };
-        if d.abs() < 1e-12 {
+        if d == 0.0 {
             if o < l || o > h {
                 intersects_grid = false;
                 break;
@@ -369,7 +369,7 @@ fn grid_walk_state(
         if dir.z > 0.0 { 1i64 } else { -1 },
     );
     let next_t = |c: i64, o: f64, d: f64, l: f64| -> f64 {
-        if d.abs() < 1e-12 {
+        if d == 0.0 {
             return f64::INFINITY;
         }
         let edge = l + (c as f64 + f64::from(u8::from(d > 0.0))) * cell;

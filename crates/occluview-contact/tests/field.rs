@@ -154,7 +154,7 @@ fn deep_penetration_is_measured_instead_of_vanishing() {
             .subject_signed_mm
             .iter()
             .all(|value| *value == NO_CONTACT_MM),
-        "beyond {SEARCH_RADIUS_MM} mm the probe finds nothing, which is the sentinel's job"
+        "a 0.4 mm speck 0.7 mm away does not put the plate inside anything"
     );
 }
 
@@ -405,4 +405,32 @@ fn penetration_projects_onto_the_closest_feature_normal() {
         "a vertex inside a 90 degree ridge reads {value} mm, not the -0.1414 mm \
          normal-projected depth along the edge the vertex is closest to"
     );
+}
+
+#[test]
+fn a_vertex_past_an_open_rim_does_not_penetrate_the_missing_surface() {
+    // The antagonist is a 10 mm sheet at z = 0, solid below, whose open rim is x = 5.
+    let sheet = plate((5.0, 5.0, 10, 10, 0.0, false));
+    let subject = support::Mesh::new(
+        &[
+            // 0.3 mm past the rim, 0.45 mm below: 0.5408 mm to the rim, cosine 0.832.
+            [5.3, 0.2, -0.45],
+            // The same place above the sheet's plane is an ordinary gap to the rim.
+            [5.3, 0.2, 0.45],
+            // 0.05 mm past the rim is still under it: 0.4528 mm away, cosine 0.994.
+            [5.05, 0.2, -0.45],
+            // Under the sheet itself.
+            [4.8, 0.2, -0.45],
+        ],
+        &[0, 1, 2, 0, 2, 3],
+    );
+    let measured = field(&subject, &sheet).subject_signed_mm;
+
+    assert_eq!(measured[0], NO_CONTACT_MM, "past the rim: {measured:?}");
+    assert!(
+        (f64::from(measured[1]) - 0.540_833).abs() < 1e-5,
+        "{measured:?}"
+    );
+    assert!((f64::from(measured[2]) + 0.45).abs() < 1e-5, "{measured:?}");
+    assert!((f64::from(measured[3]) + 0.45).abs() < 1e-5, "{measured:?}");
 }
