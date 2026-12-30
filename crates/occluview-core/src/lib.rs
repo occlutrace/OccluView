@@ -35,7 +35,9 @@ pub use camera::{
     MIN_ORTHOGRAPHIC_HEIGHT_MM, orbit_delta_from_pointer_motion, zoom_factor_from_scroll,
 };
 pub use error::CoreError;
-pub use mesh::{LiveRayPick, Mesh, MeshBuilder, MeshKind, MeshTexture, PrincipalFrame, Vertex};
+pub use mesh::{
+    LiveRayPick, Mesh, MeshBuilder, MeshKind, MeshTexture, PrincipalFrame, Vertex, WeldedFacets,
+};
 pub use scene::{
     DEFAULT_UNTEXTURED_MESH_TINT, OverlayKind, Scene, SceneMesh, SceneMeshId, ScenePickHit,
 };

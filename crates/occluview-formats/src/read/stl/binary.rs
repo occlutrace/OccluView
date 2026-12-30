@@ -11,9 +11,9 @@ use crate::error::FormatError;
 
 const HEADER_SIZE: usize = 80;
 const COUNT_SIZE: usize = 4;
-const TRIANGLE_SIZE: usize = 50;
-const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
-const FORMAT_NAME: &str = "STL (binary)";
+pub(super) const TRIANGLE_SIZE: usize = 50;
+pub(super) const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
+pub(super) const FORMAT_NAME: &str = "STL (binary)";
 
 /// Read a binary STL from `bytes`; the layout is already selected and no BOM is stripped.
 ///
@@ -94,7 +94,10 @@ pub(super) fn read_admitted(
     read_triangles(bytes, triangle_count, shading)
 }
 
-fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]), FormatError> {
+pub(super) fn decode_triangle_record(
+    bytes: &[u8],
+    start: usize,
+) -> Result<(Vec3, [Vec3; 3]), FormatError> {
     let rec = bytes
         .get(start..start + TRIANGLE_SIZE)
         .ok_or(FormatError::Truncated {

@@ -16,7 +16,7 @@ fn normal_is_usable(normal: [f32; 3]) -> bool {
 /// Unit vector along a sum of area-weighted face normals, which scales with the square of the
 /// file unit: it is divided by its largest component first, so no length squared overflows or
 /// vanishes. `None` for a zero or non-finite sum.
-fn unit_of_sum(sum: Vec3) -> Option<Vec3> {
+pub(super) fn unit_of_sum(sum: Vec3) -> Option<Vec3> {
     let largest = sum.abs().max_element();
     (sum.is_finite() && largest > 0.0).then(|| (sum / largest).normalize())
 }
@@ -168,18 +168,21 @@ fn average_shared_positions(vertices: &mut [Vertex], keyed: &[([i32; 3], u32)], 
     }
 }
 
+/// What a corner adds to the average at its position: nothing when its length cannot be squared.
+pub(super) fn averaging_source(normal: [f32; 3]) -> Vec3 {
+    let normal = Vec3::from_array(normal);
+    let length_squared = normal.length_squared();
+    if length_squared.is_finite() && length_squared > f32::EPSILON {
+        normal
+    } else {
+        Vec3::ZERO
+    }
+}
+
 fn average_duplicate_run(members: &[([i32; 3], u32)], vertices: &[Vertex], out: &mut [Vec3]) {
     average_duplicate_normal_group(
         members.len(),
-        |slot| {
-            let normal = Vec3::from_array(vertices[members[slot].1 as usize].normal);
-            let length_squared = normal.length_squared();
-            if length_squared.is_finite() && length_squared > f32::EPSILON {
-                normal
-            } else {
-                Vec3::ZERO
-            }
-        },
+        |slot| averaging_source(vertices[members[slot].1 as usize].normal),
         out,
     );
 }

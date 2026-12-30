@@ -11,6 +11,7 @@ mod principal_axis;
 mod sculpt;
 mod texture;
 mod vertex;
+mod welded;
 
 #[cfg(test)]
 mod tests;
@@ -29,6 +30,7 @@ pub use builder::MeshBuilder;
 pub use principal_axis::PrincipalFrame;
 pub use texture::MeshTexture;
 pub use vertex::Vertex;
+pub use welded::WeldedFacets;
 
 static NEXT_MESH_TOPOLOGY_ID: AtomicU64 = AtomicU64::new(1);
 
