@@ -80,6 +80,12 @@ struct SidecarDocument {
     preference: String,
 }
 
+/// The part every schema version keeps, read before the rest of the document.
+#[derive(Debug, Deserialize)]
+struct SidecarVersion {
+    version: u32,
+}
+
 /// Load the preference; any problem falls back to `Auto` with a diagnostic.
 pub(super) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDiagnostic>) {
     let path = state_dir.join(SIDECAR_FILE);
@@ -95,6 +101,15 @@ pub(super) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDia
             );
         }
     };
+    // A newer schema may carry other fields; it must not be read as corruption.
+    if serde_json::from_slice::<SidecarVersion>(&bytes)
+        .is_ok_and(|header| header.version != SIDECAR_SCHEMA_VERSION)
+    {
+        return (
+            UiLanguagePreference::Auto,
+            Some(SidecarDiagnostic::UnsupportedVersion),
+        );
+    }
     let Ok(document) = serde_json::from_slice::<SidecarDocument>(&bytes) else {
         quarantine_corrupt(&path);
         return (
@@ -102,12 +117,6 @@ pub(super) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDia
             Some(SidecarDiagnostic::Malformed),
         );
     };
-    if document.version != SIDECAR_SCHEMA_VERSION {
-        return (
-            UiLanguagePreference::Auto,
-            Some(SidecarDiagnostic::UnsupportedVersion),
-        );
-    }
     let value = document.preference.trim();
     if value.eq_ignore_ascii_case("auto") {
         (UiLanguagePreference::Auto, None)

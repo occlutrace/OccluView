@@ -248,3 +248,16 @@ fn selected_button_label_keeps_contrast() {
         );
     }
 }
+
+#[test]
+fn warning_ink_meets_contrast_on_panels() {
+    for theme in [ThemePreference::Light, ThemePreference::Dark] {
+        let tokens = ThemeTokens::from_preference(theme);
+        let ratio = contrast(tokens.warning(), tokens.panel_fill());
+
+        assert!(
+            ratio >= 4.5,
+            "{theme:?}: warning ink contrast {ratio} is below WCAG AA 4.5"
+        );
+    }
+}

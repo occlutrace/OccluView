@@ -153,7 +153,9 @@ pub fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> egui::Re
     if active && !compact {
         let close_rect = egui::Rect::from_center_size(
             egui::pos2(
-                rect.right() - metrics::TOOLBAR_TOGGLE_CLOSE_INSET_PX,
+                rect.right()
+                    - metrics::TOOLBAR_TOGGLE_CLOSE_INSET_PX
+                    - metrics::TOOLBAR_TOGGLE_CLOSE_PX * 0.5,
                 rect.center().y,
             ),
             egui::Vec2::splat(metrics::TOOLBAR_TOGGLE_CLOSE_PX),
