@@ -23,6 +23,7 @@ update-current-version = Установлена версия { $version }.
 update-download = Загрузить обновление
 update-open-release = Открыть страницу релиза
 update-later = Позже
+update-notes = Что нового
 update-skip = Пропустить эту версию
 update-skip-tooltip = Больше не предлагать эту версию; следующий релиз будет предложен
 update-downloading = Загрузка OccluView { $version }
@@ -253,79 +254,7 @@ mesh-export-failed-summary = Не удалось экспортировать с
 ## Repair card and toasts.
 
 repair-title = Исправление сетки
-repair-clean-headline = Нечего исправлять — сетка чистая
-repair-line-welded = { $count ->
-    [one] Сварена { $grouped } дублирующаяся вершина
-    [few] Сварены { $grouped } дублирующиеся вершины
-    [many] Сварено { $grouped } дублирующихся вершин
-   *[other] Сварено { $grouped } дублирующихся вершин
-}
-repair-line-slivers = { $count ->
-    [one] Удалена { $grouped } тонкая грань
-    [few] Удалены { $grouped } тонкие грани
-    [many] Удалено { $grouped } тонких граней
-   *[other] Удалено { $grouped } тонких граней
-}
-repair-line-duplicate-faces = { $count ->
-    [one] Удалена { $grouped } дублирующаяся грань
-    [few] Удалены { $grouped } дублирующиеся грани
-    [many] Удалено { $grouped } дублирующихся граней
-   *[other] Удалено { $grouped } дублирующихся граней
-}
-repair-line-nonmanifold = { $count ->
-    [one] Исправлено { $grouped } неманифолдное ребро
-    [few] Исправлены { $grouped } неманифолдных ребра
-    [many] Исправлено { $grouped } неманифолдных рёбер
-   *[other] Исправлено { $grouped } неманифолдных рёбер
-}
-repair-line-bowtie = { $count ->
-    [one] Разделена { $grouped } вершина-бабочка
-    [few] Разделены { $grouped } вершины-бабочки
-    [many] Разделено { $grouped } вершин-бабочек
-   *[other] Разделено { $grouped } вершин-бабочек
-}
-repair-line-reoriented = { $count ->
-    [one] Переориентирован { $grouped } треугольник
-    [few] Переориентированы { $grouped } треугольника
-    [many] Переориентировано { $grouped } треугольников
-   *[other] Переориентировано { $grouped } треугольников
-}
-repair-line-flipped = { $count ->
-    [one] Развёрнута { $grouped } вывернутая часть
-    [few] Развёрнуты { $grouped } вывернутые части
-    [many] Развёрнуто { $grouped } вывернутых частей
-   *[other] Развёрнуто { $grouped } вывернутых частей
-}
-repair-line-debris = { $count ->
-    [one] Удалена { $grouped } мусорная часть
-    [few] Удалены { $grouped } мусорные части
-    [many] Удалено { $grouped } мусорных частей
-   *[other] Удалено { $grouped } мусорных частей
-}
-repair-line-pinholes = { $count ->
-    [one] Закрыто { $grouped } точечное отверстие
-    [few] Закрыты { $grouped } точечных отверстия
-    [many] Закрыто { $grouped } точечных отверстий
-   *[other] Закрыто { $grouped } точечных отверстий
-}
-repair-line-unused = { $count ->
-    [one] Удалена { $grouped } неиспользуемая вершина
-    [few] Удалены { $grouped } неиспользуемые вершины
-    [many] Удалено { $grouped } неиспользуемых вершин
-   *[other] Удалено { $grouped } неиспользуемых вершин
-}
-repair-open-rims = { $count ->
-    [one] Осталась { $grouped } открытая кромка (граница скана)
-    [few] Остались { $grouped } открытые кромки (граница скана)
-    [many] Осталось { $grouped } открытых кромок (граница скана)
-   *[other] Осталось { $grouped } открытых кромок (граница скана)
-}
-repair-skipped-rims = { $count ->
-    [one] { $grouped } кромка не заполнена (непростой контур)
-    [few] { $grouped } кромки не заполнены (непростой контур)
-    [many] { $grouped } кромок не заполнено (непростой контур)
-   *[other] { $grouped } кромок не заполнено (непростой контур)
-}
+repair-clean-headline = Сетка чистая
 repair-copy-title = Отчёт о ремонте — { $layer }
 repair-copy-before = Было: { $vertices } вершин, { $triangles } треугольников
 repair-copy-after = Стало: { $vertices } вершин, { $triangles } треугольников
@@ -417,7 +346,7 @@ repair-toast-clean-rims = Скан уже чист: { $layer }, { $count ->
 }
 repair-toast-clean = Скан уже чист: { $layer }
 repair-edit-busy = Слой уже редактируется
-repair-units-unconfirmed = Единицы слоя { $layer } не подтверждены, поэтому его размер неизвестен. Подтвердите миллиметры или метры в меню этого слоя и запустите ремонт снова
+repair-units-unconfirmed = Единицы { $layer } не подтверждены — задайте их в меню слоя
 repair-edit-failed-title = Не удалось изменить слой
 repair-edit-failed-summary = Не удалось изменить слой: { $detail }
 edit-locked-status = { $status } (без отмены: снимок слишком велик)
@@ -998,7 +927,7 @@ render-failed-status = Отрисовка не удалась
 
 tint-choose = Выбрать оттенок
 tint-group-model = Модель
-tint-group-overlays = Контрастные наложения
+tint-group-overlays = Контрастные
 tint-color-stone-iv = Камень IV
 tint-color-baked = Обожжённый
 tint-color-plaster = Штукатурка
@@ -1123,17 +1052,17 @@ contact-status-measuring = Измерение…
 contact-status-measuring-hint = Поверхности читаются одна относительно другой
 contact-status-remeasuring = Повторное измерение…
 contact-status-remeasuring-hint = Скан переместился, расстояния изменились. Карта читается заново.
-contact-status-needs-second = Для чтения контактов нужен второй видимый скан
+contact-status-needs-second = Нужен второй скан
 contact-status-needs-second-hint = Откройте встречный скан или покажите его снова и начните чтение
 contact-probe-none = Под указателем нет точки скана; наведите указатель на точку любого скана и нажмите P
-contact-status-subject-unusable = Скан, о котором идёт чтение, сейчас нельзя измерить
+contact-status-subject-unusable = Этот скан не измерить
 contact-status-subject-unusable-hint = Покажите его снова или оставьте полигональной сеткой — чтение возобновится
-contact-status-antagonist-unusable = Встречный скан, относительно которого идёт измерение, сейчас нельзя измерить
+contact-status-antagonist-unusable = Антагонист не измерить
 contact-status-antagonist-unusable-hint = Покажите его снова или оставьте полигональной сеткой — чтение возобновится
-contact-status-no-overlap = Сканы слишком далеко друг от друга
+contact-status-no-overlap = Сканы слишком далеко
 contact-status-no-overlap-hint = Ни одна из поверхностей не попала в зону чтения. Проверьте, что сканы стоят в окклюзии.
-contact-status-no-surface = У одного из сканов нет поверхности для измерения
-contact-status-worker-failed = Измерение не завершилось
+contact-status-no-surface = У скана нет поверхности
+contact-status-worker-failed = Измерение не удалось
 contact-status-failed-hint = Прочитать заново; если снова не удаётся, пару, возможно, нужно сначала отремонтировать.
 contact-retry = Прочитать заново
 
@@ -1212,8 +1141,9 @@ align-input-nonfinite =
     Недопустимое число: { $field }, позиция { $index }.
 
 layer-units-unverified = Единицы не подтверждены
-layer-units-use-mm = Подтвердить миллиметры (сохранить масштаб)
-layer-units-use-meters = Подтвердить метры (масштаб ×1000)
+layer-units-use-mm = Миллиметры
+layer-units-use-meters = Метры ×1000
+layer-units-likely = { $unit } — вероятно
 layer-units-confirmed = Единицы слоя подтверждены. Отмена возвращает прежнюю интерпретацию.
 measure-units-unverified = Единицы не подтверждены: проверьте отмеченный слой перед использованием измерений.
 layer-units-source-scope = Применяется ко всем частям этого источника в текущей сцене. В других сценах решение по единицам сохраняется отдельно.
@@ -1260,7 +1190,7 @@ mesh-export-unsupported-format = неподдерживаемый формат �
 mesh-export-invalid-action = экспорт слоя получил действие, не являющееся экспортом
 mesh-export-layer-unavailable = слой { $index } больше недоступен
 mesh-export-identity-changed = идентификатор слоя изменился перед экспортом
-export-units-unconfirmed = единицы отмеченного слоя не подтверждены, поэтому его размер неизвестен. Подтвердите миллиметры или метры в меню этого слоя и сохраните снова
+export-units-unconfirmed = единицы не подтверждены — задайте их в меню слоя
 dialog-filter-stl-mesh = Сетка STL
 dialog-filter-ply-mesh = Сетка PLY
 dialog-filter-obj-mesh = Сетка OBJ

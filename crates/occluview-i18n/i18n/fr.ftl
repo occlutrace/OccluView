@@ -22,6 +22,7 @@ update-current-version = Vous avez la { $version }.
 update-download = Télécharger la mise à jour
 update-open-release = Ouvrir la page de version
 update-later = Plus tard
+update-notes = Nouveautés
 update-skip = Ignorer cette version
 update-skip-tooltip = Ne plus proposer cette version ; la suivante sera proposée
 update-downloading = Téléchargement d’OccluView { $version }
@@ -230,55 +231,7 @@ mesh-export-failed-summary = Export du calque impossible : { $detail }
 ## Repair card and toasts.
 
 repair-title = Réparation de maillages
-repair-clean-headline = Rien à réparer — maillage propre
-repair-line-welded = { $count ->
-    [one] { $grouped } sommet dupliqué soudé
-   *[other] { $grouped } sommets dupliqués soudés
-}
-repair-line-slivers = { $count ->
-    [one] { $grouped } face dégénérée supprimée
-   *[other] { $grouped } faces dégénérées supprimées
-}
-repair-line-duplicate-faces = { $count ->
-    [one] { $grouped } face dupliquée supprimée
-   *[other] { $grouped } faces dupliquées supprimées
-}
-repair-line-nonmanifold = { $count ->
-    [one] { $grouped } arête non-manifold réparée
-   *[other] { $grouped } arêtes non-manifold réparées
-}
-repair-line-bowtie = { $count ->
-    [one] { $grouped } sommet bowtie divisé
-   *[other] { $grouped } sommets bowtie divisés
-}
-repair-line-reoriented = { $count ->
-    [one] { $grouped } triangle réorienté
-   *[other] { $grouped } triangles réorientés
-}
-repair-line-flipped = { $count ->
-    [one] { $grouped } partie retournée
-   *[other] { $grouped } parties retournées
-}
-repair-line-debris = { $count ->
-    [one] { $grouped } débris supprimé
-   *[other] { $grouped } débris supprimés
-}
-repair-line-pinholes = { $count ->
-    [one] { $grouped } micro-trou rebouché
-   *[other] { $grouped } micro-trous rebouchés
-}
-repair-line-unused = { $count ->
-    [one] { $grouped } sommet inutile supprimé
-   *[other] { $grouped } sommets inutiles supprimés
-}
-repair-open-rims = { $count ->
-    [one] { $grouped } bord ouvert (limite du scan)
-   *[other] { $grouped } bords ouverts (limite du scan)
-}
-repair-skipped-rims = { $count ->
-    [one] { $grouped } bord non rebouché (non simple)
-   *[other] { $grouped } bords non rebouchés (non simples)
-}
+repair-clean-headline = Maillage propre
 repair-copy-title = Rapport de réparation — { $layer }
 repair-copy-before = Avant : { $vertices } sommets, { $triangles } triangles
 repair-copy-after = Après : { $vertices } sommets, { $triangles } triangles
@@ -346,7 +299,7 @@ repair-toast-clean-rims = Maillage déjà propre : { $layer }, { $count ->
 }
 repair-toast-clean = Maillage déjà propre : { $layer }
 repair-edit-busy = Édition de calque en cours
-repair-units-unconfirmed = Les unités de { $layer } ne sont pas confirmées, sa taille est donc inconnue. Confirmez les millimètres ou les mètres dans le menu de ce calque, puis réparez à nouveau
+repair-units-unconfirmed = Unités de { $layer } non confirmées — à définir dans son menu
 repair-edit-failed-title = Édition du calque impossible
 repair-edit-failed-summary = Édition du calque impossible : { $detail }
 edit-locked-status = { $status } (non annulable : instantané trop volumineux)
@@ -906,7 +859,7 @@ render-failed-status = Rendu raté
 
 tint-choose = Choisir la teinte
 tint-group-model = Modèle
-tint-group-overlays = Superpositions contrastées
+tint-group-overlays = Contraste
 tint-color-stone-iv = Pierre IV
 tint-color-baked = Cuit
 tint-color-plaster = Plâtre
@@ -1031,17 +984,17 @@ contact-status-measuring = Mesure…
 contact-status-measuring-hint = Les deux surfaces sont lues l’une contre l’autre
 contact-status-remeasuring = Nouvelle mesure…
 contact-status-remeasuring-hint = Un scan a bougé, donc les distances ont changé. La carte est relue.
-contact-status-needs-second = Une lecture de contacts exige un second scan visible comme référence
+contact-status-needs-second = Un second scan requis
 contact-status-needs-second-hint = Ouvrez le scan antagoniste ou réaffichez-le, puis lancez la lecture
 contact-probe-none = Aucun point de scan sous le pointeur ; survolez un point de l’un des scans puis appuyez sur P
-contact-status-subject-unusable = Le scan dont traite cette lecture ne peut pas être mesuré pour l’instant
+contact-status-subject-unusable = Scan non mesurable
 contact-status-subject-unusable-hint = Réaffichez-le ou laissez-le en maillage triangulaire, la lecture reprend
-contact-status-antagonist-unusable = Le scan contre lequel on mesure ne peut pas être mesuré pour l’instant
+contact-status-antagonist-unusable = Antagoniste non mesurable
 contact-status-antagonist-unusable-hint = Réaffichez-le ou laissez-le en maillage triangulaire, la lecture reprend
-contact-status-no-overlap = Les scans sont trop éloignés
+contact-status-no-overlap = Scans trop éloignés
 contact-status-no-overlap-hint = Rien sur l’une ou l’autre surface n’était à portée de la lecture. Vérifiez qu’ils sont en occlusion.
-contact-status-no-surface = L’un des deux scans n’a pas de surface à mesurer
-contact-status-worker-failed = La mesure ne s’est pas terminée
+contact-status-no-surface = Un scan sans surface
+contact-status-worker-failed = La mesure a échoué
 contact-status-failed-hint = Relisez ; si cela échoue encore, la paire devra peut-être être réparée d’abord.
 contact-retry = Relire
 
@@ -1120,8 +1073,9 @@ align-input-nonfinite =
     Valeur numérique invalide : { $field } à la position { $index }.
 
 layer-units-unverified = Unités non confirmées
-layer-units-use-mm = Confirmer les millimètres (conserver l’échelle)
-layer-units-use-meters = Confirmer les mètres (échelle ×1000)
+layer-units-use-mm = Millimètres
+layer-units-use-meters = Mètres ×1000
+layer-units-likely = { $unit } — probable
 layer-units-confirmed = Unités du calque confirmées. Annuler restaure l’interprétation précédente.
 measure-units-unverified = Unités non confirmées : vérifiez le calque marqué avant d’utiliser les mesures.
 layer-units-source-scope = S’applique à toutes les parties de cette source dans cette scène. Les autres scènes conservent leurs propres choix d’unités.
@@ -1168,7 +1122,7 @@ mesh-export-unsupported-format = format d’export non pris en charge .{ $extens
 mesh-export-invalid-action = l’export de calque a reçu une action qui n’est pas un export
 mesh-export-layer-unavailable = le calque { $index } n’est plus disponible
 mesh-export-identity-changed = l’identité du calque a changé avant l’export
-export-units-unconfirmed = les unités d’un calque marqué ne sont pas confirmées, sa taille est donc inconnue. Confirmez les millimètres ou les mètres dans le menu de ce calque, puis enregistrez à nouveau
+export-units-unconfirmed = unités non confirmées — à définir dans le menu du calque
 dialog-filter-stl-mesh = Maillage STL
 dialog-filter-ply-mesh = Maillage PLY
 dialog-filter-obj-mesh = Maillage OBJ

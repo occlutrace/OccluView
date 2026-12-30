@@ -572,6 +572,17 @@ struct AvailableChoices<'a> {
     clippy::too_many_lines,
     reason = "one window is laid out and painted in reading order"
 )]
+/// The folded "what is new" row; returns whether the notes are showing.
+fn release_notes_open(ui: &mut egui::Ui, label: &str) -> bool {
+    let id = egui::Id::new("occluview-update-notes-open");
+    let mut open = ui.data(|data| data.get_temp::<bool>(id)).unwrap_or(false);
+    if theme::disclosure(ui, label, "", open).clicked() {
+        open = !open;
+        ui.data_mut(|data| data.insert_temp(id, open));
+    }
+    open
+}
+
 fn draw_available(
     ui: &mut egui::Ui,
     locale: &LocaleManager,
@@ -616,6 +627,7 @@ fn draw_available(
     );
     if let Some(notes) = update.notes.as_deref()
         && !notes.trim().is_empty()
+        && release_notes_open(ui, &locale.tr(message_id!("update-notes")))
     {
         egui::ScrollArea::vertical()
             .id_salt("update-release-notes")

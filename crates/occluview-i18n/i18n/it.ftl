@@ -22,6 +22,7 @@ update-current-version = Hai la { $version }.
 update-download = Scarica aggiornamento
 update-open-release = Apri la pagina di release
 update-later = Più tardi
+update-notes = Novità
 update-skip = Salta questa versione
 update-skip-tooltip = Non proporre più questa versione; verrà proposta la prossima
 update-downloading = Scaricamento di OccluView { $version }
@@ -230,55 +231,7 @@ mesh-export-failed-summary = Esportazione livello fallita: { $detail }
 ## Repair card and toasts.
 
 repair-title = Riparazione delle mesh
-repair-clean-headline = Niente da riparare — mesh pulita
-repair-line-welded = { $count ->
-    [one] Saldato { $grouped } vertice duplicato
-   *[other] Saldati { $grouped } vertici duplicati
-}
-repair-line-slivers = { $count ->
-    [one] Rimossa { $grouped } faccia degenere
-   *[other] Rimosse { $grouped } facce degeneri
-}
-repair-line-duplicate-faces = { $count ->
-    [one] Rimossa { $grouped } faccia duplicata
-   *[other] Rimosse { $grouped } facce duplicate
-}
-repair-line-nonmanifold = { $count ->
-    [one] Sistemato { $grouped } spigolo non-manifold
-   *[other] Sistemati { $grouped } spigoli non-manifold
-}
-repair-line-bowtie = { $count ->
-    [one] Diviso { $grouped } vertice bowtie
-   *[other] Divisi { $grouped } vertici bowtie
-}
-repair-line-reoriented = { $count ->
-    [one] Riorientato { $grouped } triangolo
-   *[other] Riorientati { $grouped } triangoli
-}
-repair-line-flipped = { $count ->
-    [one] Ribaltata { $grouped } parte rovesciata
-   *[other] Ribaltate { $grouped } parti rovesciate
-}
-repair-line-debris = { $count ->
-    [one] Rimosso { $grouped } detrito
-   *[other] Rimossi { $grouped } detriti
-}
-repair-line-pinholes = { $count ->
-    [one] Chiuso { $grouped } micro-foro
-   *[other] Chiusi { $grouped } micro-fori
-}
-repair-line-unused = { $count ->
-    [one] Rimosso { $grouped } vertice inutile
-   *[other] Rimossi { $grouped } vertici inutili
-}
-repair-open-rims = { $count ->
-    [one] { $grouped } bordo aperto (confine scansione)
-   *[other] { $grouped } bordi aperti (confine scansione)
-}
-repair-skipped-rims = { $count ->
-    [one] { $grouped } bordo non riempito (non semplice)
-   *[other] { $grouped } bordi non riempiti (non semplici)
-}
+repair-clean-headline = Mesh pulita
 repair-copy-title = Report riparazione — { $layer }
 repair-copy-before = Prima: { $vertices } vertici, { $triangles } triangoli
 repair-copy-after = Dopo: { $vertices } vertici, { $triangles } triangoli
@@ -346,7 +299,7 @@ repair-toast-clean-rims = Mesh già pulita: { $layer }, { $count ->
 }
 repair-toast-clean = Mesh già pulita: { $layer }
 repair-edit-busy = Editing del livello in corso
-repair-units-unconfirmed = Le unità di { $layer } non sono confermate, quindi la sua dimensione è sconosciuta. Conferma millimetri o metri nel menu di questo livello, poi ripara di nuovo
+repair-units-unconfirmed = Unità di { $layer } non confermate — impostarle nel suo menu
 repair-edit-failed-title = Modifica del livello fallita
 repair-edit-failed-summary = Modifica del livello fallita: { $detail }
 edit-locked-status = { $status } (non annullabile: snapshot troppo grande)
@@ -906,7 +859,7 @@ render-failed-status = Render fallito
 
 tint-choose = Scegli tinta
 tint-group-model = Modello
-tint-group-overlays = Sovrapposizioni contrastanti
+tint-group-overlays = Contrasto
 tint-color-stone-iv = Pietra IV
 tint-color-baked = Cotto
 tint-color-plaster = Intonaco
@@ -1031,17 +984,17 @@ contact-status-measuring = Misurazione…
 contact-status-measuring-hint = Le due superfici vengono lette una contro l’altra
 contact-status-remeasuring = Nuova misurazione…
 contact-status-remeasuring-hint = Una scansione si è spostata, quindi le distanze sono cambiate. La mappa viene riletta.
-contact-status-needs-second = Una lettura dei contatti richiede una seconda scansione visibile con cui misurare
+contact-status-needs-second = Serve una seconda scansione
 contact-status-needs-second-hint = Apri la scansione antagonista o mostrala di nuovo, poi avvia la lettura
 contact-probe-none = Nessun punto di scansione sotto il puntatore; passa su un punto di una delle scansioni e premi P
-contact-status-subject-unusable = La scansione di cui parla questa lettura non è misurabile al momento
+contact-status-subject-unusable = Scansione non misurabile
 contact-status-subject-unusable-hint = Mostrala di nuovo o lasciala come mesh triangolare: la lettura riprende
-contact-status-antagonist-unusable = La scansione con cui si misura non è misurabile al momento
+contact-status-antagonist-unusable = Antagonista non misurabile
 contact-status-antagonist-unusable-hint = Mostrala di nuovo o lasciala come mesh triangolare: la lettura riprende
-contact-status-no-overlap = Le scansioni sono troppo distanti
+contact-status-no-overlap = Scansioni troppo distanti
 contact-status-no-overlap-hint = Nulla su nessuna delle due superfici era a portata della lettura. Verifica che siano in occlusione.
-contact-status-no-surface = Una delle due scansioni non ha superficie da misurare
-contact-status-worker-failed = La misurazione non è stata completata
+contact-status-no-surface = Una scansione senza superficie
+contact-status-worker-failed = Misurazione non riuscita
 contact-status-failed-hint = Rileggi; se continua a fallire, la coppia potrebbe dover essere riparata prima.
 contact-retry = Leggi di nuovo
 
@@ -1120,8 +1073,9 @@ align-input-nonfinite =
     Valore numerico non valido: { $field } alla posizione { $index }.
 
 layer-units-unverified = Unità non confermate
-layer-units-use-mm = Conferma millimetri (mantieni scala)
-layer-units-use-meters = Conferma metri (scala ×1000)
+layer-units-use-mm = Millimetri
+layer-units-use-meters = Metri ×1000
+layer-units-likely = { $unit } — probabile
 layer-units-confirmed = Unità del livello confermate. Annulla ripristina l’interpretazione precedente.
 measure-units-unverified = Unità non confermate: controlla il livello contrassegnato prima di utilizzare le misure.
 layer-units-source-scope = Si applica a tutte le parti di questa sorgente nella scena attuale. Le altre scene mantengono le proprie scelte di unità.
@@ -1168,7 +1122,7 @@ mesh-export-unsupported-format = formato di esportazione non supportato .{ $exte
 mesh-export-invalid-action = l’esportazione del livello ha ricevuto un’azione non di esportazione
 mesh-export-layer-unavailable = il livello { $index } non è più disponibile
 mesh-export-identity-changed = l’identità del livello è cambiata prima dell’esportazione
-export-units-unconfirmed = le unità di un livello contrassegnato non sono confermate, quindi la sua dimensione è sconosciuta. Conferma millimetri o metri nel menu di quel livello, poi salva di nuovo
+export-units-unconfirmed = unità non confermate — impostarle nel menu del livello
 dialog-filter-stl-mesh = Mesh STL
 dialog-filter-ply-mesh = Mesh PLY
 dialog-filter-obj-mesh = Mesh OBJ

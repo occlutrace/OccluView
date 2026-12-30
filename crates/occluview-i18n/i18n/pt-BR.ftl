@@ -23,6 +23,7 @@ update-current-version = Você está na { $version }.
 update-download = Baixar atualização
 update-open-release = Abrir a página da versão
 update-later = Depois
+update-notes = Novidades
 update-skip = Pular esta versão
 update-skip-tooltip = Não oferecer mais esta versão; a próxima será oferecida
 update-downloading = Baixando o OccluView { $version }
@@ -231,55 +232,7 @@ mesh-export-failed-summary = Não deu para exportar a camada: { $detail }
 ## Repair card and toasts.
 
 repair-title = Reparo de malhas
-repair-clean-headline = Nada para reparar — malha limpa
-repair-line-welded = { $count ->
-    [one] Soldado { $grouped } vértice duplicado
-   *[other] Soldados { $grouped } vértices duplicados
-}
-repair-line-slivers = { $count ->
-    [one] Removida { $grouped } face degenerada
-   *[other] Removidas { $grouped } faces degeneradas
-}
-repair-line-duplicate-faces = { $count ->
-    [one] Removida { $grouped } face duplicada
-   *[other] Removidas { $grouped } faces duplicadas
-}
-repair-line-nonmanifold = { $count ->
-    [one] Corrigida { $grouped } aresta não-manifold
-   *[other] Corrigidas { $grouped } arestas não-manifold
-}
-repair-line-bowtie = { $count ->
-    [one] Dividido { $grouped } vértice bowtie
-   *[other] Divididos { $grouped } vértices bowtie
-}
-repair-line-reoriented = { $count ->
-    [one] Reorientado { $grouped } triângulo
-   *[other] Reorientados { $grouped } triângulos
-}
-repair-line-flipped = { $count ->
-    [one] Virada { $grouped } parte invertida
-   *[other] Viradas { $grouped } partes invertidas
-}
-repair-line-debris = { $count ->
-    [one] Removida { $grouped } parte residual
-   *[other] Removidas { $grouped } partes residuais
-}
-repair-line-pinholes = { $count ->
-    [one] Fechado { $grouped } furo
-   *[other] Fechados { $grouped } furos
-}
-repair-line-unused = { $count ->
-    [one] Removido { $grouped } vértice inútil
-   *[other] Removidos { $grouped } vértices inúteis
-}
-repair-open-rims = { $count ->
-    [one] { $grouped } borda aberta (limite do escaneamento)
-   *[other] { $grouped } bordas abertas (limite do escaneamento)
-}
-repair-skipped-rims = { $count ->
-    [one] { $grouped } borda sem preencher (não simples)
-   *[other] { $grouped } bordas sem preencher (não simples)
-}
+repair-clean-headline = Malha limpa
 repair-copy-title = Relatório de reparo — { $layer }
 repair-copy-before = Antes: { $vertices } vértices, { $triangles } triângulos
 repair-copy-after = Depois: { $vertices } vértices, { $triangles } triângulos
@@ -347,7 +300,7 @@ repair-toast-clean-rims = Malha limpa: { $layer }, { $count ->
 }
 repair-toast-clean = Malha limpa: { $layer }
 repair-edit-busy = Edição em curso
-repair-units-unconfirmed = As unidades de { $layer } não estão confirmadas, então o tamanho é desconhecido. Confirme milímetros ou metros no menu desta camada e repare novamente
+repair-units-unconfirmed = Unidades de { $layer } não confirmadas — defina no menu dela
 repair-edit-failed-title = Não deu para editar a camada
 repair-edit-failed-summary = Não deu para editar a camada: { $detail }
 edit-locked-status = { $status } (sem desfazer: snapshot grande demais)
@@ -907,7 +860,7 @@ render-failed-status = Falha no render
 
 tint-choose = Escolher matiz
 tint-group-model = Modelo
-tint-group-overlays = Sobreposições contrastantes
+tint-group-overlays = Contraste
 tint-color-stone-iv = Pedra IV
 tint-color-baked = Assado
 tint-color-plaster = Gesso
@@ -1032,17 +985,17 @@ contact-status-measuring = Medindo…
 contact-status-measuring-hint = As duas superfícies estão sendo lidas uma contra a outra
 contact-status-remeasuring = Medindo de novo…
 contact-status-remeasuring-hint = Um escaneamento se moveu, então as distâncias mudaram. O mapa está sendo lido novamente.
-contact-status-needs-second = Uma leitura de contatos precisa de um segundo escaneamento visível para medir
+contact-status-needs-second = Falta um segundo escaneamento
 contact-status-needs-second-hint = Abra o escaneamento antagonista ou mostre-o de novo e inicie a leitura
 contact-probe-none = Nenhum ponto de escaneamento sob o ponteiro; passe o ponteiro sobre um ponto de um dos escaneamentos e pressione P
-contact-status-subject-unusable = O escaneamento desta leitura não pode ser medido agora
+contact-status-subject-unusable = Escaneamento não mensurável
 contact-status-subject-unusable-hint = Mostre-o de novo ou deixe-o como malha de triângulos, e a leitura continua
-contact-status-antagonist-unusable = O escaneamento usado como referência não pode ser medido agora
+contact-status-antagonist-unusable = Antagonista não mensurável
 contact-status-antagonist-unusable-hint = Mostre-o de novo ou deixe-o como malha de triângulos, e a leitura continua
-contact-status-no-overlap = Os escaneamentos estão longe demais
+contact-status-no-overlap = Escaneamentos muito distantes
 contact-status-no-overlap-hint = Nada em nenhuma das superfícies ficou ao alcance da leitura. Verifique se estão em oclusão.
-contact-status-no-surface = Um dos escaneamentos não tem superfície para medir
-contact-status-worker-failed = A medição não foi concluída
+contact-status-no-surface = Um escaneamento sem superfície
+contact-status-worker-failed = A medição falhou
 contact-status-failed-hint = Leia novamente; se continuar falhando, o par talvez precise de reparo antes.
 contact-retry = Ler novamente
 
@@ -1121,8 +1074,9 @@ align-input-nonfinite =
     Valor numérico inválido: { $field } na posição { $index }.
 
 layer-units-unverified = Unidades não confirmadas
-layer-units-use-mm = Confirmar milímetros (manter escala)
-layer-units-use-meters = Confirmar metros (escala ×1000)
+layer-units-use-mm = Milímetros
+layer-units-use-meters = Metros ×1000
+layer-units-likely = { $unit } — provável
 layer-units-confirmed = Unidades da camada confirmadas. Desfazer restaura a interpretação anterior.
 measure-units-unverified = Unidades não confirmadas: confira a camada marcada antes de usar as medições.
 layer-units-source-scope = Aplica-se a todas as partes desta origem nesta cena. As outras cenas mantêm suas próprias decisões de unidades.
@@ -1169,7 +1123,7 @@ mesh-export-unsupported-format = formato de exportação não suportado .{ $exte
 mesh-export-invalid-action = a exportação de camada recebeu uma ação que não é de exportação
 mesh-export-layer-unavailable = a camada { $index } não está mais disponível
 mesh-export-identity-changed = a identidade da camada mudou antes da exportação
-export-units-unconfirmed = as unidades de uma camada marcada não estão confirmadas, então o tamanho dela é desconhecido. Confirme milímetros ou metros no menu dessa camada e salve novamente
+export-units-unconfirmed = unidades não confirmadas — defina no menu da camada
 dialog-filter-stl-mesh = Malha STL
 dialog-filter-ply-mesh = Malha PLY
 dialog-filter-obj-mesh = Malha OBJ
