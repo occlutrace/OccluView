@@ -16,6 +16,17 @@ pub fn scene_import_memory_budget_bytes() -> u64 {
     *BUDGET.get_or_init(|| budget_for(physical_memory_bytes()))
 }
 
+/// The smallest common memory size, in gigabytes, whose budget admits `estimated_bytes`, or
+/// `None` when no computer's budget does.
+#[must_use]
+pub fn memory_size_for(estimated_bytes: u64) -> Option<u32> {
+    // A computer reports a few percent less than the size it is sold as.
+    [4_u32, 8, 16, 32].into_iter().find(|&size| {
+        let reported = (u64::from(size) << 30) / 20 * 19;
+        estimated_bytes <= budget_for(Some(reported))
+    })
+}
+
 fn budget_for(physical_bytes: Option<u64>) -> u64 {
     physical_bytes.map_or(MIN_BUDGET_BYTES, |total| {
         (total / 2).clamp(MIN_BUDGET_BYTES, MAX_BUDGET_BYTES)

@@ -87,3 +87,14 @@ fn the_total_is_read_from_meminfo() {
     assert_eq!(meminfo_total_bytes(meminfo), Some(16_318_172 * 1024));
     assert_eq!(meminfo_total_bytes("MemFree: 100 kB\n"), None);
 }
+
+#[test]
+fn a_refusal_names_the_computer_that_would_open_the_scene() {
+    // Half of 95 % of the size sold, within 2 to 8 GiB: 1.9 (so 2), 3.8, 7.6 and 8 GiB.
+    assert_eq!(memory_size_for(2 << 30), Some(4));
+    assert_eq!(memory_size_for(3 << 30), Some(8));
+    // The estimate of a 2.6 GB scan.
+    assert_eq!(memory_size_for(7_930_000_000), Some(16));
+    assert_eq!(memory_size_for(8 << 30), Some(32));
+    assert_eq!(memory_size_for((8 << 30) + 1), None);
+}

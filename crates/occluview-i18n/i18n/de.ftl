@@ -170,6 +170,7 @@ load-add-failed-start = Hinzufügen fehlgeschlagen: Loader startet nicht
 load-loader-failed-summary = Szenen-Loader konnte nicht gestartet werden.
 load-file-too-large = Die Datei ist { $size } GiB groß — mehr als die { $limit } GiB, die das Programm am Stück liest
 load-memory-budget-exceeded = Die aktuelle Szene und diese Dateien benötigen etwa { $size } GiB; das Importlimit beträgt { $limit } GiB. Ebenen schließen oder weniger Dateien laden.
+load-memory-needs-larger-computer = Zum Öffnen werden etwa { $size } GiB Arbeitsspeicher benötigt; auf diesem Computer stehen dem Viewer { $limit } GiB zur Verfügung. Ein Computer mit mindestens { $memory } GB Arbeitsspeicher kann es öffnen. Oder Ebenen schließen und weniger Dateien laden.
 load-action-failed-open = Öffnen fehlgeschlagen: { $detail }
 load-action-failed-add = Hinzufügen fehlgeschlagen: { $detail }
 load-superseded-parked-open = Eine neuere Datei wartet: zuerst deren Abfrage beantworten

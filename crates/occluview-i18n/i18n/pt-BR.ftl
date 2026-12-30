@@ -171,6 +171,7 @@ load-add-failed-start = Falha ao adicionar: carregador não iniciou
 load-loader-failed-summary = Não deu para iniciar o carregador de cena.
 load-file-too-large = O arquivo tem { $size } GiB, acima dos { $limit } GiB lidos de uma vez
 load-memory-budget-exceeded = A cena atual e estes arquivos precisam de cerca de { $size } GiB; o limite de importação é { $limit } GiB. Feche camadas ou carregue menos arquivos.
+load-memory-needs-larger-computer = Abrir isto exige cerca de { $size } GiB de memória e neste computador o visualizador pode usar { $limit } GiB. Um computador com { $memory } GB de memória ou mais consegue abrir. Ou feche camadas e carregue menos arquivos.
 load-action-failed-open = Falha ao abrir: { $detail }
 load-action-failed-add = Falha ao adicionar: { $detail }
 load-superseded-parked-open = Há uma abertura mais recente aguardando: responda primeiro ao aviso dela

@@ -172,6 +172,7 @@ load-loader-failed-summary = The background scene loader could not be started.
 # File size limit; the message states both the file size and the limit.
 load-file-too-large = This file is { $size } GiB, which is above the { $limit } GiB the viewer reads in one piece
 load-memory-budget-exceeded = The current scene and these files need about { $size } GiB; the viewer's import limit is { $limit } GiB. Close layers or load fewer files.
+load-memory-needs-larger-computer = Opening this takes about { $size } GiB of memory and the viewer may use { $limit } GiB on this computer. A computer with { $memory } GB of memory or more can open it. Close layers or load fewer files to open it here.
 load-action-failed-open = Open failed: { $detail }
 load-action-failed-add = Add failed: { $detail }
 load-superseded-parked-open = A newer open is waiting: answer its prompt first

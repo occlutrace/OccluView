@@ -40,6 +40,10 @@ fn memory_budget_failure_uses_the_localized_scene_limit_summary() {
         "limit missing from {summary}"
     );
     assert!(
+        summary_without_directional_marks.contains("8 GB"),
+        "the computer that opens it is missing from {summary}"
+    );
+    assert!(
         summary.contains("Close layers"),
         "recovery advice missing from {summary}"
     );
