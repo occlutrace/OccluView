@@ -80,7 +80,7 @@ fn fit_name(painter: &egui::Painter, name: &str, font: &egui::FontId, width: f32
     }
     // The end of a scan name usually tells two files apart, so it keeps the larger share.
     for kept in (2..chars.len()).rev() {
-        let head = kept / 3;
+        let head = kept / 4;
         let text: String = chars[..head]
             .iter()
             .chain(std::iter::once(&'…'))

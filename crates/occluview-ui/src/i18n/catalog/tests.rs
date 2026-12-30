@@ -76,7 +76,7 @@ fn split_pseudo_prefix(line: &str, in_placeable: usize) -> (&str, &str) {
         let key_len = line.len() - trimmed.len() + end + 1;
         return line.split_at(key_len);
     }
-    ("", line)
+    line.split_at(line.len() - trimmed.len())
 }
 
 fn flush_pseudo_value(out: &mut String, chunk: &mut String) {

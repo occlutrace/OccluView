@@ -144,7 +144,7 @@ fn italian_bridge_gap_error_uses_preserved() {
         .expect("it catalog builds")
         .text("bridge-err-gap")
         .expect("message is present");
-    assert!(text.contains("gap non conservato"), "{text}");
+    assert!(text.contains("Gap non conservato"), "{text}");
     assert!(!text.contains("gap non tenuto"), "{text}");
 }
 
