@@ -166,7 +166,7 @@ fn a_tiny_non_planar_rim_is_still_refused() {
 }
 
 #[test]
-fn audit_mesh_edit_068_1_rejected_rim_does_not_shift_the_projection_plane() {
+fn rejected_rim_does_not_shift_the_projection_plane() {
     // The rejected first rim lies off the plane of the valid rim. Best-effort capping
     // must skip it without moving the plane used to project the valid rim.
     let vertices = [
@@ -198,7 +198,7 @@ fn audit_mesh_edit_068_1_rejected_rim_does_not_shift_the_projection_plane() {
 }
 
 #[test]
-fn audit_mesh_edit_068_2_distant_loop_does_not_widen_coplanarity_tolerance() {
+fn distant_loop_does_not_widen_coplanarity_tolerance() {
     let size = 1.0e-5_f32;
     let vertices = [
         [0.0, 0.0, 0.0],

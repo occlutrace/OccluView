@@ -240,7 +240,7 @@ fn a_measured_vertex_without_a_signed_value_is_unusable() {
 }
 
 #[test]
-fn audit_align_001_1_a_signed_value_without_validity_is_unusable() {
+fn a_signed_value_without_validity_is_unusable() {
     let map = DeviationMap {
         signed_mm: vec![0.05, 0.05],
         validity: vec![Validity::Measured],

@@ -189,7 +189,7 @@ fn unknown_input_is_rejected() {
 }
 
 #[test]
-fn audit_thumbnail_109_1_obj_point_and_line_records_are_detected() {
+fn obj_point_and_line_records_are_detected() {
     for record in ["p 0 0 0\n", "l 1 2\n"] {
         let mut obj = String::from(record);
         obj.push_str("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");

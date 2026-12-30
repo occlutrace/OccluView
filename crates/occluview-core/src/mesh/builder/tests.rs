@@ -290,7 +290,7 @@ fn point_cloud_builder_keeps_the_stated_unit() {
 }
 
 #[test]
-fn audit_core_050_2_preview_builder_keeps_stated_unit() {
+fn preview_builder_keeps_stated_unit() {
     let mut builder = MeshBuilder::new().with_millimeters_per_unit(1000.0);
     for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
         builder.push_vertex(Vertex::at(position));

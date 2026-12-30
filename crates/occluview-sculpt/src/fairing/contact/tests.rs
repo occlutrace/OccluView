@@ -80,7 +80,7 @@ fn block_normal_drops_non_finite_and_zero_directions() {
 }
 
 #[test]
-fn audit_sculpt_087_1_block_normal_accepts_finite_scaled_directions() {
+fn block_normal_accepts_finite_scaled_directions() {
     let mut tiny = FairingContact::free(DVec3::ZERO);
     tiny.block_normal(DVec3::X * 1.0e-7);
     assert_eq!(tiny.normal_count, 1);

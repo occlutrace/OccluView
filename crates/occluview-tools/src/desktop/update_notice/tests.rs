@@ -247,7 +247,7 @@ fn progress_fraction_is_half_for_equal_parts() {
     clippy::float_cmp,
     reason = "Half of a total is the exact binary fraction 0.5."
 )]
-fn audit_tools_124_1_progress_fraction_large_total_is_half() {
+fn progress_fraction_large_total_is_half() {
     let total = 4_000_000_000_000_000_000_u64;
     let half = 2_000_000_000_000_000_000_u64;
     assert_eq!(progress_fraction(half, Some(total)), 0.5);

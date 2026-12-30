@@ -303,7 +303,7 @@ fn zero_view_orbit_and_trackball_motion_leave_the_camera_unchanged() {
 }
 
 #[test]
-fn audit_core_049_1_orbit_by_after_crossing_vertical_keeps_the_view_upright() {
+fn orbit_by_after_crossing_vertical_keeps_the_view_upright() {
     let mut camera = Camera {
         distance: 100.0,
         yaw: 0.0,

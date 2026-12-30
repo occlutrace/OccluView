@@ -108,7 +108,7 @@ fn information_modal_shrinks_to_the_current_content_rect_after_resize() -> Resul
 }
 
 #[test]
-fn audit_ui_136_1_height_only_shrink_keeps_the_modal_inside_the_bounds() -> Result<(), String> {
+fn height_only_shrink_keeps_the_modal_inside_the_bounds() -> Result<(), String> {
     let ctx = egui::Context::default();
     let wide_screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0));
     let short_screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 240.0));

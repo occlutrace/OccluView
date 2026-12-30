@@ -155,7 +155,7 @@ fn coverage_shares_are_capped_even_when_probe_area_overestimates() {
 }
 
 #[test]
-fn audit_align_004_2_combine_readings_marks_empty_support_missing() {
+fn combine_readings_marks_empty_support_missing() {
     let flat = sheet(10.0, |_, _| 0.0);
     let away = Rigid::new(glam::DQuat::IDENTITY, DVec3::new(0.0, 0.0, 0.8));
     let forward = read_pose(&probes(&flat), &|_| true, &flat, away, SAME);

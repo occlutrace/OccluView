@@ -406,7 +406,7 @@ fn invalid_points_or_cameras_cannot_corrupt_the_ruler() {
 }
 
 #[test]
-fn audit_tools_118_1_zoom_clamps_the_returned_half_extent_to_the_map_minimum() {
+fn zoom_clamps_the_returned_half_extent_to_the_map_minimum() {
     let c = cam(Vec3::new(1.0, 0.3, -0.2), 0.1);
     let rect = image_rect();
     let map0 = SlicePlaneMap::new(c, rect);

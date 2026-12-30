@@ -47,7 +47,7 @@ fn basis_from_normal_returns_a_nan_basis_for_a_zero_normal() {
 }
 
 #[test]
-fn audit_mesh_edit_075_1_basis_from_normal_handles_a_scaled_x_normal() {
+fn basis_from_normal_handles_a_scaled_x_normal() {
     let normal = Vec3::new(0.5, 0.0, 0.0);
     let (u, v) = basis_from_normal(normal);
     assert!(

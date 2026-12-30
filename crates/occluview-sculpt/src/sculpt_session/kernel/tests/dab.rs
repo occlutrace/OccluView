@@ -343,7 +343,7 @@ fn preserve_skirt_knife_keeps_incremental_normals_current_through_history() {
 }
 
 #[test]
-fn audit_sculpt_090_1_footprint_axis_falls_back_to_pointer_below_floor() {
+fn footprint_axis_falls_back_to_pointer_below_floor() {
     let mut session = SculptSession::new(
         vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
         vec![0, 1, 2],

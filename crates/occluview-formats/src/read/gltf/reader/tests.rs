@@ -27,7 +27,7 @@ fn a_missing_or_out_of_range_scene_is_refused() {
 }
 
 #[test]
-fn audit_formats_055_1_instanced_nodes_share_one_mesh() {
+fn instanced_nodes_share_one_mesh() {
     let doc: schema::Document = serde_json::from_value(serde_json::json!({
         "asset": { "version": "2.0" },
         "scenes": [{ "nodes": [0, 1, 2, 3, 4] }],

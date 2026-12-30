@@ -124,8 +124,7 @@ impl MarkedRegion {
         if !(margin.is_finite() && margin > 0.0) {
             margin = f32::INFINITY;
         }
-        let (box_lo, box_hi) = (lo - margin, hi + margin);
-        let inside = |point: Vec3| point.cmpge(box_lo).all() && point.cmple(box_hi).all();
+        let inside = |p: Vec3| p.cmpge(lo - margin).all() && p.cmple(hi + margin).all();
 
         let (mut triangles, mut region_marked, mut at_edge) = (Vec::new(), Vec::new(), Vec::new());
         for (index, triangle) in corners.iter().enumerate() {

@@ -351,7 +351,7 @@ fn remote_untouched_component_may_cross_the_disc_plane_outside_its_radius() {
 }
 
 #[test]
-fn audit_mesh_edit_078_1_island_inside_cavity_keeps_material_volume() {
+fn island_inside_cavity_keeps_material_volume() {
     let mut mesh = empty_mesh();
     append_box(&mut mesh, [-2.0; 3], [2.0; 3]);
     let cavity = append_box(&mut mesh, [-1.5; 3], [1.5; 3]);

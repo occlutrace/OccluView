@@ -4,7 +4,7 @@ use crate::{
 };
 
 #[test]
-fn audit_mesh_edit_074_1_nested_loose_piece_goes_with_the_cap() {
+fn nested_loose_piece_goes_with_the_cap() {
     // A marked, flat 8-triangle frame A sits inside the hole. Its outer rim
     // comes first and its rim box encloses the unmarked 2-triangle flake B;
     // A itself is then assigned as debris of the outer hole rim.

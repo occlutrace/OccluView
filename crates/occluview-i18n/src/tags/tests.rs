@@ -141,7 +141,7 @@ fn canonicalize_rejects_shape_invalid_subtags() {
 }
 
 #[test]
-fn audit_i18n_066_1_duplicate_extension_singleton_rejected() {
+fn duplicate_extension_singleton_rejected() {
     // RFC 5646 section 2.2.6 rule 3: "en-a-bbb-a-ccc" is invalid because
     // the extension singleton 'a' appears twice.
     assert_eq!(canonicalize("en-a-bbb-a-ccc"), None);

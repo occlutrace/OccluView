@@ -33,7 +33,7 @@ fn bowtie_vertex_is_split_into_separable_fans() {
 }
 
 #[test]
-fn audit_mesh_edit_076_1_split_edges_keeps_two_largest_on_original_edge() {
+fn split_edges_keeps_two_largest_on_original_edge() {
     // Edge (0,1) has three faces with areas 0.5 (tri 0), 0.3 (tri 1), 0.2 (tri 2).
     // Edge (1,2) has three faces with areas 1.5 (tri 3), 1.0 (tri 4), 0.5 (tri 0).
     // The doc keeps the two largest on the original edge of each split, so the
@@ -56,7 +56,7 @@ fn audit_mesh_edit_076_1_split_edges_keeps_two_largest_on_original_edge() {
             1, 2, 6, // area 1.0 on edge (1,2)
         ],
     );
-    let mut report = crate::repair::RepairReport::default();
+    let mut report = RepairReport::default();
     split_edges(&mut nonmanifold, &mut report).expect("split non-manifold edges");
     assert_eq!(report.split_nonmanifold_edges, 2);
 

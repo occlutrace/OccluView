@@ -13,7 +13,7 @@ fn preview_open_quotes_an_unpaired_surrogate_path_without_replacing_units() {
 }
 
 #[test]
-fn audit_shell_100_1_quoted_path_parameter_escapes_trailing_backslash() {
+fn quoted_path_parameter_escapes_trailing_backslash() {
     // CommandLineToArgvW and the MSVC runtime treat the backslash before a
     // closing quote as an escape, so a trailing path backslash must be doubled.
     let params = quoted_path_parameter(&PathBuf::from(r"C:\Meshes\"));

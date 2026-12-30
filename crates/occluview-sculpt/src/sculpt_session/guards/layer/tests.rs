@@ -15,7 +15,7 @@ fn taper_caps_snapshot_neighbors_one_step_above_the_seed() {
 }
 
 #[test]
-fn audit_sculpt_089_2_smooth_keeps_min_session_area_ratio() {
+fn smooth_keeps_min_session_area_ratio() {
     let mut session = SculptSession::new(
         vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
         vec![0, 1, 2],

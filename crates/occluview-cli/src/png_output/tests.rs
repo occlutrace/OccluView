@@ -218,7 +218,7 @@ fn implicit_thumbnail_naming_keeps_a_non_utf8_stem_when_stepping_aside() {
 
 // A 250-byte scan name is legal (NAME_MAX is 255); the implicit sibling name must also fit.
 #[test]
-fn audit_cli_046_1_implicit_thumbnail_name_fits_the_component_limit() {
+fn implicit_thumbnail_name_fits_the_component_limit() {
     let directory = tempfile::tempdir().expect("temp directory");
     let stem = "a".repeat(246);
     let input = directory.path().join(format!("{stem}.stl"));

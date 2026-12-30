@@ -146,7 +146,7 @@ fn hierarchical_membrane_is_deterministic() {
 }
 
 #[test]
-fn audit_mesh_edit_072_3_large_concave_rim_cover_area_matches_rim() {
+fn large_concave_rim_cover_area_matches_rim() {
     let n = 513_usize;
     let points: Vec<Vec3> = (0..n)
         .map(|k| {

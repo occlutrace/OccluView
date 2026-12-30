@@ -14,7 +14,7 @@ fn files_are_batched_by_byte_budget_and_parallelism() {
 }
 
 #[test]
-fn audit_formats_054_1_batch_budget_error_names_overflowing_file() {
+fn batch_budget_error_names_overflowing_file() {
     let directory = tempfile::tempdir().expect("tempdir");
     let good = directory.path().join("good.stl");
     let bad = directory.path().join("bad.ply");

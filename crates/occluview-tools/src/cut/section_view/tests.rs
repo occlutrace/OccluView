@@ -142,7 +142,7 @@ fn slice_storage_requires_a_live_mesh_frame() {
 }
 
 #[test]
-fn audit_tools_120_1_slice_zoom_anchors_cursor_at_clamped_min_extent() {
+fn slice_zoom_anchors_cursor_at_clamped_min_extent() {
     use crate::cut::cut_ruler::{SlicePlaneMap, section_image_rect_for};
 
     let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 820.0));
@@ -173,7 +173,7 @@ fn audit_tools_120_1_slice_zoom_anchors_cursor_at_clamped_min_extent() {
 }
 
 #[test]
-fn audit_tools_120_3_section_frame_rejects_non_positive_radius() {
+fn section_frame_rejects_non_positive_radius() {
     let valid = DiscPose {
         center: Vec3::ZERO,
         plane_normal: Vec3::Z,

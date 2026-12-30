@@ -397,7 +397,7 @@ fn a_model_in_meters_gets_the_normals_of_the_same_model_in_millimeters() {
 }
 
 #[test]
-fn audit_core_051_1_large_triangle_smooth_normal_stays_unit() {
+fn large_triangle_smooth_normal_stays_unit() {
     let side = 1.0e10_f32;
     let mut vertices = vec![
         Vertex::at(Vec3::ZERO),
@@ -418,7 +418,7 @@ fn audit_core_051_1_large_triangle_smooth_normal_stays_unit() {
 }
 
 #[test]
-fn audit_core_051_3_tiny_triangle_smooth_normal_keeps_direction() {
+fn tiny_triangle_smooth_normal_keeps_direction() {
     let side = 1.0e-10_f32;
     let mut vertices = vec![
         Vertex::at(Vec3::ZERO),

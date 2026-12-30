@@ -180,15 +180,19 @@ fn a_boundary_deposit_splits_between_the_joining_bins() {
 }
 
 #[test]
-fn audit_align_004_1_pair_angles_stay_rotation_invariant_when_normals_tie() {
+fn pair_angles_stay_rotation_invariant_when_normals_tie() {
     let p = DVec3::ZERO;
     let q = DVec3::X;
     let turn = DQuat::from_rotation_z(std::f64::consts::PI);
     let inv_sqrt2 = 1.0 / 2.0_f64.sqrt();
     let first = DVec3::new(1., 0., 1.).normalize();
     let second = DVec3::new(1., 1., 0.).normalize();
-    let tied = [5.0 / 8.0, (1.0 - inv_sqrt2) / 2.0, (1.0 + inv_sqrt2) / 2.0];
-    let same = [0.5, 0.5, (1.0 + inv_sqrt2) / 2.0];
+    let tied = [
+        5.0 / 8.0,
+        f64::midpoint(1.0, -inv_sqrt2),
+        f64::midpoint(1.0, inv_sqrt2),
+    ];
+    let same = [0.5, 0.5, f64::midpoint(1.0, inv_sqrt2)];
     let cases = [
         (
             pair_angles(p, first, q, second).unwrap(),

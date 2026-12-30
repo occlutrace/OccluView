@@ -113,7 +113,7 @@ fn restore_topo_refuses_a_stale_position_only_stroke() {
 }
 
 #[test]
-fn audit_sculpt_089_1_empty_journal_base_mismatch_is_refused() {
+fn empty_journal_base_mismatch_is_refused() {
     let mut donor = SculptSession::new(
         vec![5.0, 0.0, 0.0, 6.0, 0.0, 0.0, 5.0, 1.0, 0.0, 6.0, 1.0, 0.0],
         vec![0, 1, 2, 1, 3, 2],

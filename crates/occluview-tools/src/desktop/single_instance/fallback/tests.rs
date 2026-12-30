@@ -410,7 +410,7 @@ fn failed_publish_removes_the_partial_queue_file() -> Result<()> {
 
 #[cfg(unix)]
 #[test]
-fn audit_tools_122_1_unlink_failure_does_not_redeliver_request() -> Result<()> {
+fn unlink_failure_does_not_redeliver_request() -> Result<()> {
     let dir = std::env::temp_dir().join(format!(
         "occluview-audit-122-{}-{}",
         std::process::id(),

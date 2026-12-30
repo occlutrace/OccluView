@@ -437,7 +437,7 @@ fn a_thin_triangle_answers_the_same_for_every_vertex_order() {
 }
 
 #[test]
-fn audit_geometry_063_1_far_point_reaches_the_closest_edge() {
+fn far_point_reaches_the_closest_edge() {
     let a = DVec3::ZERO;
     let b = DVec3::X;
     let c = DVec3::Y;
@@ -455,7 +455,7 @@ fn audit_geometry_063_1_far_point_reaches_the_closest_edge() {
 }
 
 #[test]
-fn audit_geometry_063_2_barycentric_weights_ignore_a_large_plane_offset() {
+fn barycentric_weights_ignore_a_large_plane_offset() {
     let side = 1.0e-160_f64;
     let triangle = [
         DVec3::ZERO,

@@ -493,7 +493,7 @@ fn non_finite_tilt_radius_preserves_the_pose() {
 }
 
 #[test]
-fn audit_tools_117_1_tilt_returning_pointer_to_start_restores_normal() {
+fn tilt_returning_pointer_to_start_restores_normal() {
     let center = pos2(200.0, 200.0);
     let mut pose = pose();
     let normal0 = pose.plane_normal;
@@ -518,7 +518,7 @@ fn audit_tools_117_1_tilt_returning_pointer_to_start_restores_normal() {
 }
 
 #[test]
-fn audit_tools_117_2_non_finite_wheel_notches_preserve_an_explicit_radius() {
+fn non_finite_wheel_notches_preserve_an_explicit_radius() {
     let radius = 0.75_f32;
     for notches in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
         let kept = scale_radius(radius, notches);

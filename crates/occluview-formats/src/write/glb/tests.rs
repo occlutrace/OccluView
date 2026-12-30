@@ -154,7 +154,7 @@ fn embedded_png_and_complete_glb_are_byte_deterministic() {
 }
 
 #[test]
-fn audit_formats_061_1_glb_normal_accessor_holds_unit_length_normals() {
+fn glb_normal_accessor_holds_unit_length_normals() {
     let mut mesh = Mesh::new_preserving_sculpt_normals(
         Some("scaled normals".to_string()),
         vec![
@@ -185,7 +185,9 @@ fn audit_formats_061_1_glb_normal_accessor_holds_unit_length_normals() {
     let normals: Vec<[f32; 3]> = bytes
         .as_chunks::<4>()
         .0
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|components| {
             [
                 f32::from_le_bytes(components[0]),

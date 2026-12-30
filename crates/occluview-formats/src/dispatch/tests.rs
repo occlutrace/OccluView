@@ -40,7 +40,7 @@ fn one_triangle_glb() -> Vec<u8> {
 }
 
 #[test]
-fn audit_formats_054_2_bom_prefixed_glb_dispatches_like_probe() {
+fn bom_prefixed_glb_dispatches_like_probe() {
     let mut bytes = vec![0xEF, 0xBB, 0xBF];
     bytes.extend_from_slice(&one_triangle_glb());
     assert_eq!(

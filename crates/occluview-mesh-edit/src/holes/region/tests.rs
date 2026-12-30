@@ -2,7 +2,7 @@ use super::{EDGE_RINGS, MARK_REACH_MEAN_EDGES, MarkedRegion};
 use crate::{EditVertex, FaceSelection, MeshEditBuffers, MeshTopology};
 
 #[test]
-fn audit_mesh_edit_074_2_nan_corner_does_not_poison_region_box() {
+fn nan_corner_does_not_poison_region_box() {
     let mesh = MeshEditBuffers {
         vertices: vec![
             EditVertex::at([0.0, 0.0, 0.0]),

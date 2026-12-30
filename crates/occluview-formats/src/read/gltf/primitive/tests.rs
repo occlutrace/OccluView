@@ -207,7 +207,7 @@ fn a_transformed_non_finite_position_is_refused() {
 }
 
 #[test]
-fn audit_formats_055_2_transformed_overflow_reports_byte_offset() {
+fn transformed_overflow_reports_byte_offset() {
     let doc: schema::Document = serde_json::from_value(serde_json::json!({
         "buffers": [{ "byteLength": 36 }],
         "bufferViews": [{ "buffer": 0, "byteLength": 36 }],

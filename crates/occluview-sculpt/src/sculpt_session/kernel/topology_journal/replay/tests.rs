@@ -186,7 +186,7 @@ fn appended_vertex_replay_keeps_display_normals_aligned() {
 }
 
 #[test]
-fn audit_sculpt_095_1_undo_refuses_base_groups_below_initial_group_count() {
+fn undo_refuses_base_groups_below_initial_group_count() {
     let mut session = SculptSession::new(
         vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 2.0, 0.0, 3.0, 3.0, 1.0],
         vec![0, 1, 1],
@@ -234,7 +234,7 @@ fn audit_sculpt_095_1_undo_refuses_base_groups_below_initial_group_count() {
 }
 
 #[test]
-fn audit_sculpt_095_2_redo_refuses_collapse_removed_corners_before_their_vertex() {
+fn redo_refuses_collapse_removed_corners_before_their_vertex() {
     let mut session = SculptSession::new(
         vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
         vec![0, 1, 2, 0, 1, 2],
@@ -286,7 +286,7 @@ fn audit_sculpt_095_2_redo_refuses_collapse_removed_corners_before_their_vertex(
 }
 
 #[test]
-fn audit_sculpt_095_3_undo_refuses_added_tri_corners_before_their_vertex() {
+fn undo_refuses_added_tri_corners_before_their_vertex() {
     let mut session = SculptSession::new(
         vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
         vec![0, 1, 2, 0, 2, 1],

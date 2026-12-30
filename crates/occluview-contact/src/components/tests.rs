@@ -94,7 +94,7 @@ fn a_nonfinite_point_keeps_every_point_separate() {
 }
 
 #[test]
-fn audit_contact_047_1_exact_radius_points_are_connected() {
+fn exact_radius_points_are_connected() {
     let offset = DVec3::splat(1.0);
     let radius = offset.length();
     assert_eq!(

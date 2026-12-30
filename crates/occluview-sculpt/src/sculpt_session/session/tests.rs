@@ -84,7 +84,7 @@ fn set_dab_axis_rejects_axes_whose_length_overflows() {
 }
 
 #[test]
-fn audit_sculpt_097_1_sliver_display_normal_falls_back_to_brush_normal() {
+fn sliver_display_normal_falls_back_to_brush_normal() {
     let session = SculptSession::new(
         vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0e-7, 0.0],
         vec![0, 1, 2],
@@ -100,7 +100,7 @@ fn audit_sculpt_097_1_sliver_display_normal_falls_back_to_brush_normal() {
 }
 
 #[test]
-fn audit_sculpt_097_1_stale_display_normal_is_cleared() {
+fn stale_display_normal_is_cleared() {
     let mut session = SculptSession::new(
         vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
         vec![0, 1, 2],
@@ -121,7 +121,7 @@ fn audit_sculpt_097_1_stale_display_normal_is_cleared() {
 }
 
 #[test]
-fn audit_sculpt_097_2_rejected_prime_leaves_wall_reading_unknown() {
+fn rejected_prime_leaves_wall_reading_unknown() {
     let mut session = SculptSession::new(
         vec![
             -0.1, -0.1, 0.0, 0.1, -0.1, 0.0, 0.0, 0.1, 0.0, -5.0, -5.0, -1.2, 5.0, -5.0, -1.2, 5.0,

@@ -299,7 +299,7 @@ fn fast_binary_stl_accepts_a_header_starting_with_bom_bytes() {
 }
 
 #[test]
-fn audit_thumbnail_105_1_binary_stl_bom_header_overstated_count_still_reads() {
+fn binary_stl_bom_header_overstated_count_still_reads() {
     let mut bytes = vec![0u8; STL_FIRST_TRIANGLE_OFFSET];
     bytes[..3].copy_from_slice(&[0xEF, 0xBB, 0xBF]);
     bytes[STL_HEADER_SIZE..STL_FIRST_TRIANGLE_OFFSET].copy_from_slice(&2u32.to_le_bytes());

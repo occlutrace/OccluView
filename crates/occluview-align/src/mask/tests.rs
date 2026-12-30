@@ -337,7 +337,7 @@ fn inverting_treats_every_nonzero_byte_as_excluded() {
 }
 
 #[test]
-fn audit_align_002_1_vertex_exactly_on_the_brush_radius_is_included() {
+fn vertex_exactly_on_the_brush_radius_is_included() {
     // 3^2 + 4^2 + 12^2 = 169 = 13^2: this vertex sits exactly on the 13 mm sphere.
     let positions = [3.0_f32, 4.0, 12.0];
     let mut mask = [INCLUDED];

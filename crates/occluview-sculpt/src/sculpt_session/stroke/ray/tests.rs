@@ -345,7 +345,7 @@ fn a_hit_beyond_the_f64_range_is_not_reported() {
 }
 
 #[test]
-fn audit_sculpt_098_1_ray_with_tiny_transverse_component_hits_surface() {
+fn ray_with_tiny_transverse_component_hits_surface() {
     let mut session = SculptSession::new(
         vec![
             0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 0.0, 4.0, 0.0, 0.0, 2.0, 2.0,

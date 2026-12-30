@@ -39,7 +39,7 @@ fn every_core_bridge_split_error_variant_renders_an_operator_message() {
 
 #[cfg(feature = "robust-csg")]
 #[test]
-fn audit_mesh_edit_070_2_reflected_robust_split_keeps_local_winding() {
+fn reflected_robust_split_keeps_local_winding() {
     let vertices = [
         [-1.0_f32, -1.0, -1.0],
         [1.0, -1.0, -1.0],

@@ -54,7 +54,7 @@ fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
 }
 
 #[test]
-fn audit_mesh_edit_072_2_zero_length_edge_on_another_edge_is_not_simple() {
+fn zero_length_edge_on_another_edge_is_not_simple() {
     let points = [
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(0.0, 0.0, 0.0),

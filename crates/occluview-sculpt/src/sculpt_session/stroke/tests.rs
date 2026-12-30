@@ -478,7 +478,7 @@ fn knife_hold_step_uses_the_set_bearing() {
 }
 
 #[test]
-fn audit_sculpt_098_2_rejected_brush_arguments_report_not_applied() {
+fn rejected_brush_arguments_report_not_applied() {
     let cases: [(f64, f64); 8] = [
         (0.0, 0.5),
         (-1.0, 0.5),

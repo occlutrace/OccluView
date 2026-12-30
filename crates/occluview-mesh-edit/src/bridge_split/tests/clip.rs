@@ -364,7 +364,7 @@ fn tiny_cube_clips_to_the_requested_kerf_boundaries() {
 }
 
 #[test]
-fn audit_mesh_edit_067_1_coplanar_face_on_removed_side_is_dropped() {
+fn coplanar_face_on_removed_side_is_dropped() {
     let scale = 0.025_f32;
     let mut mesh = closed_voxel_union([(-2, 0, 0), (-1, 0, 0), (0, 0, 0), (0, 1, 0), (1, 1, 0)]);
     for vertex in &mut mesh.vertices {

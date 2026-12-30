@@ -343,7 +343,7 @@ fn decoded_journal_refuses_out_of_range_corners_and_slots() {
 }
 
 #[test]
-fn audit_sculpt_094_1_decoded_header_refuses_live_tris_past_face_slots() {
+fn decoded_header_refuses_live_tris_past_face_slots() {
     let mut journal = TopoJournal {
         base_verts: 3,
         base_tris: 1,
@@ -368,7 +368,7 @@ fn audit_sculpt_094_1_decoded_header_refuses_live_tris_past_face_slots() {
 }
 
 #[test]
-fn audit_sculpt_094_2_decoded_header_refuses_base_live_mismatch() {
+fn decoded_header_refuses_base_live_mismatch() {
     let mut journal = TopoJournal {
         base_verts: 3,
         base_tris: 1,
@@ -393,7 +393,7 @@ fn audit_sculpt_094_2_decoded_header_refuses_base_live_mismatch() {
 }
 
 #[test]
-fn audit_sculpt_094_3_decoded_collapse_refuses_conflicting_single_slot_corners() {
+fn decoded_collapse_refuses_conflicting_single_slot_corners() {
     let mut journal = TopoJournal {
         base_verts: 3,
         base_tris: 1,

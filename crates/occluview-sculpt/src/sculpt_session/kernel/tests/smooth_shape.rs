@@ -1,4 +1,4 @@
-//! Smooth tests on ridges, grooves, bumps and sheared patches: broad shape stays, narrow relief goes.
+//! Smooth on ridges, grooves, bumps and sheared patches: broad shape stays, narrow relief goes.
 
 use super::fixtures::*;
 use super::smooth_relax::smooth_dab_at;

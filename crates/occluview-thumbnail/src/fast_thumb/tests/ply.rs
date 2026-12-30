@@ -360,7 +360,7 @@ property uchar red\nproperty uchar blue\nend_header\n"
 }
 
 #[test]
-fn audit_thumbnail_105_4_ply_fast_path_keeps_authored_vertex_normals() {
+fn ply_fast_path_keeps_authored_vertex_normals() {
     let bytes = br"ply
 format ascii 1.0
 element vertex 1
@@ -388,7 +388,7 @@ end_header
 }
 
 #[test]
-fn audit_thumbnail_105_5_ply_fast_path_keeps_vertex_alpha() {
+fn ply_fast_path_keeps_vertex_alpha() {
     let bytes = br"ply
 format ascii 1.0
 element vertex 1

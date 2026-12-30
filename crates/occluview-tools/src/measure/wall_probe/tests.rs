@@ -315,7 +315,7 @@ fn a_thin_facet_is_probed_across_its_wall() {
 }
 
 #[test]
-fn audit_tools_128_1_inverted_stored_normals_fall_back_to_the_face() {
+fn inverted_stored_normals_fall_back_to_the_face() {
     let source = shell_scene();
     let original = &source.meshes()[0].mesh;
     let vertices = original

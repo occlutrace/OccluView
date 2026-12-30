@@ -109,7 +109,7 @@ fn obj_fast_path_declines_when_declared_faces_are_all_degenerate() {
 }
 
 #[test]
-fn audit_thumbnail_105_2_obj_concave_quad_keeps_its_polygon_area() {
+fn obj_concave_quad_keeps_its_polygon_area() {
     let bytes = b"v 4 0 0\nv 1 0.5 0\nv 0 4 0\nv 0 0 0\nf 1 2 3 4\n";
     let mesh = fast_obj_thumbnail_mesh(bytes).expect("concave OBJ face");
     let vertices = mesh.vertices();

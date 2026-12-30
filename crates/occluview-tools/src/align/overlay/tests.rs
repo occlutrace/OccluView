@@ -191,7 +191,7 @@ fn a_legend_with_fewer_than_two_steps_stays_on_the_scale() {
 }
 
 #[test]
-fn audit_tools_111_1_legend_colors_apply_the_ramp_limit_rules() {
+fn legend_colors_apply_the_ramp_limit_rules() {
     let base = ramp(RampMode::Magnitude, 0.10);
     let with_nan_minimum = RampSettings {
         min_mm: f64::NAN,

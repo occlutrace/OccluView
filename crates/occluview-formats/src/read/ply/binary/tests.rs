@@ -272,7 +272,7 @@ fn binary_double_coordinate_beyond_f32_range_is_refused() {
 }
 
 #[test]
-fn audit_formats_058_1_double_list_index_is_exact_in_binary() {
+fn double_list_index_is_exact_in_binary() {
     let bytes = 16_777_217.0_f64.to_le_bytes();
     let mut cursor = Cursor::new(&bytes, Endian::Little);
     let index = read_u32_field(&mut cursor, ScalarType::Double).expect("an integral double index");
@@ -280,7 +280,7 @@ fn audit_formats_058_1_double_list_index_is_exact_in_binary() {
 }
 
 #[test]
-fn audit_formats_058_3_face_row_offset_points_at_row_start() {
+fn face_row_offset_points_at_row_start() {
     let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
                       element face 1\n\
                       property list uchar int vertex_indices\n\
@@ -293,8 +293,8 @@ fn audit_formats_058_3_face_row_offset_points_at_row_start() {
         bytes.extend_from_slice(&index.to_le_bytes());
     }
     let parsed = header::parse(&bytes).expect("header");
-    let mut builder = occluview_core::MeshBuilder::new();
-    let mut faces = super::super::Faces::new(&parsed.elements, "PLY (binary)", false, false);
+    let mut builder = MeshBuilder::new();
+    let mut faces = Faces::new(&parsed.elements, "PLY (binary)", false, false);
     let mut cursor = Cursor::new(parsed.data, Endian::Little);
     read_faces(&mut cursor, &parsed.elements[0], &mut builder, &mut faces).expect("face row");
     assert_eq!(

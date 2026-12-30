@@ -425,7 +425,7 @@ fn empty_activation_token_is_rejected() {
 }
 
 #[test]
-fn audit_tools_123_1_legacy_paths_keep_bytes() {
+fn legacy_paths_keep_bytes() {
     let trailing = parse_request(b"/tmp/scan.stl \n").expect("legacy request must parse");
     assert_eq!(
         trailing.paths,

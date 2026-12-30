@@ -416,7 +416,7 @@ fn ascii_fractional_float_face_indices_are_rejected() {
 }
 
 #[test]
-fn audit_formats_058_1_double_list_index_is_exact_in_ascii() {
+fn double_list_index_is_exact_in_ascii() {
     let mut tokens = ["16777217.0"].into_iter();
     let index = read_integral_token(&mut tokens, ScalarType::Double, 11, "list index")
         .expect("an integral double index");
@@ -424,7 +424,7 @@ fn audit_formats_058_1_double_list_index_is_exact_in_ascii() {
 }
 
 #[test]
-fn audit_formats_058_2_skipped_scalar_values_are_validated() {
+fn skipped_scalar_values_are_validated() {
     let unknown_element = "ply\nformat ascii 1.0\n\
         element vertex 1\nproperty float x\nproperty float y\nproperty float z\n\
         element edge 1\nproperty float weight\nend_header\n\

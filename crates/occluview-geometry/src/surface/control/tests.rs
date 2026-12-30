@@ -138,7 +138,7 @@ fn global_point_pair_limit_records_the_stop_after_a_local_allowance_is_spent() {
 }
 
 #[test]
-fn audit_geometry_063_3_nested_point_pair_allowance_clamps_to_every_enclosing_allowance() {
+fn nested_point_pair_allowance_clamps_to_every_enclosing_allowance() {
     let parent = GeometryControl::unlimited();
     let outer = parent.with_point_pair_allowance(10);
     let middle = outer.with_point_pair_allowance(10);

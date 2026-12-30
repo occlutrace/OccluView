@@ -1,7 +1,7 @@
 use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology, fill_holes};
 
 #[test]
-fn audit_mesh_edit_072_1_self_intersecting_planar_rim_is_refused() {
+fn self_intersecting_planar_rim_is_refused() {
     let n = 5_usize;
     let mut vertices: Vec<EditVertex> = (0..n)
         .map(|k| {

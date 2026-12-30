@@ -194,7 +194,7 @@ fn ascii_stl_solid_section_table_is_covered_by_the_estimate() {
 }
 
 #[test]
-fn audit_formats_059_1_facet_estimate_covers_solid_section_table() {
+fn facet_estimate_covers_solid_section_table() {
     const SECTIONS: usize = 1_000;
     let mut text = "solid\n".repeat(SECTIONS);
     text.push_str(SINGLE_FACET);
@@ -215,7 +215,7 @@ fn audit_formats_059_1_facet_estimate_covers_solid_section_table() {
 }
 
 #[test]
-fn audit_formats_059_4_solid_name_with_a_keyword_reads() {
+fn solid_name_with_a_keyword_reads() {
     for name in ["facet", "endsolid"] {
         let text = format!(
             "solid {name}\n  facet normal 0 0 1\n    outer loop\n\
