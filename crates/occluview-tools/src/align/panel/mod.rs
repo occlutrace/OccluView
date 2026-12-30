@@ -304,7 +304,14 @@ fn automatic_tab(
     };
     prompt(ui, view.tool, locale);
     action = action.or(points_row(ui, view.tool, enabled, locale));
-    action = action.or(fit_buttons(ui, view, next, enabled, locale));
+    action = action.or(fit_buttons(
+        ui,
+        view.tool,
+        next,
+        enabled,
+        view.worker.busy,
+        locale,
+    ));
     if view.fit == FitState::Unsure {
         unsure(ui, locale);
     }
@@ -538,15 +545,19 @@ fn pair_dots(ui: &mut egui::Ui, tool: &AlignTool, locale: &crate::i18n::LocaleMa
     }
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the pair, the next step and why a button is refused"
+)]
 fn fit_buttons(
     ui: &mut egui::Ui,
-    view: &AlignPanelView<'_>,
+    tool: &AlignTool,
     next: NextStep,
     enabled: bool,
+    busy: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
-    let tool = view.tool;
-    let refused = if view.worker.busy {
+    let refused = if busy {
         Some(locale.tr(crate::i18n::message_id!("align-fit-busy")))
     } else if !enabled {
         Some(locale.tr(crate::i18n::message_id!("align-status-worker-unavailable")))
