@@ -86,7 +86,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Drop the live viewport's prepared scene, selection overlay and sculpt cursor.
     /// Drop the selection overlay and brush cursor of the live pane; its layers stay.
     pub(in crate::app) fn clear_live_overlays(&self) {
         let Some(live_viewport) = self.render.live_viewport.as_ref() else {
@@ -97,6 +96,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Drop the live viewport's prepared scene, selection overlay and sculpt cursor.
     pub(in crate::app) fn clear_live_viewport(&self) {
         let Some(live_viewport) = self.render.live_viewport.as_ref() else {
             return;

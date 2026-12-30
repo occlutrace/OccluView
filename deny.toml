@@ -217,26 +217,6 @@ version = "=0.59.0"
 reason = "minisign's password prompt and rustix 0.38 retain windows-sys 0.59 beside current 0.61"
 
 [[bans.skip]]
-name = "windows-sys"
-version = "=0.60.2"
-reason = "arboard 3.6 retains windows-sys 0.60 beside current 0.61"
-
-[[bans.skip]]
-name = "windows-targets"
-version = "=0.52.6"
-reason = "windows-sys 0.52 and 0.59 require targets 0.52 beside arboard's 0.53"
-
-[[bans.skip]]
-name = "windows_x86_64_gnu"
-version = "=0.52.6"
-reason = "windows-targets 0.52 requires the 0.52 GNU import library beside 0.53"
-
-[[bans.skip]]
-name = "windows_x86_64_msvc"
-version = "=0.52.6"
-reason = "windows-targets 0.52 requires the 0.52 MSVC import library beside 0.53"
-
-[[bans.skip]]
 name = "zune-core"
 version = "=0.4.12"
 reason = "tiff 0.10 uses zune-core 0.4 beside the image crate's current 0.5 JPEG stack"
