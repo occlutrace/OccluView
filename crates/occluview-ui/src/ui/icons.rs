@@ -19,7 +19,7 @@ macro_rules! app_icons {
 
         /// Every icon, in declaration order.
         #[cfg(test)]
-        const ALL: [AppIcon; 63] = [$(AppIcon::$variant),*];
+        const ALL: [AppIcon; 66] = [$(AppIcon::$variant),*];
     };
 }
 
