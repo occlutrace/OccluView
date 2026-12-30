@@ -1090,6 +1090,7 @@ mesh-export-unsupported-format = format d’export non pris en charge .{ $extens
 mesh-export-invalid-action = l’export de calque a reçu une action qui n’est pas un export
 mesh-export-layer-unavailable = le calque { $index } n’est plus disponible
 mesh-export-identity-changed = l’identité du calque a changé avant l’export
+export-units-unconfirmed = les unités d’un calque marqué ne sont pas confirmées, sa taille est donc inconnue. Confirmez les millimètres ou les mètres dans le menu de ce calque, puis enregistrez à nouveau
 dialog-filter-stl-mesh = Maillage STL
 dialog-filter-ply-mesh = Maillage PLY
 dialog-filter-obj-mesh = Maillage OBJ

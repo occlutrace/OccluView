@@ -1090,6 +1090,7 @@ mesh-export-unsupported-format = formato di esportazione non supportato .{ $exte
 mesh-export-invalid-action = l’esportazione del livello ha ricevuto un’azione non di esportazione
 mesh-export-layer-unavailable = il livello { $index } non è più disponibile
 mesh-export-identity-changed = l’identità del livello è cambiata prima dell’esportazione
+export-units-unconfirmed = le unità di un livello contrassegnato non sono confermate, quindi la sua dimensione è sconosciuta. Conferma millimetri o metri nel menu di quel livello, poi salva di nuovo
 dialog-filter-stl-mesh = Mesh STL
 dialog-filter-ply-mesh = Mesh PLY
 dialog-filter-obj-mesh = Mesh OBJ

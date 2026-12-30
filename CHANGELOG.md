@@ -42,6 +42,8 @@ verification in Explorer.
 - Separate refuses copies that would exceed the memory budget.
 - The import memory estimate reserves sidecar texture space only when a sidecar exists.
 - Copies of a textured mesh, such as separated parts, share one pixel buffer.
+- Saving a GLB layer whose units are not confirmed is refused until the layer menu says
+  millimeters or meters. The file used to come out up to 1000 times too small, without a warning.
 
 ### Fixed
 

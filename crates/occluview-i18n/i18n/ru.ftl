@@ -1184,6 +1184,7 @@ mesh-export-unsupported-format = неподдерживаемый формат �
 mesh-export-invalid-action = экспорт слоя получил действие, не являющееся экспортом
 mesh-export-layer-unavailable = слой { $index } больше недоступен
 mesh-export-identity-changed = идентификатор слоя изменился перед экспортом
+export-units-unconfirmed = единицы отмеченного слоя не подтверждены, поэтому его размер неизвестен. Подтвердите миллиметры или метры в меню этого слоя и сохраните снова
 dialog-filter-stl-mesh = Сетка STL
 dialog-filter-ply-mesh = Сетка PLY
 dialog-filter-obj-mesh = Сетка OBJ

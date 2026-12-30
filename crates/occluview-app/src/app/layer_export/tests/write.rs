@@ -37,6 +37,40 @@ fn write_layer_export_writes_requested_layer_without_mutating_scene() -> Result<
 }
 
 #[test]
+fn a_layer_with_unconfirmed_units_is_not_written() -> Result<()> {
+    let mut layer = exportable_scene()?.meshes()[0]
+        .clone()
+        .with_import_units(UnitInterpretation::ambiguous_gltf());
+    let request = LayerContextRequest {
+        index: 0,
+        layer_id: layer.id(),
+        action: LayerContextAction::ExportLayer,
+    };
+    let path = temp_file("stl");
+    let write = |layer: &SceneMesh| {
+        let mut scene = Scene::new();
+        scene.add(layer.clone());
+        write_layer_export_to_path(
+            &scene,
+            request,
+            &confirmed_target(&path),
+            &LocaleManager::for_tests(),
+        )
+    };
+
+    let error = write(&layer).expect_err("the size of the file would be unknown");
+    assert!(format!("{error:#}").contains("units"), "{error:#}");
+    assert!(!path.exists());
+
+    assert!(layer.confirm_import_units(SourceUnit::Meters));
+    write(&layer)?;
+    let size = occluview_formats::dispatch::read_file(&path)?.bbox().size();
+    drop(std::fs::remove_file(&path));
+    assert_eq!(size, Vec3::new(1000.0, 1000.0, 0.0));
+    Ok(())
+}
+
+#[test]
 fn write_layer_export_rejects_stale_layer_identity() -> Result<()> {
     let scene = exportable_scene()?;
     let path = temp_file("ply");

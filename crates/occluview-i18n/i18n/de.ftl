@@ -1089,6 +1089,7 @@ mesh-export-unsupported-format = Nicht unterstütztes Exportformat .{ $extension
 mesh-export-invalid-action = Ebenenexport erhielt eine Nicht-Export-Aktion
 mesh-export-layer-unavailable = Ebene { $index } ist nicht mehr verfügbar
 mesh-export-identity-changed = Ebenenidentität hat sich vor dem Export geändert
+export-units-unconfirmed = Die Einheiten einer markierten Ebene sind nicht bestätigt, daher ist ihre Größe unbekannt. Im Menü dieser Ebene Millimeter oder Meter bestätigen und erneut speichern
 dialog-filter-stl-mesh = STL-Netz
 dialog-filter-ply-mesh = PLY-Netz
 dialog-filter-obj-mesh = OBJ-Netz

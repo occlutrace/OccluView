@@ -10,15 +10,16 @@ use crate::app::SceneContext;
 use crate::app::layer_export::{
     ExportTarget, FreeName, append_mesh_export_warnings, automatic_export_format,
     default_layer_export_directory, default_layer_export_stem, format_for_mesh_payload,
-    layer_export_file_dialog, mesh_export_format_from_path, mesh_export_warning_summary,
-    mesh_write_extension, posed_mesh, representable_export_format, unique_layer_export_paths,
-    write_to_free_name,
+    has_unconfirmed_units, layer_export_file_dialog, mesh_export_format_from_path,
+    mesh_export_warning_summary, mesh_write_extension, posed_mesh, representable_export_format,
+    unique_layer_export_paths, write_to_free_name,
 };
 use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
 use crate::i18n::{LocaleManager, MessageId, message_id};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SceneMergeError {
+    UnconfirmedUnits,
     MixedGeometryKinds,
     VertexCountOverflow,
     InvalidGeometry,
@@ -27,6 +28,7 @@ enum SceneMergeError {
 impl SceneMergeError {
     fn message_key(self) -> MessageId {
         match self {
+            Self::UnconfirmedUnits => message_id!("export-units-unconfirmed"),
             Self::MixedGeometryKinds => message_id!("export-scene-error-mixed"),
             Self::VertexCountOverflow => message_id!("export-scene-error-too-many-vertices"),
             Self::InvalidGeometry => message_id!("export-scene-error-invalid"),
@@ -40,6 +42,13 @@ fn merge_drops_visible_texture(scene: &Scene) -> bool {
             .meshes()
             .iter()
             .any(|entry| entry.visible && entry.mesh.texture().is_some())
+}
+
+fn has_visible_unconfirmed_units(scene: &Scene) -> bool {
+    scene
+        .meshes()
+        .iter()
+        .any(|entry| entry.visible && has_unconfirmed_units(entry))
 }
 
 impl SceneContext<'_> {
@@ -191,6 +200,10 @@ impl SceneContext<'_> {
         if !scene.meshes().iter().any(|entry| entry.visible) {
             self.scene_ui.status_message =
                 Some(self.ui.locale.tr(message_id!("export-nothing-visible")));
+            return;
+        }
+        if has_visible_unconfirmed_units(scene.as_ref()) {
+            self.report_scene_merge_error(SceneMergeError::UnconfirmedUnits);
             return;
         }
         let Some(directory) = self.choose_layer_export_directory() else {
@@ -401,6 +414,9 @@ fn write_layer_export_new_with_retry(
 
 /// Every visible layer merged into one posed mesh; a single visible layer is kept unmerged.
 fn merged_scene_mesh(scene: &Scene) -> Result<Option<Mesh>, SceneMergeError> {
+    if has_visible_unconfirmed_units(scene) {
+        return Err(SceneMergeError::UnconfirmedUnits);
+    }
     let visible: Vec<&SceneMesh> = scene
         .meshes()
         .iter()
