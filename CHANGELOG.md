@@ -28,6 +28,8 @@ verification in Explorer.
   to 8 GiB (was always 2 GiB), so a binary STL of 500 MB is no longer refused on a computer with
   6 GB or more. Opening a 10 million triangle file takes about 0.9 GB less memory at its peak,
   and large GPU buffers keep an eighth of headroom instead of rounding up to a power of two.
+- Automatic alignment runs on scans of up to 12 million triangles (was 8 million), so two
+  500 MB files can be aligned.
 - The deviation map appears several times faster: the fixed scan is indexed and measured on
   more cores, each point is measured once, and painting the moving scan no longer rebuilds
   the index of the fixed one. The alignment and the measured values are unchanged.
