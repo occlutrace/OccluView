@@ -72,13 +72,25 @@ fn a_slow_motion_is_dabbed_by_its_time_and_dosed_once() {
 }
 
 #[test]
-fn a_hold_a_changed_brush_and_a_pause_each_dab_their_own_sample() {
-    let mut held = sample(0.1, 40.0);
-    held.hold = true;
+fn a_held_pointer_is_dabbed_by_its_time_however_often_it_is_reported() {
+    for reports in [2, 10, 33] {
+        let mut samples = motion(0.0, 440.0, reports);
+        for held in samples.iter_mut().skip(1) {
+            held.hold = true;
+        }
+        let dabs = dabs_of(&samples);
+        let dosed: f64 = dabs.iter().skip(1).map(|dab| dab.elapsed_ms).sum();
+        assert!((dosed - 440.0).abs() < 1e-3, "{reports} reports: {dosed}");
+        assert_eq!(dabs.len(), 11, "{reports} reports");
+    }
+}
+
+#[test]
+fn a_changed_brush_and_a_pause_each_dab_their_own_sample() {
     let mut removing = sample(0.2, 60.0);
     removing.mode = BrushMode::Remove;
     let paused = sample(0.3, 60.0 + GAP_MS + 1.0);
-    let dabs = dabs_of(&[sample(0.0, 0.0), sample(0.1, 10.0), held, removing, paused]);
+    let dabs = dabs_of(&[sample(0.0, 0.0), sample(0.1, 40.0), removing, paused]);
     let seen: Vec<(f32, f64, BrushMode)> = dabs
         .iter()
         .map(|dab| (dab.step.origin[0], dab.elapsed_ms, dab.step.mode))
@@ -87,9 +99,8 @@ fn a_hold_a_changed_brush_and_a_pause_each_dab_their_own_sample() {
         seen,
         vec![
             (0.0, DWELL_FULL_DOSE_MS, BrushMode::Add),
-            // What the hold would have skipped is closed first.
-            (0.1, 10.0, BrushMode::Add),
-            (0.1, 30.0, BrushMode::Add),
+            // What no dab had reached is closed before the brush changes.
+            (0.1, 40.0, BrushMode::Add),
             (0.2, 20.0, BrushMode::Remove),
             (0.3, DWELL_FULL_DOSE_MS, BrushMode::Add),
         ]

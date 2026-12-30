@@ -11,11 +11,12 @@ use super::same_brush_and_clip;
 
 /// Pointer travel between two dabs, in brush radii.
 const SPACING_RADII: f32 = 0.5;
-/// Input time between two dabs of a slowly moving brush, per millimeter of brush radius, and
-/// the bounds of that time. A large brush takes longer to compute one dab, so it takes fewer.
+/// Input time between two dabs of a slow or resting brush, per millimeter of brush radius, and
+/// the bounds of that time. A large brush takes longer to compute one dab, so it takes fewer,
+/// but no dab stands for more time than the full dose.
 const DWELL_MS_PER_RADIUS_MM: f64 = 44.0;
 const DWELL_MIN_MS: f64 = 33.0;
-const DWELL_MAX_MS: f64 = 100.0;
+const DWELL_MAX_MS: f64 = DWELL_FULL_DOSE_MS;
 /// Input silence after which a sample starts over instead of joining the previous one.
 const GAP_MS: f64 = 250.0;
 /// The most dabs one pair of samples is cut into; a longer jump widens the spacing.
@@ -49,11 +50,14 @@ impl StrokeResampler {
 
     /// Take the next sample of the path and append the dabs it completes.
     pub(in crate::sculpt) fn push(&mut self, step: &BrushRayStep, dabs: &mut Vec<Dab>) {
-        let joins = self.last.as_ref().filter(|last| {
-            !step.hold && same_brush_and_clip(last, step) && step.at_ms - last.at_ms <= GAP_MS
-        });
+        // A held pointer joins the path too: dabbing every held report would queue more work
+        // than a large brush on a dense scan can compute, without end.
+        let joins = self
+            .last
+            .as_ref()
+            .filter(|last| same_brush_and_clip(last, step) && step.at_ms - last.at_ms <= GAP_MS);
         let Some(last) = joins.cloned() else {
-            // A held pointer, a changed brush or a pause: what led here is closed first.
+            // A changed brush or a pause: what led here is closed first.
             self.flush(dabs);
             self.dab_sample(step, dabs);
             return;
