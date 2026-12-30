@@ -1,10 +1,7 @@
 use eframe::egui;
 use occluview_core::Scene;
 
-use super::{
-    LayerContactRows, LayerPanelRequest, LayerSceneTab, LayerSceneTabs, current_panel_rect,
-    show_panel,
-};
+use super::{LayerContactRows, LayerPanelRequest, show_panel};
 use crate::i18n::LocaleManager;
 use crate::ui::theme::ThemeTokens;
 

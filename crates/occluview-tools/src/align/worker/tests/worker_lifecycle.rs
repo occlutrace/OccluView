@@ -206,23 +206,3 @@ fn an_older_same_generation_completion_is_not_applied() {
     );
     assert_eq!(completions[0].request_id, 2);
 }
-
-/// An idle worker with the given busy counter and no thread to reap.
-fn worker_without_thread(busy: u64) -> AlignWorker {
-    AlignWorker {
-        queue: Arc::new(JobQueue {
-            state: std::sync::Mutex::new(QueueState {
-                jobs: std::collections::VecDeque::new(),
-                shutdown: false,
-            }),
-            wake: std::sync::Condvar::new(),
-        }),
-        completions: Arc::new(std::sync::Mutex::new(Vec::new())),
-        running: Arc::new(std::sync::Mutex::new(None)),
-        generation: Arc::new(std::sync::atomic::AtomicU64::new(0)),
-        request_sequence: Arc::new(std::sync::atomic::AtomicU64::new(0)),
-        busy: Arc::new(std::sync::atomic::AtomicU64::new(busy)),
-        failed: Arc::new(std::sync::atomic::AtomicBool::new(false)),
-        handle: None,
-    }
-}

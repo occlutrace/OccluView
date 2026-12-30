@@ -70,7 +70,6 @@ fn controlled_worker(
     BridgeSplitWorker::with_parts(Arc::new(compute), Arc::new(|_mesh| Ok(())), scheduler)
 }
 
-mod audit;
 mod support;
 mod warm;
 
