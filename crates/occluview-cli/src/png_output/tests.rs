@@ -215,3 +215,24 @@ fn implicit_thumbnail_naming_keeps_a_non_utf8_stem_when_stepping_aside() {
             .join(OsString::from_vec(b"scan\xff-thumb-2.png".to_vec()))
     );
 }
+
+// A 250-byte scan name is legal (NAME_MAX is 255); the implicit sibling name must also fit.
+#[test]
+fn audit_cli_046_1_implicit_thumbnail_name_fits_the_component_limit() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let stem = "a".repeat(246);
+    let input = directory.path().join(format!("{stem}.stl"));
+    std::fs::write(&input, b"legal scan name").expect("seed input");
+    let destination = implicit_path(&input).expect("implicit name");
+    let file_name = destination
+        .file_name()
+        .expect("implicit path must name a file")
+        .to_string_lossy();
+    assert!(
+        file_name.len() <= 255,
+        "a 250-byte input must yield a component of at most 255 bytes, got {}",
+        file_name.len()
+    );
+    let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]));
+    write_atomically(&destination, &image, false).expect("implicit thumbnail must be publishable");
+}
