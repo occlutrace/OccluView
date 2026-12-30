@@ -42,12 +42,16 @@ pub fn deviation(
         pose,
         settings,
     };
-    let measured: Vec<(f32, Validity)> = (0..count)
-        .into_par_iter()
+    let first = first_at_same_position(moving);
+    let distinct: Vec<usize> = (0..count)
+        .filter(|&vertex| first[vertex] as usize == vertex)
+        .collect();
+    let answers: Vec<(f32, Validity)> = distinct
+        .par_iter()
         .with_min_len(crate::MIN_QUERIES_PER_TASK)
         .map_init(
             || SurfaceQueryScratch::new(&query_control).ok(),
-            |scratch, vertex| {
+            |scratch, &vertex| {
                 if cancel.is_cancelled() {
                     return (0.0, Validity::OutOfReach);
                 }
@@ -56,16 +60,46 @@ pub fn deviation(
         )
         .collect();
 
-    let mut signed_mm = Vec::with_capacity(count);
-    let mut validity = Vec::with_capacity(count);
-    for (value, state) in measured {
-        signed_mm.push(value);
-        validity.push(state);
+    let mut signed_mm = vec![0.0; count];
+    let mut validity = vec![Validity::OutOfReach; count];
+    for (&vertex, (value, state)) in distinct.iter().zip(answers) {
+        signed_mm[vertex] = value;
+        validity[vertex] = state;
+    }
+    for (vertex, &source) in first.iter().enumerate() {
+        signed_mm[vertex] = signed_mm[source as usize];
+        validity[vertex] = validity[source as usize];
     }
     DeviationMap {
         signed_mm,
         validity,
     }
+}
+
+/// For every vertex, the first vertex at exactly the same position. A file without shared
+/// vertices names each point about six times, and one surface query answers them all.
+/// Excluded vertices keep their own entry, so an exclusion never spreads to a twin.
+fn first_at_same_position(moving: Soup<'_>) -> Vec<u32> {
+    let count = u32::try_from(moving.vertex_count()).unwrap_or(u32::MAX);
+    let mut order: Vec<([u32; 3], u32)> = (0..count)
+        .into_par_iter()
+        .filter_map(|vertex| {
+            let index = vertex as usize;
+            if moving.is_excluded(index) {
+                return None;
+            }
+            let point = moving.positions.get(index * 3..index * 3 + 3)?;
+            Some(([point[0], point[1], point[2]].map(f32::to_bits), vertex))
+        })
+        .collect();
+    order.par_sort_unstable();
+    let mut first: Vec<u32> = (0..count).collect();
+    for run in order.chunk_by(|left, right| left.0 == right.0) {
+        for &(_, vertex) in run {
+            first[vertex as usize] = run[0].1;
+        }
+    }
+    first
 }
 
 #[allow(
