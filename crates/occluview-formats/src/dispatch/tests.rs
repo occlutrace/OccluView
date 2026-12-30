@@ -18,6 +18,40 @@ fn zip_with_file(path: &str, bytes: &[u8]) -> Vec<u8> {
     cursor.into_inner()
 }
 
+fn one_triangle_glb() -> Vec<u8> {
+    let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
+    let json_pad = (4 - (json.len() % 4)) % 4;
+    let total = 12 + 8 + json.len() + json_pad + 8 + bin.len();
+    let mut bytes = b"glTF".to_vec();
+    bytes.extend_from_slice(&2u32.to_le_bytes());
+    bytes.extend_from_slice(&u32::try_from(total).expect("length").to_le_bytes());
+    bytes.extend_from_slice(
+        &u32::try_from(json.len() + json_pad)
+            .expect("length")
+            .to_le_bytes(),
+    );
+    bytes.extend_from_slice(b"JSON");
+    bytes.extend_from_slice(json);
+    bytes.extend(std::iter::repeat_n(b' ', json_pad));
+    bytes.extend_from_slice(&u32::try_from(bin.len()).expect("length").to_le_bytes());
+    bytes.extend_from_slice(b"BIN\0");
+    bytes.extend_from_slice(&bin);
+    bytes
+}
+
+#[test]
+fn audit_formats_054_2_bom_prefixed_glb_dispatches_like_probe() {
+    let mut bytes = vec![0xEF, 0xBB, 0xBF];
+    bytes.extend_from_slice(&one_triangle_glb());
+    assert_eq!(
+        probe_kind("glb", &bytes).expect("the probe ignores a UTF-8 BOM"),
+        FormatKind::Gltf
+    );
+    let mesh = dispatch_by_extension("glb", &bytes)
+        .expect("the glTF reader must accept the BOM the probe ignored");
+    assert_eq!(mesh.triangle_count(), 1);
+}
+
 #[test]
 fn stl_dispatches_and_reads() {
     let bytes = one_triangle_binary_stl();

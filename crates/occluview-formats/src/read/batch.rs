@@ -190,10 +190,6 @@ fn admit_batch(
     let raw_batch_bytes = inputs.iter().fold(0_u64, |total, (_, bytes)| {
         total.saturating_add(u64::try_from(bytes.as_slice().len()).unwrap_or(u64::MAX))
     });
-    let Some((first_path, _)) = inputs.first() else {
-        return Ok(Vec::new());
-    };
-    let first_path = first_path.clone();
     let mut admitted = Vec::with_capacity(inputs.len());
     let mut estimated_batch_bytes = 0_u64;
     for (path, bytes) in inputs {
@@ -214,6 +210,9 @@ fn admit_batch(
                 sidecar.is_some(),
             ));
         estimated_batch_bytes = estimated_batch_bytes.saturating_add(estimate);
+        // Checked per file, so the refusal names the one that went past the budget.
+        check_estimate(current_scene_bytes.saturating_add(estimated_batch_bytes))
+            .map_err(|error| (path.clone(), error))?;
         admitted.push(AdmittedInput {
             path,
             bytes,
@@ -221,8 +220,6 @@ fn admit_batch(
             sidecar,
         });
     }
-    let total_estimate = current_scene_bytes.saturating_add(estimated_batch_bytes);
-    check_estimate(total_estimate).map_err(|error| (first_path, error))?;
     Ok(admitted)
 }
 

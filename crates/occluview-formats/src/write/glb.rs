@@ -82,7 +82,7 @@ fn encode_binary_payload(mesh: &Mesh, texture: &MeshTexture) -> Result<BinaryPay
     });
     let normals = append_aligned(&mut bytes, |bytes| {
         for vertex in mesh.vertices() {
-            for value in vertex.normal {
+            for value in unit_normal(vertex.normal) {
                 bytes.extend_from_slice(&value.to_le_bytes());
             }
         }
@@ -412,6 +412,19 @@ fn malformed(reason: impl Into<String>) -> FormatError {
         offset: 0,
         reason: reason.into(),
     }
+}
+
+/// glTF requires unit normals; a zero one, which names no direction, becomes +Z.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "a unit vector's components fit f32"
+)]
+fn unit_normal(normal: [f32; 3]) -> [f32; 3] {
+    let unit = glam::Vec3::from_array(normal)
+        .as_dvec3()
+        .try_normalize()
+        .unwrap_or(glam::DVec3::Z);
+    [unit.x as f32, unit.y as f32, unit.z as f32]
 }
 
 #[cfg(test)]
