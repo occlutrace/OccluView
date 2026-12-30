@@ -36,6 +36,8 @@ verification in Explorer.
 - The deviation map appears several times faster: the fixed scan is indexed and measured on
   more cores, each point is measured once, and painting the moving scan no longer rebuilds
   the index of the fixed one. The alignment and the measured values are unchanged.
+- The deviation map of two 10 million triangle scans takes less than half the time it took:
+  indexing, smoothing and the statistics now use every core too. All values are unchanged.
 - Smooth evens the surface as one height field over the footprint: broad anatomy stays, narrow
   ridges and grooves go, and the open rim stays where it is.
 - Selected faces are filled with translucent yellow instead of being drawn as a wireframe.
