@@ -98,7 +98,6 @@ fn paint_chip(
     rect: egui::Rect,
     name: &str,
     tint: egui::Color32,
-    ink: egui::Color32,
     tokens: theme::ThemeTokens,
 ) {
     painter.rect_stroke(
@@ -134,7 +133,7 @@ fn paint_chip(
         egui::Align2::LEFT_CENTER,
         text,
         font,
-        ink,
+        tokens.text(),
     );
 }
 
@@ -179,17 +178,9 @@ pub(super) fn show(
     let moving = egui::Rect::from_min_size(rect.min, size);
     let fixed = egui::Rect::from_min_size(egui::pos2(rect.right() - chip_width, rect.top()), size);
     let hovered = enabled && (response.hovered() || response.has_focus());
-    let ink = tokens.text();
     let painter = ui.painter();
-    paint_chip(
-        painter,
-        moving,
-        &roles.moving,
-        roles.moving_tint,
-        ink,
-        tokens,
-    );
-    paint_chip(painter, fixed, &roles.fixed, roles.fixed_tint, ink, tokens);
+    paint_chip(painter, moving, &roles.moving, roles.moving_tint, tokens);
+    paint_chip(painter, fixed, &roles.fixed, roles.fixed_tint, tokens);
     // A guessed pair keeps a faint arrow until the first click decides it.
     let arrow_ink = if hovered || !roles.implied {
         tokens.text()
