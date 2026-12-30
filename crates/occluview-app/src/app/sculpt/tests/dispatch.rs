@@ -329,7 +329,19 @@ fn leaving_after_the_endpoint_does_not_break_the_queued_segment() {
         );
     }
     app.workspace.scenes[0].tools.sculpt.pending_history = None;
-    drive_sculpt_frame(&mut app, Vec::new());
+    // A start waits for a later frame while the worker holds its queue lock.
+    for _ in 0..200 {
+        drive_sculpt_frame(&mut app, Vec::new());
+        if app.workspace.scenes[0]
+            .tools
+            .sculpt
+            .pending_presses
+            .is_empty()
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
     let trace = app.workspace.scenes[0]
         .tools
         .sculpt
