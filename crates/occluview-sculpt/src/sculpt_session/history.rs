@@ -34,7 +34,6 @@ impl SculptSession {
         self.dab_axis_memory = None;
         self.stroke_indices.clear();
         self.stroke_positions.clear();
-        self.smooth_stroke_travel.fill(0.0);
         self.topo_journal.clear_for_stroke(
             self.verts.len() / 3,
             self.tris.len() / 3,

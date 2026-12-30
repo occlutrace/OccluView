@@ -1,19 +1,21 @@
 //! Implicit fairing over a selected surface. Weights in `0..=1` scale each displacement.
 
 mod contact;
+mod height;
+mod intrinsic;
 mod job;
 mod preconditioner;
-mod preserving;
 mod system;
 
 pub use contact::{
     FairingContact, FairingContactRequest, FairingContactStats, fair_selection_with_constraint,
 };
-pub use preserving::fair_selection_preserving;
+pub use height::{HeightFairingScratch, smooth_height_field};
+pub use intrinsic::IntrinsicOperator;
 pub use system::{FairingScratch, FairingSurface, fair_selection, smoothing_scale_mm};
 
 /// Smoothing scale as a fraction of the brush radius.
-const SMOOTH_SCALE_FRACTION: f64 = 0.35;
+const SMOOTH_SCALE_FRACTION: f64 = 0.140;
 
 /// Time per squared `feature_size_mm`; solve time is this times its square.
 const TIME_PER_SCALE_SQUARED: f64 = 1.0;

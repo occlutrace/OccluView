@@ -143,7 +143,11 @@ impl SculptSession {
         };
         let sheet_normal = self.triangle_normal(seed_triangle);
         let flood_radius = dab.radius;
-        self.build_region(seed_triangle, dab.center, flood_radius, sheet_normal);
+        if dab.mode == BrushMode::Smooth {
+            self.build_smooth_region(seed_triangle, dab);
+        } else {
+            self.build_region(seed_triangle, dab.center, flood_radius, sheet_normal);
+        }
         if self.region_points.is_empty() {
             return false;
         }

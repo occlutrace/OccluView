@@ -7,6 +7,8 @@ mod path;
 mod raycast;
 mod remesh;
 mod remesh_history;
+mod smooth_field;
 mod smooth_relax;
+mod smooth_shape;
 mod spacing;
 mod walls;

@@ -52,7 +52,6 @@ impl SculptSession {
             selection_stamp: vec![0; group_count],
             pre_pos: vec![[0.0; 3]; group_count],
             snapshot_stamp: vec![0; group_count],
-            smooth_stroke_travel: vec![0.0; group_count],
             stroke_mark: vec![0; nv],
             material_mark: vec![0; nv],
             sheet_axis: vec![[0.0; 3]; group_count],
@@ -119,7 +118,6 @@ impl SculptSession {
         self.selection_stamp.reserve(groups);
         self.pre_pos.reserve(groups);
         self.step_budget.reserve(groups);
-        self.smooth_stroke_travel.reserve(groups);
         self.region_distance.reserve(groups);
         self.region_normal.reserve(groups);
         self.rollback_marks.reserve(groups);

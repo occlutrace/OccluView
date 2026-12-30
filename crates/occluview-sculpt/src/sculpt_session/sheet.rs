@@ -123,8 +123,12 @@ impl SculptSession {
 
     /// Share of the brush admitted on this sheet: 1 within 90 degrees of the axis, 0 at 120.
     pub(super) fn sheet_share(&self, group: u32) -> f64 {
+        self.sheet_share_along(group, self.sheet_axis_of(group))
+    }
+
+    /// Share of the brush admitted against an explicit sheet axis.
+    pub(super) fn sheet_share_along(&self, group: u32, axis: DVec3) -> f64 {
         let normal = self.group_n(group);
-        let axis = self.sheet_axis_of(group);
         let lengths = normal.length() * axis.length();
         if !(lengths > 1e-12) || !lengths.is_finite() {
             return 0.0;

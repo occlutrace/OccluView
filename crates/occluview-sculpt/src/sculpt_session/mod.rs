@@ -269,7 +269,6 @@ pub struct SculptSession {
     pre_pos: Vec<[f32; 3]>,
     snapshot_generation: u32,
     step_budget: Vec<f32>,
-    smooth_stroke_travel: Vec<f32>,
     flags: SessionFlags,
     stroke_mark: Vec<u32>,
     stroke_epoch: u32,
@@ -322,7 +321,7 @@ pub struct SculptSession {
     dab_axis_memory: Option<DVec3>,
     normal_scope: Vec<u32>,
     group_area: Vec<f32>,
-    fairing_scratch: crate::FairingScratch,
+    height_fairing: crate::HeightFairingScratch,
     denoise_amount: Vec<f64>,
     denoise_pass: Vec<(u32, f64)>,
     /// This stroke's topology journal; it is the undo record for the whole stroke.
@@ -346,10 +345,6 @@ pub struct SculptSession {
 }
 
 impl SculptSession {
-    pub(super) fn stroke_is_open(&self) -> bool {
-        self.flags.contains(SessionFlags::STROKE_OPEN)
-    }
-
     pub(super) fn set_stroke_open(&mut self, on: bool) {
         self.flags.set(SessionFlags::STROKE_OPEN, on);
     }

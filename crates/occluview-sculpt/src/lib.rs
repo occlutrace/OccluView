@@ -44,7 +44,8 @@ mod tip_stamp;
 
 pub use fairing::{
     FairingContact, FairingContactRequest, FairingContactStats, FairingScratch, FairingSurface,
-    fair_selection, fair_selection_preserving, fair_selection_with_constraint, smoothing_scale_mm,
+    HeightFairingScratch, IntrinsicOperator, fair_selection, fair_selection_with_constraint,
+    smooth_height_field, smoothing_scale_mm,
 };
 pub use flatten::{FlattenPlane, FlattenSurface, flatten_displacement};
 pub use knot::{KNOT_TANGENT_SHARE, KnotSurface, clamp_dab_displacement};
