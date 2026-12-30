@@ -6,8 +6,8 @@ mod measure;
 mod ramp;
 mod stats;
 
-pub use measure::deviation;
 pub(crate) use measure::measured_hit_with_scratch;
+pub use measure::{PointGroups, deviation, deviation_with_points};
 pub use ramp::{deviation_colors, ramp_color, suggested_scale_mm};
 pub use stats::{deviation_stats, deviation_stats_by_corner};
 

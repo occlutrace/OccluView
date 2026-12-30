@@ -7,7 +7,7 @@ use rayon::prelude::*;
 use occluview_geometry::coincident_position_key;
 use occluview_geometry::surface::{CancelFlag, KeyGroups, Soup};
 
-use crate::{DeviationMap, Validity};
+use crate::{DeviationMap, PointGroups, Validity};
 
 /// Neighbor-averaging passes; each pass reaches one triangle-edge ring farther.
 pub const DISPLAY_PASSES: usize = 3;
@@ -27,6 +27,18 @@ pub fn display_map_cancellable(
     moving: Soup<'_>,
     cancel: &CancelFlag,
 ) -> Option<DeviationMap> {
+    display_map_from_points(map, moving, None, cancel)
+}
+
+/// [`display_map_cancellable`] welding the points the measurement already found; the result is
+/// the same with and without them.
+#[must_use]
+pub fn display_map_from_points(
+    map: &DeviationMap,
+    moving: Soup<'_>,
+    points: Option<&PointGroups>,
+    cancel: &CancelFlag,
+) -> Option<DeviationMap> {
     if cancel.is_cancelled() {
         return None;
     }
@@ -35,7 +47,7 @@ pub fn display_map_cancellable(
         let copy = map.clone();
         return (!cancel.is_cancelled()).then_some(copy);
     }
-    let sites = PositionSites::build(moving, map, cancel)?;
+    let sites = PositionSites::build(moving, map, points, cancel)?;
     let mut shown = sites.values.clone();
     let mut next = shown.clone();
     for _ in 0..DISPLAY_PASSES {
@@ -101,7 +113,12 @@ struct PositionSites {
 }
 
 impl PositionSites {
-    fn build(moving: Soup<'_>, map: &DeviationMap, cancel: &CancelFlag) -> Option<Self> {
+    fn build(
+        moving: Soup<'_>,
+        map: &DeviationMap,
+        points: Option<&PointGroups>,
+        cancel: &CancelFlag,
+    ) -> Option<Self> {
         let key = |vertex: usize| {
             let at = vertex * 3;
             coincident_position_key([
@@ -111,13 +128,35 @@ impl PositionSites {
             ])
         };
         let cancelled = || cancel.is_cancelled();
-        let groups = KeyGroups::build(
-            moving.vertex_count(),
-            |vertex| Some(key(vertex).map(i32::cast_unsigned)),
-            cancelled,
-        )
-        .ok()?;
-        let (first, vertex_site) = groups.into_first_and_groups();
+        let weld = |count: usize, vertex_of: &(dyn Fn(usize) -> usize + Sync)| {
+            KeyGroups::build(
+                count,
+                |item| Some(key(vertex_of(item)).map(i32::cast_unsigned)),
+                cancelled,
+            )
+            .ok()
+            .map(KeyGroups::into_first_and_groups)
+        };
+        let (first, vertex_site) =
+            match points.filter(|points| points.point_of.len() == moving.vertex_count()) {
+                // Equal bits give equal keys and points are numbered by their first vertex, so
+                // welding the points names the same sites in the same order.
+                Some(points) => {
+                    let (leaders, site_of) =
+                        weld(points.first.len(), &|point| points.first[point] as usize)?;
+                    let first: Vec<u32> = leaders
+                        .into_par_iter()
+                        .map(|point| points.first[point as usize])
+                        .collect();
+                    let vertex_site: Vec<u32> = points
+                        .point_of
+                        .par_iter()
+                        .map(|&point| site_of[point as usize])
+                        .collect();
+                    (first, vertex_site)
+                }
+                None => weld(moving.vertex_count(), &|vertex| vertex)?,
+            };
         let (values, measured) = Self::site_values(map, &vertex_site, first.len());
         if cancel.is_cancelled() {
             return None;

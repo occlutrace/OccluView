@@ -39,6 +39,10 @@ verification in Explorer.
 - The deviation map appears several times faster: the fixed scan is indexed and measured on
   more cores, each point is measured once, and painting the moving scan no longer rebuilds
   the index of the fixed one. The alignment and the measured values are unchanged.
+- The deviation map follows an alignment sooner: the fixed scan is indexed while the fit is
+  still searching, the moving scan is grouped by position once, and the statistics no longer
+  wait for the smoothing. The colours are unchanged. A fit may now search for 15 seconds
+  before it gives up (was 10), because it shares the cores with the indexing.
 - Smooth evens the surface as one height field over the footprint: broad anatomy stays, narrow
   ridges and grooves go, and the open rim stays where it is.
 - Selected faces are filled with translucent yellow instead of being drawn as a wireframe.
