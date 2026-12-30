@@ -7,8 +7,8 @@ use crate::{EditVertex, MeshEditBuffers, MeshEditError};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum WeldKey {
-    Exact([u32; 3], [u8; 4], [u32; 2]),
-    Quantized([u64; 3], [u8; 4], [u32; 2]),
+    Exact([u32; 3], [u8; 4], Option<[u32; 2]>),
+    Quantized([u64; 3], [u8; 4], Option<[u32; 2]>),
 }
 
 /// Merge vertices with equal weld keys into the lowest-index representative and
@@ -24,29 +24,9 @@ pub(super) fn merge_vertices(
         return Ok(());
     }
     let epsilon = effective_epsilon(&mesh.vertices, weld_epsilon);
-
-    let mut keyed: Vec<(WeldKey, usize)> = mesh
-        .vertices
-        .iter()
-        .enumerate()
-        .map(|(index, vertex)| (weld_key(vertex, epsilon, exact_only), index))
-        .collect();
-    keyed.sort_unstable();
-
-    let mut representative_of: Vec<usize> = (0..vertex_count).collect();
-    let mut run_start = 0;
-    for scan in 1..=keyed.len() {
-        if scan != keyed.len() && keyed[scan].0 == keyed[run_start].0 {
-            continue;
-        }
-        if scan - run_start > 1 {
-            let representative = keyed[run_start].1;
-            for entry in &keyed[run_start..scan] {
-                representative_of[entry.1] = representative;
-            }
-        }
-        run_start = scan;
-    }
+    let representative_of = representatives(&mesh.vertices, |vertex| {
+        weld_key(vertex, epsilon, exact_only)
+    });
 
     let welded = representative_of
         .iter()
@@ -76,6 +56,45 @@ pub(super) fn merge_vertices(
     Ok(())
 }
 
+/// Representative index of every vertex when vertices that differ only by UV count as one;
+/// `None` when the mesh carries a single UV and so has no seam.
+pub(super) fn surface_representatives(
+    vertices: &[EditVertex],
+    weld_epsilon: f32,
+    exact_only: bool,
+) -> Option<Vec<u32>> {
+    let uv_bits = |vertex: &EditVertex| vertex.uv.map(f32::to_bits);
+    let first = uv_bits(vertices.first()?);
+    if vertices.iter().all(|vertex| uv_bits(vertex) == first) {
+        return None;
+    }
+    let epsilon = effective_epsilon(vertices, weld_epsilon);
+    representatives(vertices, |vertex| {
+        surface_key(vertex, epsilon, exact_only, None)
+    })
+    .into_iter()
+    .map(|representative| u32::try_from(representative).ok())
+    .collect()
+}
+
+/// Lowest index with the same key, for every vertex.
+fn representatives(vertices: &[EditVertex], key: impl Fn(&EditVertex) -> WeldKey) -> Vec<usize> {
+    let mut keyed: Vec<(WeldKey, usize)> = vertices
+        .iter()
+        .enumerate()
+        .map(|(index, vertex)| (key(vertex), index))
+        .collect();
+    keyed.sort_unstable();
+
+    let mut representative_of: Vec<usize> = (0..vertices.len()).collect();
+    for run in keyed.chunk_by(|a, b| a.0 == b.0) {
+        for entry in &run[1..] {
+            representative_of[entry.1] = run[0].1;
+        }
+    }
+    representative_of
+}
+
 fn effective_epsilon(vertices: &[EditVertex], weld_epsilon: f32) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);
@@ -93,25 +112,27 @@ fn effective_epsilon(vertices: &[EditVertex], weld_epsilon: f32) -> f64 {
 }
 
 fn weld_key(vertex: &EditVertex, epsilon: f64, exact_only: bool) -> WeldKey {
-    let payload = (
-        vertex.color,
-        [vertex.uv[0].to_bits(), vertex.uv[1].to_bits()],
-    );
+    surface_key(
+        vertex,
+        epsilon,
+        exact_only,
+        Some(vertex.uv.map(f32::to_bits)),
+    )
+}
+
+fn surface_key(
+    vertex: &EditVertex,
+    epsilon: f64,
+    exact_only: bool,
+    uv: Option<[u32; 2]>,
+) -> WeldKey {
     if exact_only {
-        return WeldKey::Exact(
-            vertex.position.map(exact_position_key),
-            payload.0,
-            payload.1,
-        );
+        return WeldKey::Exact(vertex.position.map(exact_position_key), vertex.color, uv);
     }
     WeldKey::Quantized(
-        [
-            axis_key(vertex.position[0], epsilon),
-            axis_key(vertex.position[1], epsilon),
-            axis_key(vertex.position[2], epsilon),
-        ],
-        payload.0,
-        payload.1,
+        vertex.position.map(|value| axis_key(value, epsilon)),
+        vertex.color,
+        uv,
     )
 }
 

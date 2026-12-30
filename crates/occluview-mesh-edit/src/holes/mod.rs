@@ -47,6 +47,14 @@ pub(crate) struct FillLoopStats {
     pub(crate) skipped_partial: usize,
 }
 
+/// A fill result with its loop counts.
+pub(crate) struct FillOutcome {
+    pub(crate) result: MeshEditResult,
+    pub(crate) stats: FillLoopStats,
+    /// One flag per source triangle, `None` when all survive; caps follow the survivors.
+    pub(crate) kept: Option<Vec<bool>>,
+}
+
 /// Close boundary loops; with `selection`, only rims the selection holds close and
 /// the scan-border guard is off.
 ///
@@ -58,7 +66,7 @@ pub fn fill_holes(
     selection: Option<&FaceSelection>,
     options: MeshEditOptions,
 ) -> Result<MeshEditResult, MeshEditError> {
-    fill_holes_with_outcome(mesh, selection, options).map(|(result, _)| result)
+    fill_holes_with_outcome(mesh, selection, options).map(|outcome| outcome.result)
 }
 
 /// Close only holes whose rim `selection` holds.
@@ -97,12 +105,11 @@ pub(crate) fn fill_holes_with_outcome(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
     options: MeshEditOptions,
-) -> Result<(MeshEditResult, FillLoopStats), MeshEditError> {
+) -> Result<FillOutcome, MeshEditError> {
     let (options, counts) = validate_fill_inputs(mesh, selection, options)?;
 
     if counts.triangles == 0 || selection.is_some_and(|mask| mask.selected_count() == 0) {
-        let stats = FillLoopStats::default();
-        return Ok((unchanged_fill_result(mesh, counts, stats), stats));
+        return Ok(unchanged_fill(mesh, counts, FillLoopStats::default()));
     }
 
     let filled = match selection {
@@ -111,8 +118,7 @@ pub(crate) fn fill_holes_with_outcome(
             let mut filled = cap_rims(&region.mesh, Some(mark), options)?;
             if filled.stats.filled == 0 && filled.healed_rims == 0 && filled.surface.kept.is_none()
             {
-                let stats = filled.stats;
-                return Ok((unchanged_fill_result(mesh, counts, stats), stats));
+                return Ok(unchanged_fill(mesh, counts, filled.stats));
             }
             recompute_used_normals(&mut filled.surface.vertices, &filled.surface.indices)?;
             filled.surface = region.splice(mesh, filled.surface);
@@ -121,6 +127,7 @@ pub(crate) fn fill_holes_with_outcome(
         None => cap_rims(mesh, None, options)?,
     };
     let stats = filled.stats;
+    let kept = filled.surface.kept.clone();
     let result = finalize_fill_result(
         mesh.topology,
         filled,
@@ -128,7 +135,23 @@ pub(crate) fn fill_holes_with_outcome(
         selection.is_none(),
         counts,
     )?;
-    Ok((result, stats))
+    Ok(FillOutcome {
+        result,
+        stats,
+        kept,
+    })
+}
+
+fn unchanged_fill(
+    mesh: &MeshEditBuffers,
+    counts: FillInputCounts,
+    stats: FillLoopStats,
+) -> FillOutcome {
+    FillOutcome {
+        result: unchanged_fill_result(mesh, counts, stats),
+        stats,
+        kept: None,
+    }
 }
 
 fn recompute_used_normals(

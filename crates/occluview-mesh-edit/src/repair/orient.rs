@@ -2,15 +2,17 @@
 
 use std::collections::VecDeque;
 
+use super::seams::Surface;
 use super::{Components, EdgeIncidence, RepairReport, edge_faces, position_f64, triangle_area_f64};
 use crate::MeshEditBuffers;
 
 pub(super) fn run(
-    mesh: &mut MeshEditBuffers,
+    surface: &mut Surface,
     components: &Components,
     incidence: &[EdgeIncidence],
     report: &mut RepairReport,
 ) {
+    let mesh = &surface.mesh;
     let triangle_count = mesh.triangle_count();
     if triangle_count == 0 {
         return;
@@ -39,7 +41,7 @@ pub(super) fn run(
 
     for (triangle, &flagged) in flip.iter().enumerate() {
         if flagged {
-            mesh.indices.swap(triangle * 3 + 1, triangle * 3 + 2);
+            surface.reverse_triangle(triangle);
         }
     }
 }
