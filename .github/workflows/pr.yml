@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || '' }}
   cancel-in-progress: true
 
 env:
@@ -38,10 +38,10 @@ jobs:
         shell: bash
         run: |
           status=0
-          cargo clippy --workspace --all-targets --all-features --locked --keep-going -- -D warnings > clippy.log 2>&1 || status=$?
+          cargo clippy --workspace --all-targets --all-features --locked --keep-going --color never -- -D warnings > clippy.log 2>&1 || status=$?
           cat clippy.log
           if [[ $status -ne 0 ]]; then
-            found=$(grep -A8 -E '^(error|warning)' clippy.log | head -150 | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A", $0}')
+            found=$(grep -A8 -E '^(error|warning)' clippy.log | head -150 | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A", $0}') || true
             echo "::error title=clippy::$found"
           fi
           exit "$status"
@@ -67,10 +67,10 @@ jobs:
         shell: bash
         run: |
           status=0
-          cargo clippy --workspace --all-targets --all-features --locked --keep-going -- -D warnings > clippy.log 2>&1 || status=$?
+          cargo clippy --workspace --all-targets --all-features --locked --keep-going --color never -- -D warnings > clippy.log 2>&1 || status=$?
           cat clippy.log
           if [[ $status -ne 0 ]]; then
-            found=$(grep -A8 -E '^(error|warning)' clippy.log | head -150 | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A", $0}')
+            found=$(grep -A8 -E '^(error|warning)' clippy.log | head -150 | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A", $0}') || true
             echo "::error title=clippy::$found"
           fi
           exit "$status"
@@ -101,10 +101,10 @@ jobs:
           OCCLUVIEW_REQUIRE_GPU_TESTS: "1"
         run: |
           status=0
-          cargo test --workspace --all-targets --locked --no-fail-fast > test.log 2>&1 || status=$?
+          cargo test --workspace --all-targets --locked --no-fail-fast --color never > test.log 2>&1 || status=$?
           cat test.log
           if [[ $status -ne 0 ]]; then
-            found=$(grep -A6 -E "panicked at|^error|^test .* FAILED$|^failures:$" test.log | head -150 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            found=$(grep -A6 -E "panicked at|^error|^test .* FAILED$|^failures:$" test.log | head -150 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}') || true
             echo "::error title=test::$found"
           fi
           exit "$status"
