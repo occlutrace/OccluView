@@ -43,7 +43,7 @@ fn session_for(mesh: &Mesh) -> SculptSession {
         dirty_stroke: false,
         topology_dirty_stroke: false,
         stroke_start_mesh: None,
-        standby: StandbyVertices::default(),
+        standby: crate::sculpt::tool::StandbyVertices::default(),
     }
 }
 

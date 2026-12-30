@@ -21,6 +21,49 @@ const SCULPT_HOLD_DAB_MAX_SEC: f32 = 0.12;
 const MAX_FRAME_INPUT_MS: f64 = 250.0;
 const MILLIS_PER_SECOND: f64 = 1000.0;
 
+/// What one frame of egui input says to the brush.
+struct FrameInput {
+    events: Vec<SculptPointerEvent>,
+    down: bool,
+    pointer: Option<egui::Pos2>,
+    dt: f32,
+    modifiers: egui::Modifiers,
+    now_ms: f64,
+}
+
+fn read_frame_input(input: &egui::InputState, previous_modifiers: egui::Modifiers) -> FrameInput {
+    let mut events =
+        collect_sculpt_pointer_events(&input.raw.events, previous_modifiers, input.modifiers);
+    let has_press_event = events.iter().any(|event| {
+        matches!(
+            event,
+            SculptPointerEvent::PrimaryButton { pressed: true, .. }
+        )
+    });
+    // Synthetic input can move PointerState without a raw button event.
+    if input.pointer.button_pressed(egui::PointerButton::Primary)
+        && !has_press_event
+        && let Some(position) = input.pointer.interact_pos()
+    {
+        events.insert(
+            0,
+            SculptPointerEvent::PrimaryButton {
+                pos: position,
+                pressed: true,
+                modifiers: input.modifiers,
+            },
+        );
+    }
+    FrameInput {
+        events,
+        down: input.pointer.button_down(egui::PointerButton::Primary),
+        pointer: input.pointer.interact_pos(),
+        dt: input.stable_dt,
+        modifiers: input.modifiers,
+        now_ms: input.time * MILLIS_PER_SECOND,
+    }
+}
+
 impl SceneContext<'_> {
     /// Returns `true` when the sculpt brush owns this frame's viewport input.
     pub(in crate::app) fn handle_sculpt_drag(
@@ -49,41 +92,14 @@ impl SceneContext<'_> {
         }
 
         let previous_modifiers = self.tools.sculpt.pointer_modifiers;
-        let (pointer_events, down, pointer, dt, frame_modifiers, now_ms) = ctx.input(|input| {
-            let mut pointer_events = collect_sculpt_pointer_events(
-                &input.raw.events,
-                previous_modifiers,
-                input.modifiers,
-            );
-            let has_press_event = pointer_events.iter().any(|event| {
-                matches!(
-                    event,
-                    SculptPointerEvent::PrimaryButton { pressed: true, .. }
-                )
-            });
-            // Synthetic input can move PointerState without a raw button event.
-            if input.pointer.button_pressed(egui::PointerButton::Primary)
-                && !has_press_event
-                && let Some(position) = input.pointer.interact_pos()
-            {
-                pointer_events.insert(
-                    0,
-                    SculptPointerEvent::PrimaryButton {
-                        pos: position,
-                        pressed: true,
-                        modifiers: input.modifiers,
-                    },
-                );
-            }
-            (
-                pointer_events,
-                input.pointer.button_down(egui::PointerButton::Primary),
-                input.pointer.interact_pos(),
-                input.stable_dt,
-                input.modifiers,
-                input.time * MILLIS_PER_SECOND,
-            )
-        });
+        let FrameInput {
+            events: pointer_events,
+            down,
+            pointer,
+            dt,
+            modifiers: frame_modifiers,
+            now_ms,
+        } = ctx.input(|input| read_frame_input(input, previous_modifiers));
         self.tools.sculpt.pointer_modifiers = frame_modifiers;
         let viewport_pointer =
             pointer.filter(|point| self.viewport_press_owned(ctx, response, *point));
