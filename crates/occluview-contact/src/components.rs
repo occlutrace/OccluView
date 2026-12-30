@@ -53,7 +53,17 @@ pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usi
 }
 
 fn within_radius(delta: DVec3, radius: f64) -> bool {
-    delta.abs().max_element() <= radius && (delta / radius).length_squared() <= 1.0
+    if delta.abs().max_element() > radius {
+        return false;
+    }
+    let squared = delta.length_squared();
+    // The length keeps a pair at exactly the radius in; dividing first rounds it past. Where
+    // the square under- or overflows, only the ratio still compares.
+    if squared.is_normal() {
+        squared.sqrt() <= radius
+    } else {
+        (delta / radius).length_squared() <= 1.0
+    }
 }
 
 struct ComponentLinks<'a> {
