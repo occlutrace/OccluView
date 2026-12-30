@@ -138,6 +138,22 @@ fn global_point_pair_limit_records_the_stop_after_a_local_allowance_is_spent() {
 }
 
 #[test]
+fn audit_geometry_063_3_nested_point_pair_allowance_clamps_to_every_enclosing_allowance() {
+    let parent = GeometryControl::unlimited();
+    let outer = parent.with_point_pair_allowance(10);
+    let middle = outer.with_point_pair_allowance(10);
+    assert!(outer.charge_point_pairs(8).is_ok());
+    let inner = middle.with_point_pair_allowance(10);
+    assert!(inner.charge_point_pairs(2).is_ok());
+    assert_eq!(
+        inner.checkpoint(),
+        Some(GeometryStop::WorkLimit),
+        "the enclosing outer allowance had only two tests left at creation"
+    );
+    assert_eq!(inner.charge_operations(1), Err(GeometryStop::WorkLimit));
+}
+
+#[test]
 fn expired_control_keeps_refusing_charges() {
     let control = GeometryControl::new(
         CancelFlag::new(),
