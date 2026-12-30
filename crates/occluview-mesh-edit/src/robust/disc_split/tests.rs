@@ -349,3 +349,17 @@ fn remote_untouched_component_may_cross_the_disc_plane_outside_its_radius() {
         .expect("finite separator clearance");
     }
 }
+
+#[test]
+fn audit_mesh_edit_078_1_island_inside_cavity_keeps_material_volume() {
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-2.0; 3], [2.0; 3]);
+    let cavity = append_box(&mut mesh, [-1.5; 3], [1.5; 3]);
+    reverse_faces(&mut mesh, cavity);
+    append_box(&mut mesh, [-0.5; 3], [0.5; 3]);
+
+    let prepared = prepare_robust_solid(&mesh).expect("hollow solid with inner island");
+
+    // 64 mm^3 outer - 27 mm^3 cavity + 1 mm^3 island.
+    assert!((prepared.local_volume() - 38.0).abs() < 1.0e-8);
+}

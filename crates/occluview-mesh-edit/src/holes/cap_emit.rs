@@ -73,12 +73,17 @@ pub(super) fn triangulate_loop(
     if loop_len < 3 {
         return Ok(false);
     }
+    let positions = boundary_loop
+        .iter()
+        .map(|&vertex_index| vertex_position(mesh, vertex_index))
+        .collect::<Result<Vec<_>, _>>()?;
+    // No candidate, ear clipped or shaped, may close a rim that crosses itself.
+    if !rim_is_simple_3d(&positions) {
+        return Ok(false);
+    }
     let rim = Rim {
         vertices: boundary_loop,
-        positions: boundary_loop
-            .iter()
-            .map(|&vertex_index| vertex_position(mesh, vertex_index))
-            .collect::<Result<_, _>>()?,
+        positions,
         neighbourhood: rim_neighbourhood(boundary_loop, context.adjacency),
         support: rim_outside_support(mesh, boundary_loop, context.incidence),
         taken: rim_taken_triangles(mesh, boundary_loop, context.incidence),
@@ -106,11 +111,7 @@ pub(super) fn triangulate_loop(
         return Ok(true);
     }
 
-    let membrane = if rim_is_simple_3d(&rim.positions) {
-        min_weight_triangulation_hierarchical(&rim.positions, &rim.support, &rim.taken)
-    } else {
-        None
-    };
+    let membrane = min_weight_triangulation_hierarchical(&rim.positions, &rim.support, &rim.taken);
 
     if loop_len >= MIN_SHAPED_LOOP
         && let Some(membrane) = membrane.as_ref()
@@ -392,3 +393,6 @@ fn emit_shaped_cap(
     caps.vertices.extend(cap.generated);
     Ok(true)
 }
+
+#[cfg(test)]
+mod tests;

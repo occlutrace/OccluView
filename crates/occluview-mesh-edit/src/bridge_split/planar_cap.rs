@@ -33,7 +33,6 @@ struct ProjectionBasis {
     normal: DVec3,
     u: DVec3,
     v: DVec3,
-    tolerance: f64,
 }
 
 /// Cap every region, failing if any rim is refused. Caps wind along `expected_normal`.
@@ -154,9 +153,12 @@ fn project_loops(
         .try_normalize()
         .ok_or_else(|| cap_failed("separator basis is not normalizable"))?;
     let v = normal.cross(u);
+    // A rim already rejected must not place the plane the others are checked against.
     let origin = loops
         .iter()
-        .flat_map(|ring| ring.iter())
+        .enumerate()
+        .filter(|&(index, _)| !rejected_geometry_flags.is_some_and(|flags| flags[index]))
+        .flat_map(|(_, ring)| ring.iter())
         .find_map(|&index| mesh.vertices.get(index))
         .map(|vertex| DVec3::from_array(vertex.position.map(f64::from)))
         .ok_or_else(|| cap_failed("planar cut loop has no vertices"))?;
@@ -166,7 +168,6 @@ fn project_loops(
         normal,
         u,
         v,
-        tolerance: planar_tolerance(mesh, loops),
     };
     let mut projected = Vec::with_capacity(loops.len());
     let mut rejected_bounds = Vec::new();
@@ -239,6 +240,9 @@ fn project_loop(
     if ring.len() < 3 {
         return Err(cap_failed("planar cut loop has fewer than three vertices"));
     }
+    // Each rim is judged at its own size; the origin only adds its rounding.
+    let tolerance = planar_tolerance(mesh, ring)
+        .max(basis.origin.abs().max_element() * 8.0 * f64::from(f32::EPSILON));
     let mut points = Vec::with_capacity(ring.len());
     for &index in ring {
         let vertex = mesh
@@ -248,7 +252,7 @@ fn project_loop(
                 reason: "planar cut loop vertex is out of range".to_string(),
             })?;
         let point = DVec3::from_array(vertex.position.map(f64::from));
-        if (point - basis.origin).dot(basis.normal).abs() > basis.tolerance {
+        if (point - basis.origin).dot(basis.normal).abs() > tolerance {
             return Err(cap_failed("cut loops are not coplanar"));
         }
         let relative = point - basis.origin;
@@ -422,11 +426,11 @@ fn append_contour(
     global_vertices.extend(contour.vertices.iter().copied());
 }
 
-fn planar_tolerance(mesh: &MeshEditBuffers, loops: &[Vec<usize>]) -> f64 {
+fn planar_tolerance(mesh: &MeshEditBuffers, ring: &[usize]) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);
     let mut max_abs = 0.0_f64;
-    for &index in loops.iter().flatten() {
+    for &index in ring {
         if let Some(vertex) = mesh.vertices.get(index) {
             let point = DVec3::from_array(vertex.position.map(f64::from));
             min = min.min(point);

@@ -55,6 +55,66 @@ pub(super) fn union_overlapping_clusters(
         .collect()
 }
 
+type Bounds = ([f64; 3], [f64; 3]);
+
+/// Union the additive shells and subtract the voids, level by level: an additive shell inside
+/// a void is an island, composed on its own so that the void does not take it away.
+pub(super) fn compose_nested(
+    additives: Vec<(Manifold, Bounds)>,
+    voids: Vec<(usize, Manifold, Bounds)>,
+) -> Result<Vec<Manifold>, RobustCsgError> {
+    let mut outer = Vec::new();
+    let mut islands = Vec::new();
+    for (solid, bounds) in additives {
+        let mut inside_a_void = false;
+        for (_, void, void_bounds) in &voids {
+            inside_a_void |= lies_inside(&solid, bounds, void, *void_bounds)?;
+        }
+        if inside_a_void {
+            islands.push((solid, bounds));
+        } else {
+            outer.push((solid, bounds));
+        }
+    }
+    let mut outer_voids = Vec::new();
+    let mut inner_voids = Vec::new();
+    for (shell_index, void, void_bounds) in voids {
+        let mut inside_an_island = false;
+        for (island, bounds) in &islands {
+            inside_an_island |= lies_inside(&void, void_bounds, island, *bounds)?;
+        }
+        if inside_an_island {
+            inner_voids.push((shell_index, void, void_bounds));
+        } else {
+            outer_voids.push((shell_index, void));
+        }
+    }
+    let (solids, bounds): (Vec<_>, Vec<_>) = outer.into_iter().unzip();
+    let mut composed =
+        subtract_contained_voids(union_overlapping_clusters(&solids, &bounds)?, outer_voids)?;
+    if !islands.is_empty() {
+        composed.extend(compose_nested(islands, inner_voids)?);
+    }
+    Ok(composed)
+}
+
+fn lies_inside(
+    part: &Manifold,
+    part_bounds: Bounds,
+    around: &Manifold,
+    around_bounds: Bounds,
+) -> Result<bool, RobustCsgError> {
+    let boxed = (0..3).all(|axis| {
+        part_bounds.0[axis] >= around_bounds.0[axis] && part_bounds.1[axis] <= around_bounds.1[axis]
+    });
+    if !boxed || part.volume() >= around.volume() {
+        return Ok(false);
+    }
+    let shared = part.intersection(around);
+    shared.status().map_err(kernel_error)?;
+    Ok(part.volume() - shared.volume() <= part.volume() * 1.0e-8)
+}
+
 /// Subtract each inward shell from its containing additive solid.
 pub(super) fn subtract_contained_voids(
     mut solids: Vec<Manifold>,

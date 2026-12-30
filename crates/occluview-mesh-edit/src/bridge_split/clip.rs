@@ -408,6 +408,23 @@ fn clip_triangle(
         ));
     }
 
+    // A face lying in the plane bounds material on one side only. Facing the kept side, that
+    // material is the removed one, so the face goes with it.
+    let lies_in_plane = input.iter().all(|(corner, _)| {
+        let distance = plane_distance(corner.position, plane.request, plane.offset);
+        classify(distance, plane.keep_positive, plane.epsilon) == PlaneClass::OnPlane
+    });
+    if lies_in_plane {
+        let [a, b, c] = [
+            input[0].0.position,
+            input[1].0.position,
+            input[2].0.position,
+        ];
+        if ((b - a).cross(c - a).dot(plane.request.normal) > 0.0) == plane.keep_positive {
+            return Ok(Vec::new());
+        }
+    }
+
     let mut output = Vec::with_capacity(4);
     for edge in 0..3 {
         let (first, first_canonical) = input[edge];

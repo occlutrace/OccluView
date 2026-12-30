@@ -3,7 +3,8 @@
 use glam::Vec3;
 
 use super::{
-    closed_cube, exploded_cube_with_payload_seams, exploded_cube_with_uniform_payload, request,
+    closed_cube, closed_voxel_union, exploded_cube_with_payload_seams,
+    exploded_cube_with_uniform_payload, request,
 };
 
 use crate::bridge_split::clip::clip_bridge_open;
@@ -360,4 +361,22 @@ fn tiny_cube_clips_to_the_requested_kerf_boundaries() {
     );
     assert!(!result.part_a_cut_edges.is_empty());
     assert!(!result.part_b_cut_edges.is_empty());
+}
+
+#[test]
+fn audit_mesh_edit_067_1_coplanar_face_on_removed_side_is_dropped() {
+    let scale = 0.025_f32;
+    let mut mesh = closed_voxel_union([(-2, 0, 0), (-1, 0, 0), (0, 0, 0), (0, 1, 0), (1, 1, 0)]);
+    for vertex in &mut mesh.vertices {
+        vertex.position = vertex.position.map(|coordinate| coordinate * scale);
+    }
+
+    let result = clip_bridge_open(&mesh, request()).expect("valid closed manifold clips");
+
+    // Only cell (1, 1, 0) lies beyond the positive kerf plane x = 0.025.
+    // Its exposed -X face is shared with cell (0, 1, 0) and therefore absent
+    // from the source mesh, so the positive clip has 5 quads = 10 triangles.
+    // The exposed +X face of cell (0, 0, 0) at x = 0.025 bounds material on
+    // the removed negative side and must not enter part A.
+    assert_eq!(result.part_a.triangle_count(), 10);
 }
