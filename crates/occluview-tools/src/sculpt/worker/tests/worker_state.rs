@@ -308,3 +308,17 @@ fn clearing_pause_after_a_poison_wakes_the_worker() {
     worker.set_queue_paused_for_tests(false);
     wait_for_worker_stop(&mut worker);
 }
+
+#[test]
+fn a_failure_taken_by_the_frame_thread_still_counts_for_the_worker() {
+    let mesh = quad_mesh(Some("worker-test")).expect("test mesh");
+    let worker = SculptWorker::spawn(session_for(&mesh));
+
+    worker.state.set_error(SculptFailure::WorkerStatePoisoned);
+    assert_eq!(
+        worker.take_error(),
+        Some(SculptFailure::WorkerStatePoisoned)
+    );
+
+    assert!(worker.state.has_error());
+}

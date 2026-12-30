@@ -503,6 +503,7 @@ fn build_worker_state(
         geometry_dirty: AtomicBool::new(false),
         completion_wake: Condvar::new(),
         stopping: AtomicBool::new(false),
+        failed: AtomicBool::new(false),
         error,
     }
 }
