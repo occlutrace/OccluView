@@ -246,3 +246,15 @@ fn a_tie_with_a_corner_one_ulp_inside_a_cell_face_keeps_the_lower_source() {
     );
     assert_same(&index, DVec3::ZERO, 10.0);
 }
+
+#[test]
+fn nearest_accepts_a_hit_at_exactly_the_radius() {
+    // The squared radius rounds below the squared distance here.
+    let positions = [0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0];
+    let index = SurfaceIndex::build(soup(&positions, &[0, 1, 2])).unwrap();
+    let point = DVec3::ONE;
+    let radius = point.distance(DVec3::ZERO);
+
+    assert!(radius * radius < point.length_squared());
+    assert!(index.nearest(point, radius).is_some());
+}

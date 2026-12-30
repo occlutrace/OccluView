@@ -318,7 +318,9 @@ impl SurfaceIndex {
         if !point.is_finite() || !radius.is_finite() || radius <= 0.0 {
             return Ok(());
         }
-        if box_distance_squared(point, self.min, self.max) > radius * radius {
+        // The radius is inclusive: squaring a rounded distance may round below it.
+        let limit_sq = radius * radius * (1.0 + 4.0 * f64::EPSILON);
+        if box_distance_squared(point, self.min, self.max) > limit_sq {
             return Ok(());
         }
         // The hint facet gives an upper bound when its stored corners match.
@@ -336,7 +338,7 @@ impl SurfaceIndex {
             }
             let slot_id = u32::try_from(slot).map_err(|_| GeometryStop::Numerical)?;
             traversal.seen_or_mark(slot_id, self.corners.len());
-            if distance <= radius * radius {
+            if distance <= limit_sq {
                 traversal.best = Some(Candidate {
                     distance_sq: distance,
                     source: self.sources.get(slot).copied().unwrap_or(u32::MAX),
@@ -354,7 +356,7 @@ impl SurfaceIndex {
         let reach = DVec3::splat(bounded_radius);
         let query = QueryWindow {
             point,
-            limit_sq: radius * radius,
+            limit_sq,
             home: self.cell_of(point),
             low: self.cell_of(point - reach),
             high: self.cell_of(point + reach),
