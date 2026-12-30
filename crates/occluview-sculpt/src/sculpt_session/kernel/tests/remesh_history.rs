@@ -453,7 +453,7 @@ fn assert_seam_history_is_exact(
     assert_eq!((&session.verts[..], &session.tris[..]), (verts, tris));
     assert_eq!(
         session.topology.group_count(),
-        session.topology.base_group_count()
+        session.topology.base_group_count() as usize
     );
     assert_rows(session);
     session
