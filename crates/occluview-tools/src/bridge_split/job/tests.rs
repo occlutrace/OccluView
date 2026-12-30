@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use glam::{Affine3A, Vec3};
-use occluview_core::{Mesh, SceneMesh};
+use occluview_core::{Mesh, SceneMesh, Vertex};
 use occluview_mesh_edit::BridgeSplitRequest;
 
 use crate::bridge_split::state::BridgeSplitGuard;
@@ -363,4 +363,79 @@ fn dropping_workers_removes_registry_and_scheduler_queue_entries() {
     assert!(state.workers.is_empty());
     assert!(state.ready.is_empty());
     assert!(state.queued.is_empty());
+}
+
+/// A 0.2 mm cube with one triangle of its front side missing.
+fn open_scaled_cube() -> Mesh {
+    let positions = [
+        [-1.0, -1.0, -1.0],
+        [1.0, -1.0, -1.0],
+        [1.0, 1.0, -1.0],
+        [-1.0, 1.0, -1.0],
+        [-1.0, -1.0, 1.0],
+        [1.0, -1.0, 1.0],
+        [1.0, 1.0, 1.0],
+        [-1.0, 1.0, 1.0],
+    ];
+    let vertices = positions
+        .into_iter()
+        .map(|position| {
+            Vertex::at(Vec3::from_array(position) * 0.1).with_color([40, 120, 200, 255])
+        })
+        .collect();
+    let mut indices = vec![
+        0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3,
+        1, 2, 6, 1, 6, 5,
+    ];
+    indices.drain(4 * 3..4 * 3 + 3);
+    Mesh::new(None, vertices, indices).expect("the open cube fixture must be a valid mesh")
+}
+
+#[test]
+fn cached_worker_split_measures_rims_in_world_mm() {
+    let mesh = open_scaled_cube();
+    let transform = Affine3A::from_scale(Vec3::new(1.0, 1.0, 5.0));
+    let entry = SceneMesh::new(mesh).with_transform(transform);
+    let request = BridgeSplitRequest {
+        center: Vec3::ZERO,
+        normal: Vec3::X,
+        kerf_mm: 0.05,
+        disc_radius_mm: 60.0,
+        max_disc_radius_mm: 60.0,
+    };
+    let input = BridgeSplitJobInput {
+        mesh: Arc::clone(&entry.mesh),
+        transform,
+        request,
+        guard: BridgeSplitGuard {
+            session_id: 114,
+            generation: 1,
+            target: BridgeSplitTarget::capture(&entry),
+        },
+    };
+    let mut worker = BridgeSplitWorker::spawn();
+    let (wake_tx, wake_rx) = mpsc::channel();
+    worker.set_wake(Arc::new(move || {
+        let _ignored = wake_tx.send(());
+    }));
+    assert!(
+        worker.submit(input).is_ok(),
+        "the worker must accept the job"
+    );
+    assert_eq!(
+        wake_rx.recv_timeout(Duration::from_secs(2)),
+        Ok(()),
+        "the preview must complete"
+    );
+    let outputs = worker.poll();
+    assert_eq!(outputs.len(), 1, "one preview result expected");
+    let Ok(result) = &outputs[0].result else {
+        panic!("the fixture split must succeed");
+    };
+    // Missing face y=const has rim 0.2 + 5*0.2 + sqrt(0.2^2 + 1.0^2) = 2.22 mm,
+    // above the 2 mm import-rim limit, so the hole must stay open.
+    assert!(
+        !result.report.parts_closed,
+        "a 2.22 mm rim under a z*5 placement must not be closed"
+    );
 }

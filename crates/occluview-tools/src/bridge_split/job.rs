@@ -190,6 +190,7 @@ impl BridgeSplitWorker {
             let prepared = BridgeSplitSourceCache::get_or_prepare(
                 &source_cache,
                 &input.mesh,
+                input.transform,
                 prepare_bridge_split_source,
             )?;
             bridge_split_prepared_mesh_in_world(&prepared, input.transform, input.request)

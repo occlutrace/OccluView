@@ -3,9 +3,12 @@
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::thread;
 
+use glam::Affine3A;
 use occluview_core::{Mesh, Vertex};
 
-use super::{BridgeSplitSourceCache, SOURCE_CACHE_CAPACITY, prepare_bridge_split_source};
+use super::{
+    BridgeSplitSourceCache, SOURCE_CACHE_CAPACITY, prepare_bridge_split_source, source_key,
+};
 
 fn lock(cache: &Mutex<BridgeSplitSourceCache>) -> MutexGuard<'_, BridgeSplitSourceCache> {
     cache
@@ -19,15 +22,27 @@ fn source_cache_reuses_each_prepared_source_across_source_switches() {
     let alternate = Arc::new(mesh_with_redundant_degenerate_face("B"));
     let cache = Mutex::new(BridgeSplitSourceCache::default());
 
-    let first =
-        BridgeSplitSourceCache::get_or_prepare(&cache, &source, prepare_bridge_split_source)
-            .expect("prepared source");
-    let other =
-        BridgeSplitSourceCache::get_or_prepare(&cache, &alternate, prepare_bridge_split_source)
-            .expect("alternate source");
-    let second =
-        BridgeSplitSourceCache::get_or_prepare(&cache, &source, prepare_bridge_split_source)
-            .expect("cached source");
+    let first = BridgeSplitSourceCache::get_or_prepare(
+        &cache,
+        &source,
+        Affine3A::IDENTITY,
+        prepare_bridge_split_source,
+    )
+    .expect("prepared source");
+    let other = BridgeSplitSourceCache::get_or_prepare(
+        &cache,
+        &alternate,
+        Affine3A::IDENTITY,
+        prepare_bridge_split_source,
+    )
+    .expect("alternate source");
+    let second = BridgeSplitSourceCache::get_or_prepare(
+        &cache,
+        &source,
+        Affine3A::IDENTITY,
+        prepare_bridge_split_source,
+    )
+    .expect("cached source");
 
     assert!(!Arc::ptr_eq(&first, &other));
     assert!(Arc::ptr_eq(&first, &second));
@@ -36,14 +51,19 @@ fn source_cache_reuses_each_prepared_source_across_source_switches() {
 #[test]
 fn source_cache_remembers_open_surface_preparation() {
     let source = Arc::new(open_triangle("surface"));
-    let geometry_id = source.geometry_id();
+    let key = source_key(&source, Affine3A::IDENTITY);
     let cache = Mutex::new(BridgeSplitSourceCache::default());
 
-    BridgeSplitSourceCache::get_or_prepare(&cache, &source, prepare_bridge_split_source)
-        .expect("open surface is eligible for the surface fallback");
+    BridgeSplitSourceCache::get_or_prepare(
+        &cache,
+        &source,
+        Affine3A::IDENTITY,
+        prepare_bridge_split_source,
+    )
+    .expect("open surface is eligible for the surface fallback");
     let cache = lock(&cache);
-    assert!(cache.entries.contains_key(&geometry_id));
-    assert!(cache.recency.contains(&geometry_id));
+    assert!(cache.entries.contains_key(&key));
+    assert!(cache.recency.contains(&key));
 }
 
 #[test]
@@ -54,9 +74,12 @@ fn source_cache_evicts_the_least_recently_used_source_at_capacity() {
         .collect();
 
     for source in &sources {
-        let Ok(prepared) =
-            BridgeSplitSourceCache::get_or_prepare(&cache, source, prepare_bridge_split_source)
-        else {
+        let Ok(prepared) = BridgeSplitSourceCache::get_or_prepare(
+            &cache,
+            source,
+            Affine3A::IDENTITY,
+            prepare_bridge_split_source,
+        ) else {
             panic!("fixture must prepare");
         };
         drop(prepared);
@@ -65,21 +88,27 @@ fn source_cache_evicts_the_least_recently_used_source_at_capacity() {
     let cache = lock(&cache);
     assert_eq!(cache.entries.len(), SOURCE_CACHE_CAPACITY);
     assert_eq!(cache.recency.len(), SOURCE_CACHE_CAPACITY);
-    assert!(!cache.entries.contains_key(&sources[0].geometry_id()));
     assert!(
-        cache
+        !cache
             .entries
-            .contains_key(&sources[SOURCE_CACHE_CAPACITY].geometry_id())
+            .contains_key(&source_key(&sources[0], Affine3A::IDENTITY))
     );
+    assert!(cache.entries.contains_key(&source_key(
+        &sources[SOURCE_CACHE_CAPACITY],
+        Affine3A::IDENTITY
+    )));
 }
 
 #[test]
 fn source_cache_prepares_again_after_a_vertex_edit_keeps_the_topology() {
     let source = Arc::new(open_triangle("sculpted"));
     let cache = Mutex::new(BridgeSplitSourceCache::default());
-    let Ok(first) =
-        BridgeSplitSourceCache::get_or_prepare(&cache, &source, prepare_bridge_split_source)
-    else {
+    let Ok(first) = BridgeSplitSourceCache::get_or_prepare(
+        &cache,
+        &source,
+        Affine3A::IDENTITY,
+        prepare_bridge_split_source,
+    ) else {
         panic!("fixture must prepare");
     };
 
@@ -91,9 +120,12 @@ fn source_cache_prepares_again_after_a_vertex_edit_keeps_the_topology() {
     assert_eq!(sculpted.topology_id(), source.topology_id());
     assert_ne!(sculpted.geometry_id(), source.geometry_id());
     let sculpted = Arc::new(sculpted);
-    let Ok(second) =
-        BridgeSplitSourceCache::get_or_prepare(&cache, &sculpted, prepare_bridge_split_source)
-    else {
+    let Ok(second) = BridgeSplitSourceCache::get_or_prepare(
+        &cache,
+        &sculpted,
+        Affine3A::IDENTITY,
+        prepare_bridge_split_source,
+    ) else {
         panic!("fixture must prepare");
     };
 
@@ -115,10 +147,11 @@ fn a_new_source_does_not_wait_for_abandoned_preparation() {
             drop(BridgeSplitSourceCache::get_or_prepare(
                 cache,
                 &source,
-                |mesh| {
+                Affine3A::IDENTITY,
+                |mesh, transform| {
                     let _ignored = started_tx.send(());
                     let _ignored = release_rx.recv_timeout(std::time::Duration::from_secs(5));
-                    prepare_bridge_split_source(mesh)
+                    prepare_bridge_split_source(mesh, transform)
                 },
             ));
         });
@@ -129,9 +162,10 @@ fn a_new_source_does_not_wait_for_abandoned_preparation() {
             drop(BridgeSplitSourceCache::get_or_prepare(
                 cache,
                 &next,
-                |mesh| {
+                Affine3A::IDENTITY,
+                |mesh, transform| {
                     let _ignored = next_tx.send(());
-                    prepare_bridge_split_source(mesh)
+                    prepare_bridge_split_source(mesh, transform)
                 },
             ));
         });
@@ -184,23 +218,32 @@ fn source_cache_hit_promotes_the_source_ahead_of_eviction() {
         .map(|index| Arc::new(open_triangle(&format!("source-{index}"))))
         .collect();
 
-    let Ok(first) =
-        BridgeSplitSourceCache::get_or_prepare(&cache, &sources[0], prepare_bridge_split_source)
-    else {
+    let Ok(first) = BridgeSplitSourceCache::get_or_prepare(
+        &cache,
+        &sources[0],
+        Affine3A::IDENTITY,
+        prepare_bridge_split_source,
+    ) else {
         panic!("fixture must prepare");
     };
     for source in &sources[1..SOURCE_CACHE_CAPACITY] {
-        let Ok(prepared) =
-            BridgeSplitSourceCache::get_or_prepare(&cache, source, prepare_bridge_split_source)
-        else {
+        let Ok(prepared) = BridgeSplitSourceCache::get_or_prepare(
+            &cache,
+            source,
+            Affine3A::IDENTITY,
+            prepare_bridge_split_source,
+        ) else {
             panic!("fixture must prepare");
         };
         drop(prepared);
     }
 
-    let Ok(cached) =
-        BridgeSplitSourceCache::get_or_prepare(&cache, &sources[0], prepare_bridge_split_source)
-    else {
+    let Ok(cached) = BridgeSplitSourceCache::get_or_prepare(
+        &cache,
+        &sources[0],
+        Affine3A::IDENTITY,
+        prepare_bridge_split_source,
+    ) else {
         panic!("fixture must prepare");
     };
     assert!(Arc::ptr_eq(&first, &cached));
@@ -208,6 +251,7 @@ fn source_cache_hit_promotes_the_source_ahead_of_eviction() {
     let Ok(next) = BridgeSplitSourceCache::get_or_prepare(
         &cache,
         &sources[SOURCE_CACHE_CAPACITY],
+        Affine3A::IDENTITY,
         prepare_bridge_split_source,
     ) else {
         panic!("fixture must prepare");
@@ -216,11 +260,18 @@ fn source_cache_hit_promotes_the_source_ahead_of_eviction() {
 
     let cache = lock(&cache);
     assert_eq!(cache.entries.len(), SOURCE_CACHE_CAPACITY);
-    assert!(cache.entries.contains_key(&sources[0].geometry_id()));
-    assert!(!cache.entries.contains_key(&sources[1].geometry_id()));
     assert!(
         cache
             .entries
-            .contains_key(&sources[SOURCE_CACHE_CAPACITY].geometry_id())
+            .contains_key(&source_key(&sources[0], Affine3A::IDENTITY))
     );
+    assert!(
+        !cache
+            .entries
+            .contains_key(&source_key(&sources[1], Affine3A::IDENTITY))
+    );
+    assert!(cache.entries.contains_key(&source_key(
+        &sources[SOURCE_CACHE_CAPACITY],
+        Affine3A::IDENTITY
+    )));
 }

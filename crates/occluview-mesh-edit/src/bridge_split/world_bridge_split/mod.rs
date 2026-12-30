@@ -80,16 +80,17 @@ pub enum CoreBridgeSplitError {
     },
 }
 
-/// Prepare and cache placement-independent Bridge Split work for a source stored in
-/// millimeters; a source that normalizes to neither form returns unchanged for the surface
-/// fallback.
+/// Prepare and cache the Bridge Split work of a source placed by `transform`, whose linear
+/// part turns import rim lengths into world millimeters; the translation does not matter. A
+/// source that normalizes to neither form returns unchanged for the surface fallback.
 ///
 /// # Errors
 /// Returns a normalization error that cannot be treated as surface-split input.
 pub fn prepare_bridge_split_source(
     source: Arc<Mesh>,
+    transform: Affine3A,
 ) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError> {
-    prepare_measured(source, Mat3::IDENTITY)
+    prepare_measured(source, Mat3::from(transform.matrix3))
 }
 
 /// Prepare `source`, measuring its import rims through `units_to_mm`.

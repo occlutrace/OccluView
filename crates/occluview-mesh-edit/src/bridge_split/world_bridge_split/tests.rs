@@ -93,3 +93,52 @@ fn reflected_robust_split_keeps_local_winding() {
         );
     }
 }
+
+#[test]
+fn a_prepared_source_measures_import_rims_in_world_mm() {
+    let vertices = [
+        [-0.1_f32, -0.1, -0.1],
+        [0.1, -0.1, -0.1],
+        [0.1, 0.1, -0.1],
+        [-0.1, 0.1, -0.1],
+        [-0.1, -0.1, 0.1],
+        [0.1, -0.1, 0.1],
+        [0.1, 0.1, 0.1],
+        [-0.1, 0.1, 0.1],
+    ]
+    .into_iter()
+    .map(|position| occluview_core::Vertex::at(position.into()))
+    .collect();
+    let mut indices = vec![
+        0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3,
+        1, 2, 6, 1, 6, 5,
+    ];
+    // Removing one triangle leaves a rim of 0.2 + 0.2 + 0.2828 = 0.6828 mm at identity,
+    // which is 6.828 mm under a x10 placement and must not be closed.
+    indices.drain(..3);
+    let source = Mesh::new(Some("Open cube".to_string()), vertices, indices).expect("open cube");
+    let transform = Affine3A::from_scale(Vec3::splat(10.0));
+    let request = BridgeSplitRequest {
+        center: Vec3::ZERO,
+        normal: Vec3::X,
+        kerf_mm: 0.05,
+        disc_radius_mm: 60.0,
+        max_disc_radius_mm: 60.0,
+    };
+
+    let direct =
+        bridge_split_mesh_in_world(&source, transform, request).expect("direct surface split");
+    assert!(
+        !direct.report.parts_closed,
+        "the 6.828 mm world rim exceeds the 2 mm import limit"
+    );
+
+    let prepared =
+        prepare_bridge_split_source(Arc::new(source), transform).expect("prepared source");
+    let cached = bridge_split_prepared_mesh_in_world(&prepared, transform, request)
+        .expect("cached surface split");
+    assert!(
+        !cached.report.parts_closed,
+        "a cached source must measure the same 6.828 mm world rim through the placement"
+    );
+}
