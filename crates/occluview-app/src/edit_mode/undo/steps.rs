@@ -113,6 +113,8 @@ impl EditModeController {
         Some(restored)
     }
 
+    /// Restore the layers of a structural step. A layer that is still in `current` keeps its
+    /// live tint, opacity and display toggles: they are not part of a mesh edit.
     fn apply_scene_step(
         &mut self,
         current: &Scene,
@@ -148,7 +150,7 @@ impl EditModeController {
             }
             scene_layer_ids(restore_scene)
         };
-        let restored = match self.history.borrow_mut().navigate_edit(
+        let mut restored = match self.history.borrow_mut().navigate_edit(
             self.history_scope,
             direction,
             step.command_id,
@@ -165,6 +167,11 @@ impl EditModeController {
                 return StructuralHistoryStep::NotAvailable;
             }
         };
+        for entry in restored.meshes_mut() {
+            if let Some(live) = current.meshes().iter().find(|live| live.id() == entry.id()) {
+                *entry = entry.clone().with_look_of(live);
+            }
+        }
         self.state = EditModeState::ActiveDirty {
             layer: LayerKey::from_scene_mesh_id(layer_id),
         };

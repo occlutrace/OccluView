@@ -1,8 +1,8 @@
 //! Orient triangles per connected component and flip closed ones outward by signed volume.
 
+use crate::topology::seams::Surface;
 use std::collections::VecDeque;
 
-use super::seams::Surface;
 use super::{Components, EdgeIncidence, RepairReport, edge_faces, position_f64, triangle_area_f64};
 use crate::MeshEditBuffers;
 

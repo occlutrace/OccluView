@@ -315,3 +315,30 @@ fn binary_stl_bom_header_overstated_count_still_reads() {
         .expect("an overstated binary STL with a BOM-byte header must keep its complete triangle");
     assert_eq!(mesh.triangle_count(), 1);
 }
+
+#[test]
+fn a_binary_stl_with_bom_bytes_starts_at_the_same_byte_as_in_the_viewer() {
+    let corners = [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 3.0, 0.0]];
+    let mut plain = binary_stl_from_triangles(&[(corners[0], corners[1], corners[2])]);
+    // Both files overstate the triangle count, so only the whole records tell a BOM written in
+    // front of a file from a header that begins with the same three bytes.
+    plain[80..84].copy_from_slice(&5_u32.to_le_bytes());
+    let mut in_front = vec![0xEF_u8, 0xBB, 0xBF];
+    in_front.extend_from_slice(&plain);
+    let mut in_header = plain;
+    in_header[..3].copy_from_slice(&[0xEF, 0xBB, 0xBF]);
+
+    for (case, bytes) in [("BOM in front", in_front), ("BOM in the header", in_header)] {
+        let viewed = occluview_formats::stl::read(&bytes).expect(case);
+        let preview = try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes).expect(case);
+        for mesh in [&viewed, &preview] {
+            let mut read: Vec<[f32; 3]> = mesh
+                .indices()
+                .iter()
+                .map(|&index| mesh.vertices()[index as usize].position)
+                .collect();
+            read.sort_by(|a, b| a.partial_cmp(b).expect("finite corners"));
+            assert_eq!(read, [corners[0], corners[2], corners[1]], "{case}");
+        }
+    }
+}

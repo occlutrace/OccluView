@@ -346,6 +346,7 @@ repair-toast-clean-rims = Netz bereits sauber: { $layer }, { $count ->
 }
 repair-toast-clean = Netz bereits sauber: { $layer }
 repair-edit-busy = Ebenenbearbeitung läuft bereits
+repair-units-unconfirmed = Die Einheiten von { $layer } sind nicht bestätigt, daher ist die Größe unbekannt. Im Menü dieser Ebene Millimeter oder Meter bestätigen und erneut reparieren
 repair-edit-failed-title = Ebene konnte nicht bearbeitet werden
 repair-edit-failed-summary = Ebene konnte nicht bearbeitet werden: { $detail }
 edit-locked-status = { $status } (nicht rückgängig: Snapshot zu groß)

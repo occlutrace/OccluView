@@ -347,3 +347,15 @@ fn face_row_offset_points_at_row_start() {
         "the face row starts at data byte 0"
     );
 }
+
+#[test]
+fn binary_float_colors_on_the_byte_scale_are_not_clipped_to_white() {
+    let channels: Vec<u8> = [200.0_f32, 100.4, 0.0]
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect();
+    assert_eq!(
+        binary_point_color("binary_little_endian", "float", &channels),
+        [200, 100, 0, 255]
+    );
+}

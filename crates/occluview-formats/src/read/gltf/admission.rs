@@ -42,6 +42,7 @@ fn packed_element_bytes(channel: DecodedChannel, accessor: &schema::Accessor) ->
             match accessor.component_type {
                 5126 => width * size_of::<f32>(),
                 5121 => width * size_of::<u8>(),
+                5123 if accessor.normalized == Some(true) => width * size_of::<u16>(),
                 _ => 0,
             }
         }

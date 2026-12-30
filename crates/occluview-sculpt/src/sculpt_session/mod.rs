@@ -248,6 +248,8 @@ pub struct SculptSession {
     reference_normals: Vec<f32>,
     tris: Vec<u32>,
     topology: SurfaceTopology,
+    /// Attribute class of each opening vertex; empty while no welded group mixes attributes.
+    attribute_class: Vec<u32>,
     rays: TriBuckets,
     ray_test_marks: Vec<u32>,
     ray_test_epoch: u32,

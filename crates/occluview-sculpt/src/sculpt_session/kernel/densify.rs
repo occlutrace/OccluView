@@ -21,9 +21,9 @@ struct EdgeSplitFace {
 
 #[derive(Clone, Copy)]
 struct SplitEdge {
-    a_group: u32,
-    b_group: u32,
-    split_vertex: u32,
+    ends: EdgeEnds,
+    /// Split vertex of each planned face; they differ only where the edge is a seam.
+    vertices: [u32; 2],
     split_group: u32,
 }
 
@@ -50,26 +50,34 @@ struct SplitRun {
 }
 
 impl EdgeSplitFace {
-    fn split_corners(self, edge: SplitEdge) -> ([u32; 3], [u32; 3]) {
+    /// The face's own corners at the edge ends, in `ends` order.
+    fn end_corners(self, ends: EdgeEnds) -> (u32, u32) {
+        let first = self.corners[self.slot];
+        let second = self.corners[(self.slot + 1) % 3];
+        if self.pair == (ends.a_group, ends.b_group) {
+            (first, second)
+        } else {
+            (second, first)
+        }
+    }
+
+    /// The two children of this face once `split_vertex` sits on the edge.
+    fn split_corners(self, ends: EdgeEnds, split_vertex: u32) -> ([u32; 3], [u32; 3]) {
         let before = self.corners;
-        if self.pair == (edge.a_group, edge.b_group) {
+        if self.pair == (ends.a_group, ends.b_group) {
             let mut inplace = before;
-            inplace[self.slot] = edge.split_vertex;
+            inplace[self.slot] = split_vertex;
             (
                 inplace,
-                [
-                    before[self.slot],
-                    edge.split_vertex,
-                    before[(self.slot + 2) % 3],
-                ],
+                [before[self.slot], split_vertex, before[(self.slot + 2) % 3]],
             )
         } else {
             let mut inplace = before;
-            inplace[(self.slot + 1) % 3] = edge.split_vertex;
+            inplace[(self.slot + 1) % 3] = split_vertex;
             (
                 inplace,
                 [
-                    edge.split_vertex,
+                    split_vertex,
                     before[(self.slot + 1) % 3],
                     before[(self.slot + 2) % 3],
                 ],
@@ -140,8 +148,8 @@ impl SculptSession {
         edge: SplitEdge,
         new_tris: &mut Vec<u32>,
     ) {
-        let mut scope: Vec<u32> = vec![edge.a_group, edge.b_group, edge.split_group];
-        for &face in plan {
+        let mut scope: Vec<u32> = vec![edge.ends.a_group, edge.ends.b_group, edge.split_group];
+        for (&face, split_vertex) in plan.iter().zip(edge.vertices) {
             let tri = face.tri;
             let before = face.corners;
             let offset = tri as usize * 3;
@@ -150,7 +158,7 @@ impl SculptSession {
                 self.topology.group_of(before[1]),
                 self.topology.group_of(before[2]),
             ];
-            let (in_place, added) = face.split_corners(edge);
+            let (in_place, added) = face.split_corners(edge.ends, split_vertex);
             self.tris[offset] = in_place[0];
             self.tris[offset + 1] = in_place[1];
             self.tris[offset + 2] = in_place[2];
@@ -221,8 +229,7 @@ impl SculptSession {
     fn split_children_pass_quality(
         &self,
         plan: &[EdgeSplitFace],
-        a_group: u32,
-        b_group: u32,
+        ends: EdgeEnds,
         mid: DVec3,
     ) -> bool {
         let position = |corner: u32| {
@@ -232,15 +239,9 @@ impl SculptSession {
                 self.v(corner)
             }
         };
-        let edge = SplitEdge {
-            a_group,
-            b_group,
-            split_vertex: u32::MAX,
-            split_group: u32::MAX,
-        };
         for &face in plan {
             let before = face.corners;
-            let (in_place, added) = face.split_corners(edge);
+            let (in_place, added) = face.split_corners(ends, u32::MAX);
             let parent = before.map(position);
             let parent_area = triangle_cross(parent).length();
             let quality_floor =
@@ -301,58 +302,63 @@ impl SculptSession {
         let reference_mid = stored_position(
             (self.reference_group_v(a_group) + self.reference_group_v(b_group)) * 0.5,
         );
-        if !self.split_children_pass_quality(&plan, a_group, b_group, mid) {
+        if !self.split_children_pass_quality(&plan, ends, mid) {
             return None;
         }
-        if let Some(existing) = snap
-            .get(&position_key(mid))
-            .copied()
-            .filter(|&existing| self.weld_candidate(&plan, existing, a_group, b_group))
-            .or_else(|| {
-                self.grid_snapped_group(mid, a_group, b_group)
-                    .filter(|&existing| self.weld_candidate(&plan, existing, a_group, b_group))
-            })
-        {
+        // Between seams, a vertex already standing at the midpoint may belong to another chart.
+        let reused = if self.attribute_class.is_empty() {
+            snap.get(&position_key(mid))
+                .copied()
+                .filter(|&existing| self.weld_candidate(&plan, existing, a_group, b_group))
+                .or_else(|| {
+                    self.grid_snapped_group(mid, a_group, b_group)
+                        .filter(|&existing| self.weld_candidate(&plan, existing, a_group, b_group))
+                })
+        } else {
+            None
+        };
+        if let Some(existing) = reused {
             let vertex = self.topology.representative(existing);
             self.rewire_edge_split(
                 &plan,
                 journal,
                 SplitEdge {
-                    a_group,
-                    b_group,
-                    split_vertex: vertex,
+                    ends,
+                    vertices: [vertex; 2],
                     split_group: existing,
                 },
                 out.new_tris,
             );
             return Some(existing);
         }
-        let (vertex, group) = self.mint_split_group(ends, mid, reference_mid);
-        // Record the vertex before the rewires that reference it.
+        let parents = self.split_parents(&plan, ends);
+        let (vertices, group) = self.mint_split_group(ends, parents, mid, reference_mid);
+        // Record the vertices before the rewires that reference them.
         let record = journal.added_verts.len() as u32;
-        journal.push_added_vert(TopoAddedVert {
-            vertex,
-            group,
-            pos: [mid.x as f32, mid.y as f32, mid.z as f32],
-            nrm: [0.0; 3],
-            ref_nrm: [0.0; 3],
-            reference: [
-                reference_mid.x as f32,
-                reference_mid.y as f32,
-                reference_mid.z as f32,
-            ],
-            budget: 0.0,
-            area: 0.0,
-            component: self.sheet_component[group as usize],
-        });
+        for index in 0..self.topology.members(group).len() {
+            journal.push_added_vert(TopoAddedVert {
+                vertex: self.topology.members(group)[index],
+                group,
+                pos: [mid.x as f32, mid.y as f32, mid.z as f32],
+                nrm: [0.0; 3],
+                ref_nrm: [0.0; 3],
+                reference: [
+                    reference_mid.x as f32,
+                    reference_mid.y as f32,
+                    reference_mid.z as f32,
+                ],
+                budget: 0.0,
+                area: 0.0,
+                component: self.sheet_component[group as usize],
+            });
+        }
         out.fresh_groups.push((group, record));
         self.rewire_edge_split(
             &plan,
             journal,
             SplitEdge {
-                a_group,
-                b_group,
-                split_vertex: vertex,
+                ends,
+                vertices,
                 split_group: group,
             },
             out.new_tris,
@@ -360,14 +366,63 @@ impl SculptSession {
         Some(group)
     }
 
-    fn mint_split_group(&mut self, ends: EdgeEnds, mid: DVec3, reference_mid: DVec3) -> (u32, u32) {
+    /// Vertices the split point takes its attributes from, and a second pair when the two
+    /// faces of the edge carry different attributes along it.
+    fn split_parents(
+        &self,
+        plan: &[EdgeSplitFace],
+        ends: EdgeEnds,
+    ) -> ((u32, u32), Option<(u32, u32)>) {
+        let welded = (
+            self.topology.representative(ends.a_group),
+            self.topology.representative(ends.b_group),
+        );
+        let Some(first) = plan.first().filter(|_| !self.attribute_class.is_empty()) else {
+            return (welded, None);
+        };
+        let first = first.end_corners(ends);
+        let second = plan
+            .get(1)
+            .map(|face| face.end_corners(ends))
+            .filter(|&(a, b)| {
+                !self.shares_attributes(first.0, a) || !self.shares_attributes(first.1, b)
+            });
+        (first, second)
+    }
+
+    /// Mint the split group and return the vertex each planned face takes.
+    fn mint_split_group(
+        &mut self,
+        ends: EdgeEnds,
+        parents: ((u32, u32), Option<(u32, u32)>),
+        mid: DVec3,
+        reference_mid: DVec3,
+    ) -> ([u32; 2], u32) {
+        let EdgeEnds { a_group, b_group } = ends;
+        let first = self.push_split_vertex(ends, parents.0, mid, reference_mid);
+        let group = self.topology.append_group(first);
+        self.grow_group_slot();
+        self.sheet_component[group as usize] = self.sheet_component[a_group as usize];
+        self.inherit_stroke_normal(group, a_group, b_group);
+        self.inherit_wall_reading(group, a_group, b_group);
+        let second = parents.1.map_or(first, |pair| {
+            let twin = self.push_split_vertex(ends, pair, mid, reference_mid);
+            self.topology.append_member(twin);
+            twin
+        });
+        ([first, second], group)
+    }
+
+    fn push_split_vertex(
+        &mut self,
+        ends: EdgeEnds,
+        parents: (u32, u32),
+        mid: DVec3,
+        reference_mid: DVec3,
+    ) -> u32 {
         let EdgeEnds { a_group, b_group } = ends;
         let vertex = (self.verts.len() / 3) as u32;
-        self.dab_added_parents.push((
-            vertex,
-            self.topology.representative(a_group),
-            self.topology.representative(b_group),
-        ));
+        self.dab_added_parents.push((vertex, parents.0, parents.1));
         self.verts
             .extend_from_slice(&[mid.x as f32, mid.y as f32, mid.z as f32]);
         self.brush_normals.extend_from_slice(&[0.0, 0.0, 0.0]);
@@ -392,12 +447,7 @@ impl SculptSession {
             reference_normal.y as f32,
             reference_normal.z as f32,
         ]);
-        let group = self.topology.append_group(vertex);
-        self.grow_group_slot();
-        self.sheet_component[group as usize] = self.sheet_component[a_group as usize];
-        self.inherit_stroke_normal(group, a_group, b_group);
-        self.inherit_wall_reading(group, a_group, b_group);
-        (vertex, group)
+        vertex
     }
 }
 
@@ -433,19 +483,14 @@ impl SculptSession {
         let replaced: Vec<u32> = plan.iter().map(|face| face.tri).collect();
         let mut new_faces: Vec<[u32; 3]> = Vec::with_capacity(plan.len() * 2);
         let mut affected: Vec<u32> = vec![existing];
-        let edge = SplitEdge {
-            a_group,
-            b_group,
-            split_vertex,
-            split_group: u32::MAX,
-        };
+        let ends = EdgeEnds { a_group, b_group };
         for face in plan {
             for group in face.corners.map(|corner| self.topology.group_of(corner)) {
                 if !affected.contains(&group) {
                     affected.push(group);
                 }
             }
-            let (in_place, added) = face.split_corners(edge);
+            let (in_place, added) = face.split_corners(ends, split_vertex);
             for child in [in_place, added] {
                 let triple = child.map(|corner| self.topology.group_of(corner));
                 for group in triple {
@@ -730,12 +775,6 @@ impl SculptSession {
             if normal.length() <= 1e-12 {
                 normal = (self.group_n(a) + self.group_n(b)).normalize_or_zero();
             }
-            let vertex = self.topology.representative(group) as usize * 3;
-            if normal.length() > 1e-12 {
-                self.brush_normals[vertex] = normal.x as f32;
-                self.brush_normals[vertex + 1] = normal.y as f32;
-                self.brush_normals[vertex + 2] = normal.z as f32;
-            }
             // Inherit the midpoint of the parents' step budgets, floored at the shortest edge.
             let inherited_budget =
                 f32::midpoint(self.step_budget[a as usize], self.step_budget[b as usize]);
@@ -745,7 +784,16 @@ impl SculptSession {
             self.brush_grid.insert(group, self.group_v(group));
             let position = self.group_v(group);
             run.snap.entry(position_key(position)).or_insert(group);
-            if let Some(entry) = journal.added_verts.get_mut(record as usize) {
+            for (entry, &vertex) in journal.added_verts[record as usize..]
+                .iter_mut()
+                .zip(self.topology.members(group))
+            {
+                let vertex = vertex as usize * 3;
+                if normal.length() > 1e-12 {
+                    self.brush_normals[vertex] = normal.x as f32;
+                    self.brush_normals[vertex + 1] = normal.y as f32;
+                    self.brush_normals[vertex + 2] = normal.z as f32;
+                }
                 entry.nrm = [
                     self.brush_normals[vertex],
                     self.brush_normals[vertex + 1],

@@ -1,8 +1,8 @@
 //! Drop degenerate triangles and duplicate faces.
 
-use super::seams::Surface;
 use super::{RepairReport, position_f64};
 use crate::MeshEditBuffers;
+use crate::topology::seams::Surface;
 
 const DEGENERATE_HEIGHT_RATIO: f64 = 1e-5;
 

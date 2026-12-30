@@ -6,7 +6,6 @@
 
 use glam::{DVec3, Mat3};
 
-use self::seams::Surface;
 use super::holes::{FillOutcome, fill_holes_with_outcome};
 use super::{
     MeshEditAttributePolicy, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshEditWarning,
@@ -15,12 +14,12 @@ use super::{
 use crate::topology::analysis::{
     Components, EdgeIncidence, connected_components, edge_faces, edge_incidence,
 };
+use crate::topology::seams::Surface;
 
 mod debris;
 mod degenerate;
 mod manifold;
 mod orient;
-mod seams;
 mod weld;
 
 #[cfg(test)]
@@ -186,7 +185,20 @@ pub fn repair_mesh(
         options.exact_weld_only,
         &mut report,
     )?;
-    let mut surface = Surface::new(work, &options);
+    let representatives = weld::surface_representatives(
+        &work.vertices,
+        options.weld_epsilon,
+        options.exact_weld_only,
+    );
+    let points = match representatives {
+        Some(points) => work
+            .indices
+            .iter()
+            .map(|&index| points[index as usize])
+            .collect(),
+        None => work.indices.clone(),
+    };
+    let mut surface = Surface::new(work, points);
     run_repair_passes(&mut surface, &options, &mut report)?;
     run_fill_pass(&mut surface, &options, &mut report)?;
     let mut work = surface.into_textured_mesh()?;

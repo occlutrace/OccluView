@@ -7,6 +7,7 @@ use occluview_core::{CoreError, Scene};
 use occluview_mesh_edit::{RepairOptions, RepairReport, repair_mesh_in_mesh};
 
 use crate::app::SceneContext;
+use crate::app::layer_export::has_unconfirmed_units;
 use crate::edit_mode::EditModeCommand;
 use crate::i18n::{LocaleManager, MessageId, message_id};
 use crate::layer_actions::{LayerContextApply, LayerContextRequest};
@@ -29,7 +30,8 @@ pub(super) enum LayerRepairOutcome {
     Repaired(RepairReport),
 }
 
-/// Repair the requested layer, commit the outcome and set the status line.
+/// Repair the requested layer, commit the outcome and set the status line. The weld step is in
+/// millimeters, so a layer whose size is still a guess is refused, as it is on export.
 pub(super) fn apply_layer_repair_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -39,6 +41,13 @@ pub(super) fn apply_layer_repair_action_with_status(
     let Some((entry, layer_label)) = resolve_layer(scene, paths, &request, &app.ui.locale) else {
         return LayerContextApply::default();
     };
+    if has_unconfirmed_units(entry) {
+        app.scene_ui.status_message = Some(app.ui.locale.tr_with(
+            message_id!("repair-units-unconfirmed"),
+            &[("layer", &layer_label)],
+        ));
+        return LayerContextApply::default();
+    }
     let Some(token) = app
         .document
         .edit_mode

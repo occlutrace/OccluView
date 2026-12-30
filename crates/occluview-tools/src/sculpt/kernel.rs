@@ -137,6 +137,13 @@ impl BrushSession {
             }
         })?;
         kernel.prepare_wall_probe();
+        kernel.keep_attribute_seams(|left, right| {
+            let (left, right) = (
+                &mesh.vertices[left as usize],
+                &mesh.vertices[right as usize],
+            );
+            left.uv == right.uv && left.color == right.color
+        });
         Ok(Self {
             kernel,
             vertices: mesh.vertices.clone(),

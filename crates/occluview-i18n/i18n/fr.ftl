@@ -346,6 +346,7 @@ repair-toast-clean-rims = Maillage déjà propre : { $layer }, { $count ->
 }
 repair-toast-clean = Maillage déjà propre : { $layer }
 repair-edit-busy = Édition de calque en cours
+repair-units-unconfirmed = Les unités de { $layer } ne sont pas confirmées, sa taille est donc inconnue. Confirmez les millimètres ou les mètres dans le menu de ce calque, puis réparez à nouveau
 repair-edit-failed-title = Édition du calque impossible
 repair-edit-failed-summary = Édition du calque impossible : { $detail }
 edit-locked-status = { $status } (non annulable : instantané trop volumineux)

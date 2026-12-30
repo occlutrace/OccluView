@@ -3,6 +3,7 @@
 pub(crate) mod adjacency;
 pub(crate) mod analysis;
 pub(crate) mod pinch;
+pub(crate) mod seams;
 
 use super::{EditVertex, MeshEditBuffers, MeshEditError};
 

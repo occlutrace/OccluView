@@ -18,14 +18,16 @@ fn push_collapsed_slot_words(out: &mut Vec<u32>, slot: &TopoCollapsedSlot) {
     out.push(slot.at_last_origin);
 }
 
-fn push_added_vert_floats(out: &mut Vec<f32>, added: &TopoAddedVert) {
+/// A seam twin carries its component as `-1 - component`.
+fn push_added_vert_floats(out: &mut Vec<f32>, added: &TopoAddedVert, twin: bool) {
     out.extend_from_slice(&added.pos);
     out.extend_from_slice(&added.nrm);
     out.extend_from_slice(&added.ref_nrm);
     out.extend_from_slice(&added.reference);
     out.push(added.budget);
     out.push(added.area);
-    out.push(added.component as f32);
+    let component = added.component as f32;
+    out.push(if twin { -1.0 - component } else { component });
 }
 
 /// Floats per material edit: opening point and normal, before and after.
@@ -105,8 +107,8 @@ impl TopoJournal {
         let mut out = Vec::with_capacity(
             self.added_verts.len() * 15 + self.material.len() * MATERIAL_EDIT_FLOATS,
         );
-        for added in &self.added_verts {
-            push_added_vert_floats(&mut out, added);
+        for (index, added) in self.added_verts.iter().enumerate() {
+            push_added_vert_floats(&mut out, added, self.is_seam_twin(index));
         }
         for edit in &self.material {
             out.extend_from_slice(&edit.before);
@@ -188,8 +190,8 @@ impl TopoJournal {
     pub(crate) fn encode_slice_f32(&self, mark: &TopoSliceMark) -> Vec<f32> {
         let start = mark.added_verts.min(self.added_verts.len());
         let mut out = Vec::with_capacity((self.added_verts.len() - start) * 15);
-        for added in &self.added_verts[start..] {
-            push_added_vert_floats(&mut out, added);
+        for (index, added) in self.added_verts.iter().enumerate().skip(start) {
+            push_added_vert_floats(&mut out, added, self.is_seam_twin(index));
         }
         out
     }
@@ -238,7 +240,6 @@ struct DecodeHeader {
     base_tris: usize,
     base_groups: u32,
     end_vertices: u32,
-    end_groups: u32,
     n_rewired: usize,
     reserved_word: usize,
     n_added_verts: usize,
@@ -256,7 +257,7 @@ impl DecodeHeader {
         }
         let (base_verts, base_tris, base_groups) = (words[0] as usize, words[1] as usize, words[2]);
         let end_vertices = words[0].checked_add(words[5])?;
-        let end_groups = base_groups.checked_add(words[5])?;
+        base_groups.checked_add(words[5])?;
         let (n_rewired, reserved_word, n_added_verts, n_added_tris) = (
             words[3] as usize,
             words[4] as usize,
@@ -276,7 +277,6 @@ impl DecodeHeader {
             base_tris,
             base_groups,
             end_vertices,
-            end_groups,
             n_rewired,
             reserved_word,
             n_added_verts,
@@ -441,25 +441,34 @@ fn decode_added_verts(
     header: &DecodeHeader,
     journal: &mut TopoJournal,
 ) -> Option<()> {
+    let mut groups = header.base_groups;
     for index in 0..header.n_added_verts {
         let base = index * 15;
         let field = |offset: usize| floats[base + offset];
+        let stored = field(14);
+        let twin = stored < 0.0;
+        let component = if twin { -1.0 - stored } else { stored };
+        if !(0.0..16_777_216.0).contains(&component) || component.fract() != 0.0 {
+            return None;
+        }
+        // A twin joins the group its predecessor opened.
+        if twin {
+            if groups == header.base_groups {
+                return None;
+            }
+        } else {
+            groups += 1;
+        }
         journal.added_verts.push(TopoAddedVert {
             vertex: (header.base_verts + index) as u32,
-            group: header.base_groups + index as u32,
+            group: groups - 1,
             pos: [field(0), field(1), field(2)],
             nrm: [field(3), field(4), field(5)],
             ref_nrm: [field(6), field(7), field(8)],
             reference: [field(9), field(10), field(11)],
             budget: field(12),
             area: field(13),
-            component: {
-                let c = field(14);
-                if !c.is_finite() || !(0.0..16_777_216.0).contains(&c) || c.fract() != 0.0 {
-                    return None;
-                }
-                c as u32
-            },
+            component: component as u32,
         });
     }
     Some(())
@@ -496,6 +505,7 @@ fn validate_journal_ranges(
 ) -> Option<()> {
     let corner_in_range =
         |corners: &[u32; 3]| corners.iter().all(|&vertex| vertex < header.end_vertices);
+    let end_groups = journal.end_groups()?;
     let max_tris = header.base_tris.checked_add(header.n_added_tris)?;
     if !journal.added_tris.iter().all(&corner_in_range)
         || !journal.rewired.iter().all(|rewire| {
@@ -509,10 +519,7 @@ fn validate_journal_ranges(
                 && (slot.removed as usize) < max_tris
                 && (slot.last as usize) < max_tris
         })
-        || journal
-            .retired
-            .iter()
-            .any(|&group| group >= header.end_groups)
+        || journal.retired.iter().any(|&group| group >= end_groups)
         || material_vertices
             .iter()
             .any(|&vertex| vertex >= header.end_vertices)

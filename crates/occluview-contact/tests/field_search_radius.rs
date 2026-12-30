@@ -98,7 +98,7 @@ fn a_negative_or_nonfinite_search_radius_uses_the_default() {
 }
 
 #[test]
-fn a_penetration_beyond_the_default_reach_is_unmeasured_until_the_setting_widens_it() {
+fn a_penetration_beyond_the_search_radius_is_measured_whatever_the_setting() {
     let subject = plate((2.0, 2.0, 4, 4, 0.0, false));
     let above = plate((5.0, 5.0, 10, 10, 0.7, false));
 
@@ -107,8 +107,9 @@ fn a_penetration_beyond_the_default_reach_is_unmeasured_until_the_setting_widens
         default
             .subject_signed_mm
             .iter()
-            .all(|value| *value == NO_CONTACT_MM),
-        "0.7 mm of penetration is out of the default {SEARCH_RADIUS_MM} mm reach"
+            .all(|value| (f64::from(*value) + 0.7).abs() < 1e-4),
+        "0.7 mm of penetration reads 0.7 mm at the default {SEARCH_RADIUS_MM} mm radius: {:?}",
+        default.subject_signed_mm
     );
 
     let wide = field_with(

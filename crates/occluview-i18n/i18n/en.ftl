@@ -349,6 +349,7 @@ repair-toast-clean-rims = Mesh is already clean: { $layer }, { $count ->
 }
 repair-toast-clean = Mesh is already clean: { $layer }
 repair-edit-busy = Layer edit already in progress
+repair-units-unconfirmed = The units of { $layer } are not confirmed, so its size is unknown. Confirm millimeters or meters in the menu of this layer, then repair again
 repair-edit-failed-title = Could not edit layer
 repair-edit-failed-summary = Could not edit layer: { $detail }
 edit-locked-status = { $status } (not undoable: snapshot too large)

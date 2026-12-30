@@ -41,11 +41,16 @@ impl ReplayState<'_> {
         match event {
             TopoEvent::AddedVert(index) => {
                 let added = journal.added_verts.get(index as usize)?;
-                if added.vertex != self.vertices || added.group != self.groups {
+                if added.vertex != self.vertices {
                     return None;
                 }
                 self.vertices = self.vertices.checked_add(1)?;
-                self.groups = self.groups.checked_add(1)?;
+                if !journal.is_seam_twin(index as usize) {
+                    if added.group != self.groups {
+                        return None;
+                    }
+                    self.groups = self.groups.checked_add(1)?;
+                }
             }
             TopoEvent::AddedTri(index) => {
                 let corners = *journal.added_tris.get(index as usize)?;
@@ -90,9 +95,11 @@ impl ReplayState<'_> {
             TopoEvent::AddedVert(index) => {
                 let added = journal.added_verts.get(index as usize)?;
                 self.vertices = self.vertices.checked_sub(1)?;
-                self.groups = self.groups.checked_sub(1)?;
-                if added.vertex != self.vertices || added.group != self.groups {
+                if added.vertex != self.vertices || added.group != self.groups.checked_sub(1)? {
                     return None;
+                }
+                if !journal.is_seam_twin(index as usize) {
+                    self.groups = added.group;
                 }
             }
             TopoEvent::AddedTri(index) => {
@@ -166,7 +173,7 @@ impl SculptSession {
         let base_faces = u32::try_from(journal.base_tris).ok()?;
         let added = u32::try_from(journal.added_verts.len()).ok()?;
         let end_vertices = base_vertices.checked_add(added)?;
-        let end_groups = journal.base_groups.checked_add(added)?;
+        let end_groups = journal.end_groups()?;
         let mut state = ReplayState {
             faces: &self.tris,
             face_overrides: crate::hash::FxHashMap::default(),
@@ -327,6 +334,9 @@ impl SculptSession {
         self.dirty_marks.push(0);
         self.reference_verts.extend_from_slice(&added.reference);
         self.reference_normals.extend_from_slice(&added.ref_nrm);
+        if journal.is_seam_twin(index as usize) {
+            return self.topology.append_member(added.vertex) == Some(added.group);
+        }
         if self.topology.append_group(added.vertex) != added.group {
             return false;
         }
@@ -608,9 +618,7 @@ impl SculptSession {
         {
             return false;
         }
-        if self.topology.group_count() as u32
-            != journal.base_groups + journal.added_verts.len() as u32
-        {
+        if journal.end_groups() != Some(self.topology.group_count() as u32) {
             return false;
         }
         // Validate first: a corner past the array would panic in `topology.group_of`.
