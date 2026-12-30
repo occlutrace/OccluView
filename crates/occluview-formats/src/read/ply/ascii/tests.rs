@@ -146,6 +146,13 @@ end_header
 }
 
 #[test]
+fn a_face_list_named_vertex_index_is_read() {
+    let ply = COLORED_TRIANGLE.replace("vertex_indices", "vertex_index");
+    let mesh = read(&parse_ascii_fixture(&ply)).expect("valid");
+    assert_eq!(mesh.indices(), [0, 1, 2]);
+}
+
+#[test]
 fn a_float_declared_color_is_ignored() {
     let ply = "ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nproperty float red\nproperty float green\nproperty float blue\nend_header\n0 0 0 1.0 0.0 0.0\n";
     let mesh = read(&parse_ascii_fixture(ply)).expect("valid");

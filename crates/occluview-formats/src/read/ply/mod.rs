@@ -255,13 +255,10 @@ fn deferred_face_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
         .saturating_mul(size_of::<FaceRow>());
     let has_buffered_values = parsed.elements.iter().any(|element| {
         element.name == "face"
-            && element.properties.iter().any(|property| {
-                matches!(
-                    property,
-                    header::Property::List { name, .. }
-                        if name == "vertex_indices" || name == "texcoord"
-                )
-            })
+            && (plan::face_corner_list(element).is_some()
+                || element.properties.iter().any(|property| {
+                    matches!(property, header::Property::List { name, .. } if name == "texcoord")
+                }))
     });
     let value_bytes = if has_buffered_values {
         // Each buffered value needs at least one source byte and a growing Vec can double.

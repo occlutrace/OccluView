@@ -135,6 +135,21 @@ fn binary_zero_authored_normals_are_reconstructed() {
 }
 
 #[test]
+fn a_face_list_named_vertex_index_is_read() {
+    let original = colored_triangle_le();
+    let name = b"vertex_indices";
+    let at = original
+        .windows(name.len())
+        .position(|window| window == name)
+        .expect("list name");
+    let mut bytes = original[..at].to_vec();
+    bytes.extend_from_slice(b"vertex_index");
+    bytes.extend_from_slice(&original[at + name.len()..]);
+    let mesh = read_le(&header::parse(&bytes).expect("header")).expect("valid");
+    assert_eq!(mesh.indices(), [0, 1, 2]);
+}
+
+#[test]
 fn a_float_declared_color_is_ignored() {
     let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
                       element vertex 1\n\

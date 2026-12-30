@@ -57,6 +57,7 @@ verification in Explorer.
 
 ### Fixed
 
+- A PLY that names its face list `vertex_index` opens.
 - An OBJ whose material has a color of its own opens. The scan keeps its own colors, and a note
   says that the material color is not shown.
 - Turning a scan no longer changes which holes count as its open border.
