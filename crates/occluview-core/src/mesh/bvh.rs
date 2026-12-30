@@ -62,7 +62,9 @@ pub(super) struct TriangleBvh {
 #[derive(Debug)]
 pub(super) struct BvhLinks {
     parents: Vec<u32>,
-    /// Leaf of each triangle, indexed by its ordinal minus the tree's first ordinal.
+    /// Lowest triangle ordinal of the tree.
+    first: usize,
+    /// Leaf of each triangle, indexed by its ordinal minus `first`.
     leaf_of: Vec<u32>,
     /// Scratch flags, all clear between calls.
     marked: Vec<bool>,
@@ -185,6 +187,7 @@ impl TriangleBvh {
         }
         BvhLinks {
             parents,
+            first,
             leaf_of,
             marked: vec![false; self.nodes.len()],
         }
@@ -197,13 +200,12 @@ impl TriangleBvh {
         links: &mut BvhLinks,
         vertices: &[Vertex],
         indices: &[u32],
-        first: usize,
         triangles: &[usize],
     ) {
         let mut stale: Vec<u32> = Vec::new();
         for &triangle in triangles {
             let Some(&leaf) = triangle
-                .checked_sub(first)
+                .checked_sub(links.first)
                 .and_then(|slot| links.leaf_of.get(slot))
             else {
                 continue;

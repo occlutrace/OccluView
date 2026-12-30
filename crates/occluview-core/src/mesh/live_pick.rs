@@ -28,7 +28,7 @@ impl Part {
 
     fn refit(&mut self, vertices: &[Vertex], indices: &[u32], triangles: &[usize]) {
         self.bvh
-            .refit_triangles(&mut self.links, vertices, indices, self.first, triangles);
+            .refit_triangles(&mut self.links, vertices, indices, triangles);
     }
 }
 

@@ -1,4 +1,8 @@
 //! Tests that a stroke has the same shape whether the worker keeps up with the pointer or not.
+#![allow(
+    clippy::cast_precision_loss,
+    reason = "Test coordinates are made from small counts."
+)]
 
 use super::*;
 

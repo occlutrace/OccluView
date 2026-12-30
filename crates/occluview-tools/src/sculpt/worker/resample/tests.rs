@@ -1,4 +1,8 @@
 //! Tests that the dabs of a path do not depend on how the path was cut into samples.
+#![allow(
+    clippy::cast_precision_loss,
+    reason = "Test coordinates are made from small counts."
+)]
 
 use super::*;
 use crate::sculpt::kernel::BrushMode;
