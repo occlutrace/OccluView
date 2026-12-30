@@ -279,7 +279,8 @@ impl SceneContext<'_> {
             active_drag_sampling: self.tools.sculpt.stroke.is_some(),
             progress: SculptDispatchResult::default(),
         };
-        let step_ms = (input.now_ms - input.since_ms) / input.events.len().max(1) as f64;
+        let events = u32::try_from(input.events.len().max(1)).unwrap_or(u32::MAX);
+        let step_ms = (input.now_ms - input.since_ms) / f64::from(events);
         let mut at_ms = input.since_ms;
         for event in input.events.iter().copied() {
             at_ms += step_ms;
