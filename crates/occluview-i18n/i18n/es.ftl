@@ -1048,6 +1048,7 @@ layer-units-confirmed = Unidades de la capa confirmadas. Deshacer restaura la in
 measure-units-unverified = Unidades sin confirmar: revisa la capa marcada antes de utilizar las mediciones.
 layer-units-source-scope = Se aplica a todas las piezas de esta fuente en esta escena. Las otras escenas conservan sus propias decisiones de unidades.
 load-units-multiple = Las unidades de varias capas no están confirmadas. Revisa el menú de cada capa marcada.
+load-material-color-ignored = El color de material del OBJ no se muestra; el escaneo conserva sus propios colores
 
 ## Startup notices, transfer and export diagnostics.
 

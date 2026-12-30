@@ -1048,6 +1048,7 @@ layer-units-confirmed = Unités du calque confirmées. Annuler restaure l’inte
 measure-units-unverified = Unités non confirmées : vérifiez le calque marqué avant d’utiliser les mesures.
 layer-units-source-scope = S’applique à toutes les parties de cette source dans cette scène. Les autres scènes conservent leurs propres choix d’unités.
 load-units-multiple = Les unités de plusieurs calques ne sont pas confirmées. Consultez le menu de chaque calque marqué.
+load-material-color-ignored = La couleur de matériau du fichier OBJ n’est pas affichée ; le scan garde ses propres couleurs
 
 ## Startup notices, transfer and export diagnostics.
 

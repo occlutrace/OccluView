@@ -1047,6 +1047,7 @@ layer-units-confirmed = Einheiten der Ebene bestätigt. Rückgängig stellt die 
 measure-units-unverified = Einheiten nicht bestätigt: Die markierte Ebene vor der Verwendung von Messungen prüfen.
 layer-units-source-scope = Gilt für alle Teile dieser Quelle in dieser Szene. Andere Szenen behalten ihre eigenen Einheitenentscheidungen.
 load-units-multiple = Die Einheiten mehrerer Ebenen sind nicht bestätigt. Das Menü jeder markierten Ebene prüfen.
+load-material-color-ignored = Die Materialfarbe der OBJ-Datei wird nicht angezeigt; der Scan behält seine eigenen Farben
 
 ## Startup notices, transfer and export diagnostics.
 

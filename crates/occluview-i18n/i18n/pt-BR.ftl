@@ -1049,6 +1049,7 @@ layer-units-confirmed = Unidades da camada confirmadas. Desfazer restaura a inte
 measure-units-unverified = Unidades não confirmadas: confira a camada marcada antes de usar as medições.
 layer-units-source-scope = Aplica-se a todas as partes desta origem nesta cena. As outras cenas mantêm suas próprias decisões de unidades.
 load-units-multiple = As unidades de várias camadas não estão confirmadas. Confira o menu de cada camada marcada.
+load-material-color-ignored = A cor do material do OBJ não é exibida; o escaneamento mantém as próprias cores
 
 ## Startup notices, transfer and export diagnostics.
 

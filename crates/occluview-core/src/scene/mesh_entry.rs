@@ -81,6 +81,7 @@ pub struct SceneMesh {
     source_layer_id: Option<SceneMeshId>,
     import_units: UnitInterpretation,
     import_bbox: Option<Aabb>,
+    ignored_material_color: bool,
 }
 
 impl Deref for SceneMesh {
@@ -117,6 +118,7 @@ impl fmt::Debug for SceneMesh {
             .field("source_layer_id", &self.source_layer_id)
             .field("import_units", &self.import_units)
             .field("import_bbox", &self.import_bbox)
+            .field("ignored_material_color", &self.ignored_material_color)
             .finish()
     }
 }
@@ -149,6 +151,7 @@ impl SceneMesh {
             source_layer_id: None,
             import_units: UnitInterpretation::assumed_millimeters(),
             import_bbox: None,
+            ignored_material_color: false,
         }
     }
 
@@ -168,6 +171,21 @@ impl SceneMesh {
         self
     }
 
+    /// Record whether the source file has a material color this layer does not show.
+    #[inline]
+    #[must_use]
+    pub fn with_ignored_material_color(mut self, ignored: bool) -> Self {
+        self.ignored_material_color = ignored;
+        self
+    }
+
+    /// Whether the source file has a material color this layer does not show.
+    #[inline]
+    #[must_use]
+    pub fn ignored_material_color(&self) -> bool {
+        self.ignored_material_color
+    }
+
     /// Returns the declared units and the scale applied to reach millimeters.
     #[inline]
     #[must_use]
@@ -181,11 +199,12 @@ impl SceneMesh {
         self.import_bbox.unwrap_or_else(|| self.mesh.bbox())
     }
 
-    /// Copy unit interpretation and import bounds from `source`.
+    /// Copy what the import recorded about the file from `source`.
     #[must_use]
     pub fn with_import_provenance(mut self, source: &Self) -> Self {
         self.import_units = source.import_units;
         self.import_bbox = source.import_bbox;
+        self.ignored_material_color = source.ignored_material_color;
         self
     }
 
@@ -369,6 +388,7 @@ impl SceneMesh {
             source_layer_id: self.source_layer_id,
             import_units: self.import_units,
             import_bbox: self.import_bbox,
+            ignored_material_color: self.ignored_material_color,
         }
     }
 }

@@ -13,6 +13,7 @@ use super::{
 use crate::dispatch::{LoadedMesh, dispatch_by_kind_loaded_admitted, probe_kind};
 use crate::error::FormatError;
 use crate::probe::FormatKind;
+use crate::support::companions::{Companion, LocateKind, locate};
 use crate::support::memory::{
     SCENE_IMPORT_MEMORY_BUDGET_BYTES, check_estimate, estimate_file_peak_bytes,
 };
@@ -23,7 +24,7 @@ struct AdmittedInput {
     path: PathBuf,
     bytes: FileBytes,
     kind: FormatKind,
-    sidecar: Option<PathBuf>,
+    companion: Companion,
 }
 
 fn import_batches(sizes: &[u64], budget: u64, parallelism: usize) -> Vec<std::ops::Range<usize>> {
@@ -113,7 +114,11 @@ fn read_files_internal(
         for result in meshes {
             let loaded = result?;
             formats.push(loaded.kind);
-            scene.add(SceneMesh::new(loaded.mesh).with_import_units(loaded.units));
+            scene.add(
+                SceneMesh::new(loaded.mesh)
+                    .with_import_units(loaded.units)
+                    .with_ignored_material_color(loaded.material_color_ignored),
+            );
         }
     }
     let final_estimate = retained_scene_bytes.saturating_add(scene.estimated_memory_bytes());
@@ -195,19 +200,15 @@ fn admit_batch(
     for (path, bytes) in inputs {
         let kind = probe_kind(bytes.extension(), bytes.as_slice())
             .map_err(|error| (path.clone(), error))?;
-        let sidecar = crate::support::companions::locate(
-            &path,
-            crate::support::companions::LocateKind::for_kind(kind),
-            bytes.as_slice(),
-        )
-        .map_err(|error| (path.clone(), error))?;
+        let companion = locate(&path, LocateKind::for_kind(kind), bytes.as_slice())
+            .map_err(|error| (path.clone(), error))?;
         let input_bytes = u64::try_from(bytes.as_slice().len()).unwrap_or(u64::MAX);
         let reserved_bytes =
             current_scene_bytes.saturating_add(raw_batch_bytes.saturating_sub(input_bytes));
         let estimate = estimate_file_peak_bytes(kind, bytes.as_slice(), reserved_bytes)
             .map_err(|error| (path.clone(), error))?
             .saturating_add(crate::support::memory::estimate_companion_peak_bytes(
-                sidecar.is_some(),
+                companion.image.is_some(),
             ));
         estimated_batch_bytes = estimated_batch_bytes.saturating_add(estimate);
         // Checked per file, so the refusal names the one that went past the budget.
@@ -217,7 +218,7 @@ fn admit_batch(
             path,
             bytes,
             kind,
-            sidecar,
+            companion,
         });
     }
     Ok(admitted)
@@ -228,7 +229,8 @@ fn parse_batch(admitted: Vec<AdmittedInput>) -> Vec<PathResult<LoadedMesh>> {
         .into_par_iter()
         .map(|input| {
             let atlas = input
-                .sidecar
+                .companion
+                .image
                 .as_deref()
                 .and_then(crate::support::companions::load);
             let mut loaded = dispatch_by_kind_loaded_admitted(
@@ -239,6 +241,7 @@ fn parse_batch(admitted: Vec<AdmittedInput>) -> Vec<PathResult<LoadedMesh>> {
             )
             .map_err(|error| (input.path.clone(), error))?;
             crate::support::companions::attach(&mut loaded.mesh, atlas);
+            loaded.material_color_ignored = input.companion.material_color_ignored;
             Ok(loaded)
         })
         .collect()
