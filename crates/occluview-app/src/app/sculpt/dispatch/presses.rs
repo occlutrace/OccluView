@@ -89,7 +89,7 @@ impl SceneContext<'_> {
             self.tools.sculpt.pending_presses.clear();
             return;
         }
-        if self.tools.sculpt.pending_history.is_some() || self.tools.sculpt.finish_requested {
+        if self.tools.sculpt.pending_history.is_some() {
             self.tools.sculpt.pending_presses.push_front(pending);
             ctx.request_repaint();
             return;
@@ -153,7 +153,11 @@ impl SceneContext<'_> {
             input_pointer: pending.press_pointer,
             last_ray: Some(start_step),
             hold_seconds: 0.0,
-            path_break_pending: pending.break_before_latest && (pending.moved || !pending.released),
+            path_break_pending: if pending.moved {
+                pending.break_before_latest
+            } else {
+                !pending.released && pending.break_after_latest
+            },
             release_pending: false,
             retained_samples: VecDeque::new(),
         });
@@ -165,6 +169,7 @@ impl SceneContext<'_> {
                 != SculptSampleAdmission::Overflow;
             if let Some(stroke) = self.tools.sculpt.stroke.as_mut() {
                 stroke.release_pending = pending.released && !accepted;
+                stroke.path_break_pending |= !pending.released && pending.break_after_latest;
             }
             accepted
         } else {
@@ -193,7 +198,10 @@ impl SceneContext<'_> {
         index: usize,
     ) -> Option<BrushRayStep> {
         let pending = self.tools.sculpt.pending_presses.get(index)?;
-        if !pointer_changed(pending.latest_pointer, [sample.pointer.x, sample.pointer.y]) {
+        // A still pointer keeps its endpoint under the current camera and brush.
+        if !pending.moved
+            && !pointer_changed(pending.latest_pointer, [sample.pointer.x, sample.pointer.y])
+        {
             return None;
         }
         let (world_to_local, local_per_world) = (pending.world_to_local, pending.local_per_world);
@@ -209,7 +217,11 @@ impl SceneContext<'_> {
 }
 
 fn record_press_endpoint(pending: &mut PendingSculptPress, point: egui::Pos2, step: BrushRayStep) {
-    pending.latest_pointer = [point.x, point.y];
+    if pointer_changed(pending.latest_pointer, [point.x, point.y]) {
+        pending.latest_pointer = [point.x, point.y];
+        pending.moved = true;
+        // A new sample after a gap moves the break in front of it.
+        pending.break_before_latest |= std::mem::take(&mut pending.break_after_latest);
+    }
     pending.latest_step = step;
-    pending.moved = true;
 }

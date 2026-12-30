@@ -161,3 +161,18 @@ fn toggling_a_tool_arms_it_and_toggling_again_disarms() {
     tool.toggle(SculptToolKind::Smooth);
     assert_eq!(tool.armed, None);
 }
+
+#[test]
+fn finished_retired_preparation_is_not_in_progress() {
+    let finished = thread::spawn(|| {});
+    // The flag flips as the thread exits, and there is no event to wait for.
+    while !finished.is_finished() {
+        std::hint::spin_loop();
+    }
+    let mut tool = SculptTool::default();
+    tool.retired_preparations.push(finished);
+    assert!(
+        !tool.preparation_in_progress(),
+        "a retired preparation thread that has finished is not still running"
+    );
+}

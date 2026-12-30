@@ -18,8 +18,22 @@ fn wheel_direction(sign: f32) -> f32 {
     if sign > 0.0 { 1.0 } else { WHEEL_NEGATIVE_STEP }
 }
 
+/// Own a modified wheel without stepping the brush; its travel is dropped.
 pub(super) fn claim_modified_sculpt_wheel(ctx: &egui::Context, scene_key: SceneKey) -> bool {
-    collect_sculpt_wheel_notches(ctx, scene_key).0
+    let consumed = collect_sculpt_wheel_notches(ctx, scene_key).0;
+    if consumed {
+        ctx.data_mut(|data| {
+            let accumulator =
+                data.get_temp_mut_or_default::<SculptWheelAccumulator>(accumulator_id(scene_key));
+            accumulator.travel = 0.0;
+            accumulator.last_at = None;
+        });
+    }
+    consumed
+}
+
+fn accumulator_id(scene_key: SceneKey) -> egui::Id {
+    egui::Id::new(("occluview_sculpt_wheel_accumulator", scene_key))
 }
 
 #[derive(Clone, Copy, Default)]
@@ -68,7 +82,7 @@ fn collect_sculpt_wheel_notches(
     let frame = ctx.cumulative_frame_nr();
     let (events, now) = ctx.input(|input| (input.raw.events.clone(), input.time));
     ctx.data_mut(|data| {
-        let id = egui::Id::new(("occluview_sculpt_wheel_accumulator", scene_key));
+        let id = accumulator_id(scene_key);
         let mut accumulator = data
             .get_temp::<SculptWheelAccumulator>(id)
             .unwrap_or_default();

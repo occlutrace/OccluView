@@ -298,7 +298,7 @@ fn a_same_frame_press_move_outside_and_release_retains_the_press_ray() {
     assert!(pending.released);
     assert_eq!(pending.press_pointer, [press.x, press.y]);
     assert_eq!(pending.latest_pointer, [press.x, press.y]);
-    assert!(pending.break_before_latest);
+    assert!(pending.break_after_latest);
 }
 
 #[test]

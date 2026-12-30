@@ -111,6 +111,7 @@ fn queued_ray_press(layer_id: SceneMeshId, topology_id: u64, pointer_x: f32) -> 
         latest_step: step,
         moved: false,
         break_before_latest: false,
+        break_after_latest: false,
         released: true,
     }
 }

@@ -321,3 +321,42 @@ fn orient_tool_axis_normalizes_a_non_unit_surface_normal() {
     let axis = oriented * Vec3::Y;
     assert!((axis - Vec3::X).length() < 1e-4);
 }
+
+#[test]
+fn face_normal_faces_the_parallel_viewer() -> anyhow::Result<()> {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )?;
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[index].id();
+    let camera = Camera {
+        yaw: 0.0,
+        pitch: 0.0,
+        target: Vec3::ZERO,
+        distance: 100.0,
+        orthographic_height: 100.0,
+        ..Camera::default()
+    };
+    let hit = ScenePickHit {
+        layer_index: index,
+        layer_id,
+        triangle_index: 0,
+        point: Vec3::new(80.0, 0.0, 0.0),
+        distance: 1.0,
+    };
+    let normal = sculpt_face_normal(&scene, &hit, &camera, Some(Vec3::new(1.0, 0.0, 0.2)))
+        .ok_or_else(|| anyhow::anyhow!("a finite normal faces the viewer"))?;
+    let toward_viewer = -camera.view_direction();
+    assert!(
+        normal.dot(toward_viewer) > 0.0,
+        "parallel projection keeps the side facing {toward_viewer:?}, got {normal:?}"
+    );
+    Ok(())
+}

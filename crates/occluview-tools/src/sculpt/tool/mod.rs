@@ -61,6 +61,10 @@ pub struct SculptTool {
 
 /// Pointer press awaiting a prepared sculpt session.
 #[derive(Clone, Debug, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "Movement, release and the two path breaks are independent facts of one press."
+)]
 pub struct PendingSculptPress {
     /// Target layer id.
     pub layer_id: SceneMeshId,
@@ -82,6 +86,8 @@ pub struct PendingSculptPress {
     pub moved: bool,
     /// Whether a path break precedes the latest step.
     pub break_before_latest: bool,
+    /// Whether the pointer left the path after the latest step was recorded.
+    pub break_after_latest: bool,
     /// Whether the pointer was released before the press was consumed.
     pub released: bool,
 }
@@ -172,7 +178,11 @@ impl SculptTool {
 
     /// Whether a preparation is pending or its retired threads are still running.
     pub fn preparation_in_progress(&self) -> bool {
-        self.pending_preparation.is_some() || !self.retired_preparations.is_empty()
+        self.pending_preparation.is_some()
+            || self
+                .retired_preparations
+                .iter()
+                .any(|worker| !worker.is_finished())
     }
 
     /// Append a press to the bounded queue; `false` when the queue is full.

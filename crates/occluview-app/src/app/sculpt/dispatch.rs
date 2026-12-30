@@ -332,7 +332,10 @@ impl SceneContext<'_> {
     ) {
         state.button_down = true;
         state.active_drag_sampling = false;
-        if !self.viewport_press_owned(input.ctx, input.response, point) {
+        // A press after Done belongs to no session; queued earlier ones still run.
+        if self.tools.sculpt.finish_requested
+            || !self.viewport_press_owned(input.ctx, input.response, point)
+        {
             return;
         }
         state.progress.pressed = true;
@@ -397,7 +400,7 @@ impl SceneContext<'_> {
             .iter_mut()
             .rfind(|pending| !pending.released)
         {
-            pending.break_before_latest = true;
+            pending.break_after_latest = true;
         } else if let Some(stroke) = self.tools.sculpt.stroke.as_mut() {
             stroke.path_break_pending = true;
         }

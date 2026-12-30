@@ -15,7 +15,10 @@ use crate::sculpt::worker::{SculptCompletion, SculptFailure, SculptUpdate, Sculp
 
 impl SceneContext<'_> {
     fn complete_pending_mesh_edit_session(&mut self, ctx: &egui::Context) {
-        if !self.tools.sculpt.finish_requested || self.tools.sculpt.worker_has_pending_work() {
+        if !self.tools.sculpt.finish_requested
+            || self.tools.sculpt.worker_has_pending_work()
+            || !self.tools.sculpt.pending_presses.is_empty()
+        {
             return;
         }
         self.tools.sculpt.finish_requested = false;
@@ -37,12 +40,17 @@ impl SceneContext<'_> {
             return;
         }
         self.tools.sculpt.pending_history = None;
+        // Restoring a scene may drop the sculpt session; a waiting Done stays asked.
+        let finish_requested = self.tools.sculpt.finish_requested;
         self.apply_history_navigation_now(redo, ctx);
+        self.tools.sculpt.finish_requested = finish_requested;
     }
 
     /// Drain worker updates and commit completed strokes without blocking the viewport.
     pub(in crate::app) fn poll_sculpt_worker(&mut self, ctx: &egui::Context) {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
+            // A failed preparation drops the presses a Done was waiting for.
+            self.complete_pending_mesh_edit_session(ctx);
             return;
         };
         let Ok((topology_deltas, completions, update)) = worker.take_ordered_outputs() else {
@@ -100,8 +108,9 @@ impl SceneContext<'_> {
             ctx.request_repaint();
         }
         self.retry_pending_sculpt_finish(ctx);
-        self.complete_pending_mesh_edit_session(ctx);
+        // History first: finishing the session discards a pending Undo.
         self.complete_pending_history_navigation(ctx);
+        self.complete_pending_mesh_edit_session(ctx);
     }
 
     /// Clear the unsaved-stroke marker once the sculpt tool is idle.
