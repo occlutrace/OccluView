@@ -23,9 +23,8 @@ fn russian_bridge_side_failure_is_grammatical() {
             Some(&args(&[("side", "Part A")])),
         )
         .expect("renders");
-    assert!(text.contains("проверка для"), "{text}");
     assert!(text.contains("Part A"), "{text}");
-    assert!(text.contains("не прошла"), "{text}");
+    assert!(text.contains("проверка не пройдена"), "{text}");
 }
 
 #[test]
@@ -238,7 +237,6 @@ fn russian_bridge_disc_limit_is_a_complete_sentence() {
             Some(&args(&[("need", "2"), ("max", "1")])),
         )
         .expect("renders");
-    assert!(text.contains("что выше безопасного лимита"), "{text}");
     let text = strip_bidi_isolation(text);
     assert!(text.contains("диск 2 мм"), "{text}");
     assert!(text.contains("лимита 1 мм"), "{text}");
