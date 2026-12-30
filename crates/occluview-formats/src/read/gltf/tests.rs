@@ -11,18 +11,32 @@ use fixtures::{solid_raster, textured_triangle_glb};
 
 #[test]
 fn the_public_reader_accounts_for_texture_decode_memory_before_parsing() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
-"textures":[],
-"accessors":[{"bufferView":0,"count":70000000,"type":"VEC3","componentType":5126}],
-"bufferViews":[{"buffer":0,"byteLength":12}],
-"buffers":[{"byteLength":12}]}"#;
-    let glb = test_support::build_glb(json, &[0; 12]);
-    let error = read(&glb).expect_err("geometry plus texture workspace exceeds the import budget");
+    // A position stream costs 24 bytes a vertex, so this one ends 256 MiB under the budget on
+    // its own, and the 512 MiB of texture decode memory takes it over.
+    let budget = crate::support::memory::scene_import_memory_budget_bytes();
+    let count = (budget - (256 << 20)) / 24;
+    let glb = |textures: &str| {
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},
+"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}}}}]}}],
+{textures}
+"accessors":[{{"bufferView":0,"count":{count},"type":"VEC3","componentType":5126}}],
+"bufferViews":[{{"buffer":0,"byteLength":12}}],
+"buffers":[{{"byteLength":12}}]}}"#
+        );
+        test_support::build_glb(json.as_bytes(), &[0; 12])
+    };
+    let error = read(&glb(r#""textures":[],"#))
+        .expect_err("geometry plus texture workspace exceeds the import budget");
     assert!(
         matches!(error, FormatError::MemoryBudgetExceeded { .. }),
         "the public reader must include texture decode memory in its budget: {error}"
+    );
+    let error = read(&glb("")).expect_err("twelve bytes cannot hold that many positions");
+    assert!(
+        !matches!(error, FormatError::MemoryBudgetExceeded { .. }),
+        "without textures the same geometry is inside the budget: {error}"
     );
 }
 

@@ -47,6 +47,7 @@ struct AlignJobRoles {
 struct AlignJobSurfaces {
     moving_positions: Arc<Vec<f32>>,
     moving_indices: Arc<Vec<u32>>,
+    moving_welded: bool,
     fixed_world_positions: Arc<Vec<f32>>,
     fixed_indices: Arc<Vec<u32>>,
     measure_key: MeasureKey,
@@ -409,6 +410,7 @@ impl SceneContext<'_> {
         let AlignJobSurfaces {
             moving_positions,
             moving_indices,
+            moving_welded,
             fixed_world_positions,
             fixed_indices,
             measure_key,
@@ -426,6 +428,7 @@ impl SceneContext<'_> {
             kind,
             moving_positions,
             moving_indices,
+            moving_welded,
             fixed_world_positions,
             fixed_indices,
             measure_key,
@@ -551,6 +554,7 @@ impl SceneContext<'_> {
         Some(AlignJobSurfaces {
             moving_positions,
             moving_indices,
+            moving_welded: moving.mesh.corners_are_samples(),
             fixed_world_positions,
             fixed_indices,
             measure_key: MeasureKey {

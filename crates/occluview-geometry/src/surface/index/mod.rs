@@ -6,10 +6,12 @@ use std::ops::Range;
 use glam::{DAffine3, DMat3, DVec3};
 
 use super::grid::{COARSE_BLOCK, flat_index};
+use super::meter::WorkMeter;
 use super::topology::Topology;
 use super::{BuildOutcome, GeometryControl, GeometryMemory, GeometryStop, QueryOutcome, Soup};
 use crate::{ClosestTriangleFeature, closest_feature_on_triangle};
 
+mod buckets;
 mod build;
 
 /// Doubled triangle area at or below which a face is degenerate.
@@ -21,8 +23,12 @@ const CELL_EDGE_FACTOR: f64 = 2.0;
 /// query over a border hit rather than past the border; about 15 degrees.
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
-/// Cell ceiling; the cell doubles until the count fits.
+/// Cell ceiling of an ordinary scan; the cell doubles until the count fits.
 const MAX_CELLS: usize = 4_000_000;
+
+/// Cells a very large scan may have for each of its triangles, when that is more than
+/// [`MAX_CELLS`]: with fewer, hundreds of triangles share a cell and every query reads them all.
+const CELLS_PER_TRIANGLE: usize = 3;
 
 #[derive(Clone, Copy)]
 struct Candidate {
@@ -36,7 +42,7 @@ struct Candidate {
 struct Traversal<'a> {
     best: Option<Candidate>,
     triangle_tests: u64,
-    control: &'a GeometryControl,
+    meter: &'a mut WorkMeter,
     // Bucket overlap repeats work; the cache removes it without changing pruning or ties.
     tested: &'a mut [u64; 1024],
     generation: u32,
@@ -63,7 +69,7 @@ pub struct SurfaceQueryScratch {
     tested: [u64; 1024],
     generation: u32,
     hint: Option<(usize, [DVec3; 3])>,
-    control: GeometryControl,
+    meter: WorkMeter,
     _memory: GeometryMemory,
 }
 
@@ -78,18 +84,18 @@ impl SurfaceQueryScratch {
             tested: [0; 1024],
             generation: 0,
             hint: None,
-            control: control.clone(),
+            meter: WorkMeter::new(control),
             _memory: memory,
         })
     }
 
     fn begin(&mut self) -> Result<(), GeometryStop> {
-        if let Some(stop) = self.control.checkpoint() {
+        if let Some(stop) = self.meter.control().checkpoint() {
             return Err(stop);
         }
         if self.generation == u32::MAX {
             for chunk in self.tested.chunks_mut(128) {
-                self.control.charge_operations(chunk.len() as u64)?;
+                self.meter.charge_operations(chunk.len() as u64)?;
                 chunk.fill(0);
             }
             self.generation = 0;
@@ -294,7 +300,7 @@ impl SurfaceIndex {
         let mut traversal = Traversal {
             best: None,
             triangle_tests: 0,
-            control: &scratch.control,
+            meter: &mut scratch.meter,
             tested: &mut scratch.tested,
             generation: scratch.generation,
             hint: scratch.hint,
@@ -316,7 +322,7 @@ impl SurfaceIndex {
                 if self.query_control.is_some()
                     && !matches!(reason, GeometryStop::WorkLimit | GeometryStop::Numerical)
                 {
-                    scratch.control.stop(reason);
+                    scratch.meter.control().stop(reason);
                 }
                 QueryOutcome::Interrupted { best: hit, reason }
             }
@@ -329,7 +335,7 @@ impl SurfaceIndex {
         radius: f64,
         traversal: &mut Traversal<'_>,
     ) -> Result<(), GeometryStop> {
-        traversal.control.begin_query()?;
+        traversal.meter.begin_query()?;
         if !point.is_finite() || !radius.is_finite() || radius <= 0.0 {
             return Ok(());
         }
@@ -343,7 +349,7 @@ impl SurfaceIndex {
             && self.corners.get(slot) == Some(&corners)
         {
             traversal
-                .control
+                .meter
                 .triangle_test(&mut traversal.triangle_tests)?;
             let (candidate, feature) =
                 closest_feature_on_triangle(point, corners[0], corners[1], corners[2]);
@@ -378,7 +384,7 @@ impl SurfaceIndex {
         };
 
         for ring in self.first_ring(query.home)..=query.rings() {
-            traversal.control.charge_operations(1)?;
+            traversal.meter.charge_operations(1)?;
             let ceiling = traversal
                 .best
                 .map_or(query.limit_sq, |found| found.distance_sq);
@@ -412,7 +418,7 @@ impl SurfaceIndex {
     /// Lower bound on squared distance to cell ring `ring`; infinity when the ring has no cells.
     #[allow(
         clippy::cast_precision_loss,
-        reason = "grid cell coordinates fit f64 exactly (at most 4M cells)"
+        reason = "grid cell coordinates fit f64 exactly (at most 13 billion cells)"
     )]
     fn ring_floor(&self, query: &QueryWindow, ring: i64) -> f64 {
         let point = query.point.to_array();
@@ -450,10 +456,10 @@ impl SurfaceIndex {
         let columns = span(0);
         let run = columns.end() - columns.start() + 1;
         for z in span(2) {
-            traversal.control.charge_operations(1)?;
+            traversal.meter.charge_operations(1)?;
             let z_edge = (z - home[2]).abs() == ring;
             for y in span(1) {
-                traversal.control.charge_operations(1)?;
+                traversal.meter.charge_operations(1)?;
                 if z_edge || (y - home[1]).abs() == ring {
                     self.visit_run(query, [*columns.start(), y, z], run, traversal)?;
                 } else {
@@ -481,7 +487,7 @@ impl SurfaceIndex {
         // Charge visits in chunks of 128; a chunk may overcharge, never undercharge.
         for start_offset in (0..length).step_by(128) {
             let end_offset = start_offset.saturating_add(128).min(length);
-            traversal.control.charge_operations(
+            traversal.meter.charge_operations(
                 u64::try_from(end_offset - start_offset).map_err(|_| GeometryStop::Numerical)?,
             )?;
             for offset in start_offset..end_offset {
@@ -525,7 +531,7 @@ impl SurfaceIndex {
             return Ok(());
         };
         for chunk in bucket.chunks(128) {
-            traversal.control.charge_operations(chunk.len() as u64)?;
+            traversal.meter.charge_operations(chunk.len() as u64)?;
             for &slot in chunk {
                 if traversal.seen_or_mark(slot, self.corners.len()) {
                     continue;
@@ -546,7 +552,7 @@ impl SurfaceIndex {
                     continue;
                 }
                 traversal
-                    .control
+                    .meter
                     .triangle_test(&mut traversal.triangle_tests)?;
                 let (candidate, feature) =
                     closest_feature_on_triangle(query.point, corners[0], corners[1], corners[2]);

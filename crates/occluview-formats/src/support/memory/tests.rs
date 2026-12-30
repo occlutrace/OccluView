@@ -98,3 +98,31 @@ fn off_estimate_covers_small_face_triangulation() {
          ({buffers} bytes)"
     );
 }
+
+#[test]
+fn the_budget_is_half_of_memory_between_two_and_eight_gib() {
+    const GIB: u64 = 1 << 30;
+    assert_eq!(budget_for(None), 2 * GIB);
+    assert_eq!(budget_for(Some(3 * GIB)), 2 * GIB);
+    assert_eq!(budget_for(Some(10 * GIB)), 5 * GIB);
+    assert_eq!(budget_for(Some(16 * GIB)), 8 * GIB);
+    assert_eq!(budget_for(Some(64 * GIB)), 8 * GIB);
+}
+
+#[test]
+fn the_total_is_read_from_meminfo() {
+    let meminfo = "MemTotal:       16318172 kB\nMemFree:          100 kB\n";
+    assert_eq!(meminfo_total_bytes(meminfo), Some(16_318_172 * 1024));
+    assert_eq!(meminfo_total_bytes("MemFree: 100 kB\n"), None);
+}
+
+#[test]
+fn a_refusal_names_the_computer_that_would_open_the_scene() {
+    // Half of 95 % of the size sold, within 2 to 8 GiB: 1.9 (so 2), 3.8, 7.6 and 8 GiB.
+    assert_eq!(memory_size_for(2 << 30), Some(4));
+    assert_eq!(memory_size_for(3 << 30), Some(8));
+    // The estimate of a 2.6 GB scan.
+    assert_eq!(memory_size_for(7_930_000_000), Some(16));
+    assert_eq!(memory_size_for(8 << 30), Some(32));
+    assert_eq!(memory_size_for((8 << 30) + 1), None);
+}

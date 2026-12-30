@@ -6,6 +6,7 @@ use rayon::prelude::*;
 
 use occluview_core::{Scene, SceneMesh};
 
+use super::stl;
 use super::{
     FileBytes, IMPORT_BATCH_BUDGET_BYTES, IMPORT_PARALLELISM, MAX_IMPORT_BYTES,
     read_file_bytes_with_limit,
@@ -15,8 +16,9 @@ use crate::error::FormatError;
 use crate::probe::FormatKind;
 use crate::support::companions::{Companion, LocateKind, locate};
 use crate::support::memory::{
-    SCENE_IMPORT_MEMORY_BUDGET_BYTES, check_estimate, estimate_file_peak_bytes,
+    check_estimate, estimate_file_peak_bytes, scene_import_memory_budget_bytes,
 };
+use crate::units::policy_for;
 
 type PathResult<T> = Result<T, (PathBuf, FormatError)>;
 
@@ -95,19 +97,28 @@ fn read_files_internal(
         IMPORT_BATCH_BUDGET_BYTES,
         IMPORT_PARALLELISM,
     );
-    for batch in batches {
+    for batch in one_by_one_when_oversized(batches, paths, retained_scene_bytes) {
         let current_scene_bytes =
             retained_scene_bytes.saturating_add(scene.estimated_memory_bytes());
-        if current_scene_bytes > SCENE_IMPORT_MEMORY_BUDGET_BYTES {
+        if current_scene_bytes > scene_import_memory_budget_bytes() {
             return Err((
                 paths[batch.start].clone(),
                 FormatError::MemoryBudgetExceeded {
                     estimated_bytes: current_scene_bytes,
-                    limit: SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+                    limit: scene_import_memory_budget_bytes(),
                 },
             ));
         }
         let batch_paths = &paths[batch.clone()];
+        if let [path] = batch_paths
+            && let Some(count) = stl::welded::oversized(path, current_scene_bytes, MAX_IMPORT_BYTES)
+        {
+            let mesh = stl::welded::read(path, count, current_scene_bytes)
+                .map_err(|error| (path.clone(), error))?;
+            formats.push(FormatKind::Stl);
+            scene.add(SceneMesh::new(mesh).with_import_units(policy_for(FormatKind::Stl)));
+            continue;
+        }
         let inputs = read_batch_inputs(batch_paths, current_scene_bytes)?;
         let admitted = admit_batch(inputs, current_scene_bytes)?;
         let meshes = parse_batch(admitted);
@@ -124,6 +135,27 @@ fn read_files_internal(
     let final_estimate = retained_scene_bytes.saturating_add(scene.estimated_memory_bytes());
     check_estimate(final_estimate).map_err(|error| (first_path.clone(), error))?;
     Ok((scene, formats))
+}
+
+/// A file read welded is loaded alone; the other batches stay as they are.
+fn one_by_one_when_oversized(
+    batches: Vec<std::ops::Range<usize>>,
+    paths: &[PathBuf],
+    reserved_bytes: u64,
+) -> Vec<std::ops::Range<usize>> {
+    batches
+        .into_iter()
+        .flat_map(|batch| {
+            let split = paths[batch.clone()].iter().any(|path| {
+                stl::welded::oversized(path, reserved_bytes, MAX_IMPORT_BYTES).is_some()
+            });
+            if split {
+                batch.map(|index| index..index + 1).collect()
+            } else {
+                vec![batch]
+            }
+        })
+        .collect()
 }
 
 fn file_sizes(paths: &[PathBuf]) -> Vec<u64> {
@@ -157,7 +189,7 @@ fn read_batch_inputs(
                 },
             ));
         }
-        let raw_limit = SCENE_IMPORT_MEMORY_BUDGET_BYTES
+        let raw_limit = scene_import_memory_budget_bytes()
             .saturating_sub(current_scene_bytes)
             .saturating_sub(raw_bytes)
             .min(MAX_IMPORT_BYTES);
@@ -250,7 +282,7 @@ fn parse_batch(admitted: Vec<AdmittedInput>) -> Vec<PathResult<LoadedMesh>> {
 fn memory_budget_error(estimated_bytes: u64) -> FormatError {
     FormatError::MemoryBudgetExceeded {
         estimated_bytes,
-        limit: SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+        limit: scene_import_memory_budget_bytes(),
     }
 }
 

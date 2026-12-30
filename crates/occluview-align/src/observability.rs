@@ -11,7 +11,7 @@ use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex, SurfaceQuerySc
 
 use crate::Rigid;
 use crate::deviation::{DeviationSettings, measured_hit_with_scratch};
-use crate::sample::{sample_vertices, surface_query_control, vertex_at};
+use crate::sample::{sample_corners, sample_vertices, surface_query_control, vertex_at};
 
 /// Most moving vertices sampled for one estimate.
 const SAMPLE_BUDGET: usize = 40_000;
@@ -96,6 +96,36 @@ pub fn observability(
     cancel: &CancelFlag,
 ) -> Option<Observability> {
     let samples = sample_vertices(moving, SAMPLE_BUDGET);
+    observe(&Sampled { moving, samples }, fixed, pose, settings, cancel)
+}
+
+/// [`observability`] for a welded mesh, sampled as the unwelded soup of the same triangles.
+#[must_use]
+pub fn observability_by_corner(
+    moving: Soup<'_>,
+    fixed: &SurfaceIndex,
+    pose: Rigid,
+    settings: &DeviationSettings,
+    cancel: &CancelFlag,
+) -> Option<Observability> {
+    let samples = sample_corners(moving, SAMPLE_BUDGET);
+    observe(&Sampled { moving, samples }, fixed, pose, settings, cancel)
+}
+
+/// The moving scan and the vertices of it that are asked about.
+struct Sampled<'a> {
+    moving: Soup<'a>,
+    samples: Vec<u32>,
+}
+
+fn observe(
+    sampled: &Sampled<'_>,
+    fixed: &SurfaceIndex,
+    pose: Rigid,
+    settings: &DeviationSettings,
+    cancel: &CancelFlag,
+) -> Option<Observability> {
+    let Sampled { moving, samples } = sampled;
     if samples.is_empty() || cancel.is_cancelled() {
         return None;
     }

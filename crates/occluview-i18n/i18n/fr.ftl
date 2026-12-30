@@ -170,6 +170,7 @@ load-add-failed-start = Échec d’ajout : chargeur non démarré
 load-loader-failed-summary = Le chargeur de scène n’a pas pu démarrer.
 load-file-too-large = Le fichier fait { $size } GiB, au-delà des { $limit } GiB lus d’un seul tenant
 load-memory-budget-exceeded = La scène actuelle et ces fichiers nécessitent environ { $size } GiB ; la limite d’importation est de { $limit } GiB. Fermez des calques ou chargez moins de fichiers.
+load-memory-needs-larger-computer = L’ouverture demande environ { $size } GiB de mémoire et la visionneuse peut en utiliser { $limit } GiB sur cet ordinateur. Un ordinateur avec au moins { $memory } Go de mémoire peut l’ouvrir. Ou fermez des calques et chargez moins de fichiers.
 load-action-failed-open = Échec d’ouverture : { $detail }
 load-action-failed-add = Échec d’ajout : { $detail }
 load-superseded-parked-open = Une ouverture plus récente attend : répondez d’abord à son invite

@@ -3,7 +3,7 @@
 
 use glam::Mat3;
 use occluview_core::{CoreError, Mesh, Scene, SceneMesh, SceneMeshId};
-use occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES;
+use occluview_formats::scene_import_memory_budget_bytes;
 use occluview_mesh_edit::{FaceSelection, MeshEditReport, selected_connected_components_in_mesh};
 
 use crate::edit_mode::{EditModeCommand, EditModeController, EditSessionToken};
@@ -153,7 +153,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
         ));
     };
     let mut texture_headroom =
-        SCENE_IMPORT_MEMORY_BUDGET_BYTES.saturating_sub(scene.estimated_memory_bytes());
+        scene_import_memory_budget_bytes().saturating_sub(scene.estimated_memory_bytes());
     let mut planned = Vec::with_capacity(plan.len());
     for selection in &plan {
         let Some(source) = scene.meshes().iter().find(|entry| {

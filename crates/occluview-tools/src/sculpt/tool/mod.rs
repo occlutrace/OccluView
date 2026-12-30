@@ -241,6 +241,13 @@ impl SculptTool {
                 let prepared = {
                     let buffers = mesh_edit_buffers_from_mesh(&mesh);
                     BrushSession::prepare(&buffers)
+                        .map(|mut session| {
+                            // A welded load sculpts like the soup file it came from.
+                            if mesh.corners_are_samples() {
+                                session.keep_edges();
+                            }
+                            session
+                        })
                         .map_err(|error| SculptPreparationError::Prepare(error.to_string()))
                 };
                 let result = prepared.map(move |session| {

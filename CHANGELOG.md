@@ -13,6 +13,10 @@ verification in Explorer.
 
 ### Added
 
+- Binary STL files up to 3 GiB that do not fit in memory as they are stored now open, read in
+  pieces with shared corners joined. Alignment, the deviation map and sculpting treat them like
+  any other scan. A file that cannot fit is refused before it is read, and the message says how much memory
+  the computer needs.
 - The sculpt cursor shows the tip that will work the surface: a cone and dome for Ball, a
   tapered flat cylinder, and a blade for Knife that turns with the stroke. Smooth has its own
   dome and colour, and holding Shift shows the inverted action before the button is pressed.
@@ -24,6 +28,14 @@ verification in Explorer.
 
 ### Changed
 
+- Very large meshes open: the scene memory limit is half of the computer's memory, from 2 GiB
+  to 8 GiB (was always 2 GiB), so a binary STL of 500 MB is no longer refused on a computer with
+  6 GB or more. Opening a 10 million triangle file takes about 0.9 GB less memory at its peak,
+  and large GPU buffers keep an eighth of headroom instead of rounding up to a power of two.
+- Automatic alignment runs on scans of up to 12 million triangles (was 8 million), so two
+  500 MB files can be aligned.
+- The deviation map of two 10 million triangle scans takes less than half the time it took:
+  indexing, smoothing and the statistics now use every core too. All values are unchanged.
 - The deviation map appears several times faster: the fixed scan is indexed and measured on
   more cores, each point is measured once, and painting the moving scan no longer rebuilds
   the index of the fixed one. The alignment and the measured values are unchanged.

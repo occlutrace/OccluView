@@ -130,3 +130,22 @@ fn a_ray_with_a_zero_component_hits_on_the_border_of_a_flat_box() {
         assert!((distance - 1.0).abs() < 1e-6, "{origin}: {distance}");
     }
 }
+
+#[test]
+fn no_tree_outgrows_its_node_limit() {
+    for count in (1..=200).chain([1023, 1024, 1025, 4097]) {
+        let (vertices, indices) = stacked_triangles(count);
+        let tree = TriangleBvh::build(&vertices, &indices);
+        assert!(tree.nodes.len() <= node_limit(count), "{count} triangles");
+        assert_eq!(
+            tree.nodes.capacity(),
+            node_limit(count),
+            "{count} triangles"
+        );
+    }
+    // 16 triangles: 8 nodes of 36 bytes, 16 indices of 4 and 16 bounds of 36.
+    assert_eq!(
+        TriangleBvh::peak_memory_bytes_for_triangles(16),
+        288 + 64 + 576
+    );
+}

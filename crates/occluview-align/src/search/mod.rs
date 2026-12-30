@@ -21,9 +21,11 @@ use glam::DQuat;
 use crate::Rigid;
 use crate::registration::{SearchResult, register};
 
-const MAX_TRIANGLES: usize = 8_000_000;
+/// A 600 MB binary STL: 10 million triangles took 3 s and 2.6 GB to search.
+const MAX_TRIANGLES: usize = 12_000_000;
 
-const MAX_VERTICES: usize = 12_000_000;
+/// Every one of those triangles with three vertices of its own.
+const MAX_VERTICES: usize = 36_000_000;
 
 const MAX_SEEDS: usize = 32;
 

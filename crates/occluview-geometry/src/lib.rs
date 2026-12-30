@@ -190,6 +190,19 @@ fn position_lane_key(value: f32) -> i32 {
     }
 }
 
+/// Area-weighted normal of one triangle, `None` when it has no usable plane.
+#[must_use]
+pub fn facet_normal(a: Vec3, b: Vec3, c: Vec3) -> Option<Vec3> {
+    let face_normal = (b - a).cross(c - a);
+    let longest_edge_sq = (b - a)
+        .length_squared()
+        .max((c - b).length_squared())
+        .max((a - c).length_squared());
+    (face_normal.is_finite()
+        && facet_contributes_normal(longest_edge_sq, face_normal.length_squared()))
+    .then_some(face_normal)
+}
+
 /// Summed area-weighted face normals, not normalized. Triangles with an out-of-range
 /// index, missing position, non-finite normal or face below [`facet_contributes_normal`]
 /// are skipped, as is a trailing partial index triple; untouched vertices stay `Vec3::ZERO`.
@@ -210,14 +223,7 @@ pub fn accumulate_smooth_normals(
         let (Some(a), Some(b), Some(c)) = (position(ia), position(ib), position(ic)) else {
             continue;
         };
-        let face_normal = (b - a).cross(c - a);
-        let longest_edge_sq = (b - a)
-            .length_squared()
-            .max((c - b).length_squared())
-            .max((a - c).length_squared());
-        if face_normal.is_finite()
-            && facet_contributes_normal(longest_edge_sq, face_normal.length_squared())
-        {
+        if let Some(face_normal) = facet_normal(a, b, c) {
             normals[ia] += face_normal;
             normals[ib] += face_normal;
             normals[ic] += face_normal;

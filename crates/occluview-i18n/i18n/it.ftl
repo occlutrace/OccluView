@@ -170,6 +170,7 @@ load-add-failed-start = Aggiunta fallita: loader non partito
 load-loader-failed-summary = Il loader di scena non si è avviato.
 load-file-too-large = Il file è di { $size } GiB, oltre i { $limit } GiB letti in un colpo solo
 load-memory-budget-exceeded = La scena attuale e questi file richiedono circa { $size } GiB; il limite di importazione è { $limit } GiB. Chiudi alcuni livelli o carica meno file.
+load-memory-needs-larger-computer = Per aprirlo servono circa { $size } GiB di memoria e su questo computer il visualizzatore può usarne { $limit } GiB. Un computer con almeno { $memory } GB di memoria può aprirlo. Oppure chiudi alcuni livelli e carica meno file.
 load-action-failed-open = Apertura fallita: { $detail }
 load-action-failed-add = Aggiunta fallita: { $detail }
 load-superseded-parked-open = Un’apertura più recente è in attesa: rispondi prima al suo avviso

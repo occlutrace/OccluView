@@ -1,11 +1,16 @@
 //! Edge and vertex pseudonormals, open-border flags and winding coherence for an
 //! indexed triangle set.
 
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use glam::{DVec3, Vec3};
+use rayon::prelude::*;
 
 use crate::ClosestTriangleFeature;
 
-use super::control::allocated_vec;
+use super::key_groups::Members;
+use super::parallel::collected;
 use super::{GeometryControl, GeometryStop};
 
 /// Triangle data, welded-vertex normals and border flags, including connector-only vertices.
@@ -71,210 +76,225 @@ impl Topology {
     }
 }
 
-/// One triangle's use of an edge, filed under the edge's lower vertex id.
-#[derive(Clone, Copy, Default)]
-struct EdgeUse {
-    other: u32,
-    /// Kept triangle that owns the edge, or [`CONNECTOR`].
-    triangle: u32,
-    slot: u8,
-    forward: bool,
+/// Marks a source triangle that is not kept.
+pub(super) const NOT_KEPT: u32 = u32::MAX;
+
+/// Corners at a vertex above which its edges are sorted once instead of searched by every
+/// triangle: a fan around one vertex would otherwise cost the square of its size.
+const CROWDED: usize = 64;
+
+/// The kept triangles, the zero-area connectors between them, and who meets at every vertex.
+/// A corner is `3 * source + k`; ids number the welded vertices by first appearance.
+pub(super) struct Facets<'a> {
+    /// Welded vertex of every source corner; unused where the triangle is skipped.
+    pub(super) vertex_of: &'a [u32],
+    /// Corners of kept triangles and connectors at every welded vertex, ascending.
+    pub(super) corners_at: &'a Members,
+    pub(super) vertices: usize,
+    /// Kept slot of every source triangle, [`NOT_KEPT`] for the others.
+    pub(super) slot_of: &'a [u32],
+    /// Source triangle of every kept slot, ascending.
+    pub(super) sources: &'a [u32],
+    pub(super) points: &'a [[DVec3; 3]],
+    pub(super) normals: &'a [DVec3],
 }
 
-/// Marks a welded vertex that has no dense id yet.
-const NO_ID: u32 = u32::MAX;
-
-/// Marks an edge use by a zero-area triangle: it counts, but has no normal or direction.
-const CONNECTOR: u32 = u32::MAX;
-
-#[derive(Default)]
-pub(super) struct TopologyBuilder {
-    /// Dense id per welded vertex index, [`NO_ID`] where unused. A table, not a map: this is
-    /// read three times a triangle.
-    dense_ids: Vec<u32>,
-    vertex_sums: Vec<DVec3>,
-    triangle_ids: Vec<[u32; 3]>,
-    unit_normals: Vec<DVec3>,
-    connector_ids: Vec<[u32; 3]>,
+/// What the triangles around one edge say about it.
+#[derive(Clone, Copy)]
+struct EdgeFact {
+    normal: Vec3,
+    open: bool,
+    coherent: bool,
 }
 
-impl TopologyBuilder {
-    pub(super) fn with_capacity(
-        vertices: usize,
-        triangles: usize,
-        control: &GeometryControl,
-    ) -> Result<Self, GeometryStop> {
-        Ok(Self {
-            dense_ids: allocated_vec(vertices, control)?,
-            vertex_sums: allocated_vec(vertices, control)?,
-            triangle_ids: allocated_vec(triangles, control)?,
-            unit_normals: allocated_vec(triangles, control)?,
-            connector_ids: Vec::new(),
-        })
-    }
+/// One triangle's use of an edge: its kept slot or [`NOT_KEPT`], and whether it runs from the
+/// lower vertex to the higher.
+type EdgeUse = (u32, bool);
 
-    fn id(&mut self, vertex: usize) -> u32 {
-        let next = u32::try_from(self.vertex_sums.len()).unwrap_or(u32::MAX);
-        if vertex >= self.dense_ids.len() {
-            self.dense_ids.resize(vertex + 1, NO_ID);
-        }
-        let slot = &mut self.dense_ids[vertex];
-        if *slot == NO_ID {
-            *slot = next;
-            self.vertex_sums.push(DVec3::ZERO);
-        }
-        *slot
-    }
-
-    fn edge_key(ids: [u32; 3], edge: usize) -> (u32, u32) {
-        let (a, b) = (ids[edge], ids[(edge + 1) % 3]);
-        (a.min(b), a.max(b))
-    }
-
-    /// Record a zero-area triangle: its corners may add dense vertex ids and its edges
-    /// add a use, but no normal or direction.
-    pub(super) fn add_connector(
-        &mut self,
-        vertices: [usize; 3],
-        control: &GeometryControl,
-    ) -> Result<(), GeometryStop> {
-        let ids = vertices.map(|vertex| self.id(vertex));
-        control.charge_operations(3)?;
-        self.connector_ids
-            .try_reserve(1)
-            .map_err(|_| control.stop(GeometryStop::ResourceLimit))?;
-        self.connector_ids.push(ids);
-        Ok(())
-    }
-
-    /// Append a non-degenerate triangle; `corners` are transformed points matching `vertices`.
-    pub(super) fn add_kept(
-        &mut self,
-        vertices: [usize; 3],
-        corners: &[DVec3; 3],
-        unit_normal: DVec3,
-        control: &GeometryControl,
-    ) -> Result<(), GeometryStop> {
-        let ids = vertices.map(|vertex| self.id(vertex));
-        control.charge_operations(3)?;
-        for corner in 0..3 {
-            let to_next = corners[(corner + 1) % 3] - corners[corner];
-            let to_previous = corners[(corner + 2) % 3] - corners[corner];
-            let angle = to_next.angle_between(to_previous);
-            if angle.is_finite()
-                && let Some(sum) = self.vertex_sums.get_mut(ids[corner] as usize)
-            {
-                *sum += unit_normal * angle;
+impl EdgeFact {
+    /// `uses` must name the kept triangles in ascending order: their normals are summed in it.
+    fn of(uses: impl Iterator<Item = EdgeUse>, normals: &[DVec3]) -> Self {
+        let mut count = 0usize;
+        let mut direction = 0i64;
+        let mut sum = DVec3::ZERO;
+        for (slot, forward) in uses {
+            count += 1;
+            // A connector counts, but has no normal or direction.
+            if slot != NOT_KEPT {
+                sum += normals[slot as usize];
+                direction += if forward { 1 } else { -1 };
             }
         }
-        self.triangle_ids.push(ids);
-        self.unit_normals.push(unit_normal);
-        Ok(())
+        Self {
+            normal: sum.normalize_or_zero().as_vec3(),
+            open: count == 1,
+            coherent: count <= 2 && (count != 2 || direction == 0),
+        }
+    }
+}
+
+/// Edges of the crowded vertices, by the higher vertex.
+type CrowdedEdges = BTreeMap<u32, Vec<(u32, EdgeFact)>>;
+
+impl Facets<'_> {
+    fn corners_of(&self, source: u32) -> [u32; 3] {
+        let first = source as usize * 3;
+        [
+            self.vertex_of[first],
+            self.vertex_of[first + 1],
+            self.vertex_of[first + 2],
+        ]
     }
 
-    /// Every edge use grouped by the edge's lower vertex, each group in the order the
-    /// triangles were added: group `v` is `uses[starts[v]..starts[v + 1]]`.
-    fn edge_uses(
-        &self,
-        control: &GeometryControl,
-    ) -> Result<(Vec<usize>, Vec<EdgeUse>), GeometryStop> {
-        let vertices = self.vertex_sums.len();
-        let mut starts = allocated_vec(vertices + 1, control)?;
-        starts.resize(vertices + 1, 0usize);
-        for &ids in self.triangle_ids.iter().chain(&self.connector_ids) {
-            for edge in 0..3 {
-                starts[Self::edge_key(ids, edge).0 as usize + 1] += 1;
-            }
-        }
-        for vertex in 0..vertices {
-            starts[vertex + 1] += starts[vertex];
-        }
-        let total = starts[vertices];
-        let mut uses = allocated_vec(total, control)?;
-        uses.resize(total, EdgeUse::default());
-        let mut next = allocated_vec(vertices, control)?;
-        next.extend_from_slice(&starts[..vertices]);
-        let kept = self
-            .triangle_ids
+    /// Uses of the edges from `vertex`, with the other vertex and the corner that names it here.
+    /// Every use of an edge between two different vertices comes up once.
+    fn uses_at(&self, vertex: u32) -> impl Iterator<Item = (u32, u32, EdgeUse)> + '_ {
+        self.corners_at
+            .of(vertex as usize)
             .iter()
-            .enumerate()
-            .map(|(index, &ids)| (u32::try_from(index).unwrap_or(CONNECTOR), ids));
-        let connectors = self.connector_ids.iter().map(|&ids| (CONNECTOR, ids));
-        for (triangle, ids) in kept.chain(connectors) {
-            for (slot, edge) in (0u8..).zip(0..3) {
-                let (low, high) = Self::edge_key(ids, edge);
-                uses[next[low as usize]] = EdgeUse {
-                    other: high,
-                    triangle,
-                    slot,
-                    forward: ids[edge] < ids[(edge + 1) % 3],
-                };
-                next[low as usize] += 1;
-            }
-        }
-        Ok((starts, uses))
+            .flat_map(move |&corner| {
+                let (source, at) = (corner / 3, corner as usize % 3);
+                let ids = self.corners_of(source);
+                let slot = self.slot_of[source as usize];
+                let (next, previous) = (ids[(at + 1) % 3], ids[(at + 2) % 3]);
+                [
+                    (next, corner, (slot, vertex < next)),
+                    (previous, corner, (slot, previous < vertex)),
+                ]
+            })
     }
 
-    /// Consume the builder into a [`Topology`]; fails on a control stop or refused allocation.
-    pub(super) fn finish(self, control: &GeometryControl) -> Result<Topology, GeometryStop> {
-        let mut vertex_border = allocated_vec(self.vertex_sums.len(), control)?;
-        let mut vertex_normals = allocated_vec(self.vertex_sums.len(), control)?;
-        for sum in &self.vertex_sums {
-            control.charge_operations(1)?;
-            vertex_border.push(false);
-            vertex_normals.push(sum.normalize_or_zero().as_vec3());
-        }
-
-        let (starts, mut uses) = self.edge_uses(control)?;
-        let mut edge_normals = allocated_vec(self.triangle_ids.len(), control)?;
-        edge_normals.resize(self.triangle_ids.len(), [Vec3::ZERO; 3]);
-        let mut edge_border = allocated_vec(self.triangle_ids.len(), control)?;
-        edge_border.resize(self.triangle_ids.len(), 0u8);
-        let mut orientation_coherent = true;
-        for (low, range) in starts.windows(2).enumerate() {
-            let group = &mut uses[range[0]..range[1]];
-            // Stable, so normals are still summed in triangle order.
-            group.sort_by_key(|used| used.other);
-            for edge in group.chunk_by(|a, b| a.other == b.other) {
-                control.charge_operations(1)?;
-                let mut normal_sum = DVec3::ZERO;
-                let mut direction_sum = 0i32;
-                let mut kept = false;
-                for used in edge.iter().filter(|used| used.triangle != CONNECTOR) {
-                    kept = true;
-                    normal_sum += self.unit_normals[used.triangle as usize];
-                    direction_sum += if used.forward { 1 } else { -1 };
-                }
-                if !kept {
-                    continue;
-                }
-                orientation_coherent &= edge.len() <= 2 && (edge.len() != 2 || direction_sum == 0);
-                let normal = normal_sum.normalize_or_zero().as_vec3();
-                let open = edge.len() == 1;
-                for used in edge.iter().filter(|used| used.triangle != CONNECTOR) {
-                    let triangle = used.triangle as usize;
-                    edge_normals[triangle][usize::from(used.slot)] = normal;
-                    if open {
-                        edge_border[triangle] |= 1 << used.slot;
-                    }
-                }
-                if open {
-                    for vertex in [low, edge[0].other as usize] {
-                        if let Some(flag) = vertex_border.get_mut(vertex) {
-                            *flag = true;
-                        }
-                    }
-                }
+    /// Sum of the facet normals at `vertex`, weighted by corner angle, in triangle order.
+    fn vertex_normal(&self, vertex: u32) -> Vec3 {
+        let mut sum = DVec3::ZERO;
+        for &corner in self.corners_at.of(vertex as usize) {
+            let slot = self.slot_of[corner as usize / 3];
+            if slot == NOT_KEPT {
+                continue;
+            }
+            let points = &self.points[slot as usize];
+            let at = corner as usize % 3;
+            let to_next = points[(at + 1) % 3] - points[at];
+            let to_previous = points[(at + 2) % 3] - points[at];
+            let angle = to_next.angle_between(to_previous);
+            if angle.is_finite() {
+                sum += self.normals[slot as usize] * angle;
             }
         }
+        sum.normalize_or_zero().as_vec3()
+    }
 
+    fn crowded_edges(&self, control: &GeometryControl) -> Result<CrowdedEdges, GeometryStop> {
+        let crowded: Vec<u32> = (0..self.vertices)
+            .into_par_iter()
+            .filter(|&vertex| self.corners_at.of(vertex).len() > CROWDED)
+            .filter_map(|vertex| u32::try_from(vertex).ok())
+            .collect();
+        crowded
+            .into_par_iter()
+            .map(|vertex| {
+                if let Some(stop) = control.checkpoint() {
+                    return Err(stop);
+                }
+                let mut uses: Vec<_> = self.uses_at(vertex).collect();
+                // Corners ascend with the triangles, so the normals are summed in their order.
+                uses.sort_unstable();
+                let edges = uses
+                    .chunk_by(|a, b| a.0 == b.0)
+                    .map(|edge| {
+                        let uses = edge.iter().map(|&(_, _, used)| used);
+                        (edge[0].0, EdgeFact::of(uses, self.normals))
+                    })
+                    .collect();
+                Ok((vertex, edges))
+            })
+            .collect()
+    }
+
+    fn edge_fact(&self, ends: [u32; 2], crowded: &CrowdedEdges) -> EdgeFact {
+        let (low, high) = (ends[0].min(ends[1]), ends[0].max(ends[1]));
+        if self.corners_at.of(low as usize).len() > CROWDED
+            && let Some(edges) = crowded.get(&low)
+            && let Ok(found) = edges.binary_search_by_key(&high, |&(other, _)| other)
+        {
+            return edges[found].1;
+        }
+        let uses = self
+            .uses_at(low)
+            .filter(|&(other, ..)| other == high)
+            .map(|(_, _, used)| used);
+        EdgeFact::of(uses, self.normals)
+    }
+
+    /// Pseudonormals, borders and coherence. Every sum runs in triangle order inside one task,
+    /// so the result does not depend on the threads.
+    pub(super) fn topology(&self, control: &GeometryControl) -> Result<Topology, GeometryStop> {
+        control.charge_operations(self.vertices as u64)?;
+        let vertex_normals = collected(
+            (0..self.vertices)
+                .into_par_iter()
+                .map(|vertex| self.vertex_normal(u32::try_from(vertex).unwrap_or(u32::MAX))),
+            control,
+        )?;
+        let triangle_vertices = collected(
+            self.sources
+                .par_iter()
+                .map(|&source| self.corners_of(source)),
+            control,
+        )?;
+        if let Some(stop) = control.checkpoint() {
+            return Err(stop);
+        }
+
+        let crowded = self.crowded_edges(control)?;
+        control.charge_operations(self.sources.len() as u64 * 3)?;
+        let coherent = AtomicBool::new(true);
+        let mut edge_normals = Vec::new();
+        let mut edge_border = Vec::new();
+        let refused = |_| control.stop(GeometryStop::ResourceLimit);
+        edge_normals
+            .try_reserve_exact(self.sources.len())
+            .map_err(refused)?;
+        edge_border
+            .try_reserve_exact(self.sources.len())
+            .map_err(refused)?;
+        triangle_vertices
+            .par_iter()
+            .map(|&[a, b, c]| {
+                let edges = [[a, b], [b, c], [c, a]].map(|ends| self.edge_fact(ends, &crowded));
+                if edges.iter().any(|edge| !edge.coherent) {
+                    coherent.store(false, Ordering::Relaxed);
+                }
+                let open = edges.map(|edge| u8::from(edge.open));
+                (
+                    edges.map(|edge| edge.normal),
+                    open[0] | (open[1] << 1) | (open[2] << 2),
+                )
+            })
+            .unzip_into_vecs(&mut edge_normals, &mut edge_border);
+        if let Some(stop) = control.checkpoint() {
+            return Err(stop);
+        }
+
+        // An open edge has one use, so the triangle that marks its ends is at both of them.
+        let vertex_border = collected(
+            (0..self.vertices).into_par_iter().map(|vertex| {
+                self.corners_at.of(vertex).iter().any(|&corner| {
+                    let slot = self.slot_of[corner as usize / 3];
+                    let at = corner % 3;
+                    slot != NOT_KEPT
+                        && edge_border[slot as usize] & ((1 << at) | (1 << ((at + 2) % 3))) != 0
+                })
+            }),
+            control,
+        )?;
         Ok(Topology {
-            triangle_vertices: self.triangle_ids,
+            triangle_vertices,
             edge_normals,
             edge_border,
             vertex_normals,
             vertex_border,
-            orientation_coherent,
+            orientation_coherent: coherent.into_inner(),
         })
     }
 }

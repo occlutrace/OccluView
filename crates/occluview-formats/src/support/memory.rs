@@ -1,10 +1,68 @@
 //! Peak-memory estimates and admission checks for format imports.
 
+use std::sync::OnceLock;
+
 use crate::error::FormatError;
 use crate::probe::FormatKind;
 
-/// Maximum estimated bytes for a scene and its active import (2 GiB).
-pub const SCENE_IMPORT_MEMORY_BUDGET_BYTES: u64 = 2 << 30;
+const MIN_BUDGET_BYTES: u64 = 2 << 30;
+const MAX_BUDGET_BYTES: u64 = 8 << 30;
+
+/// Maximum estimated bytes for a scene and its active import: half of the computer's memory,
+/// from 2 GiB to 8 GiB, and 2 GiB when the memory size cannot be read.
+#[must_use]
+pub fn scene_import_memory_budget_bytes() -> u64 {
+    static BUDGET: OnceLock<u64> = OnceLock::new();
+    *BUDGET.get_or_init(|| budget_for(physical_memory_bytes()))
+}
+
+/// The smallest common memory size, in gigabytes, whose budget admits `estimated_bytes`, or
+/// `None` when no computer's budget does.
+#[must_use]
+pub fn memory_size_for(estimated_bytes: u64) -> Option<u32> {
+    // A computer reports a few percent less than the size it is sold as.
+    [4_u32, 8, 16, 32].into_iter().find(|&size| {
+        let reported = (u64::from(size) << 30) / 20 * 19;
+        estimated_bytes <= budget_for(Some(reported))
+    })
+}
+
+fn budget_for(physical_bytes: Option<u64>) -> u64 {
+    physical_bytes.map_or(MIN_BUDGET_BYTES, |total| {
+        (total / 2).clamp(MIN_BUDGET_BYTES, MAX_BUDGET_BYTES)
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn physical_memory_bytes() -> Option<u64> {
+    meminfo_total_bytes(&std::fs::read_to_string("/proc/meminfo").ok()?)
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn meminfo_total_bytes(meminfo: &str) -> Option<u64> {
+    let line = meminfo.lines().find_map(|l| l.strip_prefix("MemTotal:"))?;
+    let kib: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    kib.checked_mul(1024)
+}
+
+#[cfg(windows)]
+#[allow(unsafe_code, reason = "the memory size has no safe std API on Windows")]
+fn physical_memory_bytes() -> Option<u64> {
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+
+    let mut status = MEMORYSTATUSEX {
+        dwLength: u32::try_from(size_of::<MEMORYSTATUSEX>()).ok()?,
+        ..MEMORYSTATUSEX::default()
+    };
+    // SAFETY: `status` is a valid, writable structure with its length field set.
+    unsafe { GlobalMemoryStatusEx(&raw mut status) }.ok()?;
+    Some(status.ullTotalPhys)
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn physical_memory_bytes() -> Option<u64> {
+    None
+}
 
 pub(crate) fn estimate_file_peak_bytes(
     kind: FormatKind,
@@ -48,10 +106,11 @@ pub(crate) fn estimate_companion_peak_bytes(sidecar_present: bool) -> u64 {
 }
 
 pub(crate) fn check_estimate(estimated_bytes: u64) -> Result<(), FormatError> {
-    if estimated_bytes > SCENE_IMPORT_MEMORY_BUDGET_BYTES {
+    let limit = scene_import_memory_budget_bytes();
+    if estimated_bytes > limit {
         return Err(FormatError::MemoryBudgetExceeded {
             estimated_bytes,
-            limit: SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+            limit,
         });
     }
     Ok(())

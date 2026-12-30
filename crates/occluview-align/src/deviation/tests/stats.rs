@@ -7,7 +7,7 @@ use super::super::test_support::{
 };
 use super::super::{
     DeviationMap, MIN_MEASURED, NO_DATA_COLOR, RampSettings, Unmeasured, Validity,
-    deviation_colors, deviation_stats,
+    deviation_colors, deviation_stats, deviation_stats_by_corner,
 };
 use crate::display_map;
 
@@ -304,4 +304,97 @@ fn unmeasured_total_saturates_at_u32_max() {
         unusable: 1,
     };
     assert_eq!(counts.total(), u32::MAX);
+}
+
+#[test]
+fn a_welded_map_weighed_by_corners_gives_the_soup_statistics() {
+    let corners: Vec<u32> = (0..600_u32)
+        .map(|corner| (corner * 7 + corner / 11) % 97)
+        .collect();
+    let welded = DeviationMap {
+        signed_mm: (0..97_u8).map(|v| f32::from(v) * 0.003 - 0.1).collect(),
+        validity: (0..97)
+            .map(|v| match v % 13 {
+                3 => Validity::Excluded,
+                5 => Validity::OutOfReach,
+                _ => Validity::Measured,
+            })
+            .collect(),
+    };
+    let soup = DeviationMap {
+        signed_mm: corners
+            .iter()
+            .map(|&v| welded.signed_mm[v as usize])
+            .collect(),
+        validity: corners
+            .iter()
+            .map(|&v| welded.validity[v as usize])
+            .collect(),
+    };
+    assert_eq!(
+        deviation_stats_by_corner(&welded, &corners, 0.05),
+        deviation_stats(&soup, 0.05)
+    );
+}
+
+#[test]
+fn the_summary_has_the_bits_of_sorting_every_value() {
+    let tolerance = 0.3;
+    for count in [32u32, 33, 5_000, 70_001] {
+        // Repeats, both zeros and values that share their upper sixteen bits.
+        let values: Vec<f32> = (0..count)
+            .map(|vertex| {
+                let bits = vertex.wrapping_mul(2_654_435_761);
+                match bits % 11 {
+                    0 => 0.0,
+                    1 => -0.0,
+                    2 => f32::from_bits(0x3f00_0000 | (bits >> 20)),
+                    _ => f32::from_bits((bits & 0x83ff_ffff) | 0x3c00_0000),
+                }
+            })
+            .collect();
+        let wide: Vec<f64> = values.iter().copied().map(f64::from).collect();
+        let mut sorted = wide.clone();
+        sorted.sort_by(f64::total_cmp);
+        let mut magnitudes: Vec<f64> = wide.iter().map(|value| value.abs()).collect();
+        magnitudes.sort_by(f64::total_cmp);
+        let half = wide.len() / 2;
+        let median = if wide.len().is_multiple_of(2) {
+            sorted[half - 1].midpoint(sorted[half])
+        } else {
+            sorted[half]
+        };
+        let rank = (1..=count)
+            .find(|&at| f64::from(at) >= (f64::from(count) * 0.95).ceil())
+            .unwrap();
+        let below = magnitudes
+            .iter()
+            .filter(|&&value| value <= tolerance)
+            .count();
+        let expected = [
+            f64::from(u32::try_from(below).unwrap()) / f64::from(count),
+            wide.iter().map(|value| value.abs()).sum::<f64>() / f64::from(count),
+            (wide.iter().map(|value| value * value).sum::<f64>() / f64::from(count)).sqrt(),
+            median,
+            magnitudes[rank as usize - 1],
+            magnitudes[wide.len() - 1],
+        ];
+
+        let mut map = all_measured(count);
+        map.signed_mm = values;
+        let summary = deviation_stats(&map, tolerance).summary.unwrap();
+        let found = [
+            summary.within_tolerance,
+            summary.mean_abs,
+            summary.rms,
+            summary.median,
+            summary.p95,
+            summary.max_abs,
+        ];
+        assert_eq!(
+            found.map(f64::to_bits),
+            expected.map(f64::to_bits),
+            "{count}"
+        );
+    }
 }

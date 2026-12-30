@@ -63,6 +63,7 @@ impl Mesh {
             cached_principal_frame,
             topology_id: self.topology_id,
             geometry_id: next_mesh_geometry_id(),
+            sample_unit: self.sample_unit,
             bvh,
         })
     }
@@ -88,6 +89,7 @@ impl Mesh {
             cached_principal_frame: self.cached_principal_frame,
             topology_id: self.topology_id,
             geometry_id: next_mesh_geometry_id(),
+            sample_unit: self.sample_unit,
             bvh: Arc::new(OnceLock::new()),
         })
     }

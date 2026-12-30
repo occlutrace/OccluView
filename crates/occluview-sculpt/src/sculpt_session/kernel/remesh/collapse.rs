@@ -249,6 +249,9 @@ impl SculptSession {
     fn collapse_site_faces(&self, site: &CollapseSite, append_base: u32) -> Option<CollapseEdge> {
         let a = site.a;
         let b = site.b;
+        if self.keeps_edges() {
+            return None;
+        }
         for &group in &[a, b] {
             if self.topology.members(group).len() != 1 {
                 return None;

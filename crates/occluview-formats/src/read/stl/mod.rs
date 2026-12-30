@@ -8,6 +8,7 @@ const ESTIMATED_BYTES_PER_TRIANGLE: u64 = 240;
 
 pub mod ascii;
 pub mod binary;
+pub(crate) mod welded;
 
 pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let stripped = crate::strip_utf8_bom(bytes);

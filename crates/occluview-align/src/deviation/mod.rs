@@ -9,7 +9,7 @@ mod stats;
 pub use measure::deviation;
 pub(crate) use measure::measured_hit_with_scratch;
 pub use ramp::{deviation_colors, ramp_color, suggested_scale_mm};
-pub use stats::deviation_stats;
+pub use stats::{deviation_stats, deviation_stats_by_corner};
 
 /// Sign convention applied to each measured distance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]

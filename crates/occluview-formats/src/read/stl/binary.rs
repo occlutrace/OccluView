@@ -11,9 +11,9 @@ use crate::error::FormatError;
 
 const HEADER_SIZE: usize = 80;
 const COUNT_SIZE: usize = 4;
-const TRIANGLE_SIZE: usize = 50;
-const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
-const FORMAT_NAME: &str = "STL (binary)";
+pub(super) const TRIANGLE_SIZE: usize = 50;
+pub(super) const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
+pub(super) const FORMAT_NAME: &str = "STL (binary)";
 
 /// Read a binary STL from `bytes`; the layout is already selected and no BOM is stripped.
 ///
@@ -94,7 +94,10 @@ pub(super) fn read_admitted(
     read_triangles(bytes, triangle_count, shading)
 }
 
-fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]), FormatError> {
+pub(super) fn decode_triangle_record(
+    bytes: &[u8],
+    start: usize,
+) -> Result<(Vec3, [Vec3; 3]), FormatError> {
     let rec = bytes
         .get(start..start + TRIANGLE_SIZE)
         .ok_or(FormatError::Truncated {
@@ -125,7 +128,7 @@ fn read_triangles(
         .checked_mul(3)
         .ok_or(FormatError::MemoryBudgetExceeded {
             estimated_bytes: u64::MAX,
-            limit: crate::support::memory::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
+            limit: crate::support::memory::scene_import_memory_budget_bytes(),
         })?;
     let mut vertices = vec![Vertex::default(); vertex_count];
     let mut indices = vec![0u32; vertex_count];

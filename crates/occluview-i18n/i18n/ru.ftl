@@ -177,6 +177,7 @@ load-add-failed-start = Не удалось добавить: загрузчик
 load-loader-failed-summary = Не удалось запустить фоновый загрузчик сцены.
 load-file-too-large = Файл { $size } GiB — больше, чем программа читает за один раз ({ $limit } GiB)
 load-memory-budget-exceeded = Текущая сцена и эти файлы займут около { $size } GiB; лимит импорта программы — { $limit } GiB. Закройте слои или загрузите меньше файлов.
+load-memory-needs-larger-computer = Чтобы открыть это, нужно около { $size } GiB памяти, а на этом компьютере программе доступно { $limit } GiB. Откроет компьютер с памятью от { $memory } ГБ. Или закройте слои и загрузите меньше файлов.
 load-action-failed-open = Не удалось открыть: { $detail }
 load-action-failed-add = Не удалось добавить: { $detail }
 load-superseded-parked-open = Ожидает более новый запрос на открытие: сначала ответьте на него

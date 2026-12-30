@@ -170,6 +170,7 @@ load-add-failed-start = Falló la adición: no arranca el cargador
 load-loader-failed-summary = No se pudo iniciar el cargador de escena en segundo plano.
 load-file-too-large = El archivo ocupa { $size } GiB, por encima de los { $limit } GiB que se leen de una vez
 load-memory-budget-exceeded = La escena actual y estos archivos necesitan unos { $size } GiB; el límite de importación es { $limit } GiB. Cierra capas o carga menos archivos.
+load-memory-needs-larger-computer = Abrirlo requiere unos { $size } GiB de memoria y en este equipo el visor puede usar { $limit } GiB. Un equipo con { $memory } GB de memoria o más puede abrirlo. O cierra capas y carga menos archivos.
 load-action-failed-open = Falló la apertura: { $detail }
 load-action-failed-add = Falló la adición: { $detail }
 load-superseded-parked-open = Hay una apertura más reciente esperando: responde primero a su aviso
