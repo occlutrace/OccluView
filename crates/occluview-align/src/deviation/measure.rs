@@ -21,6 +21,15 @@ struct MeasurePass<'a> {
     settings: &'a DeviationSettings,
 }
 
+/// The distinct positions of the moving mesh, as the measurement grouped them. The display
+/// smoothing welds these instead of every vertex again.
+pub struct PointGroups {
+    /// The first vertex at every point, ascending.
+    pub(crate) first: Vec<u32>,
+    /// The point of every vertex.
+    pub(crate) point_of: Vec<u32>,
+}
+
 /// Measure every moving vertex in the fixed surface's frame; `pose` maps moving vertices there.
 /// Invalid or out-of-range vertices keep `signed_mm` 0.0; cancellation yields
 /// `Validity::OutOfReach`.
@@ -32,6 +41,18 @@ pub fn deviation(
     settings: &DeviationSettings,
     cancel: &CancelFlag,
 ) -> DeviationMap {
+    deviation_with_points(moving, fixed, pose, settings, cancel).0
+}
+
+/// [`deviation`] with its grouping of the moving mesh, when every vertex has a point.
+#[must_use]
+pub fn deviation_with_points(
+    moving: Soup<'_>,
+    fixed: &SurfaceIndex,
+    pose: Rigid,
+    settings: &DeviationSettings,
+    cancel: &CancelFlag,
+) -> (DeviationMap, Option<PointGroups>) {
     let count = moving.vertex_count();
     let query_control = surface_query_control(cancel);
     let pass = MeasurePass {
@@ -60,12 +81,13 @@ pub fn deviation(
             },
         )
         .collect();
-    let Some((_, point_of)) = twins else {
+    let Some((first, point_of)) = twins else {
         let (signed_mm, validity) = answers.into_iter().unzip();
-        return DeviationMap {
+        let map = DeviationMap {
             signed_mm,
             validity,
         };
+        return (map, None);
     };
 
     let mut signed_mm = Vec::with_capacity(count);
@@ -80,10 +102,13 @@ pub fn deviation(
             }
         })
         .unzip_into_vecs(&mut signed_mm, &mut validity);
-    DeviationMap {
+    let map = DeviationMap {
         signed_mm,
         validity,
-    }
+    };
+    // An excluded vertex has no point here, yet the smoothing welds it.
+    let whole = !point_of.par_iter().any(|&point| point == NO_GROUP);
+    (map, whole.then_some(PointGroups { first, point_of }))
 }
 
 /// The first vertex at every distinct position, and the position of every vertex. An excluded
