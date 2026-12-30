@@ -139,3 +139,24 @@ fn a_file_with_no_extension_is_still_redacted() {
     assert!(!logged.contains("sample-case"), "{logged}");
     assert!(logged.contains("<file>"), "{logged}");
 }
+
+#[test]
+fn a_file_just_over_the_limit_rounds_up() {
+    let limit = 1_u64 << GIBIBYTE_SHIFT;
+    let error = Error::new(occluview_formats::FormatError::TooLarge {
+        bytes: limit + 1,
+        limit,
+    });
+    let locale = crate::i18n::LocaleManager::for_tests();
+
+    let summary = load_failure_summary(&locale, LoadAction::Open, &error);
+    let summary_without_directional_marks: String = summary
+        .chars()
+        .filter(|character| !matches!(*character, LEFT_TO_RIGHT_ISOLATE | POP_DIRECTIONAL_ISOLATE))
+        .collect();
+
+    assert!(
+        summary_without_directional_marks.contains("1.1 GiB"),
+        "one byte above the limit must not display as the limit: {summary}"
+    );
+}

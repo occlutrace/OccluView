@@ -2,10 +2,6 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-#[allow(
-    dead_code,
-    reason = "shared helper; each build script calls a different subset"
-)]
 pub(super) fn target_is_windows() -> bool {
     env::var_os("CARGO_CFG_WINDOWS").is_some()
 }

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use eframe::egui;
-use occluview_core::{Scene, ScenePickHit};
+use occluview_core::{Scene, SceneMesh, ScenePickHit};
 
 use super::workspace::commands::{LayerDragPayload, SplitSide, WorkspaceCommand};
 use super::workspace::input::PaneTarget;
@@ -18,6 +18,13 @@ fn discard_lasso_outline(drag: &mut Option<MeshSelectionDrag>) -> bool {
     } else {
         false
     }
+}
+
+/// Write one row edit's visibility, opacity, and tint onto a scene mesh.
+fn apply_layer_row_edit(entry: &mut SceneMesh, change: &LayerRowChange) {
+    entry.visible = change.visible;
+    entry.opacity = change.opacity;
+    crate::layer_actions::apply_picked_tint(entry, change.tint, change.tint_clicked);
 }
 
 /// Opacity of a temporarily dimmed layer during editing.
@@ -191,6 +198,7 @@ impl SceneContext<'_> {
                 crate::layer_actions::LayerContextAction::Contacts
                     | crate::layer_actions::LayerContextAction::HideContacts
                     | crate::layer_actions::LayerContextAction::EditMesh
+                    | crate::layer_actions::LayerContextAction::BridgeSplit
             )
         {
             let mut draft = scene.as_ref().clone();
@@ -297,9 +305,7 @@ impl SceneContext<'_> {
                     if entry.visible != edit.visible {
                         visibility_changed.push(entry.id());
                     }
-                    entry.visible = edit.visible;
-                    entry.opacity = edit.opacity;
-                    crate::layer_actions::apply_picked_tint(entry, edit.tint, edit.tint_clicked);
+                    apply_layer_row_edit(entry, &edit);
                     scene_changed = true;
                 }
             }
@@ -360,9 +366,7 @@ impl SceneContext<'_> {
                     hidden.push(entry.id());
                 }
             }
-            entry.visible = edit.visible;
-            entry.opacity = edit.opacity;
-            crate::layer_actions::apply_picked_tint(entry, edit.tint, edit.tint_clicked);
+            apply_layer_row_edit(entry, edit);
             changed = true;
         }
         if !changed {
@@ -403,6 +407,9 @@ impl SceneContext<'_> {
         self.document
             .hidden_layer_stack
             .retain(|id| after.meshes().iter().any(|entry| entry.id() == *id));
+        self.document
+            .translucent_layer_restore
+            .retain(|id, _| after.meshes().iter().any(|entry| entry.id() == *id));
     }
 
     fn viewport_menu_target_id(&self) -> egui::Id {

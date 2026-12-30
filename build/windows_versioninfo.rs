@@ -1,18 +1,11 @@
-#[allow(
-    dead_code,
-    reason = "shared helper; each build script calls a different subset"
-)]
 pub(super) struct VersionResource<'a> {
     pub(super) file_type: &'a str,
     pub(super) description: &'a str,
     pub(super) internal_name: &'a str,
     pub(super) original_filename: &'a str,
+    pub(super) icon: Option<&'a str>,
 }
 
-#[allow(
-    dead_code,
-    reason = "shared helper; each build script calls a different subset"
-)]
 pub(super) fn compile_version_resource(
     file_name: &str,
     resource: &VersionResource<'_>,
@@ -33,15 +26,11 @@ pub(super) fn compile_version_resource(
     Ok(res_path)
 }
 
-#[allow(
-    dead_code,
-    reason = "shared helper; each build script calls a different subset"
-)]
 fn resource_script(resource: &VersionResource<'_>) -> Result<String, Box<dyn std::error::Error>> {
     let version = env::var("CARGO_PKG_VERSION")?;
     let version_parts = version_tuple(&version);
     // FILEOS is Windows NT, translation US English Unicode.
-    Ok(format!(
+    let script = format!(
         r#"1 VERSIONINFO
  FILEVERSION {major},{minor},{patch},0
  PRODUCTVERSION {major},{minor},{patch},0
@@ -78,5 +67,10 @@ END
         description = resource.description,
         internal_name = resource.internal_name,
         original_filename = resource.original_filename,
-    ))
+    );
+    let icon = resource
+        .icon
+        .map(|path| format!("1 ICON \"{}\"\n\n", path.replace('\\', "\\\\")))
+        .unwrap_or_default();
+    Ok(format!("{icon}{script}"))
 }

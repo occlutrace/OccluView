@@ -291,9 +291,10 @@ impl SceneContext<'_> {
     /// True when at least one visible triangle mesh has faces.
     pub(super) fn has_measurable_layer(&self) -> bool {
         self.document.scene.as_ref().is_some_and(|scene| {
-            scene.meshes().iter().any(|entry| {
-                entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
-            })
+            scene
+                .meshes()
+                .iter()
+                .any(occluview_core::SceneMesh::is_visible_triangle_mesh)
         })
     }
 
@@ -405,8 +406,7 @@ impl eframe::App for OccluViewApp {
         let mut install_allowed = true;
         for key in self.workspace.keys() {
             if let Some(scene) = self.scene_context(key) {
-                install_allowed &=
-                    !scene.document.close_needs_guard() && !scene.sculpt_has_live_work();
+                install_allowed &= !scene.document.close_needs_guard();
             }
         }
         self.persistence

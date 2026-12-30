@@ -3,10 +3,13 @@
 use std::sync::Arc;
 
 use eframe::egui;
-use glam::{Affine3A, Vec3};
+use glam::{Affine3A, Quat, Vec3};
 
+use crate::align::drag::rotation_about_pivot;
 use crate::align::state::AlignDrag;
 use crate::app::test_support::{named_scene, push_named_layer, scene_names_for_context, test_app};
+use crate::edit_mode::EditModeController;
+use crate::i18n::message_id;
 
 #[test]
 fn a_drag_that_returns_to_its_start_leaves_no_unsaved_mark_or_history_step() {
@@ -308,4 +311,76 @@ fn canceling_manual_alignment_restores_pose_and_clears_pointer_state() {
     assert!(scene.tools.align.drag_modifiers.is_none());
     assert!(!scene.tools.align.drag_pose_changed);
     assert!(!scene.document.unsaved_drag_pose);
+}
+
+#[test]
+fn a_turn_in_place_reports_zero_distance_moved() {
+    let mut app = test_app("drag-rotation-status");
+    let mut target = app.active_context().expect("test scene");
+    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    let (layer_id, start, centre) = {
+        let entry = &target.document.scene.as_ref().expect("scene").meshes()[0];
+        (entry.id(), entry.transform, entry.mesh.bbox().center())
+    };
+    target.tools.align.drag = Some(AlignDrag {
+        layer: layer_id,
+        start,
+        grab_local: Vec3::ZERO,
+    });
+    // A quarter turn about the scan centre keeps the centre at (0.5, 0.5, 0), while
+    // the local origin's translation moves from (0, 0, 0) to (1, 0, 0).
+    let turn = rotation_about_pivot(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2), centre);
+    target.nudge_align_layer(layer_id, turn);
+    let moved = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+    assert!(
+        (moved.transform_point3(centre) - centre).length() < 1e-4,
+        "fixture: an in-place turn must keep the scan centre fixed"
+    );
+
+    assert!(target.finish_align_drag());
+
+    let actual = target.tools.align.status.clone();
+    let expected = target.ui.locale.tr_with(
+        message_id!("align-drag-moved"),
+        &[("name", "scene-a"), ("moved", "0.00")],
+    );
+    assert_eq!(
+        actual.as_deref(),
+        Some(expected.as_str()),
+        "a turn in place moves the scan 0.00 mm; the origin shift is not scan motion"
+    );
+}
+
+#[test]
+fn a_drag_that_history_cannot_record_is_reported_unrecorded() {
+    let mut app = test_app("drag-history-disabled");
+    let mut target = app.active_context().expect("test scene");
+    target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
+    target.document.edit_mode = EditModeController::new(0, 0);
+    let layer_id = target.document.scene.as_ref().expect("scene").meshes()[0].id();
+    let start = target.document.scene.as_ref().expect("scene").meshes()[0].transform;
+    target.tools.align.drag = Some(AlignDrag {
+        layer: layer_id,
+        start,
+        grab_local: Vec3::ZERO,
+    });
+    target.nudge_align_layer(layer_id, Affine3A::from_translation(Vec3::X));
+
+    let acted = target.finish_align_drag();
+
+    assert_eq!(
+        target.document.edit_mode.undo_len(),
+        0,
+        "fixture: disabled history records no undo step"
+    );
+    let expected = target.ui.locale.tr(message_id!("align-drag-unrecorded"));
+    assert!(
+        !acted,
+        "finish_align_drag must report false when history refused the step"
+    );
+    assert_eq!(
+        target.tools.align.status.as_deref(),
+        Some(expected.as_str()),
+        "a drag history could not record must not claim Ctrl+Z undoes it"
+    );
 }

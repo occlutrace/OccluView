@@ -24,7 +24,7 @@ fn live_session_keeps_each_consumer_exact() {
 
     live_geometry_and_redraw_steps(&mut state, &mut steps);
     live_selection_and_sculpt_steps(&mut state, &mut steps);
-    live_suppressed_and_cleared_steps(&mut state, &mut steps);
+    live_pending_and_cleared_steps(&mut state, &mut steps);
     assert_eq!(steps, 12, "the live session covers twelve cause steps");
 }
 
@@ -71,11 +71,9 @@ fn live_selection_and_sculpt_steps(state: &mut RenderInvalidation, steps: &mut i
     assert!(!state.live_scene_stale());
 }
 
-fn live_suppressed_and_cleared_steps(state: &mut RenderInvalidation, steps: &mut i32) {
+fn live_pending_and_cleared_steps(state: &mut RenderInvalidation, steps: &mut i32) {
     state.scene_geometry_changed();
-    state.suppress_redraw();
     *steps += 1;
-    assert!(!state.redraw_pending());
     assert!(state.live_scene_stale());
     state.scene_geometry_changed();
     *steps += 1;
@@ -131,9 +129,7 @@ fn offscreen_session_keeps_each_consumer_exact() {
     steps += 1;
 
     state.scene_geometry_changed();
-    state.suppress_redraw();
     steps += 1;
-    assert!(!state.redraw_pending());
     assert!(state.offscreen_scene_stale());
     state.scene_geometry_changed();
     steps += 1;

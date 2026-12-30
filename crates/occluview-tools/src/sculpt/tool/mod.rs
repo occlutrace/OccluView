@@ -105,7 +105,7 @@ pub enum SculptPreparationError {
 
 /// Whether `entry` is a visible triangle mesh with at least one triangle.
 pub fn is_sculptable(entry: &SceneMesh) -> bool {
-    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
+    entry.is_visible_triangle_mesh()
 }
 
 impl SculptTool {

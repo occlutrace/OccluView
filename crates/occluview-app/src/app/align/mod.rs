@@ -590,6 +590,10 @@ pub(super) fn layer_of(scene: &Scene, id: SceneMeshId) -> Option<&SceneMesh> {
     scene.meshes().iter().find(|entry| entry.id() == id)
 }
 
+pub(super) fn layer_of_mut(scene: &mut Scene, id: SceneMeshId) -> Option<&mut SceneMesh> {
+    scene.meshes_mut().iter_mut().find(|entry| entry.id() == id)
+}
+
 fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
     MaskIdentity {
         geometry: entry.mesh.geometry_id(),

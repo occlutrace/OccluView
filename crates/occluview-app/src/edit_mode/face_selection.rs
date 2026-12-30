@@ -225,7 +225,7 @@ impl FaceSelectionState {
 
 /// Visible, non-point-cloud layers with at least one triangle can take marks.
 pub(super) fn is_selectable(entry: &SceneMesh) -> bool {
-    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
+    entry.is_visible_triangle_mesh()
 }
 
 fn component_triangles(entry: &SceneMesh, triangle_index: usize) -> Option<Vec<usize>> {

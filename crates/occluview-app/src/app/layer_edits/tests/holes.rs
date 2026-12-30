@@ -438,3 +438,65 @@ fn close_holes_limit_uses_layer_placement_scale() {
         "the 2.449 mm world rim exceeds the 1 mm cap and must stay open"
     );
 }
+
+#[test]
+fn single_oversize_hole_status_uses_singular_form() {
+    let report = MeshEditReport {
+        input_vertices: 3,
+        input_triangles: 1,
+        output_vertices: 3,
+        output_triangles: 1,
+        removed_triangles: 0,
+        filled_holes: 0,
+        skipped_border_rims: 0,
+        skipped_oversize_rims: 1,
+        skipped_damaged_rims: 0,
+        skipped_partial_rims: 0,
+        healed_rims: 0,
+        warnings: Vec::new(),
+    };
+
+    let status = close_holes_status(
+        "scan",
+        Some(&report),
+        Some(12.5),
+        false,
+        &LocaleManager::for_tests(),
+    );
+
+    assert!(
+        status.contains("hole over the"),
+        "one oversize hole must select the catalog's [one] form, got {status:?}"
+    );
+}
+
+#[test]
+fn large_hundredth_limit_prints_two_decimals() {
+    let report = MeshEditReport {
+        input_vertices: 3,
+        input_triangles: 1,
+        output_vertices: 3,
+        output_triangles: 1,
+        removed_triangles: 0,
+        filled_holes: 0,
+        skipped_border_rims: 0,
+        skipped_oversize_rims: 1,
+        skipped_damaged_rims: 0,
+        skipped_partial_rims: 0,
+        healed_rims: 0,
+        warnings: Vec::new(),
+    };
+
+    let status = close_holes_status(
+        "scan",
+        Some(&report),
+        Some(99.99),
+        false,
+        &LocaleManager::for_tests(),
+    );
+
+    assert!(
+        status.contains("\u{2068}99.99\u{2069} mm limit"),
+        "99.99 is a hundredth and must print two decimals, got {status:?}"
+    );
+}

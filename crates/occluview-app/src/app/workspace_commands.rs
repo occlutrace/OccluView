@@ -270,7 +270,7 @@ impl OccluViewApp {
 
     fn scene_needs_close_guard(&mut self, key: SceneKey) -> bool {
         self.scene_context(key)
-            .is_some_and(|scene| scene.document.close_needs_guard() || scene.sculpt_has_live_work())
+            .is_some_and(|scene| scene.document.close_needs_guard())
     }
 
     fn request_scene_close(&mut self, key: SceneKey) {

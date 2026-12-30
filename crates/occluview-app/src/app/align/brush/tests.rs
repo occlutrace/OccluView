@@ -448,6 +448,7 @@ fn a_mask_command_clears_rejected_pairs() {
     );
 }
 
+mod mask_command_map;
 mod unit_confirmed;
 
 /// The automatic radius is the default 3 mm. It covers the whole 1 mm triangle of the

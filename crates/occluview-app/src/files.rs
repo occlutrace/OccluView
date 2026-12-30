@@ -1,6 +1,7 @@
 //! Recent-files persistence in the application state directory.
 
-use std::path::PathBuf;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
 
 use crate::desktop::recent_files::{RecentEntry, RecentFiles, RecentFilesDecode};
 
@@ -81,7 +82,7 @@ fn serialize_recent_files(recent_files: &RecentFiles) -> Option<String> {
     }
 }
 
-fn ensure_recent_files_directory(path: &std::path::Path) -> bool {
+fn ensure_recent_files_directory(path: &Path) -> bool {
     if let Some(parent) = path.parent()
         && let Err(e) = std::fs::create_dir_all(parent)
     {
@@ -104,13 +105,37 @@ pub(crate) fn save_recent_files(recent_files: &RecentFiles, may_write_recent: bo
     if !ensure_recent_files_directory(&path) {
         return;
     }
-    if let Err(e) = std::fs::write(path, stored) {
+    if let Err(e) = write_recent_files(&path, &stored) {
         tracing::warn!(error = ?e, "recent files save failed");
     }
     #[cfg(windows)]
     if let Err(e) = crate::desktop::jump_list::publish_recent_files(recent_files) {
         tracing::warn!(error = ?e, "jump list update failed");
     }
+}
+
+fn write_recent_files(path: &Path, stored: &str) -> std::io::Result<()> {
+    let temporary = path.with_extension("txt.tmp");
+    if let Err(error) = write_temporary_recent_files(&temporary, stored) {
+        occluview_formats::remove_best_effort(&temporary);
+        return Err(error);
+    }
+    if let Err(error) = std::fs::rename(&temporary, path) {
+        occluview_formats::remove_best_effort(&temporary);
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn write_temporary_recent_files(path: &Path, stored: &str) -> std::io::Result<()> {
+    occluview_formats::remove_best_effort(path);
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    file.write_all(stored.as_bytes())?;
+    file.sync_all()?;
+    Ok(())
 }
 
 pub(crate) fn recent_scene_label(entry: &RecentEntry) -> String {

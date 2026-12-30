@@ -349,6 +349,15 @@ fn double_vec(value: [f32; VECTOR_COORDINATES]) -> DVec3 {
     )
 }
 
+fn mesh_export_format_for_extension(extension: &str) -> Option<MeshWriteFormat> {
+    match extension.to_ascii_lowercase().as_str() {
+        "ply" => Some(MeshWriteFormat::PlyBinaryLittleEndian),
+        "stl" => Some(MeshWriteFormat::StlBinary),
+        "obj" => Some(MeshWriteFormat::Obj),
+        _ => None,
+    }
+}
+
 pub(in crate::app) fn mesh_export_format_from_path(
     path: &Path,
     locale: &LocaleManager,
@@ -360,18 +369,17 @@ pub(in crate::app) fn mesh_export_format_from_path(
         );
     };
 
-    match extension.to_ascii_lowercase().as_str() {
-        "ply" => Ok(MeshWriteFormat::PlyBinaryLittleEndian),
-        "stl" => Ok(MeshWriteFormat::StlBinary),
-        "obj" => Ok(MeshWriteFormat::Obj),
-        other => bail!(
-            "{}",
-            locale.tr_with(
-                message_id!("mesh-export-unsupported-format"),
-                &[("extension", other)],
-            )
-        ),
+    if let Some(format) = mesh_export_format_for_extension(extension) {
+        return Ok(format);
     }
+    let extension = extension.to_ascii_lowercase();
+    bail!(
+        "{}",
+        locale.tr_with(
+            message_id!("mesh-export-unsupported-format"),
+            &[("extension", extension.as_str())],
+        )
+    )
 }
 
 fn mesh_export_format_label(format: MeshWriteFormat) -> &'static str {
@@ -444,13 +452,8 @@ fn source_path_for_export_defaults(paths: &[PathBuf], index: usize) -> Option<&P
 }
 
 fn mesh_export_format_from_source_path(path: &Path) -> Option<MeshWriteFormat> {
-    let extension = path.extension()?.to_str()?.to_ascii_lowercase();
-    match extension.as_str() {
-        "ply" => Some(MeshWriteFormat::PlyBinaryLittleEndian),
-        "stl" => Some(MeshWriteFormat::StlBinary),
-        "obj" => Some(MeshWriteFormat::Obj),
-        _ => None,
-    }
+    let extension = path.extension()?.to_str()?;
+    mesh_export_format_for_extension(extension)
 }
 
 /// The format a layer is saved in: its source format when writable, else by payload.

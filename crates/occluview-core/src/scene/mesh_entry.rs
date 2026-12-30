@@ -152,6 +152,13 @@ impl SceneMesh {
         }
     }
 
+    /// True for a visible mesh with at least one triangle that is not a point cloud.
+    #[inline]
+    #[must_use]
+    pub fn is_visible_triangle_mesh(&self) -> bool {
+        self.visible && !self.mesh.is_point_cloud() && self.mesh.triangle_count() > 0
+    }
+
     /// Set the unit interpretation and capture the mesh bounds before scaling.
     #[inline]
     #[must_use]

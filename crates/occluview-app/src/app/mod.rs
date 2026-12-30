@@ -13,7 +13,6 @@ use std::sync::Arc;
 #[cfg(test)]
 use std::time::Instant;
 
-use super::cut::cut_tool::CutTool;
 use super::layer_actions::LayerContextAction;
 #[cfg(test)]
 use super::layer_actions::LayerContextRequest;

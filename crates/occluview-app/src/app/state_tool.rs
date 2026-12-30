@@ -91,12 +91,10 @@ impl SceneContext<'_> {
     /// Start or retarget the one selection session used by all Edit entries.
     pub(super) fn begin_mesh_edit_session(&mut self, layer_id: SceneMeshId) -> bool {
         let editable = self.document.scene.as_ref().is_some_and(|scene| {
-            scene.meshes().iter().any(|entry| {
-                entry.id() == layer_id
-                    && entry.visible
-                    && !entry.mesh.is_point_cloud()
-                    && entry.mesh.triangle_count() > 0
-            })
+            scene
+                .meshes()
+                .iter()
+                .any(|entry| entry.id() == layer_id && entry.is_visible_triangle_mesh())
         });
         if !editable {
             return false;
@@ -145,7 +143,8 @@ pub(super) struct ToolState {
     pub(super) bridge_split_disc: CutManipulator,
     /// Read-only section panel; the Bridge Split disc owns the pose.
     pub(super) bridge_split_section: SectionView,
-    /// Ruler and wall-thickness probe; mutually exclusive with `cut_view`.
+    /// Ruler and wall-thickness probe; mutually exclusive with an operator-armed
+    /// `cut_view`, while a thickness probe may open a passive probe-linked one.
     pub(super) measure: MeasureTool,
     pub(super) sculpt: SculptTool,
     pub(super) align: AlignState,

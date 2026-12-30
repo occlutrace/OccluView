@@ -14,7 +14,7 @@ use crate::i18n::message_id;
 use crate::viewer::pick_scene_hit;
 
 use super::super::SceneContext;
-use super::layer_of;
+use super::{layer_of, layer_of_mut};
 
 mod replay;
 
@@ -303,11 +303,7 @@ impl SceneContext<'_> {
             return;
         };
         let mut pose = None;
-        if let Some(entry) = live
-            .meshes_mut()
-            .iter_mut()
-            .find(|entry| entry.id() == layer)
-        {
+        if let Some(entry) = layer_of_mut(live, layer) {
             entry.transform = step * entry.transform;
             pose = Some(entry.transform);
         }
@@ -321,28 +317,24 @@ impl SceneContext<'_> {
 
     /// Commit the open drag as one history step; false if nothing changed or history refused.
     pub(in crate::app) fn finish_align_drag(&mut self) -> bool {
-        self.document.unsaved_drag_pose = false;
-        self.tools.align.drag_last_pointer_pos = None;
-        self.tools.align.drag_modifiers = None;
-        self.tools.align.drag_pose_changed = false;
-        let Some(drag) = self.tools.align.drag.take() else {
+        let drag = self.tools.align.drag.take();
+        self.discard_align_drag();
+        let Some(drag) = drag else {
             return false;
         };
         let Some(scene) = self.document.scene.clone() else {
             return false;
         };
-        let Some(current) = layer_of(&scene, drag.layer).map(|entry| entry.transform) else {
+        let Some((centre, current)) =
+            layer_of(&scene, drag.layer).map(|entry| (entry.mesh.bbox().center(), entry.transform))
+        else {
             return false;
         };
         if current == drag.start {
             return false;
         }
         let mut before = scene.as_ref().clone();
-        if let Some(entry) = before
-            .meshes_mut()
-            .iter_mut()
-            .find(|entry| entry.id() == drag.layer)
-        {
+        if let Some(entry) = layer_of_mut(&mut before, drag.layer) {
             entry.transform = drag.start;
         }
         self.document.mark_mesh_edits_unsaved(drag.layer);
@@ -355,18 +347,21 @@ impl SceneContext<'_> {
             return false;
         };
         let mut after = before;
-        if let Some(entry) = after
-            .meshes_mut()
-            .iter_mut()
-            .find(|entry| entry.id() == drag.layer)
-        {
+        if let Some(entry) = layer_of_mut(&mut after, drag.layer) {
             entry.transform = current;
         }
         self.document
             .edit_mode
             .finish_scene_edit_success(token, &after);
+        let undoable = self.document.edit_mode.last_edit_undoable();
         self.set_scene(after, false);
-        let moved_mm = f64::from((current.translation - drag.start.translation).length());
+        if !undoable {
+            self.tools.align.status = Some(self.ui.locale.tr(message_id!("align-drag-unrecorded")));
+            return false;
+        }
+        let moved_mm = f64::from(
+            (current.transform_point3(centre) - drag.start.transform_point3(centre)).length(),
+        );
         let number_format = self.ui.locale.number_format();
         let name = self
             .layer_display_name(drag.layer)
@@ -390,11 +385,7 @@ impl SceneContext<'_> {
             return;
         };
         let changed = self.document.live_scene_mut().is_some_and(|live| {
-            let Some(entry) = live
-                .meshes_mut()
-                .iter_mut()
-                .find(|entry| entry.id() == drag.layer)
-            else {
+            let Some(entry) = layer_of_mut(live, drag.layer) else {
                 return false;
             };
             let changed = entry.transform != drag.start;

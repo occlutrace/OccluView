@@ -533,9 +533,7 @@ impl SceneContext<'_> {
             scene
                 .meshes()
                 .iter()
-                .find(|entry| {
-                    !entry.mesh.is_point_cloud() && entry.visible && entry.mesh.triangle_count() > 0
-                })
+                .find(|entry| entry.is_visible_triangle_mesh())
                 .map(occluview_core::SceneMesh::id)
         });
         if let (false, true, Some(layer_id)) = (edit_active, can_edit_mesh, first_layer)

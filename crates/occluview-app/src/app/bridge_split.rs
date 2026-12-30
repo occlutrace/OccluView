@@ -62,7 +62,7 @@ impl SceneContext<'_> {
             );
             return;
         };
-        if !entry.visible || entry.mesh.is_point_cloud() || entry.mesh.triangle_count() == 0 {
+        if !entry.is_visible_triangle_mesh() {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
@@ -568,10 +568,7 @@ fn live_bridge_entry(scene: &Scene, target: Option<BridgeSplitTarget>) -> Option
         .meshes()
         .iter()
         .find(|entry| entry.id() == target.layer_id)?;
-    (entry.visible
-        && !entry.mesh.is_point_cloud()
-        && entry.mesh.triangle_count() > 0
-        && BridgeSplitTarget::capture(entry) == target)
+    (entry.is_visible_triangle_mesh() && BridgeSplitTarget::capture(entry) == target)
         .then_some(entry)
 }
 

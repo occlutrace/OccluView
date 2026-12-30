@@ -79,3 +79,31 @@ fn clearing_scene_content_clears_the_unsaved_drag_pose_marker() {
     assert!(!document.unsaved_drag_pose);
     assert!(!document.has_unsaved_mesh_edits());
 }
+
+#[test]
+fn restore_edit_metadata_drops_session_departed_paths() {
+    let mut document = DocumentState::new();
+    let kept = layer_id();
+    let session_only = layer_id();
+    let kept_path = PathBuf::from("kept.stl");
+    document
+        .departed_layer_paths
+        .insert(kept, kept_path.clone());
+    document.capture_edit_metadata();
+
+    document
+        .departed_layer_paths
+        .insert(session_only, PathBuf::from("session-only.stl"));
+
+    document.restore_edit_metadata();
+
+    assert_eq!(
+        document.departed_layer_paths.get(&kept),
+        Some(&kept_path),
+        "the pre-session departed path must survive the restore"
+    );
+    assert!(
+        !document.departed_layer_paths.contains_key(&session_only),
+        "a path recorded only during the session must not survive the restore"
+    );
+}

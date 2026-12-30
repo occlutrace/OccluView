@@ -23,6 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         description: "OccluView headless CLI",
         internal_name: "occluview-cli",
         original_filename: "occluview-cli.exe",
+        icon: None,
     };
     let res_path = versioninfo::compile_version_resource("occluview-cli", &binary)?;
     println!(
