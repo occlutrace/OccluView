@@ -10,6 +10,16 @@ use crate::ui::icons::{AppIcon, paint};
 
 use super::{ThemeTokens, metrics, paint_focus_ring};
 
+/// A slider column or menu row never narrows below this, in points.
+const MIN_CONTROL_WIDTH_PX: f32 = 48.0;
+/// Share of a slider row given to its label.
+const SLIDER_LABEL_SHARE: f32 = 0.42;
+/// Share of a slider row given to its value.
+const SLIDER_VALUE_SHARE: f32 = 0.25;
+/// Width reserved for a slider value, in points.
+const SLIDER_VALUE_WIDTH_PX: f32 = 56.0;
+/// Inner margin of a floating toolbar, in points.
+const FLOATING_MARGIN_PX: i8 = 6;
 /// Corner radius of controls inside floating windows, in points.
 const CONTROL_RADIUS: f32 = metrics::RADIUS_CONTROL_PX;
 /// Opacity of a quiet hover fill.
@@ -21,11 +31,11 @@ const TRACK_OPACITY: f32 = 0.35;
 /// Opacity of a disabled primary fill.
 const DISABLED_PRIMARY_OPACITY: f32 = 0.45;
 /// Vertical padding inside a wrapped segment cell, in points.
-const SEGMENT_PAD_Y: f32 = 2.0;
+const SEGMENT_PAD_Y: f32 = metrics::SPACE_2XS;
 /// Vertical padding added to a wrapped button label, in points.
-const BUTTON_PAD_Y: f32 = 4.0;
+const BUTTON_PAD_Y: f32 = metrics::SPACE_XS;
 /// Horizontal padding inside a menu row, in points.
-const MENU_PAD_X: f32 = 8.0;
+const MENU_PAD_X: f32 = metrics::SPACE_M;
 /// Font used for segment labels and button labels.
 pub(super) fn label_font() -> egui::FontId {
     egui::FontId::proportional(metrics::WINDOW_TEXT_PX)
@@ -303,7 +313,7 @@ fn segment_min_width(ui: &egui::Ui, segment: &Segment<'_>) -> f32 {
     (longest_word_width(ui, segment.label)
         + icon_block(segment.icon)
         + metrics::SEGMENT_PAD_X_PX * 2.0)
-        .max(24.0)
+        .max(metrics::SPACE_2XL)
 }
 
 /// Width a segmented row needs to show its cells equally on one line.
@@ -742,9 +752,11 @@ pub struct SliderChange {
 
 fn slider_columns(total: f32, value_width: f32) -> (f32, f32, f32) {
     let gaps = metrics::WINDOW_ROW_GAP_PX * 2.0;
-    let label = (total * 0.42).max(48.0);
-    let value = (total * 0.25).max(48.0).max(value_width + 2.0);
-    let track = (total - label - value - gaps).max(24.0);
+    let label = (total * SLIDER_LABEL_SHARE).max(MIN_CONTROL_WIDTH_PX);
+    let value = (total * SLIDER_VALUE_SHARE)
+        .max(MIN_CONTROL_WIDTH_PX)
+        .max(value_width + 2.0);
+    let track = (total - label - value - gaps).max(metrics::SPACE_2XL);
     (label, value, track)
 }
 
@@ -908,7 +920,7 @@ pub fn editable_slider_row(ui: &mut egui::Ui, row: EditableSliderRow<'_>) -> Sli
     } = row;
     let tokens = ThemeTokens::from_ui(ui);
     let total = ui.available_width().max(1.0);
-    let (label_w, value_w, track_w) = slider_columns(total, 56.0);
+    let (label_w, value_w, track_w) = slider_columns(total, SLIDER_VALUE_WIDTH_PX);
     let label_galley = ui.painter().layout(
         label.to_owned(),
         label_font(),
@@ -1014,7 +1026,7 @@ pub fn menu_frame(theme: ThemeTokens) -> egui::Frame {
         .stroke(egui::Stroke::new(1.0_f32, theme.panel_stroke()))
         .shadow(super::panel_shadow())
         .corner_radius(metrics::RADIUS_FLOATING_PX)
-        .inner_margin(egui::Margin::same(6))
+        .inner_margin(egui::Margin::same(FLOATING_MARGIN_PX))
 }
 
 /// Opacity of the hovered menu row fill.
@@ -1029,9 +1041,9 @@ pub fn menu_item(
     selected: Option<bool>,
 ) -> egui::Response {
     let tokens = ThemeTokens::from_ui(ui);
-    let available = ui.available_width().max(48.0);
+    let available = ui.available_width().max(MIN_CONTROL_WIDTH_PX);
     let natural_text = text_width(ui, label);
-    let max_text = (available - MENU_PAD_X * 2.0 - icon_block(icon)).max(24.0);
+    let max_text = (available - MENU_PAD_X * 2.0 - icon_block(icon)).max(metrics::SPACE_2XL);
     let wrap = natural_text > max_text;
     let text_max = if wrap {
         max_text
@@ -1044,9 +1056,9 @@ pub fn menu_item(
     let width = if wrap {
         available
     } else {
-        (galley.size().x + icon_block(icon) + MENU_PAD_X * 2.0).max(48.0)
+        (galley.size().x + icon_block(icon) + MENU_PAD_X * 2.0).max(MIN_CONTROL_WIDTH_PX)
     };
-    let height = metrics::WINDOW_MENU_ROW_HEIGHT_PX.max(galley.size().y + 8.0);
+    let height = metrics::WINDOW_MENU_ROW_HEIGHT_PX.max(galley.size().y + metrics::SPACE_M);
     let sense = if enabled {
         egui::Sense::click()
     } else {

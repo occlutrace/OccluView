@@ -9,6 +9,8 @@ use crate::align::panel::roles::AlignRoles;
 use crate::ui::icons::AppIcon;
 use crate::ui::theme::{self, ButtonKind, CheckboxRowSpec, Segment, SliderRow};
 
+/// Radius step of the brush sliders, in millimeters.
+const RADIUS_STEP_MM: f64 = 0.01;
 /// Width of the Brush window in points.
 const WINDOW_WIDTH: f32 = 236.0;
 
@@ -208,7 +210,7 @@ fn brush_size(
             label: &label,
             value: &mut value,
             range: f64::from(MIN_RADIUS_MM)..=f64::from(MAX_RADIUS_MM),
-            step: 0.01,
+            step: RADIUS_STEP_MM,
             value_text,
             enabled,
             tooltip: None,
@@ -260,7 +262,7 @@ fn auto_radius(
             label: &label,
             value: &mut value,
             range: f64::from(MIN_RADIUS_MM)..=f64::from(MAX_RADIUS_MM),
-            step: 0.01,
+            step: RADIUS_STEP_MM,
             value_text,
             enabled,
             tooltip: Some(&hint),

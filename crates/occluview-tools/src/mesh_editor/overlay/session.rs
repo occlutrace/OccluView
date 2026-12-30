@@ -61,7 +61,7 @@ pub(super) fn commit_bar(
         + button_width(ui, Some(AppIcon::Redo), &redo)
         + button_width(ui, None, &cancel)
         + button_width(ui, None, &done)
-        + 16.0;
+        + metrics::SPACE_XL;
     let mut action = None;
     if width_sum <= available {
         ui.allocate_ui_with_layout(

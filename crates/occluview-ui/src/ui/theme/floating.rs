@@ -7,18 +7,26 @@ use crate::ui::icons::{AppIcon, paint};
 
 use super::{ThemeTokens, metrics, paint_focus_ring};
 
+/// Padding inside a button in a window body.
+const BODY_BUTTON_PADDING: egui::Vec2 = egui::vec2(6.0, 3.0);
+/// Corner radius of controls in a window body.
+const BODY_CONTROL_RADIUS_PX: u8 = 5;
+/// Margin between the window frame and its body.
+const BODY_MARGIN_PX: i8 = 10;
+/// A window never narrows below this.
+const MIN_WINDOW_WIDTH_PX: f32 = 64.0;
 /// Size of the title bar close target, in points.
 const CLOSE_TARGET_PX: f32 = 22.0;
 /// Right margin of the title bar close target, in points.
 const CLOSE_MARGIN_PX: f32 = 3.0;
 /// Gap between title and close target, in points.
-const CLOSE_TITLE_GAP_PX: f32 = 4.0;
+const CLOSE_TITLE_GAP_PX: f32 = metrics::SPACE_XS;
 /// Size of a title bar icon, in points.
-const TITLE_ICON_PX: f32 = 16.0;
+const TITLE_ICON_PX: f32 = metrics::SPACE_XL;
 /// Gap between a title bar icon and its title, in points.
-const TITLE_ICON_GAP_PX: f32 = 6.0;
+const TITLE_ICON_GAP_PX: f32 = metrics::SPACE_S;
 /// Vertical padding around a wrapped title, in points.
-const TITLE_PAD_Y_PX: f32 = 8.0;
+const TITLE_PAD_Y_PX: f32 = metrics::SPACE_M;
 
 /// Content of the shared title row.
 pub struct TitleBar<'a> {
@@ -168,11 +176,11 @@ fn title_drag_pos(ctx: &egui::Context, area_id: egui::Id) -> Option<egui::Pos2> 
 pub fn style_window_body(ui: &mut egui::Ui, theme: ThemeTokens) {
     ui.spacing_mut().item_spacing =
         egui::vec2(metrics::WINDOW_ROW_GAP_PX, metrics::WINDOW_ROW_GAP_PX);
-    ui.spacing_mut().button_padding = egui::vec2(6.0, 3.0);
+    ui.spacing_mut().button_padding = BODY_BUTTON_PADDING;
     ui.spacing_mut().interact_size.y = metrics::WINDOW_CONTROL_HEIGHT_PX;
     ui.spacing_mut().slider_rail_height = metrics::SLIDER_TRACK_PX;
     ui.visuals_mut().override_text_color = Some(theme.text());
-    let radius = egui::CornerRadius::same(5);
+    let radius = egui::CornerRadius::same(BODY_CONTROL_RADIUS_PX);
     let widgets = &mut ui.visuals_mut().widgets;
     widgets.noninteractive.corner_radius = radius;
     widgets.inactive.corner_radius = radius;
@@ -335,7 +343,7 @@ impl<'a> FloatingWindow<'a> {
         let dragged_pos = title_drag_pos(ctx, area_id);
         let margin = metrics::SPACE_M;
         let available = ctx.content_rect();
-        let width = width.min((available.width() - margin * 2.0).max(64.0));
+        let width = width.min((available.width() - margin * 2.0).max(MIN_WINDOW_WIDTH_PX));
         let constrain = constrain_to.unwrap_or_else(|| available.shrink(margin));
         let mut window = egui::Window::new(title.clone())
             .id(area_id)
@@ -375,7 +383,7 @@ impl<'a> FloatingWindow<'a> {
                 closed = true;
             }
             egui::Frame::NONE
-                .inner_margin(egui::Margin::same(10))
+                .inner_margin(egui::Margin::same(BODY_MARGIN_PX))
                 .show(ui, |ui| {
                     style_window_body(ui, theme);
                     add_contents(ui)

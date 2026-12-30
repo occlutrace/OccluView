@@ -187,7 +187,7 @@ pub(super) fn segmented_row<T: Copy + PartialEq, F>(
             tokens.text(),
             label_width,
         );
-        let row_height = ROW_HEIGHT.max(galley.size().y + 4.0);
+        let row_height = ROW_HEIGHT.max(galley.size().y + theme::metrics::SPACE_XS);
         ui.allocate_ui_with_layout(
             egui::vec2(total, row_height),
             egui::Layout::left_to_right(egui::Align::Center),

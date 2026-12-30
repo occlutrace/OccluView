@@ -12,6 +12,8 @@ use crate::ui::theme::{self, Segment, ThemeTokens, TitleBar, metrics};
 
 use super::SceneContext;
 
+/// Room the title row keeps for the close target, in points.
+const TITLE_CLOSE_ROOM_PX: f32 = 25.0;
 const STRIP_ID: &str = "ruler-options-strip";
 
 /// Gap between the ruler options strip and viewport chrome in points.
@@ -175,7 +177,8 @@ fn ruler_strip_width(
     )]
     let seg_width = cell * labels.len() as f32
         + metrics::WINDOW_ROW_GAP_PX * (labels.len().saturating_sub(1) as f32);
-    let title_need = metrics::WINDOW_PADDING_PX + title_width + 4.0 + 25.0;
+    let title_need =
+        metrics::WINDOW_PADDING_PX + title_width + metrics::SPACE_XS + TITLE_CLOSE_ROOM_PX;
     (seg_width.max(title_need) + metrics::WINDOW_PADDING_PX * 2.0)
         .max(STRIP_MIN_WIDTH_PX)
         .min((viewport_width - STRIP_GAP_PX * 2.0).max(STRIP_MIN_WIDTH_PX))

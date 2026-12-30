@@ -21,7 +21,7 @@ const THIRD_PARTY_DIALOG_WIDTH: f32 = 560.0;
 /// Height of the third-party notices dialog in points.
 const THIRD_PARTY_DIALOG_HEIGHT: f32 = 420.0;
 /// Font size of the third-party notices rows in points.
-const THIRD_PARTY_ROW_FONT_SIZE: f32 = 12.0;
+const THIRD_PARTY_ROW_FONT_SIZE: f32 = theme::metrics::SPACE_L;
 /// Vertical space reserved for the third-party notices header in points.
 const THIRD_PARTY_HEIGHT_RESERVE: f32 = 180.0;
 /// Minimum height of the third-party notices scroll area in points.

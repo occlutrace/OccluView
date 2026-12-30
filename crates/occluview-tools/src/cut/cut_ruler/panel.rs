@@ -14,6 +14,8 @@ use crate::{
     ui::theme::{self, Segment, ThemeTokens, TitleBar},
 };
 
+/// A ruler button never narrows below this, in points.
+const MIN_BUTTON_WIDTH_PX: f32 = 48.0;
 /// Maximum section image edge in points.
 const MAX_IMAGE_SIDE_PX: f32 = 300.0;
 
@@ -446,7 +448,8 @@ fn snap_toggle(ui: &mut egui::Ui, rect: egui::Rect, label: &str, hint: &str, act
         |ui| {
             ui.set_width(rect.width());
             ui.set_height(rect.height());
-            let width = theme::button_width(ui, None, label).clamp(48.0, rect.width());
+            let width =
+                theme::button_width(ui, None, label).clamp(MIN_BUTTON_WIDTH_PX, rect.width());
             theme::segment_cell(
                 ui,
                 egui::vec2(width, PANEL_ROW_HEIGHT_PX),

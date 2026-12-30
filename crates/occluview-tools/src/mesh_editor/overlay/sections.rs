@@ -15,6 +15,10 @@ use super::settings::{
 };
 use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 
+/// Index of the fourth cell of a command row.
+const FOURTH_CELL: usize = 3;
+/// Smallest width of the close-holes button, in points.
+const CLOSE_HOLES_WIDTH_PX: f32 = 92.0;
 /// Stroke width of the checkbox focus ring, in points.
 const CHECKBOX_FOCUS_STROKE_PX: f32 = 1.25;
 
@@ -97,7 +101,7 @@ pub(super) fn selection(
                 Some(2) if state.selection.through_mesh => {
                     Some(MeshEditorAction::ToggleThroughMesh)
                 }
-                Some(3) if !state.selection.through_mesh => {
+                Some(FOURTH_CELL) if !state.selection.through_mesh => {
                     Some(MeshEditorAction::ToggleThroughMesh)
                 }
                 _ => None,
@@ -200,7 +204,7 @@ pub(super) fn selection_commands(
                 Some(0) => Some(MeshEditorAction::Delete),
                 Some(1) => Some(MeshEditorAction::Crop),
                 Some(2) => Some(MeshEditorAction::Cut),
-                Some(3) => Some(MeshEditorAction::Separate),
+                Some(FOURTH_CELL) => Some(MeshEditorAction::Separate),
                 _ => None,
             }
         },
@@ -223,7 +227,8 @@ pub(super) fn close_holes(
             let mut action = None;
             let label = locale.tr(message_id!("meshedit-cell-close-holes"));
             let hint = locale.tr(message_id!("meshedit-cell-close-holes-hint"));
-            let button_width = theme::button_width(ui, Some(AppIcon::CloseHoles), &label).max(92.0);
+            let button_width = theme::button_width(ui, Some(AppIcon::CloseHoles), &label)
+                .max(CLOSE_HOLES_WIDTH_PX);
             cell_row(ui, 1, |ui, _| {
                 if tool_cell(
                     ui,
