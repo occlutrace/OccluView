@@ -11,7 +11,8 @@ mod controls;
 mod floating;
 pub use controls::{
     ButtonKind, CheckboxRowResponse, CheckboxRowSpec, EditableSliderRow, MENU_HOVER_FILL_OPACITY,
-    Segment, SliderChange, SliderRow, SliderTrack, button_width, checkbox_row, editable_slider_row,
+    Segment, SliderChange, SliderRow, SliderTrack, button_width, checkbox_row, disclosure,
+    editable_slider_row,
     menu_frame, menu_gap, menu_item, picture_choice, primary_action_button, primary_icon_button,
     quiet_button, quiet_icon_button, section, segment_cell, segmented, segmented_measure,
     segmented_row, short_label, slider_row, slider_track, toggle_cell, window_button,
@@ -202,7 +203,7 @@ pub mod metrics {
     /// Width of the visibility toggle in a layer row, in points.
     pub const LAYER_ROW_EYE_WIDTH_PX: f32 = 18.0;
     /// Width of the opacity slider in a layer row, in points.
-    pub const LAYER_ROW_SLIDER_WIDTH_PX: f32 = 96.0;
+    pub const LAYER_ROW_SLIDER_WIDTH_PX: f32 = 72.0;
     /// Width of the tint control in a layer row, in points.
     pub const LAYER_ROW_TINT_WIDTH_PX: f32 = 18.0;
     /// Width of the remove button in a layer row, in points.

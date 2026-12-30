@@ -2,8 +2,6 @@
 
 use occluview_i18n::{Catalog, args};
 
-use crate::strip_bidi_isolation;
-
 #[test]
 fn italian_hole_hint_is_a_complete_sentence() {
     let text = Catalog::build("it")

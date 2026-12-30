@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn render_preferences_redraw_every_scene() -> anyhow::Result<()> {
-    for label in ["White", "Ghost the cut-away side"] {
+    for label in ["White", "Ghost cut side"] {
         let ctx = egui::Context::default();
         let screen = tall_screen();
         let mut app = OccluViewApp::new_for_tests(ctx.clone());
@@ -59,6 +59,9 @@ fn settings_show_no_text_about_the_save_format() -> anyhow::Result<()> {
             "{removed:?} must not appear: the format is decided from the scan"
         );
     }
+    let more = text_center(&panel.output, "More")?;
+    let _ = click(&ctx, more)?;
+    let panel = run_toolbar_frame(&ctx, Vec::new())?;
     assert!(
         text_center(&panel.output, "Remember export folder").is_ok(),
         "the folder-memory row must still render without the format text"
@@ -85,6 +88,16 @@ fn macos_settings_offer_a_selectable_smooth_scroll_action() -> anyhow::Result<()
     let _ = run(vec![
         egui::Event::PointerMoved(trigger),
         pointer_button(trigger, false),
+    ])?;
+    let opened = run(Vec::new())?;
+    let navigation = text_center(&opened.output, "Navigation")?;
+    let _ = run(vec![
+        egui::Event::PointerMoved(navigation),
+        pointer_button(navigation, true),
+    ])?;
+    let _ = run(vec![
+        egui::Event::PointerMoved(navigation),
+        pointer_button(navigation, false),
     ])?;
     let popup = popup_rect(&ctx, settings_popup_id())?;
     let scroll_position = popup.center();
@@ -176,6 +189,9 @@ fn selected_scroll_action_persists_and_drives_viewport_zoom() -> anyhow::Result<
     let (trigger, _) = run_app_settings_frame(&ctx, Vec::new(), screen, &mut app)?;
     click_app_settings(&ctx, screen, &mut app, trigger.center())?;
 
+    let (_, opened) = run_app_settings_frame(&ctx, Vec::new(), screen, &mut app)?;
+    let navigation = text_center(&opened, "Navigation")?;
+    click_app_settings(&ctx, screen, &mut app, navigation)?;
     let popup = popup_rect(&ctx, settings_popup_id())?;
     let (_, mut visible) = run_app_settings_frame(&ctx, Vec::new(), screen, &mut app)?;
     for _ in 0..40 {

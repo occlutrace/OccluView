@@ -8,7 +8,7 @@ use crate::i18n::{LocaleManager, MessageId};
 use crate::ui::accessibility;
 use crate::ui::icons::{AppIcon, paint};
 
-use super::{ThemeTokens, metrics, paint_focus_ring};
+use super::{ThemeTokens, metrics, paint_disclosure_icon, paint_focus_ring};
 
 /// A slider column or menu row never narrows below this, in points.
 const MIN_CONTROL_WIDTH_PX: f32 = 48.0;
@@ -643,6 +643,57 @@ fn finish_soft_cell(
         Some(tooltip) => response.on_disabled_hover_text(tooltip),
         None => response,
     }
+}
+
+/// A full-width row that opens a rare setting and shows its value while closed.
+pub fn disclosure(ui: &mut egui::Ui, label: &str, value: &str, open: bool) -> egui::Response {
+    let tokens = ThemeTokens::from_ui(ui);
+    let width = ui.available_width().max(1.0);
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(width, metrics::WINDOW_CONTROL_HEIGHT_PX),
+        egui::Sense::click(),
+    );
+    let ink = if response.hovered() {
+        tokens.text()
+    } else {
+        tokens.text_weak()
+    };
+    let triangle = ui.interact(
+        egui::Rect::from_center_size(
+            egui::pos2(rect.left() + metrics::SPACE_S, rect.center().y),
+            egui::Vec2::splat(metrics::SPACE_M),
+        ),
+        response.id.with("triangle"),
+        egui::Sense::hover(),
+    );
+    paint_disclosure_icon(ui, if open { 1.0 } else { 0.0 }, &triangle);
+    let painter = ui.painter();
+    let font = egui::FontId::proportional(metrics::WINDOW_SECONDARY_PX);
+    painter.text(
+        egui::pos2(rect.left() + metrics::SPACE_XL, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        label,
+        font.clone(),
+        ink,
+    );
+    if !open {
+        painter.text(
+            egui::pos2(rect.right(), rect.center().y),
+            egui::Align2::RIGHT_CENTER,
+            value,
+            font,
+            ink,
+        );
+    }
+    paint_focus_ring(
+        painter,
+        &response,
+        rect,
+        metrics::RADIUS_CONTROL_PX,
+        tokens.accent(),
+    );
+    accessibility::button(&response, label, true, Some(open));
+    response
 }
 
 /// An on/off control with its icon beside one word, `width` wide.

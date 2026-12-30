@@ -150,6 +150,12 @@ app_icons!(
     OrientFacing,
     /// Match surfaces facing either way.
     OrientAny,
+    /// Snap clicked points to a contour.
+    Snap,
+    /// Keyboard and mouse reference.
+    Keyboard,
+    /// About the application.
+    Info,
 );
 
 impl AppIcon {
@@ -168,6 +174,8 @@ impl AppIcon {
             Self::Check => lucide!("check"),
             Self::ChevronDown => lucide!("chevron-down"),
             Self::Warn => lucide!("triangle-alert"),
+            Self::Keyboard => lucide!("keyboard"),
+            Self::Info => lucide!("info"),
             Self::Error => lucide!("circle-alert"),
             Self::Github => lucide!("github"),
             Self::Globe => lucide!("globe"),
@@ -214,7 +222,7 @@ impl AppIcon {
             Self::SurfaceMode => lucide!("layers"),
             Self::ThroughMode => lucide!("layers-3"),
             Self::AlignFit => lucide!("spline"),
-            Self::AlignRefine => lucide!("magnet"),
+            Self::AlignRefine | Self::Snap => lucide!("magnet"),
             Self::Heatmap => lucide!("thermometer"),
             Self::MaskBrush => lucide!("brush"),
             Self::MoveLayer => lucide!("move"),

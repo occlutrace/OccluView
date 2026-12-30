@@ -295,22 +295,22 @@ fn assert_viewer_controls_present(controls: &[AccessibleControl], close_brush: &
         "Layer opacity: Upper arch",
         "Choose tint: Upper arch",
         "Remove layer: Upper arch",
-        "Align scans",
-        "Adjust pose",
-        "1. Perform alignment",
-        "2. Best fit matching",
+        "Auto",
+        "Manual",
+        "Best fit",
         "Max influence",
         close_brush,
-        "Brush size",
-        "Automatic radius",
+        "Size",
+        "Auto radius",
         "Any angle",
         "90°",
         "UI scale",
-        "Orbit speed",
-        "Zoom speed",
+        "Language",
+        "Navigation",
+        "More",
         "Check now",
-        "Keyboard shortcuts",
-        "About OccluView",
+        "Shortcuts",
+        "About",
     ] {
         assert!(
             controls.iter().any(|control| control.name == name),
@@ -333,16 +333,16 @@ fn assert_viewer_control_roles_and_toggles(controls: &[AccessibleControl]) {
     ] {
         assert_role(controls, name, egui::accesskit::Role::Button);
     }
-    assert_role(controls, "Max influence", egui::accesskit::Role::Slider);
-    assert_role(controls, "Max influence", egui::accesskit::Role::SpinButton);
+    assert_role(controls, "Max influence", egui::accesskit::Role::Button);
     assert_role(controls, "UI scale", egui::accesskit::Role::Slider);
-    assert_role(controls, "Orbit speed", egui::accesskit::Role::Slider);
-    assert_role(controls, "Zoom speed", egui::accesskit::Role::Slider);
+    for name in ["Language", "Navigation", "More"] {
+        assert_role(controls, name, egui::accesskit::Role::Button);
+    }
     assert_role(controls, "Any angle", egui::accesskit::Role::Button);
     assert_role(controls, "90°", egui::accesskit::Role::Button);
     assert_toggled(controls, "Ruler");
     assert_toggled(controls, "Settings");
-    assert_toggled(controls, "Align scans");
+    assert_toggled(controls, "Auto");
     assert!(
         controls.iter().any(
             |control| ["Any angle", "90°"].contains(&control.name.as_str())

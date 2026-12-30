@@ -396,7 +396,17 @@ fn show_label_control(
     });
     let label_response = ui
         .push_id(("layer-name", params.ids.layer_id), |ui| {
-            ui.add_sized([label_width, LAYER_ROW_CONTROL_HEIGHT_PX], label)
+            // Names line up on the left, next to their eyes; the whole column stays
+            // clickable.
+            ui.allocate_ui_with_layout(
+                egui::vec2(label_width, LAYER_ROW_CONTROL_HEIGHT_PX),
+                egui::Layout::left_to_right(egui::Align::Center)
+                    .with_main_align(egui::Align::Min)
+                    .with_main_justify(true)
+                    .with_cross_justify(true),
+                |ui| ui.add(label),
+            )
+            .inner
         })
         .inner;
     let label_response = if params.scene_tabs.is_some() {
