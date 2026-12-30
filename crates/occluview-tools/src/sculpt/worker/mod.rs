@@ -8,7 +8,7 @@ use std::thread::{self, JoinHandle};
 
 use glam::{Affine3A, DVec3, Vec3};
 
-use occluview_core::{Mesh, MeshDelta, SceneMeshId, Vertex};
+use occluview_core::{LiveRayPick, Mesh, MeshDelta, SceneMeshId, Vertex};
 use occluview_render::PreparedSceneTopology;
 
 use crate::sculpt::kernel::BrushRayStep;
@@ -336,14 +336,9 @@ impl SculptWorker {
             .try_read()
             .map_err(SculptSurfaceQueryError::from)?;
         let Some((triangle, point)) = pick.tree.as_ref().and_then(|tree| {
-            tree.pick(
-                &shadow,
-                &pick.indices,
-                &pick.dirty_triangles,
-                origin,
-                direction,
-                keep,
-            )
+            let query = LiveRayPick::new(&shadow, &pick.dirty_triangles, origin, direction)
+                .with_indices(&pick.indices);
+            tree.pick(query, keep)
         }) else {
             return Ok(None);
         };

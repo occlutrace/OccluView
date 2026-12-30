@@ -35,7 +35,8 @@ fn assert_picks_like_a_fresh_tree(
     for &(x, y) in probes {
         let (origin, direction) = down(x, y);
         let want = fresh.pick_ray_local(origin, direction, |_| true);
-        let got = tree.pick(vertices, indices, loose, origin, direction, |_| true);
+        let query = LiveRayPick::new(vertices, loose, origin, direction).with_indices(indices);
+        let got = tree.pick(query, |_| true);
         assert_eq!(got, want, "probe at {x}, {y}");
     }
 }
@@ -48,7 +49,9 @@ fn moved_triangles_stay_pickable_outside_their_old_boxes() {
     let moved = 10 * 21 + 10;
     vertices[moved].position = [30.0, 10.0, 5.0];
     let mut changed: Vec<usize> = indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .enumerate()
         .filter(|(_, face)| face.contains(&(moved as u32)))
         .map(|(triangle, _)| triangle)

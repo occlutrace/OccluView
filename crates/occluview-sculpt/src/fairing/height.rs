@@ -77,24 +77,7 @@ pub fn smooth_height_field<'a>(
         return &scratch.delta;
     }
     let axis = axis / axis.length();
-    let origin = positions[0];
-    scratch.heights.clear();
-    scratch
-        .heights
-        .extend(positions.iter().map(|point| (*point - origin).dot(axis)));
-    scratch.shares.clear();
-    scratch.shares.resize(positions.len(), 0.0);
-    for &(vertex, share) in selection {
-        scratch.shares[vertex as usize] = share.clamp(0.0, 1.0);
-    }
-    scratch.selection.clear();
-    scratch.selection.extend(
-        scratch
-            .shares
-            .iter()
-            .enumerate()
-            .map(|(vertex, &share)| (vertex as u32, if share > 0.0 { 1.0 } else { 0.0 })),
-    );
+    load_patch(scratch, positions, selection, axis);
     let folded = patch_is_folded(positions, faces, axis);
     if folded {
         for share in &mut scratch.shares {
@@ -113,6 +96,46 @@ pub fn smooth_height_field<'a>(
             &mut scratch.heights,
         );
     }
+    compose_passes(&operator, selection, time, scratch);
+    membrane_step_if_unresolved(&operator, selection, time, scratch);
+    collect_height_deltas(scratch, selection);
+    &scratch.delta
+}
+
+/// Heights of the patch along `axis`, and the share of each vertex in the filter.
+fn load_patch(
+    scratch: &mut HeightFairingScratch,
+    positions: &[DVec3],
+    selection: &[(u32, f64)],
+    axis: DVec3,
+) {
+    let origin = positions[0];
+    scratch.heights.clear();
+    scratch
+        .heights
+        .extend(positions.iter().map(|point| (*point - origin).dot(axis)));
+    scratch.shares.clear();
+    scratch.shares.resize(positions.len(), 0.0);
+    for &(vertex, share) in selection {
+        scratch.shares[vertex as usize] = share.clamp(0.0, 1.0);
+    }
+    scratch.selection.clear();
+    scratch.selection.extend(
+        scratch
+            .shares
+            .iter()
+            .enumerate()
+            .map(|(vertex, &share)| (vertex as u32, if share > 0.0 { 1.0 } else { 0.0 })),
+    );
+}
+
+/// Run the implicit passes over the heights and leave their weighted sum in `combined`.
+fn compose_passes(
+    operator: &IntrinsicOperator,
+    selection: &[(u32, f64)],
+    time: f64,
+    scratch: &mut HeightFairingScratch,
+) {
     scratch.filtered_heights.clone_from(&scratch.heights);
     scratch.combined.resize(positions.len(), 0.0);
     scratch.combined.fill(0.0);
@@ -121,7 +144,7 @@ pub fn smooth_height_field<'a>(
     for coefficient in [0.0, 0.0, 10.0, -15.0, 6.0] {
         {
             let surface = HeightSurface {
-                operator: &operator,
+                operator,
                 heights: &scratch.filtered_heights,
                 shares: &scratch.shares,
             };
@@ -157,9 +180,6 @@ pub fn smooth_height_field<'a>(
     if let Some(job) = job {
         job.recycle(&mut scratch.solver);
     }
-    membrane_step_if_unresolved(&operator, selection, time, scratch);
-    collect_height_deltas(scratch, selection);
-    &scratch.delta
 }
 
 /// A gain below the resolution of the filter still takes one membrane step, so

@@ -88,22 +88,20 @@ impl LivePickTree {
         }
     }
 
-    /// Nearest hit passing `keep` against the live arrays; `loose` is what [`Self::absorb`] left.
-    pub fn pick<K>(
-        &self,
-        vertices: &[Vertex],
-        indices: &[u32],
-        loose: &[usize],
-        origin: Vec3,
-        direction: Vec3,
-        keep: K,
-    ) -> Option<(usize, Vec3)>
+    /// Nearest hit passing `keep` against the live arrays. `query` carries the live indices,
+    /// without which nothing is hit, and as its dirty triangles what [`Self::absorb`] left.
+    pub fn pick<K>(&self, query: LiveRayPick<'_>, keep: K) -> Option<(usize, Vec3)>
     where
         K: Fn(Vec3) -> bool,
     {
-        if !indices.len().is_multiple_of(3) {
-            return None;
-        }
+        let LiveRayPick {
+            vertices,
+            dirty_triangles: loose,
+            indices,
+            origin,
+            direction,
+        } = query;
+        let indices = indices.filter(|indices| indices.len().is_multiple_of(3))?;
         let ray = |dirty| DirtyVertexRay {
             query: LiveRayPick::new(vertices, dirty, origin, direction).with_indices(indices),
             indices,
