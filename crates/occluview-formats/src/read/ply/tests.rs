@@ -4,6 +4,8 @@ mod faces;
 
 use super::*;
 
+mod estimate;
+
 #[test]
 fn understated_face_counts_cannot_silently_discard_geometry() {
     for encoding in ["ascii", "binary_little_endian", "binary_big_endian"] {

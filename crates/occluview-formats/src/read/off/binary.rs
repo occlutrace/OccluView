@@ -32,7 +32,7 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
             for k in 0..n {
                 read_face_vertex(bytes, &mut cur, k, v_count)?;
             }
-            let color_components = read_count(bytes, &mut cur)?;
+            let color_components = read_face_color_count(bytes, &mut cur)?;
             for _ in 0..color_components {
                 // Color component value is unused, read errors still propagate.
                 let _ = read_f32_be(bytes, &mut cur)?;
@@ -45,7 +45,7 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
             let idx = read_face_vertex(bytes, &mut cur, k, v_count)?;
             idxs.push(idx);
         }
-        let color_components = read_count(bytes, &mut cur)?;
+        let color_components = read_face_color_count(bytes, &mut cur)?;
         for _ in 0..color_components {
             // Color component value is unused, read errors still propagate.
             let _ = read_f32_be(bytes, &mut cur)?;
@@ -137,6 +137,20 @@ fn read_i32_be(bytes: &[u8], off: &mut usize) -> Result<i32, FormatError> {
     Ok(i32::from_be_bytes(arr))
 }
 
+/// Colour values that follow a face: 0 to 4.
+fn read_face_color_count(bytes: &[u8], cur: &mut usize) -> Result<usize, FormatError> {
+    let offset = *cur;
+    let count = read_count(bytes, cur)?;
+    if count > 4 {
+        return Err(FormatError::Malformed {
+            format: "OFF (binary)",
+            offset,
+            reason: "face color has more than 4 components".to_string(),
+        });
+    }
+    Ok(count)
+}
+
 fn read_face_vertex(
     bytes: &[u8],
     off: &mut usize,
@@ -203,7 +217,7 @@ pub(super) fn triangulation_workspace_bytes(bytes: &[u8]) -> u64 {
         }
         points_capacity =
             crate::support::memory::vec_capacity_to_hold::<Vec3>(points_capacity, corners);
-        triangles_capacity = crate::support::memory::vec_capacity_to_hold::<[usize; 3]>(
+        triangles_capacity = crate::support::memory::vec_capacity_from::<[usize; 3]>(
             triangles_capacity,
             corners.saturating_sub(2),
         );

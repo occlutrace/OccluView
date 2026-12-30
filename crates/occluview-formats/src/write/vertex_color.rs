@@ -10,6 +10,20 @@ use super::{MeshWriteOptions, Rgba8};
 /// one face, and the attached texture has nonzero width and height with
 /// `rgba.len() == width * height * 4`.
 pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Vec<Rgba8>> {
+    let texture = bakeable_texture(mesh, options)?;
+    Some(
+        mesh.vertices()
+            .iter()
+            .map(|vertex| sample_bilinear(texture, vertex.uv))
+            .collect(),
+    )
+}
+
+/// The atlas [`baked_colors`] samples; when it is `Some`, writers emit no UVs.
+pub(super) fn bakeable_texture<'a>(
+    mesh: &'a Mesh,
+    options: &MeshWriteOptions,
+) -> Option<&'a MeshTexture> {
     if !options.include_vertex_colors() || !options.include_texture() {
         return None;
     }
@@ -26,12 +40,7 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
     {
         return None;
     }
-    Some(
-        mesh.vertices()
-            .iter()
-            .map(|vertex| sample_bilinear(texture, vertex.uv))
-            .collect(),
-    )
+    Some(texture)
 }
 
 /// Bilinear sample at `uv` in the mesh's top-left UV frame with clamp-to-edge and no sRGB decode;

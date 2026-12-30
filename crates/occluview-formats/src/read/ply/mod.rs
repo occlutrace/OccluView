@@ -218,17 +218,6 @@ pub(crate) fn read_admitted(
 pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let parsed = header::parse(bytes)?;
     let deferred = deferred_face_memory_bytes(&parsed);
-    let empty_vertex_rows = parsed.elements.iter().any(|element| {
-        element.name == "vertex"
-            && element.count > 0
-            && !element
-                .properties
-                .iter()
-                .any(|property| matches!(property, header::Property::Scalar { .. }))
-    });
-    if empty_vertex_rows {
-        return Ok(deferred);
-    }
     Ok(declared_memory_bytes(&parsed).saturating_add(deferred))
 }
 
@@ -305,15 +294,31 @@ fn header_has_uvs(parsed: &header::ParsedHeader<'_>) -> bool {
     })
 }
 
+/// Bytes held by a `Vec<T>` after pushing `items` values one at a time.
+fn capacity_bytes<T>(items: usize) -> u64 {
+    let capacity = crate::support::memory::vec_capacity_for_pushes::<T>(items);
+    u64::try_from(capacity)
+        .unwrap_or(u64::MAX)
+        .saturating_mul(u64::try_from(size_of::<T>()).unwrap_or(u64::MAX))
+}
+
 fn declared_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
     parsed.elements.iter().fold(0_u64, |total, element| {
-        let count = u64::try_from(element.count).unwrap_or(u64::MAX);
-        let bytes_per_item = match element.name.as_str() {
+        let bytes = match element.name.as_str() {
             "vertex" => {
-                size_of::<occluview_core::Vertex>().saturating_add(size_of::<Option<[f32; 2]>>())
+                let has_scalar = element
+                    .properties
+                    .iter()
+                    .any(|property| matches!(property, header::Property::Scalar { .. }));
+                if element.count > 0 && !has_scalar {
+                    0
+                } else {
+                    capacity_bytes::<occluview_core::Vertex>(element.count)
+                        .saturating_add(capacity_bytes::<Option<[f32; 2]>>(element.count))
+                }
             }
             "face" => {
-                let indices = size_of::<u32>().saturating_mul(3);
+                let indices = capacity_bytes::<u32>(element.count.saturating_mul(3));
                 if element.properties.iter().any(|property| {
                     matches!(
                         property,
@@ -321,16 +326,15 @@ fn declared_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
                     )
                 }) {
                     indices
-                        .saturating_add(size_of::<[f32; 2]>().saturating_mul(3))
-                        .saturating_add(size_of::<occluview_core::Vertex>())
+                        .saturating_add(capacity_bytes::<[f32; 2]>(element.count.saturating_mul(3)))
+                        .saturating_add(capacity_bytes::<occluview_core::Vertex>(element.count))
                 } else {
                     indices
                 }
             }
             _ => 0,
         };
-        total
-            .saturating_add(count.saturating_mul(u64::try_from(bytes_per_item).unwrap_or(u64::MAX)))
+        total.saturating_add(bytes)
     })
 }
 

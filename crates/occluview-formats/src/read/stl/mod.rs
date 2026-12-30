@@ -23,7 +23,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
         return ascii::estimate_peak_bytes(stripped)
             .map(|estimate| estimate.saturating_add(omitted_bom_bytes));
     }
-    Ok(binary::estimate_peak_bytes(bytes))
+    Ok(binary::estimate_peak_bytes(stripped).saturating_add(omitted_bom_bytes))
 }
 
 /// Reads an STL, detecting binary or ASCII layout.
@@ -57,7 +57,7 @@ pub(crate) fn read_admitted(
     if ascii::looks_like_ascii(stripped) {
         ascii::read_admitted(stripped, shading)
     } else {
-        binary::read_admitted(bytes, shading)
+        binary::read_admitted(stripped, shading)
     }
 }
 

@@ -26,6 +26,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
     let mut texcoords = 0_u64;
     let mut face_corners = 0_u64;
     let mut triangle_count = 0_u64;
+    let mut max_face_corners = 0_u64;
     let mut has_faces = false;
 
     for line in text.trim_start_matches('\u{feff}').lines() {
@@ -42,6 +43,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
                 has_faces = true;
                 let corners = u64::try_from(tokens.count()).unwrap_or(u64::MAX);
                 face_corners = face_corners.saturating_add(corners);
+                max_face_corners = max_face_corners.max(corners);
                 triangle_count = triangle_count.saturating_add(corners.saturating_sub(2));
             }
             _ => {}
@@ -55,7 +57,10 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
         .saturating_add(texcoords.saturating_mul(8))
         .saturating_add(face_corners.saturating_mul(4))
         .saturating_add(output_vertices.saturating_mul(36))
-        .saturating_add(triangle_count.saturating_mul(12));
+        .saturating_add(triangle_count.saturating_mul(12))
+        // Points and triangles of the largest face while it is triangulated.
+        .saturating_add(max_face_corners.saturating_mul(12))
+        .saturating_add(max_face_corners.saturating_sub(2).saturating_mul(24));
     u64::try_from(bytes.len())
         .unwrap_or(u64::MAX)
         .saturating_add(parser_bytes.saturating_mul(2))

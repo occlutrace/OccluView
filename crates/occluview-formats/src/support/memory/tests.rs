@@ -70,3 +70,31 @@ fn escaped_json_texture_keys_still_reserve_texture_workspace() {
         "escaped texture keys must reserve texture workspace: {escaped_estimate} < {reserve}"
     );
 }
+
+#[test]
+fn off_estimate_covers_small_face_triangulation() {
+    const CORNERS: usize = 64;
+    let mut text = String::from("OFF\n4 1 0\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n64");
+    for index in 0..CORNERS {
+        text.push(' ');
+        text.push(char::from(b'0' + (index % 4) as u8));
+    }
+    text.push('\n');
+    let bytes = text.into_bytes();
+
+    let mesh = crate::off::read(&bytes).expect("the repeated fan polygon is read");
+    assert_eq!(mesh.triangle_count(), CORNERS - 2);
+
+    let estimate =
+        estimate_file_peak_bytes(FormatKind::Off, &bytes, 0).expect("the crafted OFF fits");
+    let corners = u64::try_from(CORNERS).expect("corner count fits");
+    let buffers = corners * 4
+        + corners * u64::try_from(size_of::<glam::Vec3>()).expect("Vec3 size fits")
+        + (corners - 2) * u64::try_from(size_of::<[usize; 3]>()).expect("triangle size fits");
+    let held_bytes = u64::try_from(bytes.len()).expect("length fits");
+    assert!(
+        estimate >= held_bytes + buffers,
+        "estimate {estimate} does not cover the held file plus the face buffers \
+         ({buffers} bytes)"
+    );
+}

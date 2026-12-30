@@ -16,12 +16,12 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
         reason: "file is not valid UTF-8".to_string(),
     })?;
     let mut lines = text.lines();
-    let (v_count, f_count) = read_ascii_counts(bytes.len(), &mut lines)?;
+    let (v_count, f_count, rest) = read_ascii_counts(bytes.len(), &mut lines)?;
 
     let mut builder = MeshBuilder::new()
         .with_name("OFF")
         .from_input_of(bytes.len());
-    let mut lexer = Lexer::new(lines, bytes.len());
+    let mut lexer = Lexer::new(rest, lines, bytes.len());
 
     for _ in 0..v_count {
         let x = lexer.next_f32()?;
@@ -40,10 +40,11 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     builder.build().map_err(FormatError::Core)
 }
 
-fn read_ascii_counts(
+/// Vertex and face counts, plus whatever follows them on the same line.
+fn read_ascii_counts<'a>(
     byte_len: usize,
-    lines: &mut std::str::Lines<'_>,
-) -> Result<(usize, usize), FormatError> {
+    lines: &mut std::str::Lines<'a>,
+) -> Result<(usize, usize, &'a str), FormatError> {
     let first = lines.next().unwrap_or_default();
     let keyword_tail = first
         .trim_start()
@@ -51,7 +52,7 @@ fn read_ascii_counts(
         .map(|rest| rest.trim().trim_start_matches("ST").trim())
         .filter(|rest| rest.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '+'));
     let counts_line = match keyword_tail {
-        Some(tail) => tail.to_string(),
+        Some(tail) => tail,
         None => lines
             .by_ref()
             .find(|l| !l.trim_start().starts_with('#') && !l.trim().is_empty())
@@ -59,8 +60,7 @@ fn read_ascii_counts(
                 format: "OFF (ascii)",
                 expected: byte_len + 1,
                 got: byte_len,
-            })?
-            .to_string(),
+            })?,
     };
     let counts_line = counts_line.split('#').next().unwrap_or_default().trim();
     if !counts_line
@@ -69,18 +69,23 @@ fn read_ascii_counts(
     {
         return Err(malformed_ascii("counts line must start with a number"));
     }
-    let mut counts = counts_line.split_whitespace();
-    let v_count: usize = counts
-        .next()
+    let mut rest = counts_line;
+    let mut next_count = || {
+        let text = rest.trim_start();
+        let end = text.find(char::is_whitespace).unwrap_or(text.len());
+        let (token, tail) = text.split_at(end);
+        rest = tail;
+        (!token.is_empty()).then_some(token)
+    };
+    let v_count: usize = next_count()
         .ok_or_else(|| malformed_ascii("vertex count missing"))?
         .parse()
         .map_err(|_| malformed_ascii("bad vertex count"))?;
-    let f_count: usize = counts
-        .next()
+    let f_count: usize = next_count()
         .ok_or_else(|| malformed_ascii("face count missing"))?
         .parse()
         .map_err(|_| malformed_ascii("bad face count"))?;
-    if let Some(edge_count) = counts.next() {
+    if let Some(edge_count) = next_count() {
         let edge_count: i64 = edge_count
             .parse()
             .map_err(|_| malformed_ascii("bad edge count"))?;
@@ -90,7 +95,7 @@ fn read_ascii_counts(
             ));
         }
     }
-    Ok((v_count, f_count))
+    Ok((v_count, f_count, rest))
 }
 
 fn read_ascii_faces(
@@ -128,10 +133,10 @@ pub(super) fn triangulation_workspace_bytes(bytes: &[u8]) -> u64 {
         return 0;
     };
     let mut lines = text.lines();
-    let Ok((v_count, f_count)) = read_ascii_counts(bytes.len(), &mut lines) else {
+    let Ok((v_count, f_count, rest)) = read_ascii_counts(bytes.len(), &mut lines) else {
         return 0;
     };
-    let mut lexer = Lexer::new(lines, bytes.len());
+    let mut lexer = Lexer::new(rest, lines, bytes.len());
     for _ in 0..v_count {
         for _ in 0..3 {
             if lexer.next_token().is_err() {
@@ -161,7 +166,7 @@ pub(super) fn triangulation_workspace_bytes(bytes: &[u8]) -> u64 {
         let index_initial = bounded_capacity::<u32>(corners, bytes.len());
         points_capacity =
             crate::support::memory::vec_capacity_to_hold::<Vec3>(points_capacity, corners);
-        triangles_capacity = crate::support::memory::vec_capacity_to_hold::<[usize; 3]>(
+        triangles_capacity = crate::support::memory::vec_capacity_from::<[usize; 3]>(
             triangles_capacity,
             corners.saturating_sub(2),
         );
@@ -183,10 +188,10 @@ struct Lexer<'a> {
 }
 
 impl<'a> Lexer<'a> {
-    fn new(lines: std::str::Lines<'a>, data_len: usize) -> Self {
+    fn new(first: &'a str, lines: std::str::Lines<'a>, data_len: usize) -> Self {
         Self {
             lines,
-            tokens: "".split_whitespace(),
+            tokens: first.split_whitespace(),
             data_len,
         }
     }

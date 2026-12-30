@@ -366,3 +366,22 @@ fn an_unquoted_mtllib_name_with_spaces_still_attaches_its_texture() {
     let mesh = crate::dispatch::read_file(&path).expect("a valid OBJ");
     assert!(mesh.texture().is_some());
 }
+
+#[test]
+fn single_component_kd_white_is_identity() {
+    let directory = tempfile::tempdir().expect("directory");
+    let path = directory.path().join("scan.obj");
+    let obj = b"mtllib scan.mtl\nusemtl used\nv 0 0 0\nv 1 0 0\nv 0 1 0\n\
+        vt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n";
+    std::fs::write(&path, obj).expect("OBJ");
+    std::fs::write(directory.path().join("scan.png"), textured_png()).expect("image");
+    std::fs::write(
+        directory.path().join("scan.mtl"),
+        "newmtl used\nKd 1\nmap_Kd scan.png\n",
+    )
+    .expect("MTL");
+
+    let mesh = crate::dispatch::read_file(&path)
+        .expect("MTL allows omitting g and b, so Kd 1 is white and preserves appearance");
+    assert!(mesh.texture().is_some());
+}

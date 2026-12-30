@@ -141,7 +141,7 @@ pub(crate) fn validate_material_properties(lines: &[&str]) -> Result<(), FormatE
             .collect();
         match tokens.first().copied() {
             Some("Kd")
-                if tokens.len() != 4
+                if !(2..=4).contains(&tokens.len())
                     || tokens[1..]
                         .iter()
                         .any(|value| value.parse::<f64>().ok() != Some(1.0)) =>

@@ -33,3 +33,16 @@ fn bom_prefixed_stl_estimates_cover_the_whole_input() {
         ascii.len()
     );
 }
+
+#[test]
+fn bom_binary_stl_with_overstated_count_reads_complete_records() {
+    let mut bytes = vec![0xEF_u8, 0xBB, 0xBF];
+    bytes.extend_from_slice(&[0_u8; 80]);
+    bytes.extend_from_slice(&5_u32.to_le_bytes());
+    let triangle: [f32; 12] = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    occluview_core::test_support::append_binary_stl_triangle(&mut bytes, &triangle);
+
+    let mesh = crate::stl::read(&bytes)
+        .expect("a BOM is ignored and an overstated count keeps its complete records");
+    assert_eq!(mesh.triangle_count(), 1);
+}

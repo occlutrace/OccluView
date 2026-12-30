@@ -6,6 +6,8 @@ use glam::Vec3;
 
 use super::*;
 
+mod free_form;
+
 #[test]
 fn understated_off_face_counts_cannot_silently_discard_geometry() {
     for declared in [0_i32, 1] {
