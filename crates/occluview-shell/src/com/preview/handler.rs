@@ -298,9 +298,11 @@ impl PreviewHandler {
             let read = match read_result {
                 Ok(read) => read,
                 Err(error) => {
-                    self.source
+                    let released = self
+                        .source
                         .borrow_mut()
                         .restore_pending_stream(stream, activation);
+                    drop(released);
                     return Err(error);
                 }
             };
@@ -311,17 +313,23 @@ impl PreviewHandler {
                         return Err(source_changed_error());
                     }
                     // The renderer may only be busy or lost: keep the stream for a retry.
-                    let mut source = self.source.borrow_mut();
-                    scene_state =
-                        Some(source.keep_unless_loaded(stream, activation, state_result)?);
+                    let (loaded, released) = self.source.borrow_mut().keep_unless_loaded(
+                        stream,
+                        activation,
+                        state_result,
+                    );
+                    drop(released);
+                    scene_state = Some(loaded?);
                 }
                 StreamRead::OverCap { byte_len } => {
                     oversize = Some(byte_len);
                 }
                 StreamRead::ReadFailed | StreamRead::TimedOut => {
-                    self.source
+                    let released = self
+                        .source
                         .borrow_mut()
                         .restore_pending_stream(stream, activation);
+                    drop(released);
                     return Err(ShellError::Platform(
                         "reading preview stream failed".to_string(),
                     ));
